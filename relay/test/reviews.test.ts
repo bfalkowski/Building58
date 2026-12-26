@@ -115,7 +115,7 @@ test('a PR gets at most a few automatic reviews, then it waits on the person', (
 test('a follow-up review posts, and checks the earlier findings', () => {
   const b = followBrief(PR);
   assert.match(b, /Post your findings as a PR comment/);
-  assert.match(b, /earlier review/);
+  assert.match(b, /earlier blocking and fix-now findings/);
   assert.ok(b.includes(PR));
   assert.match(b, /A blocking or fix-now finding they do not fix keeps its kind\./);
   assert.match(followBrief(PR, 'a'.repeat(40)), /A new finding is blocking only if it is a bug in those commits, and fix now only if it is in those commits\./);

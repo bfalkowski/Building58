@@ -159,6 +159,8 @@ test('1329: every reason Autopilot hands a task over with is in the manual or th
   const used = new Set([...src.matchAll(/handOver\([^\n]*?, '([a-z-]+)'(?:, [^)\n]*)?\)/g)].map((m) => m[1]));
   assert.ok(used.has('no-self-review') && used.has('stalled'), [...used].join(' '));
   for (const reason of used) assert.ok(runs.REASONS[reason], reason + ' is not in REASONS');
+  assert.ok(used.has('queue-removed-twice'), [...used].join(' '));
+  assert.match(runs.MANUAL['queue-removed-twice'], /twice in a row/);
   assert.match(runs.MANUAL['no-self-review'], /code-review/);
   assert.strictEqual(runs.hand(runs.start({ task: 't', ticket: '1', kind: 'feature', at: 0 }), 'no-self-review', 1), true);
 });

@@ -12,12 +12,18 @@
 //     caller to keep: setup.sh runs it this way inside the image, with --host 0.0.0.0 and a --port it
 //     publishes, when the computer has no Node.
 //
-//   signIn(env) -> { login, botId, expiresAt }, in the container (relay/container-setup.ts and
+//   signIn(env, only?) -> { login, botId, expiresAt, app, roleErrors }, in the container (relay/container-setup.ts and
 //     relay/container-forward.ts): makes an installation token and gives it to gh, in its hosts.yml, which
 //     gh reads at each run, so a new token reaches sessions that are already running. git pushes through
 //     gh (gh auth setup-git). With GITHUB_APP_INSTALLATION_ID it uses that installation, or the only one,
 //     or the one for the owner of the first repo in ROOM_REPOS. With a session user (relay/session-user.ts)
 //     the hosts.yml is mode 644 in a folder of mode 755, since sessions run gh and push as the room's bot too.
+//     That token, for the relay and for Leads, PMs and managers, has all the App's permissions. Devs and reviewers
+//     get two more tokens, each asked for with fewer permissions and only the repos in ROOM_REPOS, in their own gh
+//     folders (relay/gh-roles.ts, GH_CONFIG_DIR in relay/session-env.ts), made on the same clock. If one of those
+//     cannot be made, signIn still returns, with the reason in roleErrors, and the old role token runs out
+//     within the hour, so a session fails closed. signIn(env, 'roles') makes only the role tokens, for the retry, and
+//     then botId and expiresAt are null. GITHUB_API_URL points the calls somewhere else, for tests.
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
@@ -26,6 +32,7 @@ import path from 'path';
 import { spawn } from 'child_process';
 import * as files from './store.ts';
 import * as sessionUser from './session-user.ts';
+import * as roles from './gh-roles.ts';
 
 const API = 'https://api.github.com';
 const b64url = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -43,8 +50,8 @@ function jwt(appId, pem, now?) {
   return head + '.' + body + '.' + b64url(crypto.sign('RSA-SHA256', Buffer.from(head + '.' + body), pem));
 }
 
-async function api(method, p, auth, body?) {
-  const r = await fetch(API + p, { method, headers: Object.assign({ Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'building58', 'Content-Type': 'application/json' }, auth ? { Authorization: auth } : {}), body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
+async function api(method, p, auth, body?, base?) {
+  const r = await fetch((base || API) + p, { method, headers: Object.assign({ Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'building58', 'Content-Type': 'application/json' }, auth ? { Authorization: auth } : {}), body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
   const text = await r.text();
   let json = null;
   try { json = JSON.parse(text); } catch (e) { json = null; }
@@ -57,9 +64,9 @@ function ownerOf(env) {
   return first.includes('/') ? first.split('/')[0].toLowerCase() : '';
 }
 
-async function installationOf(env, appJwt) {
+async function installationOf(env, appJwt, base?) {
   if (env.GITHUB_APP_INSTALLATION_ID) return String(env.GITHUB_APP_INSTALLATION_ID);
-  const list = await api('GET', '/app/installations', 'Bearer ' + appJwt);
+  const list = await api('GET', '/app/installations', 'Bearer ' + appJwt, undefined, base);
   if (!list.length) throw new Error('The App is not installed anywhere yet. Install it on the repos the room works on.');
   if (list.length === 1) return String(list[0].id);
   const owner = ownerOf(env), hit = list.find((i) => i.account && String(i.account.login).toLowerCase() === owner);
@@ -71,23 +78,37 @@ function hostsYml(login, token) {
   return 'github.com:\n    users:\n        ' + login + ':\n            oauth_token: ' + token + '\n    oauth_token: ' + token + '\n    git_protocol: https\n    user: ' + login + '\n';
 }
 
-function giveGh(login, token, home?) {
-  const dir = process.env.GH_CONFIG_DIR || path.join(home || os.homedir(), '.config', 'gh');
+function giveGh(login, token, home?, folder?) {
+  const dir = folder || process.env.GH_CONFIG_DIR || path.join(home || os.homedir(), '.config', 'gh');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, 'hosts.yml');
   files.write(file, hostsYml(login, token));
   if (sessionUser.on()) { fs.chmodSync(dir, 0o755); fs.chmodSync(file, 0o644); }
 }
 
-async function signIn(env) {
+async function signIn(env, only?) {
+  const base = env.GITHUB_API_URL || API;
   const appJwt = jwt(env.GITHUB_APP_ID, keyOf(env));
-  const app = await api('GET', '/app', 'Bearer ' + appJwt);
-  const id = await installationOf(env, appJwt);
-  const tok = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt);
+  const app = await api('GET', '/app', 'Bearer ' + appJwt, undefined, base);
+  const id = await installationOf(env, appJwt, base);
   const login = app.slug + '[bot]';
-  const bot = await api('GET', '/users/' + encodeURIComponent(login), 'Bearer ' + tok.token);
-  giveGh(login, tok.token);
-  return { login, botId: bot.id, expiresAt: tok.expires_at, app: app.slug };
+  let botId = null, expiresAt = null;
+  if (only !== 'roles') {
+    const tok = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, undefined, base);
+    const bot = await api('GET', '/users/' + encodeURIComponent(login), 'Bearer ' + tok.token, undefined, base);
+    giveGh(login, tok.token);
+    botId = bot.id; expiresAt = tok.expires_at;
+  }
+  const repositories = roles.repoNames(env), roleErrors: string[] = [];
+  for (const role of roles.ROLES) {
+    const body: Record<string, any> = { permissions: roles.PERMISSIONS[role] };
+    if (repositories.length) body.repositories = repositories;
+    try {
+      const narrow = await api('POST', '/app/installations/' + id + '/access_tokens', 'Bearer ' + appJwt, body, base);
+      giveGh(login, narrow.token, undefined, roles.dirOf(role, env));
+    } catch (e) { roleErrors.push('the ' + role + ' token: ' + e.message); }
+  }
+  return { login, botId, expiresAt, app: app.slug, roleErrors };
 }
 
 function manifest(name, redirect, workflows) {
@@ -161,4 +182,4 @@ if (import.meta.main) {
   else if (process.argv[2] === 'sign-in') signIn(process.env).then((r) => console.log(JSON.stringify(r)), (e) => { console.error(e.message); process.exit(1); });
   else { console.error('Usage: bun relay/github-app.ts create --env <file> [--org <org>] [--name <name>] [--workflows] [--no-open]'); process.exit(2); }
 }
-export { jwt, keyOf, hostsYml, manifest, setEnv, signIn, ownerOf };
+export { giveGh, jwt, keyOf, hostsYml, manifest, setEnv, signIn, ownerOf };

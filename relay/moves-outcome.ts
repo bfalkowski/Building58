@@ -4,27 +4,17 @@
 // the relay keeps the tickets it posted, and what each post said (the tile name, the two numbers, the outcome and the
 // time), in RELAY_MOVES_OUTCOME_FILE (moves-outcome.json in the state folder), so the list stays after a restart.
 // The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
+// relay/moves-outcome-store.ts keeps the file and relay/moves-outcome-run.ts is the posting loop. This file joins the
+// loop to the real tickets, chat and metrics (live, tested against them in relay/test/moves-outcome-live.test.ts).
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
-import * as state from './state.ts';
-import * as files from './store.ts';
-import { claim } from './lockfile.ts';
 import * as tickets from './tickets.ts';
 import * as chat from './chat.ts';
 import * as plan from './moves-outcome-plan.ts';
 import * as metricsModule from './metrics.ts';
 import * as metricsPlanModule from './metrics-plan.ts';
-
-const FILE = state.file('moves-outcome.json', 'RELAY_MOVES_OUTCOME_FILE');
-const ownsFile = claim(FILE);
-const store = ownsFile ? files.load(FILE, { posted: {}, results: {} }, files.isRecord) : { posted: {}, results: {} };
-store.results = store.results || {};
-const postedOf = (channel) => store.posted[channel] || (store.posted[channel] = {});
-const resultsOf = (channel) => store.results[channel] || (store.results[channel] = {});
-function save() {
-  if (!ownsFile) return;
-  try { files.save(FILE, store); } catch (e) { console.error('Could not save the outcome posts to ' + FILE + ': ' + e.message); }
-}
+import * as run from './moves-outcome-run.ts';
+import { resultsOf, FILE } from './moves-outcome-store.ts';
 
 const live = {
   merged: (channel, now) => {
@@ -37,25 +27,7 @@ const live = {
   announce: (channel, text, id) => chat.announce(channel, text, id)
 };
 
-async function tick(channel, now, deps?) {
-  const d = deps || live, merged = d.merged(channel, now), posted = postedOf(channel);
-  if (!merged.length) return 0;
-  const items = plan.due({ tickets: await d.listAll(channel), merged, posted, now });
-  let done = 0;
-  for (const item of items) {
-    try {
-      const got = plan.judge(item, d.measures(channel, item.at - plan.DAY), d.measures(channel, now));
-      const text = plan.postText(item, got);
-      posted[item.ticket] = new Date(now).toISOString();
-      resultsOf(channel)[item.ticket] = { name: got.name, unit: got.unit, was: got.was, now: got.now, outcome: got.outcome, at: posted[item.ticket] };
-      save();
-      await d.note(channel, item.ticket, text);
-      d.announce(channel, text, item.ticket);
-      done++;
-    } catch (e) { console.error('The outcome post for ticket ' + item.ticket + ' failed: ' + e.message); }
-  }
-  return done;
-}
+const tick = (channel, now, deps?) => run.tick(channel, now, deps || live);
 
 function start(channel) {
   const run = () => tick(channel, Date.now()).catch((e) => console.error('The outcome post failed: ' + e.message));
@@ -65,4 +37,4 @@ function start(channel) {
 
 const listOf = async (channel, options) => plan.listOf({ tickets: await tickets.listAll(channel, options), results: resultsOf(channel) });
 
-export { tick, start, listOf, resultsOf, FILE };
+export { tick, start, listOf, resultsOf, live, FILE };

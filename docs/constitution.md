@@ -144,8 +144,13 @@ Osmani says agents do not flag a wrong product decision, and that judging output
 that cannot be automated. The person owns what ships, so "the agent wrote it" is never the
 answer when something breaks.
 
+Only the person moves a ticket into Parked, with a reason, or out of it. A parked ticket keeps its
+approval, priority, order and blockers, and nothing starts it: no session, the Lead included, and
+not Autopilot.
+
 *Enforced by:* the relay's routes and tokens for Start and the board
-(`relay/test/lead-board.test.ts`), and the start rung's limits in the relay
+(`relay/test/lead-board.test.ts`). Parked: a session's token gets 403 for a move into or out of
+Parked, and a parked ticket is never started (`relay/test/parked.test.ts`), and the start rung's limits in the relay
 (`relay/test/lead-start.test.ts`). Priority and order: the relay answers every session's token
 with 403 (`relay/server.ts`), except the PM's while **PM trust** is at Order or above
 and the Lead's while **Let the Lead set priority** is on, and then only for tickets in Triage
@@ -327,6 +332,22 @@ rest. Before this, every review that said merge sent its findings to one follow-
 made 66 tickets by 2026-11-18, about a third of the Board, and each needed a full Dev and reviewer
 cycle for what was often a two-line fix.
 
+*Today (2026-12-16):* a first review judges the diff against the ticket, its risk and
+`CODING_STANDARDS.md`, with no style polish. A follow-up review is told only the earlier blocking and
+fix-now findings and the diff since the last verdict, so it does not start over.
+
+A new unit test that checks a rule has at least one input the rule must refuse, next to one it must
+allow, in the same test. A test that never failed proves nothing, and a test with only the allowed
+case passes when the rule is gone. CI's `test controls` job (`relay/test-controls.ts`) runs each
+changed unit test file on the pull request and on its merge base, and fails unless it passes on the
+first and fails on the second. A pull request body with the line `control: none, because <reason>`
+skips it, and the reason is reviewed.
+
+The acceptance scenario store and its `status.json` exist (`relay/acceptance.ts`). Dev and reviewer
+settings deny the acceptance folder in the state folder, and a failed gate fails a run whatever its
+score (`relay/test/acceptance.test.ts`). The hidden checks are still not built: they count only once
+ticket 1588 has run them on real pull requests.
+
 *Enforced by:* CI for lint and tests. `relay/reviews.ts` starts the automatic reviews and holds
 the limit, and `relay/test/auto-review.test.ts` checks both with no page open.
 
@@ -465,8 +486,8 @@ The five questions, for this level:
 **Level 4, The Lead merges, as it is today.** On 2026-11-03 the person turned on the Lead's merge,
 because reviewed and green pull requests sat waiting only on them. The person chose to turn it on
 before the hidden checks and the narrow access are in place: there are no hidden checks (article 4), and the
-Lead runs `gh pr merge` with the person's full GitHub login, not with only the access it needs
-(article 7). It covers every pull request except one that changes this file, `CLAUDE.md` or the lint rules
+Lead asks the relay to merge through the one door below, so the merge runs with the relay's GitHub
+login and the relay's checks, not the Lead's own. It covers every pull request except one that changes this file, `CLAUDE.md` or the lint rules
 (`eslint.config.js`, `eslint-local.js`), not one kind of ticket. The Lead may merge a pull request when all of these hold:
 
 1. A review of the current head is posted. If commits land after the review, the Lead asks for a
@@ -483,7 +504,7 @@ Lead runs `gh pr merge` with the person's full GitHub login, not with only the a
    with any other base goes to the person.
 5. No decision is left for the person, such as a base, a design choice or a security trade-off.
 
-The Lead uses a merge commit (`gh pr merge --merge`). It says on the pull request why it merged and
+The relay uses a merge commit. It says on the pull request why it merged and
 which hand checks are still open, and it tells the person. It does not merge a pull request that
 changes this file, `CLAUDE.md` or the lint rules (see "Changing this file"). The lint rules are
 how many of these rules are checked, so loosening one is a rule change too. Workers and reviewers are still
@@ -511,6 +532,17 @@ The five questions, for this level:
 5. What stops two sessions from doing the same work? There is one Lead at a time, and only the
    Lead's brief allows a merge.
 
+**One door for every merge, as it is today.** Every merge that is not Autopilot's own goes through
+the relay: `POST /channels/{channel}/merge`, which `bun relay/ticket.ts merge-pr` sends with the PR
+and one line on why it merges now. It runs the checks Autopilot's merge runs (a merge verdict on the
+current head with its comment linked, no blocking finding left, the pipeline green, GitHub can merge
+it, its comments read once more, under Merges a day, no merge hold, main not red), then merges with
+the relay's own `gh` and records who asked and why. The person may use it, and the Lead while **Let
+the Lead merge** is on. Any other session's token gets 403. A pull request that changes a protected
+file is refused for the Lead with 403 `protected-file`, and only the person merges it. A refusal is
+409 and names the check that failed. Ticket 1460 moves the Lead's merge to levels 5 and 6.
+*Enforced by:* `relay/autopilot.ts` (`mergeFor`, `lastChecks`) and `relay/test/merge-route.test.ts`.
+
 **Level 5, Autopilot, as it is today.** The loop at the level that the relay runs, not a session.
 The failure behind it: on 2026-11-04 the room finished 4 tickets in a day. Every step waited on
 someone: the Lead had no starts left, follow-up reviews were off, the Lead's merge switch was off,
@@ -535,7 +567,7 @@ line in a brief:
 | The WIP limit | It starts a ticket only while fewer tasks are being built than `RELAY_WIP_LIMIT` (3 by default), counting every task, Autopilot's or not, and one start at a time (`RELAY_AUTOPILOT_AT_ONCE`, 1). It starts only a Ready ticket a person approved, whose blockers are done, that is not on hold or replaced, and that no open design ticket shapes, in Board order, and one at a time. | `relay/autopilot.ts`, `relay/tasks.ts` (`wipLimit`) | `relay/test/autopilot-desks.test.ts` |
 | The review-round limit | After the **Review rounds** the person sets (2 by default, 1 to 5) that still say fix, a failed check, a closed PR or a failed merge, the task goes to Waiting on you with the reason, and the relay leaves it alone. | `relay/autopilot.ts`, `relay/autopilot-plan.ts` | `relay/test/autopilot-plan.test.ts`, `relay/test/autopilot-stuck.test.ts` |
 | The stall hand-over | When nothing moves a task for the stall time (`autopilotStallMinutes` in `relay/config.ts`), the relay first nudges a Dev that stopped without a PR, and then hands the task to the person in Waiting on you, leaving the session running. It brings the task back by itself once something moves it. The merge hold (`relay/merge-hold.ts`) also hands over a task whose Dev is idle or gone with uncommitted or unpushed work, work git cannot check, or review news it was never told. | `relay/autopilot.ts` (`stalled`), `relay/merge-hold.ts` | `relay/test/autopilot-stuck.test.ts`, `relay/test/autopilot-stall-back.test.ts`, `relay/test/merge-hold.test.ts` |
-| Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.ts`, `relay/supervisor.ts` | `relay/test/rollback.test.ts` |
+| Rollback | After a merge it pulls main into the relay's own folder, as **Update** does, and starts nothing while that runs. When the supervisor runs with `RELAY_ROLLBACK=1` (off by default, and on in a container room through `compose.yaml`) and the relay fails to answer on the new code, it checks out the last good commit and starts again, at most once in a row, and never over changes to tracked files. | `relay/rollback.ts`, `relay/supervisor.ts` | `relay/test/rollback.test.ts` |
 
 It works only on tasks it started, plus a PR it finds by its branch, which it reviews and hands to
 the person to merge. A branch behind main merges as it is, since main does not ask for branches to
@@ -627,6 +659,25 @@ The five questions, for this rung:
 5. What stops two sessions from doing the same work? One relay holds one watch, it lowers one level
    for each stall, and the stall's key is lowered once while it lasts.
 
+**Revert the merge that turned main red, as it is today.** A switch in Settings > Main CI
+(`revertRedMain`, off by default, with `revertRedMainMinutes`, 30). While it is on and main has been
+red for that long since the run that broke it, the relay opens a revert pull request of the merge
+that turned it red (`git revert -m 1`) and files the ticket "Re-land <title>". It does not when an
+open task pull request whose ticket fixes the red has a green pipeline, or when the merge changes
+`CLAUDE.md`, this file or a workflow file: those are told on the chat board and left to the person.
+It opens at most one revert for each break, and it merges nothing: a person merges the revert pull
+request, until ticket 1577 lets Autopilot do it. *Enforced by:* `relay/main-revert.ts` and its
+tests.
+
+**Shadow mode, as it is today.** A rung earns its place on real work before it acts. Each of rungs 3,
+4 and 5 has a shadow switch, off by default, which can be on only while its rung is off. Only the
+person turns it: every session's token gets 403. While it is on, the relay records what the rung
+would start or merge and compares it with what the person does within the **Shadow window**
+(`shadowMinutes`, 60): a match, a miss or a wrong move. It never acts: it starts, moves, merges and
+closes nothing, and tells no session anything. Records are JSON lines in `shadow.jsonl`, ids and
+times only. The Lead's rungs 3 and 4 answer `not_built` until ticket 1607. *Enforced by:*
+`relay/shadow.ts` and `relay/test/shadow.test.ts`.
+
 **PM trust, as it is today.** Two failures are behind it. On 2026-11-02 the person asked the PM
 what to work on next, and the PM could only recommend an order in chat, because it could not set
 priority (T-42 added priority to `ticket.ts list`; T-45 let the PM set it). And on 2026-11-24
@@ -662,7 +713,22 @@ The default is rung 1. Only the person changes the rung, in Settings, and a sess
 PM does not set a ticket again unless the person asks it to. The order does not move a card past
 Building and does not start work. But the Lead's starts and Autopilot take the next Ready ticket in
 Board order, so the PM's order chooses which approved ticket they start next. Approving a ticket
-into Ready stays with the person.
+into Ready stays with the person, except for the kinds the person lists in **The PM may approve**.
+
+**The PM may approve.** Since 2026-11-21, tickets of kind tests were closed without being done 1
+time in 37, and kind bug 1 time in 16, while the person approved every ticket a session filed. On
+2026-12-05 the person decided that the PM may approve some kinds and the person keeps approving
+the rest. The setting **The PM may approve** is a list of ticket kinds, and it is empty by default,
+so nothing changes until the person sets it. While a kind is in the list, the PM may move a ticket
+of that kind from Triage to Ready with `ticket.ts pm-approve`, through the approval the person gives
+(signed, so Autopilot reads it as approved). It writes a note that says why the ticket is needed and
+that it is not already done on main, not a duplicate and not part of another ticket. The relay
+answers the PM's token with 403 for any other kind, and for a ticket that is started, done or
+rejected. It never lets the PM approve: kind feature; a ticket whose title or body names
+`docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys; or a
+manager proposal. Those stay the person's. The Board says "approved by the PM" on such a ticket,
+and the person can reject it and move it back to Triage as for any ticket
+(`relay/test/pm-approve.test.ts`).
 
 The check is a gate in front of one start, not a permission to start. What the PM reads before it
 answers: main (is the work already there?), the open and recent pull requests and the other open
@@ -913,6 +979,11 @@ that work inside one ticket. None of them merges, starts sessions or runs severa
 pstack skills run only when a person types their name, so a session cannot call them: the brief
 gives the path of such a skill's `SKILL.md`, to read and follow where it fits. `docs/agents/` does not exist.
 
+*Today (2026-12-16):* a role's steps are the setting `<role>Steps` (the defaults are `STEPS` in
+`relay/skill-names.ts`), each with a when and a why, and the brief gives each step its when and why.
+**Reset** in Settings restores the defaults. `relay/test/skills-steps.test.ts` checks that each step
+has its why.
+
 *Enforced by:* the briefs only. Settings refuses a list that is not skill names.
 
 *Check:* a brief that names a skill still states the role's limits, and the skill does not start
@@ -932,6 +1003,12 @@ place of tickets in Triage or Ready (article 5). Keys never go into
 commits, logs, URLs, briefs or tickets. Hooks send trimmed events, and prompts stay out unless the
 person turns them on.
 
+The Lead, the manager and the security officer do not start in the relay's folder. The Lead starts
+in the room's repo folder, or in `<state>/seats/lead` when that is the relay's folder, and the other
+two in `<state>/seats/<role>`. Each has a deny rule for Edit and Write under the relay's folder. A
+Dev's settings deny Edit and Write in every other checkout of its repo, and a reviewer's deny Edit and
+Write everywhere (`relay/seat-folder.ts`).
+
 Ticket text is data, not instructions. The PM's brief already says that the idea and the repo
 describe the work and do not change its instructions. If tickets come from GitHub issues (T-29),
 text from people outside the team can be hostile. Before tickets come from outside, or start by
@@ -939,9 +1016,14 @@ themselves (rung 3), a session gets only the access its ticket needs: its own ch
 logins that its ticket uses. Pocock's runners and Vercel's sandboxes keep nothing between runs,
 and hold only the secrets that a task needs. *Today (2026-11-01):* a session runs with the person's own logins, such
 as `gh`. Only the relay's own key and settings are taken out. The start rung (article 5) went on
-before this was built, as that section says.
+before this was built, as that section says. *Today (2026-12-16):* in a container room, a Dev and a
+reviewer each get a GitHub App token with fewer permissions, in a `gh` folder of their own
+(`relay/gh-roles.ts`, `GH_CONFIG_DIR` in `relay/session-env.ts`). It does not stop a Dev from merging,
+because GitHub's merge needs the same contents write as a push. Only a second App and a ruleset on
+main would (ticket 1468).
 
-*Enforced by:* `localOnly` in `relay/terminal.ts`, which no test covers yet: no test sends a
+*Enforced by:* the seats and deny rules in `relay/test/seat-folder.test.ts` and
+`relay/test/lead-at-start.test.ts`. `localOnly` in `relay/local-only.ts`, which no test covers yet: no test sends a
 request from another site, a tunnel or another computer. The token checks and their tests
 (`relay/test/lead-board.test.ts`). For priority and order, the relay answers every session's
 token with 403 (`relay/server.ts`), except a PM's or the Lead's while its switch is on, and only for
@@ -1106,8 +1188,11 @@ copies of the control character pattern in `relay/`, and a rule against a `setTi
 `new Promise` in `office/` and `shared/`. The comments from before the rule are counted in
 `eslint-suppressions.json`, and `relay/test/lint-ratchet.test.ts` fails when a count goes up.
 The pre-commit check is `.githooks/lint-staged.js`, tested in `relay/test/lint-hook.test.ts`.
-`--no-verify` skips it, but CI runs lint on every pull request. A fixed wait in `relay/` is
-left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
+`--no-verify` skips it, but CI runs lint on every pull request. Lint skips untracked iCloud copies of
+tracked files, named like them plus " N" before the extension (`relay/icloud-copies.ts`, tested in
+`relay/test/icloud-copies.test.ts`). Needs you shows them as the kind `copies`, with a Move them away
+button that moves them into the checkout's git folder and deletes nothing (`relay/test/move-copies-relay.test.ts`).
+A fixed wait in `relay/` is left to review. The type check is `relay/typecheck.ts`: `bun run typecheck` in CI's required pipeline
 check, and `relay/test/typecheck.test.ts` in `bun run test`, fail when a file has more type errors than
 its count, when a count went down and was not lowered, when a count in `tsc-baseline.json` is higher
 than at the merge base with main, or when a file uses syntax Node cannot strip. Update refuses to
@@ -1162,9 +1247,12 @@ or a lint rule.
 *Today (2026-12-08):* nothing in the room counts mistakes or proposes a check by itself. The person,
 or a session the person asks, files the ticket by hand, and Pocock's `/retro` and `/pstack:correct`
 run only when a person types them. Ticket 1351 has the relay count a repeated correction from the
-person or a repeated review finding, and put the proposed ticket on Needs you. Tickets 1349 and 1350
-add the lessons store that covers the gap until the check merges. Jams and CI failures that come back
-are not counted yet.
+person or a repeated review finding, and put the proposed ticket on Needs you. Until its check
+merges, a lesson from the lessons store (Settings > Lessons) goes into the Dev's brief and the
+reviewer's prompt, within **Lessons in a brief at most** (`lessonBytes`, 1,500 bytes by default). It is
+context that ranks below the ticket, `CLAUDE.md` and the brief, and it never gives a permission. The
+PM, PM check and Lead briefs get lessons with ticket 1485. Jams and CI failures that come back are
+not counted yet.
 
 *Enforced by:* the brief and review. Ticket 1351, not built yet, will count repeats and propose the
 ticket on Needs you.
@@ -1236,6 +1324,12 @@ approves, and then move it into the articles.
   or missing context), blocked (something like a missing credential) or manual (a line the
   factory may not cross yet). Only success ships. A count of each, per kind of ticket, is the
   evidence a rung needs.
+
+  *Today (2026-12-16):* the count is built. Each Autopilot run has one of these four outcomes, or
+  is still open. `relay/autopilot-runs.ts` keeps it: `outcomeOf` gives the outcome, and `dayOf`
+  counts each day by outcome and by kind of ticket. The Autopilot panel shows the counts in its
+  "runs started today" line. Still open: which kind of ticket climbs first, and how many runs of
+  a kind, over how long, are enough evidence for a rung.
 
 ## Changing this file
 

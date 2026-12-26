@@ -22,6 +22,8 @@ const PARAMS = {
   page: { pattern: '^\\d+$', description: 'The page\'s id, from the stream.' },
   'commands/id': { pattern: '^[0-9a-f-]{36}$', description: 'The command\'s id, from the reply to a command sent with wait: false.' },
   'tickets/id': { pattern: '^[\\w-]{1,64}$', description: 'The ticket\'s id, such as T-5.' },
+  'proposals/id': { pattern: '^[\\w-]{1,64}$', description: 'The proposal\'s id, such as P3.' },
+  'lessons/id': { pattern: '^[\\w-]{1,64}$', description: 'The lesson\'s id, such as L-3.' },
   'rules/id': { pattern: '^[\\w-]{1,64}$', description: 'The standing rule\'s id, such as R-1a2b3c.' },
   'tasks/id': { pattern: '^[0-9a-f]{6}$', description: 'The task\'s id.' },
   'checkouts/id': { pattern: '^[0-9a-f]{6}$', description: 'The checkout\'s id.' },
@@ -43,6 +45,7 @@ const TAGS = {
   games: ['Games', 'The games there are, their rounds, and each seat\'s actions.'],
   huddle: ['Huddle', 'A question to the idle sessions, and the report of their answers.'],
   manager: ['Manager watch', 'What the manager notices about stuck work, and the limits he uses.'],
+  lessons: ['Lessons', 'The room\'s record of its mistakes: lessons that hold a mistake until a relay check for it merges.'],
   jams: ['Jams', 'The jam log: stalls the person fixed by hand, which the Metrics page counts.'],
   metrics: ['Metrics', 'The numbers behind the Metrics page: how the room works over time.'],
   'needs-you': ['Needs you', 'The things that wait on the person, most urgent first.'],
@@ -50,6 +53,7 @@ const TAGS = {
   'old-relays': ['Old relays', 'Other relays that still run on this room\'s state folder, and stopping one.'],
   'pr-watch': ['PR watch', 'The PR watch, and each task with an open PR that it looks at.'],
   pause: ['Pause', 'Pausing and resuming all Claude work in the room.'],
+  shadow: ['Shadow', 'Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts.'],
   about: ['About', 'What the running room is: its code, image, runtime, limits and safety switches.'],
   ready: ['Ready to merge', 'Marking a PR ready to merge.'],
   reviews: ['Reviews', 'The automatic reviews of PRs.'],
@@ -57,10 +61,11 @@ const TAGS = {
   settings: ['Settings', 'The settings on the room page.'],
   tasks: ['Tasks', 'The work a session does on its own branch, from the start to the merge.'],
   terminals: ['Sessions', 'The Claude Code sessions the relay runs: start, list, watch, type into, resize and stop them, and which one is the Lead.'],
+  proposals: ['Proposals', 'What sessions propose to file as tickets, and the PM\'s decision on each: file it, add it to a ticket, or drop it.'],
   tickets: ['Tickets', 'The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them.'],
   update: ['Update', 'Updating the relay\'s own folder, and rolling a bad update back.']
 };
-const SEGMENT_TAG = { rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };
+const SEGMENT_TAG = { merge: 'autopilot', rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };
 function tagOf(r) {
   const part = r.section === 'calls' ? 'calls' : r.path.split('/')[3];
   const key = SEGMENT_TAG[part] || part;
@@ -78,7 +83,7 @@ function paramOf(name, full) {
 
 const ROLES = [
   ['any session', { role: null }], ['a PM', { role: 'pm' }], ['a reviewer', { role: 'reviewer', reviewOf: 'pr' }],
-  ['the Lead', { lead: true }], ['a Lead you let move the board', { lead: true, board: true }], ['a Lead you let start tickets', { lead: true, starts: 1 }],
+  ['the Lead', { lead: true }], ['a Lead you let merge', { lead: true, merge: true }], ['a Lead you let move the board', { lead: true, board: true }], ['a Lead you let start tickets', { lead: true, starts: 1 }],
   ['the COO', { role: 'coo' }], ['the security officer', { role: 'security' }], ['the manager', { role: 'manager' }]
 ];
 const SAMPLE = { channel: 'c', page: '1', name: 'general', seat: 'S1', pid: '1' };
@@ -114,7 +119,7 @@ function operation(r) {
   const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => paramOf(m[1], r.path));
   if (params.length) op.parameters = params;
   if (r.path === '/health') op.security = [];
-  if (r.method === 'POST') op.requestBody = REQUESTS[key] ? { required: true, content: { 'application/json': { schema: ref(REQUESTS[key]) } } } : { required: false, description: 'JSON. The fields are in the description.', content: { 'application/json': { schema: { type: 'object' } } } };
+  if (r.method === 'POST' || r.method === 'PATCH') op.requestBody = REQUESTS[key] ? { required: true, content: { 'application/json': { schema: ref(REQUESTS[key]) } } } : { required: false, description: 'JSON. The fields are in the description.', content: { 'application/json': { schema: { type: 'object' } } } };
   return op;
 }
 

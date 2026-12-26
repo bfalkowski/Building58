@@ -130,5 +130,5 @@
     refresh();
   });
   refresh();
-  setInterval(refresh, 2000);
+  window.pollEvery(refresh, 2000);
 })();

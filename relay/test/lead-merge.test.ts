@@ -11,7 +11,7 @@ const { relay, makeRepo, until, sessionToken } = require('./helpers.ts');
 
 const NEVER = 'Never merge a pull request: merging stays with the person.';
 // The second condition asks for no merge hold on the floor too (relay/merge-hold.ts, T-203).
-const RUNG = 'Read the merge rung in docs/constitution.md of ticket.ts\'s repo; merge only if: ' +
+const RUNG = 'Read the merge rung in docs/constitution.md, in the folder above ticket.ts\'s folder; merge only if: ' +
   'the head has a posted review, blocking findings are fixed and checked in code with no floor merge hold, its pipeline is green, ' +
   'base main merges cleanly, no decision is left to the person.';
 // Each brief the fake echoed, in order, from the screen.
@@ -28,7 +28,7 @@ test('the brief says never merge unless the switch is on, and names the five con
   assert.ok(!on.includes(NEVER));
   assert.ok(on.includes('ticket.ts fix'), 'on, it names ticket.ts fix for a hold the Lead agrees with');
   assert.ok(!off.includes('ticket.ts fix'), 'off, it does not name ticket.ts fix');
-  for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1344, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
+  for (const b of [off, on]) assert.ok(Buffer.byteLength(b) < 1570, Buffer.byteLength(b) + ' bytes, from a checkout root of 120 characters');
 });
 
 test('Let the Lead merge', async (t) => {

@@ -4,6 +4,7 @@
 // an idle one open. forReview picks the one session a review that waits for a desk stops (relay/reviews.ts).
 import * as config from './config.ts';
 import { jobsOf, jobWords } from './liveness.ts';
+import { liveCount } from './subagents.ts';
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
 const ENTER_SETTLES = 3000;
 const TOLD_CHECK = Number(process.env.RELAY_TOLD_CHECK_MS) > 0 ? Number(process.env.RELAY_TOLD_CHECK_MS) : 60 * 1000;
@@ -17,18 +18,18 @@ function stopVerdict(t, task, now, question) {
   if (t.lead) return no('it is the Lead');
   if (t.state === 'working') return no('it is working');
   if (t.state === 'waiting') return no('it is waiting on the person' + (t.message ? ': ' + t.message : ''));
-  if ((jobsOf(t) || {}).count > 0) return no(jobWords(t) + ', and a stop would end it');
+  if ((jobsOf(t) || {}).count > 0 || liveCount(t, now) > 0) return no(jobWords(t) + ', and a stop would end it');
   if (t.drafting) return no('the person has text typed in its prompt');
   const unanswered = (t.lastEnterAt || 0) > (t.lastActAt || 0);
   if (unanswered && t.hooked && now - t.lastEnterAt >= ENTER_SETTLES + TOLD_CHECK) {
-    return no('Enter was pressed ' + minutes(now - t.lastEnterAt) + ' min ago and no turn began, so ' + (t.owesBrief || t.owesPrompt || t.owesTaskBrief ? 'its first prompt' : 'the prompt') + ' did not go in');
+    return no('Enter was pressed ' + minutes(now - t.lastEnterAt) + ' min ago and no turn began, so ' + (t.owesBrief || t.owesPrompt || t.owesTaskBrief ? 'its first prompt' : 'the prompt') + ' did not go in. Sending any prompt clears it');
   }
   if (t.owesBrief || t.owesPrompt || t.owesTaskBrief) return no('the relay still owes it its first prompt or brief');
-  if (task && task.briefed === false) return no('its brief was never delivered, and Bring back starts it over with the brief');
+  if (task && task.briefed === false) return no('its brief was never delivered, and once it is stopped, Bring back starts it over with the brief');
   if (question === undefined) return no('its screen was not checked for a question');
   if (question) return no(QUESTIONS[question] || 'a question is on its screen');
-  if (unanswered || now - (t.lastEnterAt || 0) < ENTER_SETTLES) return no('Enter was pressed and no hook has answered yet');
   if (t.spoke && !t.hooked) return no('no hook has said what state it is in');
+  if (unanswered || now - (t.lastEnterAt || 0) < ENTER_SETTLES) return no('Enter was pressed and no hook has answered yet');
   if (t.role === 'pm' && t.typedAt && now - t.typedAt < PM_TALK()) return no('the PM is talking to the person: they typed to it ' + minutes(now - t.typedAt) + ' min ago');
   const idle = t.hooked ? 'idle ' + minutes(now - t.lastActAt) + ' min' : 'idle';
   if (!t.spoke) return { safe: true, reason: 'it was never given a prompt' };
@@ -66,10 +67,10 @@ function keptFor(c) {
   if (!c.verdict.safe) return c.verdict.reason;
   const { t, task } = c;
   if (t.lead) return 'it is the Lead';
-  if (t.reviewOf) return t.posted ? 'its review is posted, so it may be stopped' : 'its review is not posted';
+  if (t.reviewOf) return t.posted ? 'its review is posted, so it may be stopped now' : 'its review is not posted';
   if (!t.task || !task) return leadMayStop(t, task, c.merged).reason;
   const kind = leadMayStop(t, task, c.merged);
-  if (kind.may) return c.unsaved ? c.unsaved : 'it may be stopped';
+  if (kind.may) return c.unsaved ? c.unsaved : 'it may be stopped now';
   return kind.reason + ', and its PR waits on no review';
 }
 function forReview(candidates) {

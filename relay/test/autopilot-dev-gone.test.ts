@@ -3,6 +3,7 @@
 // person without trying to bring the Dev back. Now Autopilot brings the Dev back at once, and when it
 // cannot or the Dev keeps ending, the task goes to the person at once, which frees the slot.
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 import test from 'node:test';
@@ -11,7 +12,7 @@ import { relay, makeRepo, removeDir, until } from './helpers.ts';
 
 const NEVER_STALLS_MS = 600000;
 
-async function office(t) {
+async function office(t, work = false) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
@@ -30,6 +31,7 @@ async function office(t) {
   await until(async () => /GOT\[Your task is to build/.test(await R.screen(dev.id)), 'the brief');
   await say(dev, 'UserPromptSubmit');
   await until(async () => (await tasks())[0].history.some((h) => h.type === 'briefed'), 'the brief to land');
+  if (work) execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-m', 'work'], { cwd: task.worktree });
   const stopIt = async () => {
     const cur = await workerOf();
     await R.call('POST', '/terminals/' + cur.id + '/input', { data: '/exit\r' });
@@ -45,8 +47,8 @@ async function office(t) {
   return { R, task, tasks, terminals, workerOf, stopIt, personStops };
 }
 
-test('a Dev that ends with no PR is brought back at once, and its task stays in Building', async (t) => {
-  const o = await office(t);
+test('a Dev that ends with no PR but with a commit is brought back at once, and its task stays in Building', async (t) => {
+  const o = await office(t, true);
   const first = await o.stopIt();
   const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== first.id && (await o.workerOf()) && y; }, 'the Dev back');
   assert.strictEqual(back.state, 'building');
@@ -58,7 +60,7 @@ test('a Dev that ends with no PR is brought back at once, and its task stays in 
 });
 
 test('a Dev that keeps ending with no PR is not brought back forever: the task goes to the person, and the slot is free', async (t) => {
-  const o = await office(t);
+  const o = await office(t, true);
   const first = await o.stopIt();
   const second = await until(async () => { const y = await o.workerOf(); return y && y.id !== first.id && y; }, 'the Dev back once');
   await o.R.call('POST', '/terminals/' + second.id + '/input', { data: '/exit\r' });
@@ -80,6 +82,7 @@ test('a Dev the person stopped is not brought back, and Bring back by the person
   const o = await office(t);
   const first = await o.personStops();
   assert.strictEqual((await o.tasks())[0].devStopped, true);
+  assert.ok((await o.tasks())[0].history.some((h) => h.type === 'stopped' && h.by === 'you'), 'the stop is in the task history, which relay/undone-plan.ts reads');
   await new Promise<any>((r) => setTimeout(r, 1500));
   const still = (await o.tasks())[0];
   assert.strictEqual(still.state, 'building');
@@ -112,4 +115,30 @@ test('the mark that a person stopped the Dev survives a relay restart', async (t
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '50', RELAY_AUTOPILOT_STALL_MS: String(NEVER_STALLS_MS), RELAY_WIP_LIMIT: '2' }, o.R.home);
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   assert.strictEqual((await R.call('GET', '/tasks')).body.tasks[0].devStopped, true);
+});
+
+test('a Dev that ends with no commit and no PR: the ticket goes back to Ready and a new task starts for it (1777)', async (t) => {
+  const o = await office(t);
+  const first = await o.stopIt();
+  const again = await until(async () => { const y = (await o.tasks())[0]; return y && y.id !== o.task.id && y; }, 'a new task for the same ticket');
+  assert.strictEqual(again.ticket, o.task.ticket);
+  assert.strictEqual((await o.tasks()).length, 1, 'the old task ended');
+  assert.ok(!fs.existsSync(o.task.worktree), 'its checkout is removed');
+  const notes = (await o.R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  assert.ok(notes.some((n) => /put the ticket back in Ready/.test(n)), JSON.stringify(notes));
+  const jams = (await o.R.call('GET', '/jams')).body.jams || [];
+  assert.ok(jams.some((j) => j.by === 'the relay' && j.ticket === o.task.ticket), JSON.stringify(jams));
+  assert.ok(first.id);
+});
+
+test('worker controls: the same Dev that ended with no commit and no PR is brought back on its own task when its checkout holds an uncommitted file, so the ticket is not reset', async (t) => {
+  const o = await office(t);
+  fs.writeFileSync(path.join(o.task.worktree, 'unsaved.txt'), 'work not committed yet\n');
+  const first = await o.stopIt();
+  const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== first.id && (await o.workerOf()) && y; }, 'the Dev back');
+  assert.strictEqual(back.id, o.task.id, 'the same task, not a new one');
+  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'), JSON.stringify(back.history));
+  assert.ok(fs.existsSync(path.join(o.task.worktree, 'unsaved.txt')), 'its checkout and file are kept');
+  const notes = (await o.R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  assert.ok(!notes.some((n) => /put the ticket back in Ready/.test(n)), JSON.stringify(notes));
 });

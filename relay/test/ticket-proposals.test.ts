@@ -4,7 +4,6 @@
 // proposal holds the ticket back, so nothing starts it while it waits. No other session proposes,
 // and no session decides.
 import { pageScript } from '../page-script.ts';
-import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -185,23 +184,27 @@ test('proposals to replace, merge, close or re-block a ticket wait for the perso
 
   await t.test('ticket.ts replace, merge, close and blockers', async () => {
     const env = (tok) => ({ ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: tok['X-Office-Token'] });
-    const run = (args, tok?) => spawnSync(process.execPath, [CLI, ...args], { env: env(tok || pmT), encoding: 'utf8' });
-    let out = execFileSync(process.execPath, [CLI, 'replace', ids.Keeper, '--by', ids.New1 + ',' + ids.Late, '--why', 'Split up.'], { env: env(pmT), encoding: 'utf8' });
-    assert.match(out, /^Proposed: replace /);
-    assert.match(out, /the person approves or declines it/);
+    const run = (args, tok?) => H.runAsync(process.execPath, [CLI, ...args], { env: env(tok || pmT) });
+    let out = await H.runAsync(process.execPath, [CLI, 'replace', ids.Keeper, '--by', ids.New1 + ',' + ids.Late, '--why', 'Split up.'], { env: env(pmT) });
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^Proposed: replace /);
+    assert.match(out.stdout, /the person approves or declines it/);
     assert.deepStrictEqual((await ticket(ids.Keeper)).proposal.ids, [ids.New1, ids.Late]);
-    out = execFileSync(process.execPath, [CLI, 'merge', ids.Keeper, '--into', ids.Late], { env: env(pmT), encoding: 'utf8' });
-    assert.match(out, /^Proposed: merge /);
+    out = await H.runAsync(process.execPath, [CLI, 'merge', ids.Keeper, '--into', ids.Late], { env: env(pmT) });
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^Proposed: merge /);
     assert.strictEqual((await ticket(ids.Keeper)).proposal.action, 'merge', 'a new proposal takes the place of the old one');
-    out = execFileSync(process.execPath, [CLI, 'blockers', ids.Keeper, '--blocked-by', 'none'], { env: env(leadT), encoding: 'utf8' });
-    assert.match(out, /^Proposed: blockers /);
+    out = await H.runAsync(process.execPath, [CLI, 'blockers', ids.Keeper, '--blocked-by', 'none'], { env: env(leadT) });
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^Proposed: blockers /);
     assert.deepStrictEqual((await ticket(ids.Keeper)).proposal.ids, []);
-    out = execFileSync(process.execPath, [CLI, 'close', ids.Keeper, '--why', 'Done another way.'], { env: env(pmT), encoding: 'utf8' });
-    assert.match(out, /^Proposed: close /);
-    const no = run(['close', ids.Keeper], workerT);
+    out = await H.runAsync(process.execPath, [CLI, 'close', ids.Keeper, '--why', 'Done another way.'], { env: env(pmT) });
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^Proposed: close /);
+    const no = await run(['close', ids.Keeper], workerT);
     assert.strictEqual(no.status, 1);
     assert.match(no.stderr, /Only the PM and the Lead propose/);
-    const bad = run(['replace', ids.Keeper]);
+    const bad = await run(['replace', ids.Keeper]);
     assert.strictEqual(bad.status, 1);
     assert.match(bad.stderr, /--by/);
   });

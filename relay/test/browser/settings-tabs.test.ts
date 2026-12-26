@@ -25,7 +25,7 @@ pageTest('Settings opens on Trust, and each tab shows only its settings', get, a
     await page.click('#set-tab-' + tab);
     assert.strictEqual(await page.locator('#settings .set-panel:not([hidden])').count(), 1, tab);
     const names = await page.locator('#set-panel-' + tab + ' [id^="set-cfg-"] .set-row').evaluateAll((rows) => rows.map((r) => r.querySelector('label').textContent.trim()));
-    const want = all.filter((s) => s.tab === tab).map((s) => s.label);
+    const want = all.filter((s) => s.tab === tab && s.kind !== 'steps' && s.kind !== 'whys').map((s) => s.label);
     for (const label of want) assert.ok(names.some((n) => n.startsWith(label)), tab + ' lacks ' + label);
     for (const other of all.filter((s) => s.tab !== tab)) assert.ok(!names.some((n) => n.startsWith(other.label + ' ') && n === other.label), tab + ' shows ' + other.label);
   }
@@ -106,5 +106,22 @@ pageTest('the arrow keys move between tabs, the last tab is kept, and a narrow w
   await page.selectOption('#set-tab-menu', 'chat');
   assert.strictEqual(await page.locator('#set-panel-chat').isVisible(), true);
   assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll');
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Lessons tab shows Use lessons on by default, and turning it off is kept', get, async (p) => {
+  await p.open();
+  await openSettings(p);
+  const page = p.page;
+  await page.click('#set-tab-lessons');
+  const box = page.locator('#set-cfg-lessons .set-row', { hasText: 'Use lessons' }).locator('input[type="checkbox"]');
+  await box.waitFor();
+  assert.strictEqual(await box.isChecked(), true, 'on by default');
+  assert.strictEqual(await page.locator('#set-tab-lessons .set-count').isVisible(), false, 'the default is not a change');
+  await box.uncheck();
+  await page.waitForFunction(() => document.querySelector('#set-tab-lessons .set-count').textContent === '1');
+  assert.strictEqual((await o.R.call('GET', '/settings')).body.settings.find((s) => s.name === 'lessons').value, false);
+  assert.strictEqual((await o.R.call('POST', '/lessons', { text: 'A lesson.' })).body.error, 'lessons_off');
+  await o.R.call('POST', '/settings', { reset: ['lessons'] });
   assert.deepStrictEqual(p.errors, []);
 });

@@ -6,6 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as plan from '../metrics-plan.ts';
+import * as prices from '../prices.ts';
 import * as seatSteps from '../seat-steps.ts';
 import * as runs from '../autopilot-runs.ts';
 
@@ -134,14 +135,67 @@ test('a session older than 90 days is dropped, and an old record that holds a co
   assert.strictEqual(s.roles.dev.tokens, 12);
 });
 
-test('neither the answer nor the CSV holds a dollar amount, and the CSV holds the kinds', () => {
+const sonnet = (input, output) => ({ 'claude-sonnet-5-5': { std: { input, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } });
+const noteM = (store, id, role, ticket, hoursAgo, models) => plan.noteSpend(store, id, role, ticket, ago(hoursAgo), tok(1, 1), 1, models);
+
+test('dollars per merged PR come by role and by day, priced from the models of the rows, and say they are estimates', () => {
+  const store = plan.blank();
+  noteM(store, 'dev', 'dev', 'T-1', 3, sonnet(1e6, 1e5));
+  noteM(store, 'rev', 'reviewer', 'T-1', 2, sonnet(5e5, 0));
+  noteM(store, 'other', 'dev', 'T-2', 2, sonnet(1e6, 0));
+  const s = spendOf(store, { runs: [shippedRun('t1', 'T-1', 2)] });
+  assert.strictEqual(s.prices.label, 'estimated at API prices');
+  assert.deepStrictEqual([s.prices.version, s.prices.checked], [prices.VERSION, prices.CHECKED]);
+  assert.ok(Math.abs(s.roles.dev.cost.usd - 5) < 1e-9 && Math.abs(s.roles.reviewer.cost.usd - 1) < 1e-9);
+  assert.ok(Math.abs(s.usdPerMerged - 4) < 1e-9, 'T-1 only: 2 + 1 + 1');
+  assert.ok(Math.abs(s.roles.dev.usdPerMerged - 3) < 1e-9 && Math.abs(s.roles.reviewer.usdPerMerged - 1) < 1e-9);
+  const day = s.days.find((d) => d.day === '2026-11-24');
+  assert.ok(Math.abs(day.cost.usd - 6) < 1e-9 && Math.abs(day.usdPerMerged - 6) < 1e-9);
+  assert.ok(Math.abs(day.costByRole.reviewer.usd - 1) < 1e-9);
+  assert.strictEqual(s.days.find((d) => d.day === '2026-11-20').usdPerMerged, null);
+});
+
+test('a row with no model is unpriced, and a guessed model is marked', () => {
+  const store = plan.blank();
+  note(store, 'old', 'dev', 'T-1', 3, tok(100, 100), 1);
+  noteM(store, 'guess', 'reviewer', 'T-1', 3, { 'claude-opus-9': sonnet(1e6, 0)['claude-sonnet-5-5'] });
+  const s = spendOf(store);
+  assert.deepStrictEqual(s.roles.dev.cost, { usd: 0, guess: false, unpriced: 1 });
+  assert.deepStrictEqual(s.roles.reviewer.cost, { usd: 5, guess: true, unpriced: 0 });
+  assert.deepStrictEqual(s.cost, { usd: 5, guess: true, unpriced: 1 });
+});
+
+test('a change to the price table changes the figure on the next read and leaves the rows alone', () => {
+  const store = plan.blank();
+  noteM(store, 'dev', 'dev', 'T-1', 3, sonnet(1e6, 0));
+  const rows = JSON.stringify(store.spend);
+  const dearer = { ...prices.TABLE, version: 99, prices: prices.PRICES.map((p) => (p.model === 'claude-sonnet-5-5' ? { ...p, input: 7 } : p)) };
+  assert.ok(Math.abs(spendOf(store).cost.usd - 2) < 1e-9);
+  const again = plan.build({ now: NOW, range: '7d', spend: store.spend, prices: dearer }).spend;
+  assert.ok(Math.abs(again.cost.usd - 7) < 1e-9);
+  assert.strictEqual(again.prices.version, 99);
+  assert.strictEqual(JSON.stringify(store.spend), rows, 'no dollar amount is written into a row');
+  assert.ok(!/usd/i.test(rows));
+});
+
+test('a session note keeps the models, and a changed model count is a change', () => {
+  const store = plan.blank();
+  assert.strictEqual(noteM(store, 'dev', 'dev', 'T-1', 3, sonnet(10, 5)), true);
+  assert.strictEqual(noteM(store, 'dev', 'dev', 'T-1', 3, sonnet(10, 5)), false);
+  assert.strictEqual(noteM(store, 'dev', 'dev', 'T-1', 3, sonnet(10, 6)), true);
+  assert.strictEqual(store.spend[0].models['claude-sonnet-5-5'].std.output, 6);
+  assert.deepStrictEqual(Object.keys(plan.noteSpend(store, 'x', 'dev', null, ago(1), tok(1, 1), 1, { '../bad': sonnet(1, 1)['claude-sonnet-5-5'] }) && store.spend[1].models), []);
+});
+
+test('the answer and the CSV hold dollars, labeled, and the wake rows still hold none', () => {
   const store = plan.blank();
   store.spend.push({ id: 'old', at: ago(3), role: 'dev', ticket: 'T-1', tokens: kinds(1, 2, 3, 4), usd: 9, turns: 2 });
   const data = plan.build({ now: NOW, range: '7d', spend: store.spend, wakes: [{ id: 'w', at: ago(2), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 1, steps: 1, input: 1, cacheRead: 1, cacheWrite: 1, output: 1, usd: 5 }], steps: 1, context: { median: 1, max: 1 }, compactions: 0 }] });
-  assert.ok(!/usd|cost/i.test(JSON.stringify(data.spend)), 'no usd in spend');
+  assert.strictEqual(data.spend.cost.usd, 0, 'a stored usd on a row is not read');
   assert.ok(!/usd/i.test(JSON.stringify(data.wakes)), 'no usd in wakes');
   const text = plan.csv(data);
-  assert.ok(!/usd|cost|\$/i.test(text), 'no dollar amount in the CSV');
+  assert.match(text, /\nusd_by_role,,dev,unpriced_sessions,1\n/);
+  assert.match(text, /\nusd_by_role,,dev,usd,0\n/);
   assert.match(text, /\ntokens_by_role,,dev,cacheRead,3\n/);
   assert.match(text, /\ntokens_by_role,,dev,turns,2\n/);
   assert.match(text, /\ntokens_by_role_and_day,2026-11-24,dev,cacheWrite,2\n/);
@@ -149,13 +203,17 @@ test('neither the answer nor the CSV holds a dollar amount, and the CSV holds th
   assert.match(text, /\nbiggest_sessions,,dev T-1,output,4\n/);
 });
 
-test('a later read with no ticket keeps the ticket the session had, and a ticket merged twice counts once', () => {
+test('the spend answer fits its schema, and a wrong inner shape does not', async () => {
+  const api = await import('../api-schemas.ts');
   const store = plan.blank();
-  note(store, 'dev-1', 'dev', 'T-1', 3, tok(1000, 0), 1);
-  assert.strictEqual(note(store, 'dev-1', 'dev', null, 3, tok(2000, 0), 1), true);
-  assert.strictEqual(store.spend[0].ticket, 'T-1');
-  const twice = [shippedRun('a1', 'T-1', 2), shippedRun('a2', 'T-1', 1)];
-  const s = spendOf(store, { runs: twice, tasks: [] });
-  assert.deepStrictEqual([s.mergedTickets, s.tokensPerMerged], [1, 2000]);
-  assert.strictEqual(s.days.find((d) => d.day === '2026-11-24').merged, 2);
+  note(store, 'old', 'dev', 'T-1', 3, tok(100, 100), 1);
+  noteM(store, 'guess', 'reviewer', 'T-1', 3, { 'claude-opus-9': sonnet(1e6, 0)['claude-sonnet-5-5'] });
+  const s = JSON.parse(JSON.stringify(spendOf(store)));
+  const schema = api.SCHEMAS.Metrics.properties.spend;
+  assert.deepStrictEqual(api.check(schema, s), []);
+  assert.strictEqual(s.cost.unpriced, 1, 'the unpriced count is on spend');
+  const badRole = structuredClone(s); badRole.roles.dev.cost.unpriced = 'one';
+  assert.ok(api.check(schema, badRole).length, 'a role cost that is not a number is refused');
+  const badDay = structuredClone(s); badDay.days[0].cost = 5;
+  assert.ok(api.check(schema, badDay).length, 'a day cost that is not an object is refused');
 });

@@ -7,8 +7,15 @@
 //   the GitHub App's private key in a container, so a session gets only the App's one-hour token
 //   the variables of a Claude Code session that started the relay. A child session saves no
 //   conversation, so it could never be brought back.
-// and the room's own variables added: its desk, channel, ticket token and where to send its hooks, and
+// and the room's own variables added: for a Dev or a reviewer in a room that is a GitHub App, GH_CONFIG_DIR, the
+// folder of its own gh login, a token with fewer permissions than the App has (relay/gh-roles.ts), and its desk, channel, ticket token and where to send its hooks, and
 // for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.ts).
+//
+// gitEnv gives a session that runs as the session user (relay/session-user.ts), whose home is not the relay's,
+// what the relay's user got at start (relay/container-setup.ts) and the session's home lacks: the git name and
+// email, and, with GH_TOKEN or a GitHub App, gh as git's credential helper for github.com, so commit, push and
+// gh pr create work (ticket 1515). It uses git's own environment config (GIT_CONFIG_COUNT), so it needs no file
+// in a checkout or a home, and each session start reads the identity again.
 //
 // slotGate adds the test slot gate (relay/test/slot-gate.js) to NODE_OPTIONS, after what the person
 // set there, unless TEST_SLOTS is 0. NODE_OPTIONS names a stub in the room's state folder (with a session user,
@@ -17,10 +24,12 @@
 // after a rollback, and node does not start when NODE_OPTIONS names a file that is gone. The stub is an ES module
 // that NODE_OPTIONS loads with --import, so a session's node must be 20.6 or later.
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import * as files from './store.ts';
 import * as sessionUser from './session-user.ts';
+import * as ghRoles from './gh-roles.ts';
 
 const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
 
@@ -29,7 +38,7 @@ const RELAY = ['RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PRIVATE_KEY', 'RELAY
 const INHERITED = ['CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT', 'AI_AGENT', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_SESSION_ID',
   'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN'];
 const REMOVED = RELAY.concat(INHERITED);
-const ADDED = ['NODE_OPTIONS', 'OFFICE_CHANNEL', 'OFFICE_HOOK_URL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_PLAY', 'OFFICE_SEAT', 'OFFICE_TERMINAL_ID', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL'];
+const ADDED = ['GH_CONFIG_DIR', 'NODE_OPTIONS', 'OFFICE_CHANNEL', 'OFFICE_HOOK_URL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_PLAY', 'OFFICE_SEAT', 'OFFICE_TERMINAL_ID', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL'];
 const LOGIN_LIKE = /TOKEN|SECRET|PASSW|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|_AUTH|AUTH_|SESSION_?KEY|_PAT$/i;
 
 function build(base, set) {
@@ -48,6 +57,26 @@ function slotGate(base, stateDir) {
   return { NODE_OPTIONS: [base.NODE_OPTIONS, '--import=' + JSON.stringify(stub)].filter(Boolean).join(' ') };
 }
 
+const ghEnv = ghRoles.ghEnv;
+
+function gitEnv(base: Record<string, string | undefined>): Record<string, string> {
+  if (!sessionUser.on(base)) return {};
+  const entries: [string, string][] = [];
+  try {
+    const out = execFileSync('git', ['config', '--global', '--null', '--get-regexp', '^user\\.(name|email)$'], { env: { ...base, GIT_CONFIG_GLOBAL: undefined }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+    for (const item of out.split('\0').filter(Boolean)) {
+      const at = item.indexOf('\n');
+      entries.push([item.slice(0, at), item.slice(at + 1)]);
+    }
+  } catch (e) { entries.length = 0; }
+  if (base.GH_TOKEN || base.GITHUB_APP_ID) entries.push(['credential.https://github.com.helper', '!gh auth git-credential']);
+  if (!entries.length) return {};
+  const first = Number(base.GIT_CONFIG_COUNT) > 0 ? Math.floor(Number(base.GIT_CONFIG_COUNT)) : 0;
+  const env: Record<string, string> = { GIT_CONFIG_COUNT: String(first + entries.length) };
+  entries.forEach(([key, value], i) => { env['GIT_CONFIG_KEY_' + (first + i)] = key; env['GIT_CONFIG_VALUE_' + (first + i)] = value; });
+  return env;
+}
+
 function names(base) {
   const has = Object.keys(base || {});
   const passedOn = has.filter((n) => !REMOVED.includes(n) && !ADDED.includes(n)).sort();
@@ -59,4 +88,4 @@ function names(base) {
   };
 }
 
-export { build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };
+export { ghEnv, gitEnv, build, names, slotGate, REMOVED, ADDED, LOGIN_LIKE };

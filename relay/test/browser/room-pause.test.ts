@@ -20,7 +20,7 @@ pageTest('the button reads Pause, then Resume with a banner, and keeps that afte
   await btn.click();
   await btn.filter({ hasText: /^Resume$/ }).waitFor();
   assert.strictEqual(await btn.getAttribute('aria-pressed'), 'true');
-  assert.match(await banner.innerText(), /^Paused by the person at \d\d:\d\d, until they resume\./);
+  assert.match(await banner.innerText(), /^Paused by the person at \d{1,2}:\d\d [ap]m, until they resume\./);
   assert.strictEqual(await page.locator('#cc-pause-set').isHidden(), true, 'the time box and Pause now go while paused');
   assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, true);
 
@@ -41,7 +41,7 @@ pageTest('a time in the box pauses until then, and the banner says so', get, asy
   await page.fill('#cc-pause-until', hh + ':' + mm);
   await page.click('#cc-pause');
   await page.locator('#cc-pause', { hasText: /^Resume$/ }).waitFor();
-  assert.match(await page.locator('#cc-paused').innerText(), new RegExp('until (\\d{4}-\\d\\d-\\d\\d )?' + hh + ':' + mm));
+  assert.match(await page.locator('#cc-paused').innerText(), new RegExp('until (\\w{3} )?' + later.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ').toLowerCase() + '\\.'));
   assert.strictEqual((await o.R.call('GET', '/pause')).body.until !== null, true);
   await o.R.call('POST', '/resume');
   await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 40000 });
@@ -68,3 +68,52 @@ pageTest('a look sent before a click and answered after it does not undo the cli
   assert.strictEqual(await p.page.locator('#cc-paused').isVisible(), true);
   await o.R.call('POST', '/resume');
 });
+
+const EST = { context: { timezoneId: 'Etc/GMT+5', locale: 'en-US' } };
+const fromPage = (p) => p.page.waitForRequest((r) => r.method() === 'POST' && /\/pause$/.test(r.url()));
+
+pageTest('in EST, 18:00 sends the next 6 pm there as an ISO time with its offset, and the banner says 6:00 pm', get, async (p) => {
+  await p.open();
+  const page = p.page, sent = fromPage(p);
+  await page.fill('#cc-pause-until', '18:00');
+  await page.click('#cc-pause');
+  const until = (await sent).postDataJSON().until;
+  assert.match(until, /^\d{4}-\d\d-\d\dT18:00:00-05:00$/);
+  const at = Date.parse(until), now = Number(await page.evaluate('Date.now()'));
+  assert.strictEqual(new Date(at).toISOString().slice(11), '23:00:00.000Z');
+  assert.ok(at > now && at <= now + 24 * 3600000, 'the next 6 pm, today or tomorrow');
+  await page.locator('#cc-pause', { hasText: /^Resume$/ }).waitFor();
+  const text = await page.locator('#cc-paused').innerText();
+  assert.match(text, /until (\w{3} )?6:00 pm\./);
+  assert.match(await page.locator('#cc-pause').getAttribute('title'), /^Resume now\. Paused until (\w{3} )?6:00 pm$/);
+  assert.strictEqual((await o.R.call('GET', '/pause')).body.until, new Date(at).toISOString());
+  await o.R.call('POST', '/resume');
+  await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 40000 });
+}, EST);
+
+pageTest('in EST, a date and a time send that moment, and the banner names the day', get, async (p) => {
+  await p.open();
+  const page = p.page, sent = fromPage(p);
+  const day = new Date(Number(await page.evaluate('Date.now()')) + 3 * 86400000 - 5 * 3600000), ymd = day.toISOString().slice(0, 10);
+  await page.fill('#cc-pause-date', ymd);
+  await page.fill('#cc-pause-until', '06:30');
+  await page.click('#cc-pause');
+  assert.strictEqual((await sent).postDataJSON().until, ymd + 'T06:30:00-05:00');
+  await page.locator('#cc-pause', { hasText: /^Resume$/ }).waitFor();
+  assert.match(await page.locator('#cc-paused').innerText(), /until \w{3} 6:30 am\./);
+  assert.strictEqual((await o.R.call('GET', '/pause')).body.until, new Date(ymd + 'T11:30:00.000Z').toISOString());
+  await o.R.call('POST', '/resume');
+  await page.locator('#cc-pause', { hasText: /^Pause$/ }).waitFor({ timeout: 40000 });
+}, EST);
+
+pageTest('a date with no time asks for the time and sends nothing', get, async (p) => {
+  await p.open();
+  const page = p.page;
+  let posted = false;
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/pause$/.test(r.url())) posted = true; });
+  await page.fill('#cc-pause-date', '2030-01-01');
+  await page.click('#cc-pause');
+  await page.locator('#cc-paused', { hasText: 'Pick a time as well as the day.' }).waitFor();
+  assert.strictEqual(posted, false);
+  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false);
+}, EST);

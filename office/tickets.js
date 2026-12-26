@@ -7,6 +7,13 @@
 // no room around it, so it gets names from the Floor, not from window.run, and polls: the room page
 // already holds the streams a browser allows to one server. Either way a draw replaces only the cards
 // whose content changed.
+//
+// The first load. Until the Board has its first data, #board-cols is empty, so the page shows Loading there
+// (shared/loading.js) and takes it away when the first Board arrives, from the stream or from GET /tickets, and not
+// after a time. With the GitHub store the relay's first read after it starts can take a while: it reads each ticket's
+// comments and blockers, several at a time (relay/ticket-stores/github.ts). If the relay cannot build its first Board it
+// sends { ok: false, message } on the stream (relay/board-push.ts), and a GET /tickets that fails answers the same way. The
+// page then hides Loading and says that in #board-status, with what to do. The line clears when the next Board arrives.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -35,6 +42,7 @@
     return;
   }
 
+  window.Loading.show(cols);
   const tab = $('board-tab');
   if (tab) tab.href = 'board.html?channel=' + encodeURIComponent(channel);
 
@@ -191,6 +199,11 @@
     foundTimer = setTimeout(() => { section.querySelectorAll('[data-found]').forEach((x) => { delete x.dataset.found; }); }, FOUND_MS);
   }
   window.addEventListener('office:ticket', (ev) => showTicket(ev.detail));
+  window.addEventListener('office:column', (ev) => {
+    if (window.officeFold) window.officeFold.open('board');
+    const col = section.querySelector('[data-col="' + CSS.escape(String(ev instanceof CustomEvent ? ev.detail.id : '')) + '"]');
+    (col || section).scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   const orderedNote = (t) => (t.orderedBy ? (t.orderedWhat === 'place' ? 'place' : 'priority') + ' set by ' + (t.orderedBy === 'PM' ? 'the PM' : t.orderedBy === 'Lead' ? 'the Lead' : 'you') : '');
   function startedNote(t) {
     if (!t.task || t.task.by !== 'Lead') return '';
@@ -237,7 +250,7 @@
     const state = t.status === 'started' && t.task ? t.task.state : '';
     const after = finishedBlockers(t, byId);
     const others = M.alsoWith(people, t.assignee);
-    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
+    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.approvedVia === 'PM' ? 'approved by the PM' : '', t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'parked' ? 'parked: ' + (t.parkedReason || 'no reason') : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
     li.append(meta);
     if (t.changedLine) { const w = document.createElement('p'); w.className = 'changed-on-github'; w.setAttribute('role', 'status'); w.textContent = t.changedLine; li.classList.add('changed'); li.append(w); }
     const built = t.status === 'started' ? M.builtFromOf(t) : null;
@@ -257,6 +270,8 @@
     if (t.status === 'started' && !t.task) row.append(button('Start again', true, () => act(t, 'start', {})), button('Back to Ready', false, () => act(t, 'move', { to: 'ready' })));
     if (t.status === 'triage') { row.append(button('Approve', true, () => act(t, 'move', { to: 'ready' })), button('Reject', false, () => act(t, 'move', { to: 'rejected' }))); }
     if (t.status === 'ready') { const go = button('Start', true, () => act(t, 'start', {})); go.disabled = t.waitingFor.length > 0; row.append(go, button('Reject', false, () => act(t, 'move', { to: 'rejected' }))); }
+    if (t.status === 'triage' || t.status === 'ready') row.append(button('Park', false, () => { const why = (window.prompt('Why does it wait?') || '').trim(); if (why) act(t, 'move', { to: 'parked', reason: why }); }));
+    if (t.status === 'parked') row.append(button('Back to Ready', true, () => act(t, 'move', { to: 'ready' })), button('Reject', false, () => act(t, 'move', { to: 'rejected' })));
     if (t.status === 'triage' || t.status === 'ready') row.append(...orderControls(t, column || [t]));
     if ((t.status === 'triage' || t.status === 'ready') && !editing.has(t.id)) row.append(button('Edit', false, () => { editing.set(t.id, { from: wordsOf(t), now: wordsOf(t) }); last = ''; redraw(); }));
     if ((t.status === 'triage' || t.status === 'ready') && !editingBase.has(t.id)) row.append(button('Change base', false, () => { editingBase.set(t.id, t.base || ''); last = ''; redraw(); }));
@@ -401,6 +416,7 @@
   const using = () => { const a = document.activeElement; return !!a && cols.contains(a) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName); };
   cols.addEventListener('focusout', () => setTimeout(() => { if (!using()) redraw(); }));
   function draw(r) {
+    window.Loading.hide(cols);
     const f = filters();
     const text = JSON.stringify([r.tickets, r.leadStarts, r.leadStartsLeft, [...people], f, doneAll, groupBy()]);
     if (text === last || using()) return;
@@ -471,7 +487,12 @@
   window.addEventListener('office:stream', (ev) => { pushed = !!(ev.detail && ev.detail.tickets); });
   window.addEventListener('office:tickets', (ev) => {
     const r = ev.detail;
-    if (!r || !r.ok) return;
+    if (!r) return;
+    if (!r.ok) {
+      window.Loading.hide(cols);
+      problem((r.message || 'The relay could not list the tickets.') + (lastR ? ' What you see is from ' + new Date(lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' : ''));
+      return;
+    }
     pushed = true;
     if (section.hidden && !full) section.hidden = false;
     problem('');
@@ -484,7 +505,8 @@
     const r = await api('');
     if (pushed) return;
     if (!r.ok) {
-      if (!full) { if (r.error === 'terminal_off') section.hidden = true; return; }
+      if (!full && r.error === 'terminal_off') { section.hidden = true; return; }
+      window.Loading.hide(cols);
       problem(why(r) + (lastR ? ' What you see is from ' + new Date(lastSeen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' : ''));
       return;
     }
@@ -532,5 +554,5 @@
     }
   });
   refresh().then(() => { const want = params.get('ticket'); if (full && want && TICKET_ID.test(want)) showTicket({ id: want }); });
-  setInterval(refresh, POLL_MS);
+  window.pollEvery(refresh, POLL_MS);
 })();

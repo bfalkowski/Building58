@@ -21,13 +21,13 @@ async function unfold(p, ...ids) {
   }
 }
 
-pageTest('the Board has its seven columns, in order', get, async (p) => {
+pageTest('the Board has its eight columns, in order', get, async (p) => {
   await p.open(); await unfold(p, 'board');
   const cols = p.page.locator('#board-cols > section');
   await cols.first().waitFor();
-  assert.deepStrictEqual(await cols.evaluateAll((s) => s.map((x) => x.dataset.col)), ['triage', 'ready', 'building', 'in_review', 'changes_requested', 'waiting_on_you', 'done']);
+  assert.deepStrictEqual(await cols.evaluateAll((s) => s.map((x) => x.dataset.col)), ['triage', 'ready', 'parked', 'building', 'in_review', 'changes_requested', 'waiting_on_you', 'done']);
   const heads = await p.page.locator('#board-cols h3').allInnerTexts();
-  assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
+  assert.deepStrictEqual(heads.map((h) => h.replace(/ \(\d+\)$/, '')), ['Triage', 'Ready', 'Parked', 'Building', 'In review', 'Changes requested', 'Waiting on you', 'Done']);
 });
 
 pageTest('the note for a filed ticket with likely duplicates is a warning, not an error', get, async (p) => {
@@ -411,4 +411,40 @@ pageTest('with tickets in Triage and none in Ready or Started, the Board says th
   assert.deepStrictEqual(await line.getByRole('button').allInnerTexts(), ['Open T-901', 'Open the PM chat']);
   await show('ready');
   await line.waitFor({ state: 'hidden' });
+});
+
+pageTest('the Park button asks why, moves the card to Parked with the reason, and a cancelled or empty answer parks nothing', get, async (p) => {
+  const repo = makeRepo(o.R.home, 'park-repo');
+  const id = (await o.R.call('POST', '/tickets', { title: 'Wait for the release', repo })).body.ticket.id;
+  const read = async () => (await o.R.call('GET', '/tickets/' + id)).body.ticket;
+  await p.open(); await unfold(p, 'board');
+  const page = p.page;
+  const card = (col) => page.locator('#board-cols [data-col="' + col + '"] li', { hasText: 'Wait for the release' });
+  const open = async (col) => {
+    await card(col).waitFor({ state: 'attached' });
+    await page.evaluate(() => document.querySelectorAll('#board-cols details.group').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+    await card(col).waitFor();
+  };
+  await open('ready');
+  const park = () => card('ready').getByRole('button', { name: 'Park', exact: true }).click();
+
+  const asked = [];
+  page.once('dialog', (d) => { asked.push(d.message()); return d.dismiss(); });
+  await park();
+  assert.strictEqual((await read()).status, 'ready', 'a cancelled question parks nothing');
+
+  page.once('dialog', (d) => { asked.push(d.message()); return d.accept('   '); });
+  await park();
+  assert.strictEqual((await read()).status, 'ready', 'an empty answer parks nothing');
+  assert.deepStrictEqual(asked, ['Why does it wait?', 'Why does it wait?']);
+
+  page.once('dialog', (d) => d.accept('waits on the release'));
+  await park();
+  await open('parked');
+  const now = await read();
+  assert.deepStrictEqual([now.status, now.parkedReason], ['parked', 'waits on the release']);
+  await card('parked').getByRole('button', { name: 'Back to Ready' }).click();
+  await open('ready');
+  assert.strictEqual((await read()).status, 'ready');
+  assert.deepStrictEqual(p.errors, []);
 });

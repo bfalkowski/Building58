@@ -1,22 +1,23 @@
-// What the manager sees (relay/manager-watch.ts): six signs that work is stuck, read from a board the watch
+// What the manager sees (relay/manager-watch.ts): seven signs that work is stuck, read from a board the watch
 // builds from what the relay already keeps. Plain functions with no side effects, so the tests can give each
 // sign a fake board.
 //
 //   findings(board) -> [{ key, kind, ticket, task, terminal, repo, title, reason, say, about: { tasks, tickets, prs } }]
-//   clears(board, alerts) -> [{ ticket, why }]: the open alert tickets whose cause is gone
 //
 // board:
-//   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, skipMs }
+//   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, skipMs, waitingMs }
 //   tasks   [{ id, ticket, title, repo, pr, state, slot, terminal, dev: 'live' | 'waiting' | 'gone' | null, movedAt, since, checks: [{ name, heads }], ciGreen }]
 //           slot: the task counts toward the WIP limit. movedAt: the latest hook, push or PR change. since: when the task last changed.
+//           waiting: for a task in waiting_on_you, { reason, since, verdict: 'merge' | 'fix' | null }; the reason is the hand-over's, from autopilot
 //   seats   [{ terminal, role: 'Dev' | 'reviewer', task, ticket, repo, who, startedAt, briefed }]
 //   runs    [{ task, ticket, repo, outcome: 'handed' | 'merged' }], oldest first
 //   ready   [{ id, title, repo, rejected: [ids], since }]
-//   done    ids of the tasks that are done
-//   statuses  { ticket id: status } for the tickets a skip alert names
-// alerts: [{ id, status, alert: { key, kind, tasks, tickets, prs } }], the open tickets the watch filed.
+//   waiting-long: a task in waiting_on_you past limits.waitingMs, whose hand-over reason is in CHECKABLE (the relay's own belief, not
+//   the person's decision) or whose last review says merge with green CI. BY_DESIGN reasons (protected-file, merged-by-person) never count.
 // key says which problem it is, so a problem that lasts is one problem: the same key on the next look is the
 // same finding. reason is the full words for Activity and the ticket, say is the short line in the manager's bubble.
+
+import { classify } from './ci-conclusion.ts';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000));
 const who = (t) => t.ticket || 'Task ' + t.id;
@@ -76,31 +77,24 @@ function skipped(board) {
   });
 }
 
+const CHECKABLE = ['silent', 'stalled', 'news-untold', 'rounds'];
+const BY_DESIGN = ['protected-file', 'merged-by-person'];
+function waitingLong(board) {
+  return board.tasks.filter((t) => {
+    const w = t.state === 'waiting_on_you' && t.waiting;
+    if (!w || !w.since || board.now - w.since < board.limits.waitingMs || BY_DESIGN.includes(w.reason)) return false;
+    return CHECKABLE.includes(w.reason) || (w.verdict === 'merge' && !!t.ciGreen);
+  }).map((t) => {
+    const m = minutes(board.now - t.waiting.since), r = t.waiting.reason;
+    const why = CHECKABLE.includes(r) ? 'handed over as ' + r + ', which the relay can check again' : 'its last review says merge and CI is green';
+    return finding('waiting-long ' + t.id, 'waiting-long', t, who(t) + ' has waited on you for ' + m + ' minutes: ' + why + '.', who(t) + ' has waited on you for ' + m + ' minutes.');
+  });
+}
+
 function findings(board) {
   const held = slots(board), heldTasks = new Set(held.map((f) => f.task));
-  return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board));
+  return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board), waitingLong(board));
 }
 
-const PASSED = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
-const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => PASSED.includes(String(x.conclusion || x.state || '').toUpperCase()));
-const DONE_WORDS = (ids) => (ids.length === 1 ? ids[0] + ' is done' : ids.join(', ') + ' are done');
-function whyCleared(board, a) {
-  const named = a.alert, done = new Set(board.done || []), tasksNamed = named.tasks || [];
-  if (tasksNamed.length && tasksNamed.every((id) => done.has(id))) return 'The task it names is done: ' + DONE_WORDS(tasksNamed) + '.';
-  const live = tasksNamed.map((id) => board.tasks.find((t) => t.id === id)).filter(Boolean);
-  if (named.kind === 'slot' && live.length && live.every((t) => t.dev === 'live' || t.dev === 'waiting')) return who(live[0]) + ' has a Dev again.';
-  if (named.kind === 'check' && live.length && live.every((t) => t.ciGreen)) return 'CI is green on the PR of ' + who(live[0]) + '.';
-  if (named.kind === 'skip' && (named.tickets || []).length && (named.tickets || []).every((id) => board.statuses && board.statuses[id] && board.statuses[id] !== 'ready')) return named.tickets.join(', ') + ' is not in Ready any more.';
-  return null;
-}
-function clears(board, alerts) {
-  const out = [];
-  for (const a of alerts) {
-    if (!a.alert || (a.status !== 'triage' && a.status !== 'ready')) continue;
-    const why = whyCleared(board, a);
-    if (why) out.push({ ticket: a.id, why });
-  }
-  return out;
-}
-
-export { findings, clears, green };
+const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => ['pass', 'skipped'].includes(classify(x)));
+export { findings, green, CHECKABLE };

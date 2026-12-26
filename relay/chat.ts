@@ -41,6 +41,7 @@ import * as tasks from './tasks.ts';
 
 const FILE = state.file('chat.json', 'RELAY_CHAT_FILE');
 import * as config from './config.ts';
+import { lookOf } from './ci-conclusion.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 const KEEP = () => config.get('chatKeep');
@@ -56,7 +57,7 @@ const clean = (v, n) => oneLine(noHidden(v).replace(/[«»]/g, '"'), n);
 
 const ownsFile = claim(FILE);
 let store = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOf((b) => files.isRecord(b) && files.isListOfRecords(b.rooms) && files.isRecord(b.prs)));
 function save() {
   if (!ownsFile) return;
   try {
@@ -359,8 +360,7 @@ function reviewNews(channel, task, count) {
 async function prState(task) {
   try {
     const p = await gh.pr(task.pr, fs.existsSync(task.repo) ? task.repo : os.homedir()), checks = Array.isArray(p.statusCheckRollup) ? p.statusCheckRollup : [];
-    const said = checks.map((c) => String(c.conclusion || c.state || c.status || '').toUpperCase());
-    const pipeline = said.some((s) => ['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(s)) ? 'failing' : 'other';
+    const pipeline = lookOf(checks) === 'failing' ? 'failing' : 'other';
     return { state: String(p.state || ''), pipeline, mergedAt: p.mergedAt || null };
   } catch (e) { return null; }
 }
@@ -390,7 +390,7 @@ async function poll() {
       for (const task of tasks.list(channel).slice()) {
         if (task.state === 'done' || !PR_URL.test(task.pr || '')) continue;
         const seen = boardOf(channel).prs[task.pr];
-        if (seen && seen.state === 'MERGED' && (task.history || []).some((h) => h.type === 'merged')) continue;
+        if (seen && seen.state === 'MERGED' && tasks.mergedFor(task)) continue;
         if (seen && seen.state === 'CLOSED' && (seen.skips = (seen.skips || 0) + 1) % CLOSED_EVERY) continue;
         try { await checkPr(channel, task); } catch (e) { log('Chat: checking ' + task.pr + ' failed: ' + e.message); }
       }

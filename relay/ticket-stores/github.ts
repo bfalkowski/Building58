@@ -20,6 +20,7 @@
 //              issue's author on GitHub. A note that does not check is kept as it is on every write, except
 //              a write the person makes (update with { person: true }), which signs a new note. unreadNotes(project)
 //              says which tickets hold a signed note this key cannot check, and the relay logs that once.
+//   approvedAt    when a person (or the Lead) approves, the note keeps the time, so Autopilot can tell an old approval.
 //   approvedText  when a person (or the Lead) approves, the note keeps a hash of the title and of the body as read
 //              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
 //              changedOnGitHub: { fields: ['title', 'body'] }, until it is approved again (which stores the new hash)
@@ -39,10 +40,13 @@
 //              origin is that repo. A note from before that names a folder this computer does not have is
 //              read the same way, by the folder's name. A folder whose origin is not on GitHub is kept as
 //              a folder.
-//   status     triage, ready and started are the labels office:triage, office:ready, office:started.
+//   status     triage, ready, parked and started are the labels office:triage, office:ready, office:parked, office:started.
 //              done is closed as completed, and rejected is closed as not planned.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
+//   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
+//              when the write turns an open issue into a closed one, so the issue page links the PR. A write to an issue
+//              that is already closed posts nothing, so a second close does not post twice. A failed post is logged, and the close stands.
 //   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
@@ -65,6 +69,10 @@
 //
 // A ticket's blockers cost one request each, so the store keeps what it read for each issue and reads
 // them again only when the issue's updated time or GitHub's blocker counts in the list have changed.
+// The first list after the relay starts has none of those copies, so it reads the comments and the blockers of
+// every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
+// a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
+// then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
 // What the relay writes is kept the same way, with the time GitHub gave the write.
 //
@@ -83,10 +91,10 @@ import path from 'path';
 import * as state from '../state.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
-const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', started: 'office:started' };
+const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
 const KIND_PREFIX = 'kind:';
-const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
+const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:parked': 'bfd4f2', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
 const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+$/;
@@ -118,6 +126,7 @@ function open(options) {
   const ttl = Number(o.cacheMs !== undefined ? o.cacheMs : process.env.RELAY_TICKET_CACHE_MS || 10000);
   const BASE_TTL = Number.isFinite(ttl) && ttl >= 0 ? ttl : 10000;
   const TTL_NOW = () => (door.paused() ? Infinity : BASE_TTL * door.spacing());
+  const READ_AT_ONCE = Math.max(1, Math.floor(Number(o.readsAtOnce)) || 8);
   const FULL_EVERY_MS = msOf(o.fullReadMs, 'RELAY_TICKET_FULL_READ_MS', 5 * 60 * 1000);
   const repoOf = (project) => map.get(project) || null;
   const RETRY = msOf(o.retryMs, 'RELAY_TICKET_RETRY_MS', 15000), CAP = msOf(o.retryCapMs, 'RELAY_TICKET_RETRY_CAP_MS', 300000);
@@ -183,18 +192,24 @@ function open(options) {
     return said ? ' (' + said + ')' : '';
   }
 
+  function failure(r, method, route) {
+    if (r.err.code === 'ENOENT') return new Error('Could not run gh: ' + r.err.message);
+    const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
+    const said = problemsOf(r.stdout);
+    const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
+    e.status = m ? Number(m[1]) : 0;
+    e.github = err.trim().replace(/^gh: /, '') + said;
+    return e;
+  }
   async function api(method, route, input?, paginate?, signal?) {
+    if (paginate && method === 'GET') {
+      const r = await door.pages(route, { cmd: o.gh, signal });
+      if (r.err) throw failure(r, method, route);
+      return r.pages;
+    }
     const args = ['api', '--method', method, route, ...(input ? ['--input', '-'] : []), ...(paginate ? ['--paginate', '--slurp'] : [])];
     const r = await door.exec(args, { cmd: o.gh, input: input ? JSON.stringify(input) : '', signal });
-    if (r.err) {
-      if (r.err.code === 'ENOENT') throw new Error('Could not run gh: ' + r.err.message);
-      const err = r.stderr, m = /HTTP (\d{3})/.exec(err);
-      const said = problemsOf(r.stdout);
-      const e: any = new Error('gh api ' + method + ' ' + route + ': ' + (err.trim() || 'exit ' + (r.err.code || r.err.signal)) + said);
-      e.status = m ? Number(m[1]) : 0;
-      e.github = err.trim().replace(/^gh: /, '') + said;
-      throw e;
-    }
+    if (r.err) throw failure(r, method, route);
     try { return r.stdout.trim() ? JSON.parse(r.stdout.trim()) : null; } catch (e) { throw new Error('gh api ' + route + ' did not print JSON'); }
   }
   const gone = (e) => e.status === 404 || e.status === 410;
@@ -327,6 +342,20 @@ function open(options) {
     });
   }
 
+  async function atOnce(items, limit, fn) {
+    const out = new Array(items.length);
+    let next = 0, failed = null;
+    const lane = async () => {
+      while (!failed && next < items.length) {
+        const i = next++;
+        try { out[i] = await fn(items[i]); } catch (e) { failed = failed || e; }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+    if (failed) throw failed;
+    return out;
+  }
+
   function begin(project, repo) {
     const c = cacheOf(project);
     c.readers = 0;
@@ -343,8 +372,9 @@ function open(options) {
       for (const issue of issues) {
         if (unreadIssue(issue)) unread.add(String(issue.number)); else unread.delete(String(issue.number));
         dbIds.set(repo + ' #' + issue.number, issue.id);
-        fresh.set(String(issue.number), ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       }
+      const built = await atOnce(issues, READ_AT_ONCE, async (issue) => ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
+      issues.forEach((issue, i) => fresh.set(String(issue.number), built[i]));
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;
@@ -507,7 +537,7 @@ function open(options) {
       const want = (fields.blockedBy || []).map(String);
       const ticket = Object.assign({}, fields);
       for (const k of ['id', 'createdAt', 'updatedAt']) delete ticket[k];
-      if (approvedNow(ticket)) ticket.approvedText = textHashes({ title: clean(ticket.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE), body: clean(ticket.body || '').trim().slice(0, MAX_BODY) });
+      if (approvedNow(ticket)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes({ title: clean(ticket.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE), body: clean(ticket.body || '').trim().slice(0, MAX_BODY) }) });
       await ensureLabels(repo, ourLabels(shape(ticket, [], [], 0)));
       let issue = await api('POST', '/repos/' + repo + '/issues', { title: ticket.title, body: ticket.body || '' });
       const n = issue.number;
@@ -524,6 +554,7 @@ function open(options) {
     triaged(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
+    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
     },
@@ -549,21 +580,22 @@ function open(options) {
     async update(project, id, changes, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
-      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person)));
+      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote));
     }
   };
 
-  async function write(project, repo, id, changes, person) {
+  async function write(project, repo, id, changes, person, closeNote?) {
     let issue;
     try { issue = await api('GET', '/repos/' + repo + '/issues/' + id); } catch (e) { if (gone(e)) return null; throw e; }
     if (!isTicket(issue)) return null;
     const now = await blockersOf(repo, issue, true);
     const held = await notesOf(repo, issue);
     const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
-    const ticket = Object.assign(ticketOf(issue, now, held), rest);
+    const before = ticketOf(issue, now, held);
+    const ticket = Object.assign({}, before, rest);
     const want = (ticket.blockedBy || []).map(String);
     if (rest.builtFrom) ticket.builtFrom = { at: new Date(clock()).toISOString(), ...textHashes(rest.builtFrom) };
-    if ('approvedBy' in rest) { if (approvedNow(ticket)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText; }
+    if ('approvedBy' in rest) { if (approvedNow(ticket)) { ticket.approvedText = textHashes(ticket); if (!before.approvedAt || !approvedNow(before)) ticket.approvedAt = new Date(clock()).toISOString(); } else { delete ticket.approvedText; delete ticket.approvedAt; } }
     else if (ticket.approvedText && !ticket.changedOnGitHub && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
     const foreign = person ? null : foreignNote(issue);
     if (foreign) {
@@ -577,6 +609,9 @@ function open(options) {
     await ensureLabels(repo, ourLabels(patch));
     const after = await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch);
     cacheOf(project).unread.delete(String(issue.number));
+    if (closeNote && issue.state !== 'closed' && after.state === 'closed') {
+      try { await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: noHidden(oneLine(closeNote, 800)).replace(MENTION, '@\u200b') }); } catch (e) { console.error('Ticket store (github): issue #' + issue.number + ' closed, but the comment that names its PR was not posted: ' + e.message); }
+    }
     return keep(project, ticketOf(after, remember(repo, after, want.filter((b) => !extra.includes(b)).map(Number)), held));
   }
 }

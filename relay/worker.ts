@@ -6,7 +6,7 @@
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
-// and the docs in DOCS, each with a type in TYPES. Anything else, such as a note or an export left in the relay's
+// and the docs in DOCS, each with a type in TYPES. The real path of a file, after symlinks, must stay inside the root and pass the same refusals (no dot folder, relay/ or node_modules), or it gets 404. Anything else, such as a note or an export left in the relay's
 // folder, gets 404. /health answers { ok: true } alone without the key, and its channels and world with it.
 // A web page the person visits can send requests to the relay on localhost (F7). So the relay starts only with a key of
 // MIN_KEY characters or more, sends no CORS headers (its own page needs none, and a page on another site cannot read
@@ -33,8 +33,10 @@ import path from 'path';
 import crypto from 'crypto';
 import * as cfAccess from './cf-access.ts';
 import { pageScriptAt } from './page-script.ts';
+import { settled } from './settled.ts';
 
 const ROOT = path.resolve(process.env.RELAY_ROOT || path.join(import.meta.dirname, '..'));
+const ROOT_REAL = fs.realpathSync(ROOT);
 
 function worldIn(dir) {
   let w;
@@ -63,7 +65,7 @@ if (office) {
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
-const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'about'].map((k) => office[k]) : [];
+const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about'].map((k) => office[k]) : [];
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -152,7 +154,10 @@ function serveStatic(req, res, url) {
   if (parts.length === 2 && folders.has(parts[1])) { res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return; }
   const listed = rel === '/index.html' || DOCS.includes(rel) || (parts.length > 2 && folders.has(parts[1]));
   if (!listed || !TYPES[path.extname(file).toLowerCase()]) { send(res, 404, 'Not found'); return; }
-  fs.stat(file, (err, st) => {
+  fs.realpath(file, (rerr, real) => {
+    const inside = !rerr && real.startsWith(ROOT_REAL + path.sep) && !real.slice(ROOT_REAL.length).split(path.sep).some(refused);
+    if (!inside) { send(res, 404, 'Not found'); return; }
+    fs.stat(real, (err, st) => {
     if (!err && st.isDirectory()) {
       res.writeHead(301, { Location: url.pathname + '/' + url.search }); res.end(); return;
     }
@@ -160,7 +165,8 @@ function serveStatic(req, res, url) {
     const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
     if (rel.endsWith('.html') && hasOldCookie(req)) head['Set-Cookie'] = OLD_COOKIE + '=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0';
     res.writeHead(200, head);
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(real).pipe(res);
+    });
   });
 }
 
@@ -262,15 +268,20 @@ async function handle(req, res) {
   const tokenMay = agent && agent.channel === m[1] && tokenReaches(agent, req.method, m[2] || '', seat);
   if (!authorized(req, url) && !tokenMay && (seat || (office && plays))) { problem(res, 403, 'forbidden', seat ? 'A seat in a round only plays, with bun "$OFFICE_PLAY".' : 'Only a seat in the round that runs can play.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/order$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the person sets a ticket\'s priority and place in the work order, and a PM or Lead they let set it.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/shadow') { problem(res, 403, 'person_only', 'Only the person turns shadow mode on or off.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/settings') { problem(res, 403, 'person_only', 'Only the person changes the settings, PM trust included.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/advice$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM answers the check of a ticket.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/(pause|resume)$/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person pauses or resumes the room, and the manager pauses it while the person allows that.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/pm-approve$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM approves a ticket through this route, and only for the kinds the person lists in The PM may approve.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/proposals(\/|$)/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM reads and decides the proposals. A session proposes a ticket with ticket.ts create.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/rules(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person adds, changes or removes a standing rule. A session can read the list.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/edit$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the person, the PM and the Lead edit a ticket.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && req.method === 'POST' && m[2] === '/merge') { problem(res, 403, 'forbidden', 'Only the person, and the Lead while Let the Lead merge is on, merge through the relay. Every merge passes the same checks as Autopilot\'s.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/propose$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM and the Lead propose to replace, merge or close a ticket, or to change its blockers. File a ticket instead.'); return; }
   if (!authorized(req, url) && agent && agent.role === 'pm' && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/(move|start)$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'The PM does not move or start a ticket, or change its base or kind. It edits the title and body of tickets in Triage or Ready, and with PM trust at Order or above, their priority and place.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.role === 'manager' && agent.channel === m[1]) { problem(res, 403, 'forbidden', 'The manager\'s token reaches only what the watch and the brake need: its notes, lowering the trust level, the jam log, the metrics, filing and noting tickets, and the chat board. It cannot start, move, merge or close work, or change a setting.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/jams') { problem(res, 403, 'person_only', 'Only the person writes or reads the jam log.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/lessons(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person changes a lesson. A Dev, reviewer, PM or Lead can list lessons and post a finding.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && m[2] === '/floor') { problem(res, 401, 'unauthorized', 'Only the Lead can read the floor.'); return; }
   if (!authorized(req, url) && !tokenMay) { problem(res, 401, 'unauthorized', agent ? 'This session can only list and file tickets, and read and post on the chat board. Only a Lead you have let move the board can do that, and only one you have let start tickets can start one.' : (givenKey(req, url) ? 'That key is not this relay\'s key. Use the key the relay was started with (RELAY_KEY): the link bun run office prints has it, after key=.' : 'Send the relay key as "Authorization: Bearer <key>" or ?key=<key>.')); return; }
   let name = '';
@@ -339,6 +350,7 @@ async function handle(req, res) {
           if (hookQueue.waiting(stateDir())) replayHooks(hookQueue.take(stateDir()));
           noteHook(name, command.event);
         }
+        if (command.event && typeof command.event.hook_event_name === 'string') settled('hook:' + command.event.hook_event_name);
       }
       const id = sendCommand(ch, command);
       if (!id) { problem(res, 503, 'no_page', 'No page is connected to channel "' + name + '". Open the world with ?channel=' + name + '&key=<key>.'); return; }
@@ -382,6 +394,7 @@ async function handle(req, res) {
 }
 
 import * as hookQueue from './hook-queue.ts';
+import * as hook from './office-hook.ts';
 import { localOnly } from './local-only.ts';
 const stateDir = () => state.dir();
 let hooksOpen = false;
@@ -467,24 +480,33 @@ server.listen(PORT, HOST, async () => {
     office.pmSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.managerSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.metrics.start(LEAD_CHANNEL);
+    office.spendCap.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.workflowPush.begin();
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    office.mechanic.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
     office.tasks.begin({ log });
     office.ready.begin({ log });
     office.failures.begin();
     office.flake.begin();
+    office.networkRerun.begin();
     office.mainRed.begin();
+    office.mainRevert.begin();
+    office.rollbackSignals.begin();
     office.leadStuck.begin();
+    office.needsAlert.begin();
     office.awake.begin({ log });
     hooksOpen = true;
+    try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
+    hookQueue.watch(stateDir(), () => replayHooks(hookQueue.take(stateDir())));
     office.stuck.begin();
     office.stuckWatch.begin();
     office.githubPass.begin();
@@ -494,7 +516,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); if (!await store.flushWithin(store.inUse(), 5000)) console.error('The store did not finish its writes (in 5 seconds, or it failed), so the worker exits without them.'); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

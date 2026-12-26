@@ -24,6 +24,12 @@
 //   A refused push is written to office-refused-pushes.jsonl beside the mark, and a later push that goes
 //   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.ts,
 //   relay/needs-you.ts), and clears it with the mark.
+//   A refusal records the pushed tip. Needs you shows it with the commits since the reviewed one and their diff stat
+//   (statOf), so the person sees what waits. When the Dev's own reply on the PR (the Dev mark) names a commit that
+//   is in this checkout, is under the refused tip and is not part of the reviewed commit, namedFix() gives its
+//   full sha, and relay/autopilot.ts lifts the hold as Fix it does, so a follow-up review reads it before any
+//   merge. Only a sha git finds in this checkout counts, never the words around it. New work with no such reply
+//   stays refused.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
 //   the review began), since then a follow-up review is owed anyway. That holds only for commits this
 //   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.
@@ -92,10 +98,40 @@ function untoldLift(task) {
   const lift = dir && readLift(dir);
   return lift && !lift.told ? lift : null;
 }
+function held(task) {
+  const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
+  return !!dir && fs.existsSync(path.join(dir, MARK));
+}
 function markLiftTold(task) {
   const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
   const lift = dir && readLift(dir);
   if (lift) fs.writeFileSync(path.join(dir, LIFTED), JSON.stringify(Object.assign(lift, { told: true })) + '\n');
+}
+
+function gitIn(task, args) {
+  const dir = task && task.worktree;
+  if (!dir) return null;
+  try { return execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }).trim(); } catch (e) { return null; }
+}
+function statOf(task, from, to) {
+  if (!from || !to) return null;
+  const list = gitIn(task, ['rev-list', '--abbrev-commit', '--max-count=20', to, '--not', from]);
+  if (!list) return null;
+  const commits = list.split('\n').filter(Boolean);
+  const stat = gitIn(task, ['diff', '--shortstat', from, to]) || '';
+  return { commits, stat };
+}
+function namedFix(task, words, reviewed, tip) {
+  if (!reviewed || !tip) return null;
+  for (const word of words) {
+    if (!/^[0-9a-f]{7,40}$/.test(word)) continue;
+    const full = gitIn(task, ['rev-parse', '--verify', '--quiet', word + '^{commit}']);
+    if (!full || full === reviewed) continue;
+    if (gitIn(task, ['merge-base', '--is-ancestor', full, tip]) === null) continue;
+    if (gitIn(task, ['merge-base', '--is-ancestor', full, reviewed]) !== null) continue;
+    return full;
+  }
+  return null;
 }
 
 function refusal(mark, why) {
@@ -205,4 +241,4 @@ if (import.meta.main && process.argv[2] === '--pre-push') {
   });
 }
 
-export { untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };
+export { statOf, namedFix, held, untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };

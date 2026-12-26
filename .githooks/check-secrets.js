@@ -5,6 +5,8 @@
 // With --all, it reads every line of every tracked file (git ls-files) as it is in this checkout, so
 // edits not yet committed count. It skips binary files. A secret already on main, or one from before
 // the check existed, is found. CI's Secret scan job runs it.
+// With --history, it reads every line any commit on any branch ever added, so a key that was committed and
+// later removed is found. The weekly security scan runs it (the Security scan workflow).
 // It never prints the value it found, so the secret does not end up in a terminal or a log.
 // A false alarm: put "secret-check: allow" on that line. Skip it once: git commit --no-verify.
 import fs from 'fs';
@@ -34,6 +36,11 @@ const ROOM_KEYS = [
 ];
 const PLACEHOLDER = /^(pick-a-|your[-_]|my[-_]|test|fake|dummy|example|sample|changeme|change-me|placeholder|none|null|undefined|true|false|xxx|\*\*\*|<|\$|\{|%)/i;
 const FILES = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]+)?|\.envrc(\.(?!example$|sample$|template$)[^/]+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|p12|pfx|key|keystore)|\.npmrc|\.netrc|credentials\.json)$/i;
+
+// A false alarm in a commit cannot take the allow marker, since a commit never changes. Each line of this file is the
+// first 10 characters of the commit, a space, and file:line as --history prints it. # starts a comment.
+// HISTORY_ALLOWED names another file, for the test.
+const HISTORY_ALLOWED = process.env.HISTORY_ALLOWED || path.join(import.meta.dirname, 'history-allowed.txt');
 
 function looksLikeRoomKey(value) {
   return value.length >= 16 && /\d/.test(value) && !PLACEHOLDER.test(value);
@@ -73,6 +80,29 @@ function added(which) {
   return found;
 }
 
+// Every line any commit in the repo ever added, on every branch (git log --all), so a key that was added and
+// then removed is found. A line that is still there is found by tracked() too, and is named once per commit.
+function history() {
+  const found = [];
+  const seen = new Set();
+  let commit = '', file = '', at = 0;
+  const allowed = fs.existsSync(HISTORY_ALLOWED) ? new Set(fs.readFileSync(HISTORY_ALLOWED, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))) : new Set();
+  const note = (text) => { if (allowed.has(commit.slice(0, 10) + ' ' + text.replace(/: [^:]*$/, ''))) return; if (!seen.has(commit + text)) { seen.add(commit + text); found.push(commit.slice(0, 10) + ' ' + text); } };
+  const log = git('log', '--all', '--no-color', '--no-ext-diff', '--no-renames', '-U0', '-p', '--format=commit %H');
+  for (const line of log.split('\n')) {
+    if (line.startsWith('commit ') && /^commit [0-9a-f]{40}$/.test(line)) { commit = line.slice(7); file = ''; at = 0; continue; }
+    if (line.startsWith('+++ ')) { file = line.slice(4).replace(/^b\//, ''); at = 0; if (file !== '/dev/null' && FILES.test(file)) note(file + ': a file that holds secrets'); continue; }
+    if (line.startsWith('--- ') || line.startsWith('diff --git')) { at = 0; continue; }
+    const hunk = /^@@ -\S+ \+(\d+)/.exec(line);
+    if (hunk) { at = Number(hunk[1]); continue; }
+    if (!at || !line.startsWith('+')) continue;
+    const what = checkLine(line.slice(1));
+    if (what) note(file + ':' + at + ': ' + what);
+    at++;
+  }
+  return found;
+}
+
 // Every tracked file, every line. Binary files (a NUL byte in the first 8000, as git judges) are skipped,
 // and so are symlinks and submodules, which are not text this repo holds. dir is a folder in the repo,
 // or the current one.
@@ -98,6 +128,25 @@ function tracked(dir) {
 
 // The command line. The security officer (relay/access.ts) requires this file for checkLine and tracked.
 function main() {
+  if (process.argv.includes('--history')) {
+    let found;
+    try {
+      found = history();
+    } catch (e) {
+      console.error('Secret scan: could not read the history. ' + String(e.stderr || e.message).trim());
+      process.exit(1);
+    }
+    if (found.length) {
+      console.error('Commits in this repo\'s history add what looks like a secret:\n');
+      for (const f of found) console.error('  ' + f);
+      console.error('\nReplace the key at its source: it stays in the history after a new commit takes it out.');
+      console.error('A false alarm? Add "secret-check: allow" to that line. (' + path.basename(import.meta.filename) + ' --history)');
+      process.exit(1);
+    }
+    console.log('Secret scan: no secrets in the history.');
+    process.exit(0);
+  }
+
   if (process.argv.includes('--all')) {
     let found;
     try {
@@ -146,4 +195,4 @@ function main() {
   }
 }
 if (import.meta.main) main();
-export { checkLine, tracked };
+export { checkLine, tracked, FILES };

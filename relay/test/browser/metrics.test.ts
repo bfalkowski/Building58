@@ -37,9 +37,11 @@ function seeded() {
   const at = Math.floor(NOW / 300000) * 300000, mb = 1048576;
   const desks = [], room = [];
   for (let i = 0; i < 24; i++) { desks.push([at - i * 300000, 3 + (i % 3), 1, i % 2, 0, 4 - (i % 3), 0]); room.push([at - i * 300000, 20 + i, mb * (200 + i), mb * 2000, 5 + i]); }
-  fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
-    { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10 },
+  const row = (merged) => ({ merged, minutes: Array(merged).fill(60), prs: merged, rounds: merged, firstTry: merged, fixNow: 0, jams: 0, reds: 0, labels: {}, build: Array(merged).fill(30), review: Array(merged).fill(30), selfPrs: 0, selfMissed: 0 });
+  fs.writeFileSync(path.join(dir, 'improving.json'), JSON.stringify({ days: { t: { [iso(NOW - 2 * 24 * HOUR).slice(0, 10)]: row(1) } } }));
+  fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }, { at: iso(ago(2)), kind: 'merged-not-done', ticket: null, pr: null, since: null, fix: 'The relay did it.', by: 'the relay', worker: 'mechanic' }] }));
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
+    { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
     { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
     { id: 's3', at: ago(4), role: 'pm', ticket: null, tokens: { input: 10, cacheWrite: 0, cacheRead: 0, output: 5 }, turns: 0 }
   ], wakes: [{ id: 'w1', at: ago(5), role: 'pm', groups: [{ group: 'pm-check', kind: null, turns: 3, steps: 9, input: 90, cacheRead: 900000, cacheWrite: 2000, output: 300 }, { group: 'stuck', kind: 'dev-idle', turns: 1, steps: 2, input: 20, cacheRead: 1000, cacheWrite: 0, output: 50 }], steps: 11, context: { median: 120000, max: 300000 }, compactions: 1 }], pm: [{ at: ago(2), checked: 4, held: 1, closed: 1, merged: 1, moved: 1, hoursSaved: 5 }], at: 0 }));
@@ -81,9 +83,28 @@ pageTest('with data, each of the 12 charts draws, with a legend where it has mor
   }
   for (const id of ['merged', 'per-ticket', 'waits', 'desks', 'pm']) assert.ok(await p.page.locator('#chart-' + id + ' .legend span').count() >= 2, id + ' has a legend');
   const tiles = await p.page.locator('#tiles .tile .k').allTextContents();
-  assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Jams fixed by hand', 'Clean first try', 'Merged with no person', 'Skill calls', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval']);
+  assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Jams fixed by hand', 'Clean first try', 'Merged with no person', 'Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval']);
   assert.strictEqual(await p.page.locator('#tiles .tile .v').first().innerText(), '2');
   assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('New tickets per merged PR shows the tickets sessions filed against the PRs merged, and says so when none were filed (ticket 1646)', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-new-tickets');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.strictEqual(await card.locator('h2').innerText(), 'New tickets per merged PR');
+  assert.match(await card.locator('.q').innerText(), /3 new tickets from sessions for 2 merged PRs, 1\.5 for each PR/);
+  assert.ok(await card.locator('svg .mark').count() > 0);
+  await card.locator('.tbl-btn').click();
+  const rows = card.locator('table.data tr:has(td)');
+  const total = async (col) => { let sum = 0; for (let i = 0; i < await rows.count(); i++) sum += Number(await rows.nth(i).locator('td').nth(col).innerText()); return sum; };
+  assert.strictEqual(await total(1), 3, 'new tickets in the table');
+  assert.strictEqual(await total(2), 2, 'merged PRs in the table');
+  assert.deepStrictEqual(p.errors, []);
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-new-tickets').getAttribute('data-empty'), '1');
 });
 
 pageTest('the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record', () => full, async (p) => {
@@ -178,6 +199,27 @@ const withMoves = async (p, moves) => {
   });
 };
 
+pageTest('the Improving card says only 3 days kept in the first week recorded, and prints no undefined or stray space', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const how = await p.page.locator('#chart-improving .improve .how').allTextContents();
+  assert.ok(how.length > 0, 'the card has tiles');
+  assert.ok(how.every((t) => !t.includes('undefined')), 'no tile prints undefined');
+  const merged = how[0];
+  assert.match(merged, /^First week recorded: .*\. The first week recorded has only 3 days kept\./);
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    for (const m of body.improving.measures) m.note = '';
+    await route.fulfill({ response: got, json: body });
+  });
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const bare = await p.page.locator('#chart-improving .improve .how').allTextContents();
+  assert.ok(bare.length > 0 && bare.every((t) => /^First week recorded: .*\.$/.test(t)), 'with no note the line ends at the full stop: ' + bare[0]);
+  assert.deepStrictEqual(p.errors, []);
+});
+
 pageTest('the Improvements card says the tickets could not be read when moves is null, and that none has a Moves line when it is empty', () => full, async (p) => {
   await withMoves(p, null);
   await metrics(full, p);
@@ -251,9 +293,18 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
+
+pageTest('Jams the relay fixed shows each worker and kind with a count for each of the last 7 days', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  await p.page.click('#chart-relay-fixed .tbl-btn');
+  const rows = await p.page.evaluate(() => [...document.querySelectorAll('#chart-relay-fixed table.data tr')].map((r) => [...r.children].map((c) => c.textContent)));
+  assert.strictEqual(rows[0].length, 10);
+  assert.deepStrictEqual([rows[1][0], rows[1][1], rows[1][9]], ['Relay mechanic', 'Merged, not done', '1']);
+});
 
 pageTest('the Lobby is the start, and Plain shows the cards as they were, with no dials and no floors', () => full, async (p) => {
   await lobby(full, p);
@@ -265,7 +316,7 @@ pageTest('the Lobby is the start, and Plain shows the cards as they were, with n
   await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
   assert.strictEqual(await p.page.locator('.dial').count(), 0);
   assert.strictEqual(await p.page.locator('.plate').count(), 0);
-  assert.strictEqual(await p.page.locator('#tiles .tile').count(), 12);
+  assert.strictEqual(await p.page.locator('#tiles .tile').count(), 15);
   assert.strictEqual(await p.page.getAttribute('[data-metrics-look="plain"]', 'aria-pressed'), 'true');
   assert.deepStrictEqual(p.errors, []);
 });
@@ -348,11 +399,11 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
-  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'per-ticket', 'where']);
-  assert.deepStrictEqual(floors['floor-2'], ['stalls', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
-  assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'pm']);
+  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
+  assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
-  assert.deepStrictEqual(floors['floor-4'], ['wakes', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
+  assert.deepStrictEqual(floors['floor-4'], ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
   for (const id of PLAIN_CARDS) {
@@ -369,7 +420,9 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.ok(await p.page.locator('#chart-outcomes .directory').isHidden());
 });
 
-pageTest('the Tokens floor draws the cache and session cards in both looks from made-up spend, with no dollar amount', () => full, async (p) => {
+const outsideUsd = (p: any) => p.page.evaluate(() => { const b = document.body.cloneNode(true) as HTMLElement; b.querySelectorAll('#chart-usd-day, #chart-usd-roles').forEach((e) => e.remove()); return b.textContent; });
+
+pageTest('the Tokens floor draws the cache and session cards in both looks from made-up spend, with no dollar amount outside the dollar cards', () => full, async (p) => {
   const NEW = ['tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
@@ -399,7 +452,7 @@ pageTest('the Tokens floor draws the cache and session cards in both looks from 
     assert.match(await p.page.locator('#chart-tokens-biggest table.data').innerText(), /Cache reads/);
     assert.match(await p.page.locator('#chart-tokens-none').innerText(), /Input/);
     for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
-    assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()), 'no dollar amount in ' + look);
+    assert.ok(!/\$\d/.test(await outsideUsd(p)), 'no dollar amount outside the dollar cards in ' + look);
   }
   assert.strictEqual(await p.page.locator('.dial').count(), 0, 'Plain draws the cache hit as bars');
   const bars = await p.page.locator('#chart-tokens-cache svg .lbl').allTextContents();
@@ -407,15 +460,17 @@ pageTest('the Tokens floor draws the cache and session cards in both looks from 
   assert.match(await p.page.locator('#chart-tokens-cache .tokens-note').innerText(), /^No turns, so no rate: .*PM.*Manager/);
 });
 
-pageTest('the Lobby shows no dollar amount, in a card or a Table', () => full, async (p) => {
+pageTest('the Lobby shows a dollar amount only in the two dollar cards, in a card or a Table', () => full, async (p) => {
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
-  assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()));
+  assert.ok(!/\$\d/.test(await outsideUsd(p)));
   await p.page.click('[data-metrics-look="plain"]');
   await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
   for (const b of await p.page.locator('.tbl-btn:visible').all()) await b.click();
-  assert.ok(!/\$\d/.test(await p.page.locator('body').innerText()));
+  assert.ok(!/\$\d/.test(await outsideUsd(p)));
+  assert.match(await p.page.locator('#chart-usd-roles').innerText(), /Estimated at API prices\. A plan with a flat fee is not a bill\.[\s\S]*Dev[\s\S]*\$2\.00/);
+  assert.match(await p.page.locator('#chart-usd-roles table.data').innerText(), /Reviewer[\s\S]*unpriced/);
 });
 
 pageTest('the page loads in both looks with data and with none, and prints no console error', () => bare, async (p) => {

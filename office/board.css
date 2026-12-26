@@ -54,3 +54,5 @@ li.changed { border-color: var(--err); }
 #board-cols [data-col="waiting_on_you"] li { border-left-color: var(--wait); }
 #board-cols [data-col="changes_requested"] li { border-left-color: var(--work); }
 #board-cols [data-col="waiting_on_you"] li[data-priority="high"], #board-cols [data-col="changes_requested"] li[data-priority="high"] { border-left-color: var(--err); }
+
+#board-status { margin: 0; padding: 8px 10px; border-radius: 4px; border-left: 3px solid var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); color: var(--pane-strong); }

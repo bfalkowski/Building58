@@ -26,6 +26,7 @@ interface PageIds {
   "cc-hooks-warn": HTMLElementTagNameMap['p'];
   "cc-note": HTMLElementTagNameMap['p'];
   "cc-pause": HTMLElementTagNameMap['button'];
+  "cc-pause-date": HTMLElementTagNameMap['input'];
   "cc-pause-now": HTMLElementTagNameMap['button'];
   "cc-pause-set": HTMLElementTagNameMap['span'];
   "cc-pause-until": HTMLElementTagNameMap['input'];
@@ -197,6 +198,8 @@ interface PageIds {
   "set-cfg-autopilot-title": HTMLElementTagNameMap['h3'];
   "set-cfg-chat": HTMLElementTagNameMap['div'];
   "set-cfg-chat-title": HTMLElementTagNameMap['h3'];
+  "set-cfg-lessons": HTMLElementTagNameMap['div'];
+  "set-cfg-lessons-title": HTMLElementTagNameMap['h3'];
   "set-cfg-reviews": HTMLElementTagNameMap['div'];
   "set-cfg-reviews-title": HTMLElementTagNameMap['h3'];
   "set-cfg-roles": HTMLElementTagNameMap['div'];
@@ -219,6 +222,7 @@ interface PageIds {
   "set-panel-advanced": HTMLElementTagNameMap['div'];
   "set-panel-autopilot": HTMLElementTagNameMap['div'];
   "set-panel-chat": HTMLElementTagNameMap['div'];
+  "set-panel-lessons": HTMLElementTagNameMap['div'];
   "set-panel-reviews": HTMLElementTagNameMap['div'];
   "set-panel-roles": HTMLElementTagNameMap['div'];
   "set-panel-room": HTMLElementTagNameMap['div'];
@@ -231,6 +235,7 @@ interface PageIds {
   "set-tab-advanced": HTMLElementTagNameMap['button'];
   "set-tab-autopilot": HTMLElementTagNameMap['button'];
   "set-tab-chat": HTMLElementTagNameMap['button'];
+  "set-tab-lessons": HTMLElementTagNameMap['button'];
   "set-tab-menu": HTMLElementTagNameMap['select'];
   "set-tab-reviews": HTMLElementTagNameMap['button'];
   "set-tab-roles": HTMLElementTagNameMap['button'];

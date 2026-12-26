@@ -4,7 +4,7 @@
 // past the per-PR limit the automatic reviews have. While Autopilot is on, the switch is not needed (T-333).
 // Through a real relay with a fake `claude`.
 import { pageScript } from '../page-script.ts';
-import { execFileSync, spawnSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
@@ -33,13 +33,14 @@ async function office(R) {
   const count = async (pr) => { const p = (await R.call('GET', '/reviews')).body.prs.find((x) => x.pr === pr); return p ? p.count : 0; };
   const ask = (pr, who?) => R.call('POST', '/reviews/lead', { pr }, who);
   const lights = (on) => R.call('POST', '/settings', { values: { leadReviews: on } });
-  const cli = (token, ...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, encoding: 'utf8' });
+  const cli = (token, ...args) => H.runAsync(process.execPath, [CLI, ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token } });
 
   // A ticket started into a task whose Dev opened PR 42.
   const ticket = (await R.call('POST', '/tickets', { title: 'Has a PR', repo })).body.ticket;
   assert.strictEqual((await R.call('POST', '/tickets/' + ticket.id + '/start', {})).status, 200);
   const task = await H.until(async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === ticket.id && x.worker), 'the task');
   const dev = (await terminals()).find((x) => x.id === task.worker.terminal);
+  await H.until(async () => (await R.screen(dev.id)).includes('Lessons: mistakes the room has seen'), 'the Dev\'s first prompt with the lessons block');
   await R.hook({ hook_event_name: 'PostToolUse', session_id: dev.sessionId.slice(0, 12), pr_url: PR, cwd: task.worktree });
   await H.until(async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === task.id).pr === PR, 'the task\'s PR');
 
@@ -65,7 +66,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
     assert.strictEqual(r.status, 403);
     assert.match(r.body.message, /Let the Lead start reviews/);
     assert.match(r.body.message, /Never review it in your own session/);
-    const out = cli(leadT['X-Office-Token'], 'review', PR);
+    const out = await cli(leadT['X-Office-Token'], 'review', PR);
     assert.strictEqual(out.status, 1);
     assert.match(out.stderr, /Let the Lead start reviews/);
     assert.deepStrictEqual(await reviewersOf(PR), []);
@@ -93,7 +94,7 @@ test('the Lead starts a review through the relay, within its switch and the limi
 
   let first;
   await t.test('ticket.ts review starts the Get a review reviewer, in its own checkout of the PR head, which posts', async () => {
-    const out = cli(leadT['X-Office-Token'], 'review', PR);
+    const out = await cli(leadT['X-Office-Token'], 'review', PR);
     assert.strictEqual(out.status, 0, out.stderr);
     assert.match(out.stdout, /^Review started: https:\/\/github\.com\/acme\/widgets\/pull\/42 .*\(1 of 3 for this PR\)/);
     [first] = await reviewersOf(PR);
@@ -106,6 +107,10 @@ test('the Lead starts a review through the relay, within its switch and the limi
     const { prBrief } = pageScript('reviews.js');
     await H.until(async () => (await R.screen(first.id)).includes('Post your findings as a PR comment.'), 'the brief');
     assert.ok((await R.screen(first.id)).includes(prBrief(PR).slice(0, 60)), 'the Get a review brief for a session with a PR');
+    const shown = await R.screen(first.id);
+    assert.ok(shown.includes('Lessons: mistakes the room has seen') && shown.includes('No dead branch.'), 'the reviewer\'s prompt carries the lessons block');
+    const kept = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === task.id).lessonBriefs;
+    assert.ok(kept.some((b) => b.brief === 'review' && b.ids.length > 0), 'the task keeps the ids that went into the reviewer\'s brief');
     assert.strictEqual(await count(PR), 1);
     const steps = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.id === task.id).history;
     assert.ok(steps.some((h) => h.type === 'review_asked' && h.by === 'Lead'), 'the task says the Lead asked');
@@ -184,7 +189,7 @@ test('while Autopilot is on the Lead starts a review with Let the Lead start rev
   t.after(R.stop);
   const { leadT, reviewersOf, stop, count, ask } = await office(R);
   const switchOn = async () => (await R.call('GET', '/settings')).body.settings.find((x) => x.name === 'leadReviews').value;
-  const autopilot = async (on) => (await R.call('POST', '/autopilot', on ? { on: true, only: 'T-999999' } : { on: false })).body.on;
+  const autopilot = async (on) => (await R.call('POST', '/autopilot', on ? { on: true, only: 'nothing-here' } : { on: false })).body.on;
 
   let r = await ask(PR, leadT);
   assert.strictEqual(r.status, 403, 'Autopilot off and the switch off');
