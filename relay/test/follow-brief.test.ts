@@ -19,3 +19,15 @@ test('the first and the follow-up reviewer brief say to run only the browser tes
     assert.match(brief, /never bun run test:browser: CI runs the whole browser suite\. If no file matches, run none and say so\./);
   }
 });
+
+test('the first brief has the reduced scope, and the follow-up brief names only the earlier blocking and fix-now findings and the diff since the last verdict (1063)', () => {
+  const since = 'b'.repeat(40);
+  const first = prBrief(PR), follow = followBrief(PR, since);
+  assert.match(first, /judge the diff against the ticket as the spec, against risk/);
+  assert.match(first, /CODING_STANDARDS\.md/);
+  assert.match(first, /Do no style polish/);
+  assert.match(first, /becomes a ticket only if it can mislead people or lose data/);
+  assert.match(follow, /earlier blocking and fix-now findings are listed below, and only those/);
+  assert.ok(follow.includes('git diff ' + since + '..HEAD'));
+  assert.ok(!follow.includes('gh pr view ' + PR + ' --comments'), 'it does not send the reviewer to every earlier comment');
+});

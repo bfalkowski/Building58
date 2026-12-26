@@ -42,7 +42,7 @@
     },
     'dial:desks': {
       measures: 'How many desks were working at the same moment, on average.',
-      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks when that is more than 9.',
+      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks (the setting ROOM_DESKS, 9 by default) when that is more than 9.',
       good: 'Over 5 is green, 2 to 5 is amber, under 2 is red. The scale runs from 0 to 9.',
       bad: 'Few working desks with work waiting means sessions sit idle or stuck. Look at Stalls by kind and Desks over the day, and start the next ticket when a desk is free.'
     },
@@ -122,9 +122,27 @@
     },
     'tile:Skill calls': {
       measures: 'How many skills the sessions of each role used, and in how many sessions.',
-      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a Dev\'s first message is not counted. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
+      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
       good: 'Each Dev and reviewer session should use the skills its brief names, so calls near the number of skills asked, per session.',
       bad: 'A role with far fewer calls than sessions is skipping its skills. Read Skill calls by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
+    },
+    'tile:Skills typed in': {
+      measures: 'In how many sessions of each role the relay typed in a skill as the first message.',
+      counted: 'From the first user message of each session transcript: a slash command, <command-name>/plugin:skill. The line under the number reads role, sessions started with a skill of all sessions, for example dev 67 of 70. A skill typed in always runs, so this is the surest count of skills in use.',
+      good: 'Each role whose first step is typed in shows every session started with it.',
+      bad: 'A role with fewer sessions started than sessions has first messages with no skill: check the brief and the Settings skills of that role.'
+    },
+    'tile:Skills a session ran itself': {
+      measures: 'In how many sessions of each role the session ran a skill by its own choice.',
+      counted: 'A session counts once when it called a skill with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill typed in as the first message is left out, so a session is not counted in both tiles for the same skill. The line under the number reads role, sessions that ran a skill of all sessions.',
+      good: 'Sessions run the skills their brief names at its steps.',
+      bad: 'A brief that only names a skill is almost never followed. If a step stays at zero, type the skill in as a command, or drop it from the brief.'
+    },
+    'tile:Skills by step': {
+      measures: 'For each skill of a role, the step it belongs to, and how often it was typed in and how often a session ran it.',
+      counted: 'The steps are the coded ones of each role (relay/skill-names.ts), with a count of sessions that had the skill typed in and sessions that ran it, as in the two tiles before it. A skill seen that is no step shows with no step. The number is typed plus ran, as session counts.',
+      good: 'Every step of a role shows a count above zero.',
+      bad: 'A step with typed 0 and ran 0 is never done. Type it in, or fix the brief at that step.'
     },
     'tile:Skill calls by name': {
       measures: 'Which skills each role used, and how many times.',
@@ -175,6 +193,12 @@
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
       bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
+    'card:new-tickets': {
+      measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
+      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
+      good: 'Well under one new ticket for each merged PR, and flat.',
+      bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
+    },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',
       counted: 'From each task\'s history: the minutes from start to merge, in Building, Waiting for a review, In review, Fixing and Waiting on you. Only the last 300 merged tickets are drawn. The dashed line is the median.',
@@ -205,6 +229,12 @@
       good: 'Short bars. Hours by hand should shrink as the room learns each kind.',
       bad: 'The top bar is the bug to fix next. File a ticket for it, or follow the fix named in its jam.'
     },
+    'card:relay-fixed': {
+      measures: 'The jams the relay fixed by itself, by kind and by worker, for each of the last 7 days.',
+      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay mechanic, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
+      good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
+      bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
+    },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
@@ -213,9 +243,9 @@
     },
 
     'card:improving': {
-      measures: 'Whether the room is getting better: seven numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red), this week against the week before and the first week recorded.',
-      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned. A week is the last 7 days. Counts (merged, jams, red main) show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. The verdict compares this week with the week before: better, worse or same.',
-      good: 'Each tile reads better, or the same when it is already low. The first week recorded stays as the baseline.',
+      measures: 'Whether the room is getting better: ten numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red, minutes building, minutes in review, PRs with no self-review), this week against the week before and the first week recorded.',
+      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned, so a day recorded before a number existed has none of it. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. In review is the wait for a review plus the review. PRs with no self-review counts Dev PRs opened with no code-review run first. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
+      good: 'Each tile reads better. Three have a target and a Moves line to copy: review rounds per PR at 1.3 or fewer (it was 2.1), merged on the first try over 60% (it was about 34%), and minutes in review at or under minutes building.',
       bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
     },
     'card:moves': {
@@ -274,8 +304,8 @@
     },
     'card:delay': {
       measures: 'How late the relay\'s own work runs, in milliseconds. It is the sign of a slow room.',
-      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart averages the samples of each bucket.',
-      good: 'Under 50 ms. An idle relay reads about 0.',
+      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart shows the highest sample of each bucket, so a short spike stays visible in the 7 and 30 day views.',
+      good: 'Low and flat. An idle relay reads about 0. No normal range has been measured in a real room yet.',
       bad: 'High values mean the relay is busy or the CPU is full. Look at Room CPU at the same time, and at what runs then.'
     },
     'card:memory': {
@@ -290,9 +320,15 @@
       good: 'Most jams fixed by the Lead, a short time to act, and few passed or never acted on.',
       bad: 'Passed or never acted on shows the kinds the Lead cannot fix. File a ticket for the top kind, or change the setting that stops it.'
     },
+    'card:undone': {
+      measures: 'How many actions of the relay, Autopilot or the Lead a person put back within 24 hours, by worker.',
+      counted: 'From the histories the relay keeps (relay/undone-plan.ts): a task a worker moved and you moved back to the state it came from, a ticket a worker rejected or closed as a duplicate and you brought out of Rejected, and a Dev a worker restarted and you stopped. Only a change of yours within 24 hours counts, and only before the worker acted on it again. Each one also shows on Needs you for 3 days, with the action and who undid it.',
+      good: 'None. Each one is a worker that did something you did not want.',
+      bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
+    },
     'card:pm': {
       measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
-      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict, so the card says no data.',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
       good: 'Many checked, and hours saved above zero.',
       bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
     }

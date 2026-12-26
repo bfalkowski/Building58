@@ -3,6 +3,7 @@
 // bun relay/ticket.ts floor. It reads only what the relay already knows, so it interrupts nobody.
 // Whether each can be stopped comes from relay/stop-verdict.ts. Above the sessions it shows each base branch
 // whose latest CI run failed (relay/main-ci.ts), with the run's link.
+// POST /floor/spend-cap raises a ticket's spend cap and resumes its Dev, or keeps it stopped, for the person (relay/spend-cap.ts).
 // POST /floor/move-copies moves the iCloud copies out of a task's checkout, for the person (relay/icloud-copies.ts).
 //
 // A Lead the person let move the board can also stop one session, with bun relay/ticket.ts stop,
@@ -37,6 +38,8 @@ import * as needsYouModule from './needs-you.ts';
 import * as stuckJobsModule from './stuck-jobs.ts';
 import * as icloudCopiesModule from './icloud-copies.ts';
 import * as managerWatchModule from './manager-watch.ts';
+import * as spendCapModule from './spend-cap.ts';
+import * as overlapModule from './overlap.ts';
 const { holdOf } = mergeHold;
 
 import * as config from './config.ts';
@@ -97,6 +100,7 @@ function deskFor(channel, t, task, work, verdict, now, needs) {
     autopilot: shown ? autopilotModule.deskOf(channel, shown) : null,
     leadMerges: !!(lead && lead.merge),
     merged: !!pr && merged(channel, pr),
+    changes: shown ? overlapModule.of(channel, shown.id) : null,
     pmIdle: stuck.list(channel).some((i) => i.id === 'idle-pm ' + t.id),
   });
 }
@@ -127,6 +131,7 @@ function rowOf(channel, t, task, now, needs) {
     desk: deskFor(channel, t, task, work, verdict, now, needs),
     tired: t.lead ? tiredOf(t) : null,
     mergeHold: mergeHoldOf(channel, t, task, now),
+    spendCap: roleOf(t) === 'Dev' ? spendCapModule.deskOf(task) : null,
     waitsOn: roleOf(t) === 'Dev' && task ? prWatchModule.lineOf(channel, task, now) : null,
   };
 }
@@ -273,31 +278,27 @@ function unsavedLately(dir, now, fresh?) {
   unsavedSeen.set(dir, { at: now, answer });
   return answer;
 }
-function holdersOf(channel, now, waits) {
+function candidatesOf(channel, now, waits) {
   const taskOf = taskFinder(channel);
   return terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
     const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
-    const c: Record<string, any> = { t, task, verdict, merged: !!task && !!task.pr && merged(channel, task.pr), waits: !!(task && task.pr && waits(task.pr)) };
-    if (verdict.safe && t.task && task && (task.state === 'done' || c.merged)) c.unsaved = unsavedLately(task.worktree || t.cwd, now);
-    return { name: nameOf(t), role: roleOf(t), task: (task && task.ticket) || t.task || null, why: oneLine(keptFor(c), 160) };
+    const isMerged = !!task && !!task.pr && merged(channel, task.pr);
+    const finished = verdict.safe && !!(t.task && task && (task.state === 'done' || isMerged));
+    const dir = finished ? task.worktree || t.cwd : null;
+    return { t, task, verdict, merged: isMerged, finished, dir, unsaved: finished ? unsavedLately(dir, now) : null, fresh: false, waits: !!(task && task.pr && waits(task.pr)) };
   });
 }
+function holdersOf(channel, now, waits) {
+  return candidatesOf(channel, now, waits).map((c) => ({ name: nameOf(c.t), role: roleOf(c.t), task: (c.task && c.task.ticket) || c.t.task || null, why: oneLine(keptFor(c), 160) }));
+}
 function freeForReview(channel, now, waits, purpose) {
-  const taskOf = taskFinder(channel);
-  const candidates = terminal.all(channel).filter((t) => !t.exited && !t.stopped).map((t) => {
-    const task = taskOf(t), verdict = stopVerdict(t, task, now, terminal.questionOnScreen(t));
-    if (!verdict.safe) return null;
-    const isMerged = !!task && !!task.pr && merged(channel, task.pr);
-    const finished = !!(t.task && task && (task.state === 'done' || isMerged));
-    const dir = task && (task.worktree || t.cwd);
-    return { t, task, verdict, merged: isMerged, finished, dir: finished ? dir : null, unsaved: finished ? unsavedLately(dir, now) : null, fresh: false, waits: !!(task && task.pr && waits(task.pr)) };
-  }).filter(Boolean);
+  const candidates = candidatesOf(channel, now, waits).filter((c) => c.verdict.safe);
   let pick = forReview(candidates);
   while (pick) {
     const c = candidates.find((x) => x.t === pick.t);
     if (!c.finished || c.fresh) break;
     c.fresh = true;
-    c.unsaved = unsavedLately(c.task.worktree || c.t.cwd, now, true);
+    c.unsaved = unsavedLately(c.dir, now, true);
     pick = forReview(candidates);
   }
   return pick ? stopForDesk(channel, pick.t, pick.task, 'The relay', pick.why, purpose) : null;
@@ -305,13 +306,19 @@ function freeForReview(channel, now, waits, purpose) {
 
 async function handle(req, res, channel, rest, ctx) {
   if (!/^\/floor(\/|$)/.test(rest)) return false;
-  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST';
-  if (!isRead && !isStop && !isEnd && !isMove) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
+  const isRead = rest === '/floor' && req.method === 'GET', isStop = rest === '/floor/stop' && req.method === 'POST', isEnd = rest === '/floor/end-job' && req.method === 'POST', isMove = rest === '/floor/move-copies' && req.method === 'POST', isSpend = rest === '/floor/spend-cap' && req.method === 'POST';
+  if (!isRead && !isStop && !isEnd && !isMove && !isSpend) { ctx.problem(res, 404, 'not_found', 'Unknown floor route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!terminal.ENABLED) { ctx.problem(res, 404, 'terminal_off', 'The floor needs the terminal. Start the relay with bun run office, or with RELAY_TERMINAL=1.'); return true; }
-  if (isRead) { ctx.send(res, 200, { ok: true, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
+  if (isRead) { ctx.send(res, 200, { ok: true, desks: terminal.DESKS, workerDesks: terminal.WORKER_DESKS, sessions: floorOf(channel, Date.now()), ended: endedOf(channel, Date.now()), pm: pmOf(), manager: managerWatchModule.seatView(channel, Date.now()), leadEnded: terminal.leadEndedOf(channel), mainRed: mainCi.redOf(channel).map((m) => ({ branch: m.branch, repo: m.name, url: m.run.url || null, says: 'Red: ' + redMain(m) })) }); return true; }
   const body = await ctx.readJson(req);
+  if (isSpend) {
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person raises a spend cap or keeps a Dev stopped.'); return true; }
+    const [code, answer] = spendCapModule.decide(channel, body, ctx);
+    ctx.send(res, code, answer);
+    return true;
+  }
   if (isMove) {
     if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person moves iCloud copies away.'); return true; }
     const [code, answer] = moveCopies(channel, body, ctx);

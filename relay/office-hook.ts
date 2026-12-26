@@ -7,6 +7,7 @@
 //   bun relay/office-hook.ts --settings    print the hook settings to add by hand
 //   bun relay/office-hook.ts --install     add them to ~/.claude/settings.json (keeps a backup)
 //   bun relay/office-hook.ts --uninstall   take them out again
+// The relay, on start, also takes out any global hook that runs an office-hook.js that is no longer on disk.
 //
 // The settings run the hook with the full path of the bun that wrote them (process.execPath), since
 // Claude Code may run hooks with a PATH that has no bun on it. Started on Node, --settings and --install
@@ -16,7 +17,12 @@
 // It never slows Claude Code down: the settings run it in the background (async), it gives
 // up on the relay after one second, and it always exits 0, even when the relay is not running.
 // An event the relay did not take waits in hook-queue.jsonl in the room's state folder
-// (RELAY_STATE_DIR, or ~/.office-world), and the relay applies it when it is back.
+// (RELAY_STATE_DIR, or ~/.office-world), and the relay applies it when it is back. A hook installed
+// from a room with its own state folder (RELAY_STATE_DIR set when --install or --settings runs) has
+// that folder in its command, used only when the session's own environment has no RELAY_STATE_DIR (a
+// session another room started keeps its own room's folder), so a session you start by hand queues in that room's folder, which
+// that room reads, and not in ~/.office-world. A room on the default folder leaves it out. The hooks are global, so the last room to run --install
+// is the one hand-started sessions queue for.
 //
 // Where it sends, in this order:
 //   1. OFFICE_HOOK_URL with OFFICE_TICKET_TOKEN: a relay sets both on each session it starts, so
@@ -84,12 +90,12 @@ const MARK = 'office-hook.ts';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
 if (import.meta.main) main();
-export { onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
+export { dropStaleHooks, onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
   if ((arg === '--settings' || arg === '--install') && !process.versions.bun) { console.error('The room runs on Bun, and so do its hooks. Install Bun 1.4 or later (https://bun.sh), then run bun run office:hooks, or bun relay/office-hook.ts ' + arg + '.'); process.exit(1); }
-  if (arg === '--settings') { console.log(JSON.stringify({ hooks: hookSettings() }, null, 2)); explain(); process.exit(0); }
+  if (arg === '--settings') { console.log(JSON.stringify({ hooks: hookSettings({ stateDir: ownStateDir() }) }, null, 2)); explain(); process.exit(0); }
   if (arg === '--install') { install(); process.exit(0); }
   if (arg === '--uninstall') { uninstall(); process.exit(0); }
   if (arg === '--help' || arg === '-h') { const lines = fs.readFileSync(import.meta.filename, 'utf8').split('\n'); console.log(lines.slice(1, lines.indexOf("'use strict';")).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
@@ -352,8 +358,15 @@ function firstWords(cmd) {
 function command(o) {
   o = o || {};
   const key = o.key || KEY || 'pick-a-key', url = o.url || RELAY, channel = o.channel || INSTALL_CHANNEL;
-  const env = 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
+  const folder = o.stateDir || '';
+  const env = (folder ? 'RELAY_STATE_DIR=${RELAY_STATE_DIR:-' + shellQuote(folder) + '} ' : '') + 'OFFICE_RELAY_KEY=' + shellQuote(key) + (url !== 'http://localhost:8787' ? ' OFFICE_RELAY_URL=' + shellQuote(url) : '') + (channel !== 'office' ? ' OFFICE_CHANNEL=' + shellQuote(channel) : '');
   return env + (TITLES ? '' : ' OFFICE_SHOW_TITLES=0') + ' ' + shellQuote(process.execPath) + ' ' + shellQuote(path.resolve(import.meta.filename));
+}
+function ownStateDir() {
+  const given = process.env.RELAY_STATE_DIR;
+  if (!given) return '';
+  const dir = path.resolve(given === '~' ? os.homedir() : given.startsWith('~/') ? path.join(os.homedir(), given.slice(2)) : given);
+  return real(dir) === real(path.join(os.homedir(), '.office-world')) ? '' : dir;
 }
 function shellQuote(s) { return /^[\w@%+=:,./-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 function hookSettings(o?) {
@@ -419,12 +432,31 @@ function strip(s) {
   if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
   return removed;
 }
+function dropStaleHooks() {
+  let s;
+  try { s = JSON.parse(fs.readFileSync(SETTINGS, 'utf8')); } catch (e) { return 0; }
+  let removed = 0;
+  const gone = (h) => {
+    const m = String((h && h.command) || '').match(/(\/[^\s'"]*office-hook\.js)/);
+    return !!m && !fs.existsSync(m[1]);
+  };
+  for (const e of Object.keys((s && s.hooks) || {})) {
+    if (!Array.isArray(s.hooks[e])) continue;
+    s.hooks[e] = s.hooks[e].map((m) => Object.assign({}, m, { hooks: (Array.isArray(m && m.hooks) ? m.hooks : []).filter((h) => { const stale = gone(h); if (stale) removed++; return !stale; }) }))
+      .filter((m) => m.hooks.length);
+    if (!s.hooks[e].length) delete s.hooks[e];
+  }
+  if (!removed) return 0;
+  if (!Object.keys(s.hooks).length) delete s.hooks;
+  writeSettings(s, 'Took ' + removed + ' hooks for a missing office-hook.js out of');
+  return removed;
+}
 function install() {
   if (!KEY) { console.error('Set the relay key first: OFFICE_RELAY_KEY=<your relay key> bun relay/office-hook.ts --install'); process.exit(1); }
   const s = readSettings();
   strip(s);
   s.hooks = s.hooks || {};
-  const ours = hookSettings();
+  const ours = hookSettings({ stateDir: ownStateDir() });
   for (const e of EVENTS) s.hooks[e] = (s.hooks[e] || []).concat(ours[e]);
   writeSettings(s, 'Added the room hooks to');
   console.log('New Claude Code sessions send their events to ' + RELAY + ', channel ' + INSTALL_CHANNEL + '.');

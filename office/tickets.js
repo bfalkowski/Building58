@@ -199,6 +199,11 @@
     foundTimer = setTimeout(() => { section.querySelectorAll('[data-found]').forEach((x) => { delete x.dataset.found; }); }, FOUND_MS);
   }
   window.addEventListener('office:ticket', (ev) => showTicket(ev.detail));
+  window.addEventListener('office:column', (ev) => {
+    if (window.officeFold) window.officeFold.open('board');
+    const col = section.querySelector('[data-col="' + CSS.escape(String(ev instanceof CustomEvent ? ev.detail.id : '')) + '"]');
+    (col || section).scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   const orderedNote = (t) => (t.orderedBy ? (t.orderedWhat === 'place' ? 'place' : 'priority') + ' set by ' + (t.orderedBy === 'PM' ? 'the PM' : t.orderedBy === 'Lead' ? 'the Lead' : 'you') : '');
   function startedNote(t) {
     if (!t.task || t.task.by !== 'Lead') return '';
@@ -245,7 +250,7 @@
     const state = t.status === 'started' && t.task ? t.task.state : '';
     const after = finishedBlockers(t, byId);
     const others = M.alsoWith(people, t.assignee);
-    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'parked' ? 'parked: ' + (t.parkedReason || 'no reason') : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
+    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.approvedVia === 'PM' ? 'approved by the PM' : '', t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'parked' ? 'parked: ' + (t.parkedReason || 'no reason') : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
     li.append(meta);
     if (t.changedLine) { const w = document.createElement('p'); w.className = 'changed-on-github'; w.setAttribute('role', 'status'); w.textContent = t.changedLine; li.classList.add('changed'); li.append(w); }
     const built = t.status === 'started' ? M.builtFromOf(t) : null;
@@ -549,5 +554,5 @@
     }
   });
   refresh().then(() => { const want = params.get('ticket'); if (full && want && TICKET_ID.test(want)) showTicket({ id: want }); });
-  setInterval(refresh, POLL_MS);
+  window.pollEvery(refresh, POLL_MS);
 })();

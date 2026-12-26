@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, until } from './helpers.ts';
+import { relay, until, makeRepo } from './helpers.ts';
 import * as seat from '../seat-folder.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
@@ -29,7 +29,7 @@ async function seen(R, id) {
 }
 
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
-  assert.deepStrictEqual(seat.deny('dev'), []);
+  assert.deepStrictEqual(seat.deny('dev').filter((r) => !r.includes('/acceptance/**')), []);
   assert.deepStrictEqual(seat.deny(null), []);
   for (const role of ['manager', 'security', 'lead']) {
     const rules = seat.deny(role);
@@ -82,8 +82,24 @@ test('the Lead starts outside the relay\'s folder, with the wall, and keeps a re
   assert.ok(!/ node relay\//.test(screen) && !/ bun relay\//.test(screen), 'no command relative to the relay\'s folder');
 });
 
+test('a Dev started through the relay gets the walls of its checkout in its settings: the main checkout is denied, its own is not', async (t) => {
+  const R = await relay({ RELAY_WIP_LIMIT: '3' });
+  t.after(() => R.stop());
+  const repo = fs.realpathSync(makeRepo(R.home));
+  const made = await R.call('POST', '/tasks', { title: 'Build it', repo });
+  assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === made.body.task.owner.terminal);
+  const mine = fs.realpathSync(dev.cwd);
+  assert.notStrictEqual(mine, repo, 'the Dev works in a checkout of its own');
+  const screen = await until(async () => { const s = await R.screen(dev.id); return /--settings/.test(s) && /GOT\[/.test(s) && s; }, 'the start');
+  const rules = walls(screen).permissions.deny;
+  for (const tool of ['Edit', 'Write']) assert.ok(rules.includes(tool + '(/' + repo + '/**)'), 'the main checkout is denied for ' + tool + ': ' + rules.join(' '));
+  assert.ok(rules.includes('Read(/' + repo + '/.env)'));
+  assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
+});
+
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {
-  assert.deepStrictEqual(seat.deny('reviewer', '/tmp'), ['Edit', 'Write']);
+  assert.deepStrictEqual(seat.deny('reviewer', '/tmp').slice(0, 2), ['Edit', 'Write']);
 });
 
 test('a Dev\'s settings deny the main checkout, the other checkouts and the main .env, and leave its own checkout open', () => {
@@ -105,8 +121,7 @@ test('a Dev\'s settings deny the main checkout, the other checkouts and the main
     const later = path.join(base, 'wt', 'later');
     git(main, 'worktree', 'add', '-q', '-b', 'c', later);
     assert.ok(seat.deny('dev', mine).includes('Edit(/' + later + '/**)'), 'a checkout made before the start is covered');
-    assert.deepStrictEqual(seat.deny('dev', base), [], 'outside a repo there is nothing to name');
-    assert.deepStrictEqual(seat.deny('dev'), []);
+    assert.deepStrictEqual(seat.deny('dev', base), seat.deny('dev'), 'outside a repo there is nothing to name but the hidden scenarios');
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
@@ -118,6 +133,126 @@ test('a Dev whose checkout is inside the main one keeps it open and still loses 
     const mine = path.join(base, '.worktrees', 'mine');
     git(base, 'worktree', 'add', '-q', '-b', 'a', mine);
     const rules = seat.deny('dev', mine);
-    assert.deepStrictEqual(rules, ['Read(/' + base + '/.env)']);
+    assert.deepStrictEqual(rules.filter((r) => !r.includes('/acceptance/**')), ['Read(/' + base + '/.env)']);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
+
+function repoWith(base) {
+  const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  const main = path.join(base, 'main'), mine = path.join(base, 'wt', 'mine'), live = path.join(base, 'wt', 'live'), gone = path.join(base, 'wt', 'gone');
+  fs.mkdirSync(main);
+  git(main, 'init', '-q'); git(main, 'commit', '-q', '--allow-empty', '-m', 'x');
+  for (const [b, p] of [['a', mine], ['b', live], ['c', gone]]) git(main, 'worktree', 'add', '-q', '-b', b, p);
+  fs.rmSync(gone, { recursive: true, force: true });
+  return { git, main, mine, live, gone };
+}
+
+test('a Dev gets no rule for a checkout git marks prunable, and still one for a live checkout', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const { git, main, mine, live, gone } = repoWith(base);
+    assert.match(git(main, 'worktree', 'list', '--porcelain'), /prunable/);
+    const rules = seat.deny('dev', mine);
+    assert.ok(rules.includes('Edit(/' + live + '/**)'), 'the live checkout is walled: ' + rules.join(' '));
+    assert.ok(!rules.some((r) => r.includes(gone)), 'the prunable one is not: ' + rules.join(' '));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a prune at start removes only the checkouts whose folder is gone', async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const { git, main, mine, live, gone } = repoWith(base);
+    const { pruneGone } = await import('../prune-checkouts.ts');
+    await pruneGone([main, main, path.join(base, 'nowhere')]);
+    const list = git(main, 'worktree', 'list', '--porcelain');
+    assert.ok(!list.includes(gone) && !/prunable/.test(list), list);
+    assert.ok(list.includes(mine) && list.includes(live), list);
+    assert.ok(fs.existsSync(live));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a Dev that starts where git cannot list the checkouts gets a log line naming the folder, and no walls', (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  const lines = [];
+  t.mock.method(console, 'error', (m) => lines.push(String(m)));
+  try {
+    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !r.includes('/acceptance/**')), []);
+    assert.ok(lines.some((l) => l.includes(base) && l.includes('git worktree list')), lines.join('\n'));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('a repo that hangs in a prune is logged and does not delay the next repo', async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    fs.mkdirSync(path.join(base, 'a')); fs.mkdirSync(path.join(base, 'b'));
+    const hung = repoWith(path.join(base, 'a')), next = repoWith(path.join(base, 'b'));
+    const { pruneGone } = await import('../prune-checkouts.ts');
+    const { serial } = await import('../repo-lock.ts');
+    let release;
+    const taken = new Promise<void>((resolve) => { release = resolve; });
+    let locked;
+    const gotLock = new Promise<void>((resolve) => { locked = resolve; });
+    const held = serial(hung.main, () => { locked(); return taken; });
+    await gotLock;
+    const lines = [];
+    await pruneGone([hung.main, next.main], (m) => lines.push(m), 3000);
+    release();
+    await held;
+    assert.ok(lines.length === 1 && lines[0].includes(hung.main) && lines[0].includes('longer than'), lines.join('\n'));
+    assert.ok(!/prunable/.test(next.git(next.main, 'worktree', 'list', '--porcelain')), 'the next repo was pruned');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+function withState(fn) {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-state-'));
+  const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-claude-'));
+  const was = { s: process.env.RELAY_STATE_DIR, c: process.env.CLAUDE_CONFIG_DIR };
+  process.env.RELAY_STATE_DIR = state;
+  process.env.CLAUDE_CONFIG_DIR = claude;
+  try { return fn(state, claude); } finally {
+    if (was.s === undefined) delete process.env.RELAY_STATE_DIR; else process.env.RELAY_STATE_DIR = was.s;
+    if (was.c === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was.c;
+    fs.rmSync(state, { recursive: true, force: true });
+    fs.rmSync(claude, { recursive: true, force: true });
+  }
+}
+const projects = (claude) => JSON.parse(fs.readFileSync(path.join(claude, '.claude.json'), 'utf8')).projects || {};
+
+test('a new seat folder is marked trusted for Claude Code, so the session starts with no trust prompt', () => withState((state, claude) => {
+  for (const role of ['lead', 'manager', 'security']) {
+    const dir = seat.dirOf(role);
+    assert.strictEqual(projects(claude)[dir].hasTrustDialogAccepted, true, role);
+  }
+}));
+
+test('what Claude Code keeps for a seat folder stays, and a folder that is not a seat folder is not marked trusted', () => withState((state, claude) => {
+  const dir = path.join(state, 'seats', 'lead');
+  fs.writeFileSync(path.join(claude, '.claude.json'), JSON.stringify({ theme: 'dark', projects: { [dir]: { allowedTools: ['Bash'] } } }));
+  seat.dirOf('lead');
+  const config = JSON.parse(fs.readFileSync(path.join(claude, '.claude.json'), 'utf8'));
+  assert.deepStrictEqual(config.projects[dir], { allowedTools: ['Bash'], hasTrustDialogAccepted: true });
+  assert.strictEqual(config.theme, 'dark');
+  for (const other of [state, path.join(state, 'seats'), path.join(state, 'worktrees', 'dev-1'), path.join(state, 'seats', '..', 'elsewhere'), '/home/node/repos/app']) {
+    assert.strictEqual(seat.trust(other), false, other);
+  }
+  assert.deepStrictEqual(Object.keys(projects(claude)), [dir]);
+}));
+
+test('with no CLAUDE_CONFIG_DIR the trust goes to ~/.claude.json, and a config that is not JSON is left as it is', () => withState((state) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'seat-trust-home-'));
+  const was = { c: process.env.CLAUDE_CONFIG_DIR, h: process.env.HOME };
+  delete process.env.CLAUDE_CONFIG_DIR;
+  process.env.HOME = home;
+  try {
+    const dir = seat.dirOf('lead');
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).projects[dir].hasTrustDialogAccepted, true);
+    fs.writeFileSync(path.join(home, '.claude.json'), '{ not json');
+    assert.strictEqual(seat.dirOf('manager'), path.join(state, 'seats', 'manager'), 'the seat still starts');
+    assert.strictEqual(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'), '{ not json');
+    assert.deepStrictEqual(fs.readdirSync(home), ['.claude.json']);
+  } finally {
+    process.env.CLAUDE_CONFIG_DIR = was.c; process.env.HOME = was.h;
+    if (was.c === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}));

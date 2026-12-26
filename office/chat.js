@@ -135,6 +135,6 @@
     if (!ok) return;
     section.hidden = false;
     loadPosts();
-    setInterval(refresh, 3000);
+    window.pollEvery(refresh, 3000);
   });
 })();

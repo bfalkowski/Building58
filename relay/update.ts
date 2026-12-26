@@ -5,6 +5,7 @@
 // folder stays as it was, so the old relay never serves new pages, the global hooks never run new code
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
 // in the session host, and the new relay takes each one back (relay/sessions.ts).
+// When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
@@ -34,10 +35,13 @@
 // An Update the relay starts by itself (run: after Autopilot merges, or the main poll in relay/relay-behind.ts), and
 // a newer main that would join an Update under way, never pulls a change to the room's setup (relay/setup-files.ts):
 // it refuses with needs_person and the files, and the update that waits keeps what it had. Only the person's
-// Update (POST /update, which no session token reaches) pulls it. SETUP_GATE=off turns that off. heldOf() is
+// Update (POST /update, which no session token reaches) pulls it, unless a person already chose it: a setup change that
+// reached main in a PR a person merged or approved is pulled, and the log says which PR (relay/setup-approval.ts).
+// SETUP_GATE=off turns that off. heldOf() is
 // the last pull held so, for Needs you, until the relay runs that commit or the person presses Update.
 import { execFileSync } from 'child_process';
 import path from 'path';
+import { noFirstHook } from './first-hook.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
 import { RESTART } from './supervisor.ts';
@@ -46,9 +50,11 @@ import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
 import * as rollback from './rollback.ts';
 import * as steps from './update-steps.ts';
+import * as plan from './update-plan.ts';
 import { installIfLockChanged } from './install-deps.ts';
 import * as typecheck from './typecheck.ts';
 import * as setupFiles from './setup-files.ts';
+import * as setupApproval from './setup-approval.ts';
 import * as config from './config.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
@@ -81,7 +87,7 @@ const TOOL_STALE_MS = 10 * 60 * 1000;
 const lastForced = () => Date.parse(files.load(FORCED_FILE, {}, files.isRecord).at) || 0;
 const WAIT_LIMIT = () => config.get('updateWaitMinutes') * 60 * 1000;
 const FORCED_EVERY = () => config.get('updateForcedMinutes') * 60 * 1000;
-const forceAt = (waitSince) => { const last = lastForced(); return Math.max(waitSince + WAIT_LIMIT(), last ? last + FORCED_EVERY() : 0); };
+const forceAt = (waitSince) => plan.forceAt(waitSince, WAIT_LIMIT(), lastForced(), FORCED_EVERY());
 const toolOpen = () => terminal.everyone().some((t) => t.toolAt && Date.now() - t.toolAt < TOOL_STALE_MS);
 const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 const logUpdate = (info) => updates.note(DIR, info);
@@ -110,7 +116,8 @@ function whoIsBusy() {
   const out = refreshing.concat(terminal.everyone().filter((t) => !t.refresh).map((t) => {
     const why = t.typingFirst ? 'the relay is typing its first prompt' : t.state === 'working' ? 'in a turn' : t.state === 'waiting' ? (answered(t) ? 'answered its question, so it is in a turn' : null)
       : Date.now() - (t.lastEnterAt || 0) < ENTER_COUNTS ? 'just sent a prompt' : t.drafting ? 'has text in its prompt'
-        : t.spoke && !t.hooked ? 'no hooks reach the relay from it, so it may be in a turn' : null;
+        : noFirstHook(t, Date.now()) ? 'stuck before its first turn: it has sent no hook since it started'
+          : t.spoke && !t.hooked ? 'no hooks reach the relay from it, so it may be in a turn' : null;
     return why && { terminal: t.id, title: t.title || path.basename(t.cwd), why };
   }).filter(Boolean));
   for (const t of terminal.everyone()) if (t.posted && !out.some((w) => w.terminal === t.id)) out.push({ terminal: t.id, title: t.title || 'A reviewer', why: 'has posted its review and is about to leave' });
@@ -171,7 +178,7 @@ async function fastForward(to) {
   const refused = await refusal();
   if (refused) throw new Error(refused[1].message);
   const before = await tasks.git(DIR, ['rev-parse', 'HEAD']);
-  if (await tasks.git(DIR, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')) await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], await pull());
+  if (await tasks.git(DIR, ['symbolic-ref', '-q', 'HEAD']).catch(() => '')) await tasks.git(DIR, ['merge', '--ff-only', '--quiet', to], { timeout: 60000 });
   else {
     const ahead = (from) => tasks.git(DIR, ['merge-base', '--is-ancestor', from, to]).then(() => true, () => false);
     if (!(await ahead('HEAD') && await ahead(BRANCH))) throw new Error('The folder is off ' + BRANCH + ' after a rollback, and ' + to.slice(0, 7) + ' is not ahead of both it and ' + BRANCH + ', so it cannot go back to ' + BRANCH + ' without losing commits.');
@@ -197,10 +204,10 @@ function restartWhenQuiet(ctx, channel) {
   job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
   job.timer = setInterval(() => {
     if (!job || job.state !== 'waiting' || pulling || job.fetching) return;
-    if (!whoIsBusy().length) return restartNow(ctx, channel, false);
-    if (Date.now() < forceAt(job.waitSince)) return;
-    job.forcing = job.forcing || Date.now();
-    if (toolOpen() && Date.now() - job.forcing < TOOL_WAIT_MS()) return;
+    const d = plan.tick({ now: Date.now(), busy: whoIsBusy().length, waitSince: job.waitSince, waitLimitMs: WAIT_LIMIT(), lastForcedAt: lastForced(), forcedEveryMs: FORCED_EVERY(), forcing: job.forcing, toolOpen: toolOpen(), toolWaitMs: TOOL_WAIT_MS() });
+    if (d.forcing) job.forcing = d.forcing;
+    if (d.act === 'wait') return;
+    if (!d.forced) return restartNow(ctx, channel, false);
     job.fetching = true;
     run(ctx).then((r) => (r[0] === 200 ? '' : oneLine(r[1].message, 300)), (e) => oneLine(e.message, 300)).then((refusedWhy) => {
       if (!job) return;
@@ -263,6 +270,21 @@ async function update(body, ctx, channel?, auto?): Promise<Reply> {
 let lastHeld = null;
 const heldOf = () => (lastHeld && LOADED !== lastHeld.to ? lastHeld : null);
 const hold = (held, from, to) => { lastHeld = { from, to, files: held, at: new Date().toISOString() }; };
+async function setupHeld(bases, to, ctx) {
+  if (!setupFiles.gated()) return [];
+  const held = new Set<string>();
+  for (const a of [...new Set<string>(bases.filter(Boolean))]) {
+    if (a === to) continue;
+    const names = await tasks.git(DIR, ['diff', '--name-only', a, to]).then((out) => out.split('\n').filter(Boolean), () => null);
+    if (!names) { held.add('the files of ' + a.slice(0, 7) + '..' + to.slice(0, 7) + ', which git could not list'); continue; }
+    const files = setupFiles.touches(names) as string[];
+    if (!files.length) continue;
+    const verdict = await setupApproval.judge(DIR, a, to, files);
+    for (const f of verdict.held) held.add(f);
+    for (const x of verdict.approved) ctx.log('Update: ' + x.file + ' changed in PR #' + x.pr + ', which ' + x.by + ' ' + x.how + ', so the update pulls it.');
+  }
+  return [...held];
+}
 const heldWords = (held, to) => 'Main at ' + to.slice(0, 7) + ' changes the room\'s setup (' + setupFiles.listed(held) + '), so the relay does not pull it by itself. Read the merges, then press Update.';
 async function pullAndPlan(ctx, channel, auto?) {
   lastNote = null; noteAt = null;
@@ -277,7 +299,7 @@ async function pullAndPlan(ctx, channel, auto?) {
   const sinceRun = LOADED ? await diff(LOADED).catch(() => files) : files;
   const relayFiles = sinceRun.filter(isRelayFile);
   if (from === to && !relayFiles.length) return [200, { ok: true, changed: false, message: 'Already up to date.' }];
-  const held = auto && setupFiles.gated() ? setupFiles.touches(files.concat(sinceRun)) : [];
+  const held = auto ? await setupHeld([from, LOADED], to, ctx) : [];
   if (!auto) lastHeld = null;
   if (held.length) {
     await refusedAt(startedAt, from, to);
@@ -342,7 +364,7 @@ async function pullMore(ctx): Promise<Reply> {
     if (from === to) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
     const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + '.';
     const files = job.files;
-    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', from, to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = await setupHeld([from], to, ctx);
     if (!job) return calledOffAsFetched();
     if (held.length) {
       hold(held, from, to);
@@ -479,7 +501,7 @@ function noteRolledBack() {
   const back = rolledBack();
   if (!back) return;
   fileRollbackTicket();
-  incidentsModule.reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, why: back.why, since: back.at });
+  incidentsModule.reportAll({ kind: 'rollback', id: back.failed, commit: back.failed, pr: updates.prOf(back.failed), why: back.why, since: back.at });
 }
 
 function begin(ctx) {
@@ -527,7 +549,7 @@ async function pullMoreSteps(ctx): Promise<Reply> {
     const more = await steps.list(DIR, job.to, fetched.to);
     if (!job || !job.steps) return calledOffAsFetched();
     if (!more.length) return [200, { ok: true, changed: false, restart: true, message: 'Already up to date.' }];
-    const held = setupFiles.gated() ? setupFiles.touches(await tasks.git(DIR, ['diff', '--name-only', job.to, fetched.to]).then((out) => out.split('\n').filter(Boolean), () => [])) : [];
+    const held = await setupHeld([job.to], fetched.to, ctx);
     if (!job || !job.steps) return calledOffAsFetched();
     if (held.length) {
       hold(held, job.to, fetched.to);
