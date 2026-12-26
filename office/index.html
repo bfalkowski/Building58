@@ -217,10 +217,11 @@
   #needs-you:not([data-count="0"]) #needs-you-count { color: var(--wait); }
   #needs-you-empty { margin: 0; padding: 0 12px 8px; color: var(--pane-dim); }
   #needs-you-list { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; gap: 4px; max-height: 108px; min-height: 0; overflow-y: auto; }
-  #needs-you-list li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0 1px 8px; border-left: 3px solid var(--wait); overflow-wrap: anywhere; }
+  #needs-you-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 1px 0 1px 8px; border-left: 3px solid var(--wait); overflow-wrap: anywhere; }
   #needs-you-list .needs-line { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--pane-strong); text-align: left; }
   #needs-you-list .needs-diff { flex-basis: 100%; }
   #needs-you-list .needs-diff pre { max-height: 240px; overflow: auto; margin: 4px 0 0; font-size: 11px; white-space: pre-wrap; }
+  #needs-you-list .needs-why { display: block; flex-basis: 100%; font-size: 0.85em; color: var(--pane-dim); }
   #needs-you-list button.needs-line { cursor: pointer; }
   #needs-you-list button.needs-line:hover { color: var(--link); text-decoration: underline; }
   #needs-you-list button.needs-line:focus-visible { outline: 2px solid var(--pane-dim); }
@@ -440,7 +441,7 @@
   .about-box .about-group { margin: 12px 0 4px; font: 700 13px var(--sans); color: var(--pane-strong); }
   .about-box .about-list { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
   .about-box .about-list dt { color: var(--pane-fg); opacity: .8; }
-  .about-box .about-list dd { margin: 0; font-family: var(--mono, monospace); overflow-wrap: anywhere; }
+  .about-box .about-list dd { margin: 0; font-family: var(--mono, monospace); overflow-wrap: anywhere; white-space: pre-wrap; }
   #settings .set-count, #settings .set-mark-key, #settings .set-mark { font: 600 11px var(--mono); color: var(--work); border: 1px solid var(--work); border-radius: 9px; padding: 0 6px; }
   #settings .set-mark { margin-left: 4px; }
   #settings .set-nav select { display: none; width: 100%; font: 600 13px var(--sans); }

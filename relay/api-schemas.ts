@@ -222,7 +222,7 @@ const SCHEMAS = {
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
-    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
+    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
     relayFixed: obj({ days: list(S()), rows: list(obj({ worker: S(), workerLabel: S(), kind: S(), label: S(), days: list(N()), total: N() }, ['worker', 'workerLabel', 'kind', 'label', 'days', 'total'])) }, ['days', 'rows']),
     lead: obj({
       available: B,

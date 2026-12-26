@@ -316,7 +316,7 @@
     },
     'card:memory': {
       measures: 'How much memory the room holds, against the most it may use.',
-      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon). The shade above it is the file cache, which the system frees when programs need room. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
+      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon), never the file cache, which the system frees when programs need room and the table shows apart. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
       good: 'Program memory well under the limit and no red mark. A full file cache is normal.',
       bad: 'A red mark means the system killed a program. Find what grew in Processes on the Health floor, and stop it, or lower the number of sessions.'
     },
