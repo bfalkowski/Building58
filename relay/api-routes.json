@@ -620,7 +620,7 @@
   "name": "getNeedsYou",
   "method": "GET",
   "path": "/channels/{channel}/needs-you",
-  "about": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, severity (high, normal or low), who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you."
+  "about": "Only with the relay key. count, and items: one for each thing that needs you, most urgent first, each with kind, severity (high, normal or low), why (why only you can do it), who, terminal, task, ticket, pr, line, id, cause (what POST /needs-you/dismiss takes) and link (terminal, url, ticket or stop, fix, a task id, on a hand-over whose Dev says a finding is a bug, and done, a task id, on a merged line, whose PR merged on GitHub). A task's prMerged says the same for its card. Calls neither gh nor git. See Needs you."
  },
  {
   "section": "routes",
