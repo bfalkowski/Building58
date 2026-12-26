@@ -814,8 +814,8 @@
     var byReason = Object.keys(waits.reasons).map(function (r) { return { name: waits.reasons[r], n: sum(waits.days.map(function (x) { return x[r]; })) }; }).sort(function (a, b) { return b.n - a.n; })[0];
     var box = document.createElement('div');
     box.className = 'notices';
-    box.innerHTML = '<div class="notice" id="notice-stall" data-info-id="notice:stall"><h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
-      '<div class="notice" id="notice-waits" data-info-id="notice:waits"><h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
+    box.innerHTML = '<div class="notice" id="notice-stall" data-info-id="notice:stall">' + infoButton('notice:stall', 'Top stall') + '<h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
+      '<div class="notice" id="notice-waits" data-info-id="notice:waits">' + infoButton('notice:waits', 'Waits on you') + '<h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
     return box;
   }
   function goBar() {
@@ -1013,7 +1013,7 @@
     g.id = 'dial-guide';
     g.className = 'card wide guide';
     g.dataset.infoId = 'card:dial-guide';
-    g.innerHTML = '<h2>How to read the dials</h2><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
+    g.innerHTML = '<header><h2>How to read the dials</h2><span class="head-tools">' + infoButton('card:dial-guide', 'How to read the dials') + '</span></header><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
       Dials.dials(d, { cap: cap }).concat(cacheGuide()).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
     return g;
   }
