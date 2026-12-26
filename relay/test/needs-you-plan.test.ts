@@ -448,3 +448,9 @@ test('each kind says why only the person can do it', () => {
   for (const k of [...KINDS, 'flake']) assert.ok(WHY[k], k + ' has a why');
   assert.match(WHY.permission, /^Only you/);
 });
+
+test('what the Lead tried is found under the ticket, the PR link, #N or PR #N', () => {
+  const withPr = (tried) => listOf({ ...stopped(40), seats: [seat({ task: 'k1', since: NOW - 40 * MIN, role: 'Dev', spoke: true })], tasks: [task({ owner: 'aaaaaaaaaaaa', state: 'waiting_on_you', pr: PR, prOpen: true })], lead: lead({ tried }) });
+  for (const key of ['T-5', PR, '#12', 'PR #12']) assert.match(withPr({ [key]: 'Reran the job' })[0].line, /tried: Reran the job\.$/, key);
+  assert.match(withPr({ 'T-6': 'Other' })[0].line, /has not said what it tried\.$/);
+});

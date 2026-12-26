@@ -284,7 +284,7 @@ const WHY = {
   'stuck-job': 'Ending a process on your computer is your call, and End it ends only that one.',
   undelivered: 'Only you can open the session and see why the message is not typed in.',
   copies: 'Only you can say whether the copies hold work.',
-  prompt: 'The Lead had it for the wait you set and did not move it, or Let the Lead unstick the board is off.',
+  prompt: 'Only you can talk to an idle PM, or a Dev the Lead could not move in the wait you set, or while Let the Lead unstick the board is off.',
   gone: 'Only you can bring back a worker or move its card.',
   flake: 'Only you can rerun the job a second time, or fix the flake.',
 };
@@ -294,7 +294,9 @@ function leadFirst(it, dev, t, lead) {
   const idle = Number(lead.now) - Number(dev.since);
   if (!Number.isFinite(idle)) return it;
   if (idle < lead.waitMs) return null;
-  const minutes = Math.floor(idle / 60000), said = oneLine((lead.tried || {})[t.ticket], 300).replace(/([^.!?])$/, '$1.');
+  const number = t.pr && (String(t.pr).match(/\/pull\/(\d+)$/) || [])[1], tried = lead.tried || {};
+  const named = [t.ticket, t.pr, number && '#' + number, number && 'PR #' + number].find((k) => k && Object.hasOwn(tried, k));
+  const minutes = Math.floor(idle / 60000), said = oneLine(named ? tried[named] : '', 300).replace(/([^.!?])$/, '$1.');
   return { ...it, line: it.line + ' The Lead has had it for ' + minutes + ' minutes and ' + (said ? 'tried: ' + said : 'has not said what it tried.') };
 }
 

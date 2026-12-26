@@ -135,3 +135,18 @@ test('a Dev that just started, or a delivery stuck item for the same session, is
   await watch.look('t', NOW + 40000);
   assert.deepStrictEqual(items(), ['dev-idle lead'], 'the watch clears only its own ids');
 });
+
+test('a Dev whose setup runs or failed is not given to the Lead, as Needs you gives no prompt for it', async () => {
+  unstick = true;
+  seats = [seat({ task: 'k1', spoke: true })];
+  for (const setup of [{ state: 'running' }, { ok: false }]) {
+    taskList = [{ id: 'k1', ticket: 'T-5', state: 'building', pr: null, briefed: false, setup }];
+    await watch.look('t', NOW);
+    await watch.look('t', NOW + 31000);
+    assert.deepStrictEqual(items(), [], JSON.stringify(setup));
+  }
+  taskList = [{ id: 'k1', ticket: 'T-5', state: 'building', pr: null, briefed: true, setup: { ok: true } }];
+  await watch.look('t', NOW + 40000);
+  await watch.look('t', NOW + 80000);
+  assert.deepStrictEqual(items(), ['dev-idle lead']);
+});

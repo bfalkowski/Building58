@@ -22,6 +22,8 @@ const PM_IDLE = () => config.get('pmTalkMinutes') * 60 * 1000;
 const WATCHED = /^(menu|job|idle-pm|dev-stopped|dev-waits) /;
 const firstSeen = new Map();
 
+const setupHolds = (t) => !!(t.setup && (t.setup.state === 'running' || (t.setup.ok === false && t.briefed === false)));
+
 function wantedOf(seats, now, board, tasksOf = [], leadFirst = false) {
   const out = [];
   for (const s of seats) {
@@ -34,7 +36,7 @@ function wantedOf(seats, now, board, tasksOf = [], leadFirst = false) {
     const task = s.task ? tasksOf.find((x) => x.id === s.task) : null;
     if (leadFirst && task && s.role === 'Dev' && s.live === 'idle' && !s.fresh && !s.continuing) {
       const name = oneLine(task.ticket, 20) || 'task ' + oneLine(task.id, 20);
-      if (BUILDING.includes(task.state) && !task.pr) out.push({ kind: 'dev-idle', id: 'dev-stopped ' + s.terminal, text: who + ' stopped on ' + name + ' with no PR. Prompt it, or bring back another Dev.' });
+      if (BUILDING.includes(task.state) && !task.pr && !setupHolds(task)) out.push({ kind: 'dev-idle', id: 'dev-stopped ' + s.terminal, text: who + ' stopped on ' + name + ' with no PR. Prompt it, or bring back another Dev.' });
       if (task.state === 'waiting_on_you') out.push({ kind: 'waits-on-state', id: 'dev-waits ' + s.terminal, text: name + ' is in Waiting on you and ' + who + ' is idle. Find what it waits for and move it.' });
     }
   }
