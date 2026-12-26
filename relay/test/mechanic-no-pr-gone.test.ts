@@ -1,0 +1,31 @@
+// Mechanic row no-pr-gone (relay/mechanic-plan.ts) through a real relay: a task with no PR that Autopilot handed over because
+// nothing moved quotes its Dev's last message in the hand-over note, goes
+// back to building once the Dev's session has ended. Its Dev's last message was a block (2026-12-15: no git identity), which
+// the person never read. The plan's refusals, a running Dev among them, are in relay/test/mechanic-plan.test.ts.
+import test from 'node:test';
+import assert from 'node:assert';
+import { relay, makeRepo, until } from './helpers.ts';
+
+test('no-pr-gone: the hand-over of a no-PR task quotes its Dev, and the task goes back once its Dev has ended', async (t) => {
+  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '1500', RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1' }, undefined, { autoReview: false, mechanic: false });
+  t.after(() => R.stop());
+  const repo = makeRepo(R.home);
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  const taskOf = async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === ticket.id);
+  await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
+  const task = await until(taskOf, 'the ticket to start');
+  await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the brief');
+  const say = (event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: task.owner.sessionId.slice(0, 12) }, extra));
+  await say('UserPromptSubmit');
+  await say('Stop', { last_said: 'I am blocked: this checkout has no user.name or user.email.' });
+  const parked = await until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you' && x; }, 'the task to be handed over');
+  const note = parked.history.filter((h) => h.type === 'moved').pop().note;
+  assert.match(note, /last message: "I am blocked: this checkout has no user\.name or user\.email\."/);
+  await R.call('POST', '/autopilot', { on: false });
+  assert.strictEqual((await R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
+  await R.call('POST', '/terminals/' + task.owner.terminal + '/stop', {});
+  const back = await until(async () => { const x = await taskOf(); return x.state !== 'waiting_on_you' && x; }, 'positive: the task to go back');
+  assert.strictEqual(back.state, 'building');
+  const jams = (await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'dev-idle' && j.by === 'the relay');
+  assert.strictEqual(jams.length, 1);
+});
