@@ -1,6 +1,6 @@
 // What each number on the Metrics page (office/metrics.html) means: the text behind the info icon on a dial, a
 // card and a tile. INFO is the one table. Its key is 'dial:<key>' for a dial (the keys of ZONES in
-// office/metrics-dials.js), 'card:<id>' for a card (the id of its section, chart-<id>) and 'tile:<title>' for a
+// office/metrics-dials.js), 'card:<id>' for a card (the id of its section, chart-<id>), 'notice:<id>' for a notice and 'tile:<title>' for a
 // tile (the title it shows). Each entry has the four FIELDS, each a sentence or two of plain words:
 //   measures  what the number is
 //   counted   where it comes from and the rule that counts it (hooks, transcripts, GitHub, the state files)
@@ -337,6 +337,102 @@
       counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
       good: 'Many checked, and hours saved above zero.',
       bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
+    },
+    'card:health-memory': {
+      measures: 'How much memory the programs in the container hold over time, against the most the container may use, and the peak since it started.',
+      counted: 'From a sample every 30 seconds of the container\'s memory files (relay/room-health.ts, relay/health-plan.ts), kept for 14 days. The line is program memory (anon), not the file cache, averaged in each bucket of the range. The peak is the highest the container has held. A red mark is an hour in which the count of killed programs rose.',
+      good: 'Program memory well under the limit, with no red mark. A full file cache is normal and is not drawn.',
+      bad: 'A red mark means the system killed a program for lack of memory. Open Processes to see what holds the most, stop it, or run fewer sessions. A line near the limit for 5 minutes at 85% or more also raises an item on Needs you.'
+    },
+    'card:health-events': {
+      measures: 'How often the container hit its memory limit, and how many programs the system killed, in each hour.',
+      counted: 'From the same 30 second samples (relay/health-plan.ts): the memory.events counters max (limit hits) and oom_kill (kills) of the container. Each rise of a counter is added to the hour it happened in. A counter that goes down means the container restarted, and the new value counts as new events.',
+      good: 'No bars. A hit alone is not a kill, because the system first frees cache, but a run of hits is a warning.',
+      bad: 'A kill means a program died for lack of memory, so find what grew in Processes and stop it. Repeated hits with no kill mean the limit is close: run fewer sessions or raise the container limit.'
+    },
+    'card:health-processes': {
+      measures: 'The most processes of each kind running in each period: Claude sessions, Chrome, and node processes in a task checkout.',
+      counted: 'From the 30 second samples of the process list (relay/room-procs.ts, relay/health-plan.ts). Each bucket shows the highest count seen in it. The table adds how many node processes belong to a done task, which the relay stops, and the groups that hold the most memory in the latest sample.',
+      good: 'Claude sessions near the number of desks at work, and no node processes in a done task.',
+      bad: 'Node processes in a done task are leftovers: see Processes left in done tasks and file a ticket for the test that leaves them. Many Chrome processes mean browser tests that never closed. Stop the group at the top of the memory table.'
+    },
+    'card:health-uptime': {
+      measures: 'When the container, the session host and the relay last started, and whether the session host and the relay agree.',
+      counted: 'From /proc and the session host\'s own answer (relay/room-host.ts, relay/uptime-plan.ts), read when the relay samples. Reloads are the times the relay started inside the same container. Sessions held is what the host has live, against what the relay thinks it has. Zombies are ended children nobody collected. Restore is what the last start brought back.',
+      good: 'Held equals the relay\'s count, no zombies, the socket answers, and restore ends with none failed.',
+      bad: 'A held count that differs from the relay\'s means a session is lost or unknown: look at Needs you. A socket that does not answer or a failed restore needs the session host restarted. Many reloads point to a relay that crashes.'
+    },
+    'card:health-restarts': {
+      measures: 'Each time the container started again, and the cause when the relay can tell.',
+      counted: 'From the run record kept with the Health samples (relay/uptime-plan.ts). A boot time more than 2 minutes from the kept one is a restart. Out of memory: programs were killed within 10 minutes of the last reading, or memory was at 95% of the limit or more. A restart or a new image: the relay was told to stop. Unknown: anything else. The last 20 are kept.',
+      good: 'No rows, or only restarts you asked for. The first run on a computer is not a restart.',
+      bad: 'Out of memory means the room ran too many programs: see Memory used and Processes. Unknown means a crash or a power cut, so check the container log and the host.'
+    },
+    'card:usd-day': {
+      measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',
+      counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf, and relay/prices.ts for the price table). A session counts on the day it was first seen, priced by the model of each turn. The merged count is the PRs merged that day. A day with no merge has no value. A plan with a flat fee is not a bill.',
+      good: 'A steady line over the days. The room has set no target in dollars.',
+      bad: 'A spike is a day of big sessions or of few merges. Open Biggest sessions for the session that cost the most, and Tokens by role for the role. An unpriced model shows as unpriced: update the price table.'
+    },
+    'card:usd-roles': {
+      measures: 'What each kind of session spent on the PRs merged in the range, divided by those PRs, estimated at API prices.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the cost of each role on the tickets whose PR merged in the range, divided by the number of those PRs. The table also shows all that role spent in the range, merged or not. A PM check is added to its ticket and the PM role. A plan with a flat fee is not a bill.',
+      good: 'Most of the dollars on the Dev and reviewer sessions that make the merges.',
+      bad: 'A big Lead, PM or manager share means those sessions run more than the work needs: see What wakes the Lead and the PM. A big Dev share on few merges means rework: look at Review rounds per PR.'
+    },
+    'card:tokens-day': {
+      measures: 'All the tokens the room used each day, divided by the tickets merged that day.',
+      counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf), read from the session transcripts and their subagents. Input, cache writes, cache reads and output add up. A session counts on the day it was first seen. The merged count is the tickets merged that day. A day with no merge has no value.',
+      good: 'A steady line. The room has set no target.',
+      bad: 'A spike is a day when sessions reread a big context or merged little. Look at Cache writes by role and Biggest sessions for the cause, and shorten the context of the sessions that run long.'
+    },
+    'card:tokens-roles': {
+      measures: 'All the tokens each kind of session used in the range, and how many sessions that was.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): per role, the sum of input, cache writes, cache reads and output of each session first seen in the range, with subagents counted under their session. A PM check is kept out of this card and put on its ticket.',
+      good: 'Most tokens on the Dev and reviewer sessions that make the merges, and few on the Lead, PM and manager.',
+      bad: 'A large Lead, PM or manager bar means they wake too often or on too big a context: read What wakes the Lead and the PM. A large Dev bar is a few long sessions: see Biggest sessions.'
+    },
+    'card:tokens-writes': {
+      measures: 'The tokens each kind of session wrote to the cache each day.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the cache write tokens of each session, added to the day it was first seen, split by role. A write costs more than a read, so many writes mean the cache was gone.',
+      good: 'Low, steady writes. A session that keeps its context warm writes each part once.',
+      bad: 'A tall day is a session that came back after the cache ran out and wrote its whole context again. Find it in Biggest sessions, and keep it from going idle, or end it and start a fresh one.'
+    },
+    'card:tokens-role-day': {
+      measures: 'All the tokens each kind of session used each day.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the input, cache write, cache read and output tokens of each session, added to the day it was first seen, split by role. Subagents count under their session.',
+      good: 'The Dev and reviewer bands tall on the days that merge, and the Lead, PM and manager bands thin.',
+      bad: 'A tall band on a day with no merge is spend with nothing to show. Open Biggest sessions for that range, and Tokens by role for the role that grew.'
+    },
+    'card:tokens-biggest': {
+      measures: 'The sessions that used the most tokens in the range.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The top 5 are shown.',
+      good: 'No one session far above the rest.',
+      bad: 'A giant session kept going and reread a big context each turn. Open its ticket to see why it ran long, and end such a session early, or split the work into smaller tickets.'
+    },
+    'card:tokens-none': {
+      measures: 'The tokens of sessions that had no ticket, such as the Lead, the PM and the manager between tickets, by kind.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): sessions first seen in the range with no ticket, added by kind. A PM check is taken out of this sum, because it belongs to its ticket. The table gives the share of all tokens.',
+      good: 'A small share of all tokens. Most of the spend should sit under a ticket.',
+      bad: 'A large share means the standing sessions work a lot with no ticket. Read What wakes the Lead and the PM for what wakes them, and cut what sends those prompts.'
+    },
+    'card:dial-guide': {
+      measures: 'What each dial reads and where its Good, Watch and Act zones start.',
+      counted: 'From the one limits table in office/metrics-dials.js (ZONES), which the dials and the tests also use. Each row gives the dial, what it reads, and its limits in the dial\'s own unit. The cache hit dial of the Tokens floor is one extra row, for each role.',
+      good: 'It is a guide, not a number. Read it beside a dial whose zone you do not know.',
+      bad: 'If a limit looks wrong for your room, it is changed in office/metrics-dials.js and its test, in a pull request. A dial in Act is the one to open first.'
+    },
+    'notice:stall': {
+      measures: 'The kind of stall that lost the most hours in the range.',
+      counted: 'From the first row of Stalls by kind (relay/metrics-plan.ts): the kinds are sorted by the hours of stalls the room detected plus those fixed by hand, then by how many times. The line shows those hours and times together.',
+      good: 'No stalls in the range, or a short top stall.',
+      bad: 'It is the bug to fix next. Open Stalls by kind for the split between detected and by hand, and file a ticket or follow the fix named in its jam.'
+    },
+    'notice:waits': {
+      measures: 'How often the room waited for you in the range, the hours that took, and the reason that came up most.',
+      counted: 'From the Waits on you card (relay/metrics-plan.ts): the waits of each day in the range added up, with their minutes. Most often is the reason with the most waits: Merge, Review rounds, Protected file, Question or Other.',
+      good: 'The room did not wait for you, or only a few waits.',
+      bad: 'Answer or merge what waits. If one reason repeats, look for the setting or the brief behind it, for example the rounds limit for Review rounds.'
     }
   };
 
