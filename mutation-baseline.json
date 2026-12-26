@@ -99,6 +99,10 @@
     "made": 43,
     "caught": 36
   },
+  "relay/no-pr-hold-plan.ts": {
+    "made": 70,
+    "caught": 53
+  },
   "relay/old-relays-plan.ts": {
     "made": 94,
     "caught": 86
