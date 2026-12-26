@@ -80,6 +80,20 @@ level. A session never raises a level or loosens a rule in this file.
 As the person checks less, the checks must do more. So the room needs checks the builder cannot see
 or change (article 4), and sessions with only the access their ticket needs (article 7).
 
+**One owner for flow: the relay.** The person decided this on 2026-12-26. Autopilot, the mechanic,
+the PR watch, the Lead and the manager each kept work moving, and jams fell between them. The rule
+now: each piece of work has an owner, a reason, and a time to look again. When that time passes,
+the work moves up one step, and it never waits in silence:
+
+1. A rule in the relay acts.
+2. The relay tries again.
+3. A session gets it (the Lead or the manager), with a time limit.
+4. The person gets it, with one push message.
+
+The Lead and the manager take what the relay gives them at step 3. They are not a second owner of
+flow. The room does not use a workflow engine for this. Epic 1931 builds it, and until its tickets
+merge, this is the direction and not yet what the code does.
+
 The PM and the Lead sort the Board by the order of work above: first what keeps the room stable,
 then stronger checks, then fewer decisions for the person, then a truer room, then looks.
 
@@ -453,9 +467,6 @@ cause could not be removed.
 
 Do not settle these in passing. Settle each with a ticket the person approves.
 
-- **One owner for flow.** Autopilot, the mechanic, the PR watch, the Lead and the manager each keep
-  work moving, and jams fall between them. Should the relay be the one owner, and the Lead and the
-  manager keep only their talks with the person?
 - **A hand-over that waits for ever.** Which hand-overs are truly the person's, and which should
   the relay check again and act on after a set time?
 - **Flaky tests and a red main.** Should a test with an open flaky ticket still stop every start?
