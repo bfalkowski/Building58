@@ -53,6 +53,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       page: ${{ steps.look.outputs.page }}
+      docs: ${{ steps.look.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -66,6 +67,7 @@ jobs:
           files=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo unknown)
           echo "$files"
           if [ -z "$files" ] || [ "$files" = unknown ] || echo "$files" | grep -qE '^(office/|shared/|index\.html$|relay/test/browser/|relay/test/helpers\.ts$|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'; then echo "Touches the page."; echo "page=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$files" ] && [ "$files" != unknown ] && ! echo "$files" | grep -qvE '^docs/|\.md$'; then echo "Only documents changed."; echo "docs=true" >> "$GITHUB_OUTPUT"; fi
 
   # Lint, the type check and the tests, all on Bun. A push to main runs what a pull request runs.
   # The browser tests run beside this job, not after it, so a pull request waits for the slowest
@@ -106,8 +108,25 @@ jobs:
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.ts). A new type error fails here, and so does a count that went down but was not lowered.
       - name: type check
+        if: needs.changes.outputs.docs != 'true'
         run: bun run typecheck
+      # A pull request that changes only documents (every file is under docs/ or ends in .md, the changes job's docs
+      # output) runs lint and the test files that name a changed document, not the whole suite, so it is green in
+      # about two minutes and the person can merge it before main moves again. A push to main still runs everything.
+      - name: tests that read the changed documents
+        if: needs.changes.outputs.docs == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          TEST_SLOTS: '0'
+          TEST_JOBS: '8'
+          TEST_POSTGRES_URL: postgres://building58:${{ github.run_id }}-ci-only@localhost:5432/building58
+        run: |
+          list=$(git diff --name-only "$BASE" HEAD | sed 's#.*/##' | sort -u | while read -r name; do grep -rlF --include='*.test.*' -- "$name" relay/test || true; done | grep -v '^relay/test/browser/' | sort -u)
+          if [ -z "$list" ]; then echo "No test file names a changed document."; exit 0; fi
+          echo "$list"
+          bun relay/test/run.js $list
       - name: tests
+        if: needs.changes.outputs.docs != 'true'
         env:
           TEST_SLOTS: '0'
           TEST_JOBS: '8'
