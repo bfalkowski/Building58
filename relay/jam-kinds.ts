@@ -7,8 +7,12 @@
 //                  relay runs that commit (promote, called on each look at origin by relay/main-moves.ts)
 //   handled        the relay or the Lead copes with this kind, and a jam of it is expected
 //   by-design      the kind is how the room works, not a fault
-//   open           not fixed, the status of every kind nobody has marked, and of every kind at the start: no ledger of
-//                  earlier verdicts is kept in this repo, so the person marks the kinds from theirs
+//   open           not fixed, the status of every kind nobody has marked
+// Seed: the first time a channel is looked at with no statuses, each kind gets the verdict of the person's ledger of
+// 2026-12-26 (LEDGER below, 22 rows copied from a note on ticket 1879, not yet read by the person). A kind named by rows
+// that disagree (other, handed-over) or by no row stays open: no verdict is invented. A seeded entry has no ticket, pr
+// or commit. The person changes any status by POST /jams/kinds or in Settings; once a channel holds a status, the seed
+// is never applied again.
 // Each kind keeps its status, the ticket or PR that fixed it, the commit it needs, and when it was set, in
 // RELAY_JAM_KINDS_FILE (jam-kinds.json in the state folder). Ids and the commit are checked, and text goes through oneLine.
 // cameBackOf and itemsOf take the jam list, so relay/test/jam-kinds.test.ts can give them made-up jams.
@@ -23,6 +27,23 @@ const SHOWN_MS = 3 * 24 * 60 * 60 * 1000;
 const ID = /^[\w.:/#-]{1,300}$/;
 const COMMIT = /^[0-9a-f]{7,64}$/;
 const FILE = state.file('jam-kinds.json', 'RELAY_JAM_KINDS_FILE');
+
+const LEDGER = [
+  [['other', 'handed-over'], 'fixed'], [['other'], 'open'], [['waits-on-state'], 'fixed'], [['push-hold-red-ci', 'other'], 'handled'],
+  [['push-refused'], 'fixed'], [['no-new-commit'], 'handled'], [['main-red', 'main-red-long', 'check-blocks', 'flake-blocks'], 'open'],
+  [['workflows-push'], 'fixed'], [['other', 'handed-over'], 'fixed'], [['handed-over'], 'fixed'], [['handed-over'], 'open'],
+  [['other'], 'open'], [['other'], 'fixed'], [['other'], 'fixed'], [['other'], 'fixed'], [['other'], 'open'],
+  [['person-merge'], 'by-design'], [['merged-not-done'], 'handled'], [['dev-idle'], 'handled'], [['update-waits'], 'fixed'],
+  [['pm-check-held', 'not-needed', 'filed-as-note'], 'by-design']
+];
+function seedOf(now) {
+  const verdicts = new Map();
+  for (const [kinds, status] of LEDGER) for (const kind of kinds) verdicts.set(kind, (verdicts.get(kind) || new Set()).add(status));
+  const at = new Date(now).toISOString();
+  const seed = {};
+  for (const [kind, set] of verdicts) if (set.size === 1 && !set.has('open') && Object.hasOwn(JAM_KINDS, kind)) seed[kind] = { status: [...set][0], ticket: null, pr: null, commit: null, at };
+  return seed;
+}
 
 const store = files.load(FILE, {}, files.isRecordOfRecords);
 const ownsFile = claim(FILE);
@@ -44,14 +65,24 @@ function make(body, now): any {
   return { entry: { status: b.status, ticket: b.ticket || null, pr: b.pr || null, commit: b.commit || null, at: new Date(now).toISOString() } };
 }
 
+function seed(channel, now = Date.now()) {
+  if (Object.hasOwn(store, channel)) return;
+  store[channel] = seedOf(now);
+  save();
+}
+
 function set(channel, body, now = Date.now()) {
   const made = make(body, now);
   if (made.error) return made;
+  seed(channel, now);
   store[channel] = Object.assign({}, store[channel], { [body.kind]: made.entry });
   save();
   return { kind: body.kind, ...made.entry };
 }
-const entryOf = (channel, kind) => (store[channel] || {})[kind] || null;
+const entryOf = (channel, kind) => {
+  seed(channel);
+  return store[channel][kind] || null;
+};
 const statusOf = (channel, kind) => (entryOf(channel, kind) || { status: 'open' }).status;
 const list = (channel) => Object.entries(JAM_KINDS).map(([kind, label]) => ({ kind, label, ...(entryOf(channel, kind) || { status: 'open', ticket: null, pr: null, commit: null, at: null }) }));
 
@@ -81,4 +112,4 @@ function itemsOf(jams, now) {
   return [...first.entries()].map(([kind, { jam }]) => ({ id: 'came-back|' + kind + '|' + jam.at, kind, line: oneLine('A jam of the kind "' + (JAM_KINDS[kind] || kind) + '" came back, though that kind is marked fixed: the fix did not hold. ' + jam.fix, 400) }));
 }
 
-export { STATUSES, make, set, entryOf, statusOf, list, promote, cameBackOf, itemsOf, SHOWN_MS };
+export { STATUSES, LEDGER, seedOf, make, set, entryOf, statusOf, list, promote, cameBackOf, itemsOf, SHOWN_MS };
