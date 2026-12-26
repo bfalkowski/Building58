@@ -146,6 +146,7 @@ import * as baseRefOf from './base-ref.ts';
 import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
 import { oneLine, keepLines } from './clean.ts';
+import { lastSaid } from './last-said.ts';
 import { scrub } from './scrub.ts';
 import * as conflictText from './conflict-text.ts';
 import * as pmCheckModule from './pm-check.ts';
@@ -1316,8 +1317,42 @@ function stalled(channel) {
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
     if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopNow);
-    else { handRun(channel, task, 'stalled', stopNow); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+    else {
+      const last = !task.pr && dev ? lastSaid(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), LAST_SAID_CUT) : '';
+      const told = why + (last ? ' Its Dev\'s last message: "' + last + '"' : '');
+      handRun(channel, task, 'stalled', stopNow);
+      if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };
+      tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
+    }
   }
+}
+const LAST_SAID_CUT = 300;
+const noPrHanded = (channel, task) => {
+  const c = chOf(channel), h = c.noPr && c.noPr[task.id];
+  if (!h) return null;
+  if (task.pr || task.state !== 'waiting_on_you') { delete c.noPr[task.id]; save(); return null; }
+  return h;
+};
+async function noPrFacts(channel, task) {
+  const c = chOf(channel);
+  const revivesLeft = ((c.revived || {})[task.id] || 0) < MAX_REVIVES;
+  if (revivesLeft) return { revivesLeft, startsOver: false };
+  const facts = task.ticket ? await tasks.workDone(task) : { commits: null, dirty: null };
+  return { revivesLeft, startsOver: devGone.step({ pr: false, ...facts, restarts: [], fresh: (c.freshStarts || {})[task.ticket] || 0 }).act === 'ready' };
+}
+function backNoPr(channel, task, why) {
+  const c = chOf(channel), h = noPrHanded(channel, task);
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (!h || (dev && !dev.exited && livenessOf(dev, Date.now()).state !== 'gone')) return false;
+  delete c.noPr[task.id];
+  const s = c.stuck && c.stuck[task.id];
+  if (s) delete c.stuck[task.id];
+  worked.delete(channel + ' ' + task.id); lookedAt.delete(channel + ' ' + task.id);
+  stuckLog.clear(channel, 'task ' + task.id);
+  tasks.setState(channel, task, (s && BUILDING.includes(s.from) && s.from) || 'building', BY, 'The relay: ' + why);
+  save();
+  note(channel, (task.ticket || 'Task ' + task.id) + ' is back from Waiting on you: ' + why);
+  return true;
 }
 const stuckSince = new Map();
 const MAX_REVIVES = 2;
@@ -1650,4 +1685,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { view, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { view, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
