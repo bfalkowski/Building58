@@ -38,6 +38,8 @@
 // finished starting back: it stops its worker and removes its checkout and branch.
 // Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
 // commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
+// setState(channel, task, to, by, note, session, waited) writes the task's row in the work table (relay/waits.ts) when the task goes to Waiting on you,
+// with waited = { code, why } from the hand-over (code moved when none is given), and drops it when the task leaves, so no task waits without a row.
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -74,6 +76,7 @@ import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as sharedModules from './shared-modules.ts';
 import * as startCheck from './start-check.ts';
+import * as waits from './waits.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -96,6 +99,7 @@ function save() {
     files.save(FILE, store);
   } catch (e) { console.error('Could not save tasks to ' + FILE + ': ' + e.message); }
 }
+waits.reconcile(store);
 const tasksOf = (channel) => store[channel] || (store[channel] = []);
 const now = () => new Date().toISOString();
 function record(task, entry) {
@@ -352,7 +356,7 @@ async function abandon(channel, task) {
   const t = terminal.find(channel, task.owner && task.owner.terminal);
   if (t) terminal.stop(t);
   await dropCheckout(task.repo, task.worktree, task.branch);
-  store[channel] = tasksOf(channel).filter((x) => x !== task); save();
+  waits.drop(channel, task); store[channel] = tasksOf(channel).filter((x) => x !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
 }
 async function setUpThenBrief(channel, task, top, terminalId) {
@@ -457,9 +461,11 @@ function move(channel, task, body, session?) {
   }
   return [200, { ok: true, task: view(channel, task) }];
 }
-function setState(channel, task, to, by, note, session?) {
-  if (to === task.state) return;
+function setState(channel, task, to, by, note, session?, waited?: { code: string; why: string }) {
+  if (to === task.state) { if (waited && to === 'waiting_on_you') waits.put(channel, task, to, waited.code, waited.why); return; }
   const from = task.state;
+  if (to === 'waiting_on_you') waits.put(channel, task, to, (waited && waited.code) || 'moved', (waited && waited.why) || note || 'Moved to Waiting on you by ' + String(by || 'you') + '.');
+  else if (from === 'waiting_on_you') waits.drop(channel, task);
   record(task, { type: 'moved', from, to, by: String(by || 'you').slice(0, 40), note: note ? String(note).slice(0, 500) : undefined });
   if (task.ticket) history.add(channel, task, { stage: 'moved', from, to, by: String(by || 'you').slice(0, 40), task: task.id, pr: task.pr }, session || null);
   task.state = to;

@@ -1138,7 +1138,7 @@ function handOver(channel, task, rec, why, reason, head?, main?, stop?) {
   if (again) {
     rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
     handRun(channel, task, reason, stop);
-    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why);
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why });
     return;
   }
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
@@ -1148,7 +1148,7 @@ function handOver(channel, task, rec, why, reason, head?, main?, stop?) {
     jams.record(channel, { kind: 'handed-over', fix: fix + ' Reason ' + reason + '.', ticket: task.ticket, pr: task.pr, by: 'autopilot' });
   }
   stuckLog.raise(channel, { kind: 'handed-over', id: task.pr ? 'pr ' + task.pr : 'task ' + task.id, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
-  tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why);
+  tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why });
   note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why);
 }
 function pullMain(channel) {
@@ -1336,7 +1336,7 @@ function stalled(channel) {
       const told = withLast(why, last);
       handRun(channel, task, 'stalled', stopNow);
       if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };
-      tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
+      tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told, undefined, { code: 'stalled', why: told }); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
       if (!task.pr) countEnd(channel, task, last);
     }
   }
@@ -1434,7 +1434,7 @@ function reviveDev(channel, task, dev) {
     countEnd(channel, task, last);
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');
-    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save();
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: 'dev-gone', why }); save();
     stuckLog.raise(channel, { kind: 'handed-over', id: 'task ' + task.id, text: name + ' waits on you: ' + why });
     note(channel, name + ' waits on you: ' + why);
     return true;
@@ -1461,7 +1461,7 @@ function park(channel, task, rec, on) {
   const reason = on.brief ? 'reviewer-not-started' : on.silent ? 'silent' : 'question';
   const stop = on.silent ? stopOf(on.t) : undefined;
   if (rec) handOver(channel, task, rec, why, reason, undefined, undefined, stop);
-  else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+  else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why }); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
 }
 function backFromSilent(channel, task, why) {
   const c = chOf(channel), s = c.stuck && c.stuck[task.id];
