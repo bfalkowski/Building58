@@ -10,6 +10,7 @@
 // both looks, each with a Good looks like line. Two cards above them show dollars per merged PR, by role and by day
 // (usd-roles, usd-day). Every token card counts a session's subagent transcripts under the session. The dollar cards are each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
 // price table is marked as a guess, and a session with no model reads "unpriced", never $0 (shared/prices.js, 1354).
+// The Jams that came back card (came-back) lists the jams the jam log flagged cameBack in the chosen range, read with GET /jams, with the kind, the ticket or PR and the time.
 // Each card, dial and tile carries data-info-id, and when office/metrics-info.js has a text for that key it also has an
 // info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
 // number measures, how it is counted, a good value and what to do. A click on the icon, or Enter or Space on it, opens
@@ -257,8 +258,7 @@
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
-    var top = pts.map(function (p, i) { return x(i) + ',' + y(p.memoryMb); }), base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
-    el('polygon', { points: top.concat(base.slice().reverse()).join(' '), fill: SERIES[2], opacity: 0.25, class: 'mark', 'data-series': 'File cache' }, svg);
+    var base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
     el('polyline', { points: pts.map(function (p, i) { return x(i) + ',' + y(p.limitMb); }).join(' '), fill: 'none', stroke: 'var(--pane-strong)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, svg);
     el('polyline', { points: base.join(' '), fill: 'none', stroke: SERIES[2], 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': 'Program memory' }, svg);
     pts.forEach(function (p, i) { if (p.killed) el('circle', { cx: x(i), cy: y(mainOf(p)), r: 5, fill: '#d33', class: 'kill' }, svg); });
@@ -270,7 +270,6 @@
       var i = areaIndex(svg, ev, W, L, n), p = pts[i];
       cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
       var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
-      if (p.cacheMb !== null) rows.push({ k: 'File cache', v: fmt(p.cacheMb), c: SERIES[2] });
       rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
       if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
       showTip(ev, xs[i], rows);
@@ -528,6 +527,17 @@
     stackedBars(c, f.days.map(dayText), f.rows.map(function (r, k) { return { name: names[k], vals: r.days }; }), String, { whole: true });
     table(c, ['Worker', 'Kind'].concat(f.days.map(dayText), ['Total']), f.rows.map(function (r) { return [r.workerLabel, r.label].concat(r.days, [r.total]); }));
   }
+  function drawCameBack(d) {
+    var c = card('came-back', 'Jams that came back', 'The jams of a kind marked fixed: the fix did not hold. A jam of a kind that is open, handled or by design is not listed.');
+    if (!d.cameBack) return empty(c, 'The jam log did not answer.');
+    var rows = d.cameBack;
+    if (!rows.length) return empty(c, 'No jam came back in this range.');
+    var ul = document.createElement('ul');
+    ul.className = 'reasons';
+    ul.innerHTML = rows.map(function (j) { return '<li><b>' + esc(j.label) + '</b>: ' + esc(j.pr || j.ticket || 'no ticket or PR') + ', ' + esc(j.at.slice(0, 16).replace('T', ' ')) + ' UTC</li>'; }).join('');
+    c.appendChild(ul);
+    table(c, ['Kind', 'Ticket', 'PR', 'When'], rows.map(function (j) { return [j.label, j.ticket || '', j.pr || '', j.at]; }));
+  }
   function drawWaits(d) {
     var c = card('waits', 'Waits on you', 'How often the room waited for you, and why. The tooltip adds how long.');
     var days = d.waits.days, reasons = Object.keys(d.waits.reasons), names = reasons.map(function (r) { return d.waits.reasons[r]; });
@@ -573,13 +583,13 @@
       lineChart(delay, lx, lag.map(function (p) { return p.delayMs; }), dmax, function (v) { return Math.round(v) + ' ms'; }, 'Delay', SERIES[1]);
       table(delay, ['Time', 'Delay ms'], lag.map(function (p, i) { return [lx[i], p.delayMs]; }));
     }
-    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, with the file cache the system frees when programs need room shaded above it, against the most the room may use. A red mark is a program the system killed for lack of memory.');
+    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, against the most the room may use. The file cache, which the system frees when programs need room, is not counted, and is in the table. A red mark is a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
-      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(p.memoryMb, p.limitMb); }));
       var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
       var mainOf = function (p) { return p.programMb === null ? p.memoryMb : p.programMb; };
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
+      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(mainOf(p), p.limitMb); }));
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
       memoryChart(mem, xs, pts, mmax, gb, mainOf);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
     }
@@ -588,12 +598,12 @@
     var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
     h.memory.events.forEach(function (e) { hours[e.at.slice(0, 13)] = e; });
     var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
-    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, with the file cache above it, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
+    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
       var view = pts.map(function (p) { var e = hours[p.at.slice(0, 13)]; return { memoryMb: p.currentMb, limitMb: p.limitMb, programMb: p.usedMb, cacheMb: Math.max(0, p.currentMb - p.usedMb), killed: !!(e && e.oomKills) }; });
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
-      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.currentMb, p.limitMb); })), gb, function (p) { return p.programMb; });
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
+      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.usedMb, p.limitMb); })), gb, function (p) { return p.programMb; });
       table(mem, ['Time', 'Program MB', 'Total MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.usedMb, p.currentMb, p.limitMb]; }));
     }
     var ev = card('health-events', 'Limit hits and killed programs, per hour', 'How often the container hit its memory limit, and how many programs the system killed, in each hour. A hit is not a kill: the system first frees cache. Any bar here is worth a look.');
@@ -948,7 +958,7 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
@@ -1019,7 +1029,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
@@ -1034,13 +1044,21 @@
       cap = s ? Number(s.value) : null;
     }).catch(function () { cap = null; });
   }
+  function loadCameBack() {
+    return fetch(location.origin + '/channels/' + encodeURIComponent(channel || '') + '/jams?range=' + range).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) return null;
+      return (r.jams || []).filter(function (j) { return j.cameBack === true; }).map(function (j) { return { label: r.kinds[j.kind] || j.kind, ticket: j.ticket, pr: j.pr, at: j.at }; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    }).catch(function () { return null; });
+  }
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
-    loadCap().then(function () { return fetch(url()); }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: 'The relay did not answer.' }; }).then(function (r) {
+    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer.' }, null]; }).then(function (both) {
+      var r = both[0];
       if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
       problem('');
       data = r;
+      data.cameBack = both[1];
       draw();
     });
   }
