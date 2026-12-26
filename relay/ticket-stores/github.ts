@@ -533,6 +533,7 @@ function open(options) {
 
   return {
     name: 'github',
+    repoOf,
     async list(project, options) {
       const repo = repoOf(project);
       if (!repo) return [];
