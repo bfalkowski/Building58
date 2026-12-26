@@ -478,12 +478,12 @@ test('github: a restart reads no comments or blockers for an unchanged ticket, a
   const s = onGithub();
   const f = { body: '', status: 'ready', priority: 'normal', blockedBy: [] };
   const a = await s.create('p', { ...f, title: 'A' });
-  const b = await s.create('p', { ...f, title: 'B' });
+  const b = await s.create('p', { ...f, title: 'B', blockedBy: [a.id] });
   await s.addNote('p', a.id, { by: 'Dev', text: 'one' });
   await s.addNote('p', b.id, { by: 'Dev', text: 'two' });
   const open = () => github.open({ repo: 'p=o/r', gh: fakeGh, keyFile: path.join(s.dir, 'key') });
   const log = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n');
-  const reads = () => log().filter((l) => /^api -i .*\/comments|dependencies\/blocked_by/.test(l)).length;
+  const reads = () => log().filter((l) => /^api (-i )?.*(\/comments|dependencies\/blocked_by)/.test(l) && !/POST/.test(l)).length;
   await open().list('p');
   const before = reads();
   assert.deepStrictEqual((await open().list('p')).map((t) => (t.notes || []).length), [1, 1]);

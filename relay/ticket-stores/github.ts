@@ -268,7 +268,7 @@ function open(options) {
   function saveReads() {
     if (!cacheDirty) return;
     cacheDirty = false;
-    try { store.save(CACHE_FILE, { key: keyId(), notes: Object.fromEntries(noteReads), blockers: Object.fromEntries(blockerReads) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
+    try { store.save(CACHE_FILE, { key: keyId(), notes: Object.fromEntries(noteReads), blockers: Object.fromEntries([...blockerReads].filter(([, v]) => v.blockers.length)) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
   }
   const noteStamp = (issue) => [issue.updated_at, issue.comments].join(' ');
   async function notesOf(repo, issue) {
@@ -403,6 +403,10 @@ function open(options) {
       }
       const built = await atOnce(issues, READ_AT_ONCE, async (issue) => ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       issues.forEach((issue, i) => fresh.set(String(issue.number), built[i]));
+      if (full) {
+        const listed = new Set(issues.map((i) => repo + ' #' + i.number));
+        for (const reads of [noteReads, blockerReads]) for (const k of [...reads.keys()]) if (k.startsWith(repo + ' #') && !listed.has(k)) { reads.delete(k); cacheDirty = true; }
+      }
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;
@@ -414,9 +418,8 @@ function open(options) {
         console.error('Ticket store (github): ' + unreadLine(unread.size));
       }
       settleAll(project, fresh);
-      saveReads();
       for (const issue of issues) await baseline(repo, issue);
-    })().finally(() => { c.refreshing = null; });
+    })().finally(() => { c.refreshing = null; saveReads(); });
     return c.refreshing;
   }
 
