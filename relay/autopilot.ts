@@ -53,6 +53,7 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
+//   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
@@ -616,6 +617,7 @@ async function look(channel) {
   liftHold(channel);
   if (!isOn(channel)) return;
   stalled(channel);
+  if (config.get('autopilotApproveTriage')) for (const id of await tickets.approveByItself(channel, c.only).catch((e) => { note(channel, 'Could not approve Triage tickets by itself: ' + e.message); return []; })) note(channel, 'Approved ' + id + ' by itself (the setting Approve Triage tickets is on).');
   await Promise.all(ends);
   await maybeStart(channel);
 }
@@ -1512,7 +1514,7 @@ function view(channel) {
   });
   const all = Object.values(c.runs || {}).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   const record = { today: runs.dayOf(all, today()), keptDays: runs.KEEP_DAYS, recent: all.slice(-10).map(runs.viewOf) };
-  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), mergedToday: c.day === today() ? c.merged : 0, idle: (pause.isPaused() ? pause.idleLine() : c.idle) || null, paused: update.restarting(), pause: pause.view(), prs, notes: c.notes.slice(-10), runs: record };
+  return { ok: true, on: !!c.on, only: c.only, atOnce: AT_ONCE(), maxRounds: MAX_ROUNDS(), maxMerges: MAX_MERGES_A_DAY(), approveTriage: !!config.get('autopilotApproveTriage'), mergedToday: c.day === today() ? c.merged : 0, idle: (pause.isPaused() ? pause.idleLine() : c.idle) || null, paused: update.restarting(), pause: pause.view(), prs, notes: c.notes.slice(-10), runs: record };
 }
 async function handle(req, res, channel, rest, rctx) {
   if (!/^\/(autopilot(\/|$)|merge$)/.test(rest)) return false;
