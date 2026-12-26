@@ -3,14 +3,15 @@
 // ticket names every one (relay/flake-plan.ts knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
 // twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. If no open ticket names a failing test of the run (relay/main-red-plan.ts),
-// it files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
-// it files is kind flaky. Autopilot starts that ticket first while main is red (relay/autopilot.ts). When the same run is red again
+// it reruns the failed jobs once as well, files nothing until the rerun settles, then files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
+// it files is kind flaky. A run whose failed log shows only a failure to reach GitHub (relay/network-rerun-plan.ts networkOnly) is rerun once the same way, with no ticket and no flake note, and a network-rerun jam: a ticket is filed only if that rerun is red again, and none when it passes. Autopilot starts that ticket first while main is red (relay/autopilot.ts). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
-// fix" with the run link (needsOf). The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
+// fix" with the run link (needsOf). When the fix ticket exists and no task builds it for 15 minutes (idleSince, plan.unbuiltLine), Needs you says so too. The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
 // 50, so a restart does not rerun a run again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
+import * as networkPlan from './network-rerun-plan.ts';
 import * as plan from './main-red-plan.ts';
 import * as files from './store.ts';
 import * as config from './config.ts';
@@ -35,20 +36,29 @@ const tickets = () => ticketsModule;
 const keyOf = (channel, url) => channel + '\n' + url;
 const short = (url) => '#' + String(url).split('/').pop();
 
-async function failedTests(url) {
+async function failedLog(url) {
   const run = plan.runOf(url);
-  if (!run) return { names: [], files: [] };
-  return flake.readable(flake.testsOf((await gh.run(['run', 'view', run.id, '--log-failed', '-R', run.repo], { timeout: 60000 })).slice(-MAX_LOG)));
+  if (!run) return '';
+  return String(await gh.run(['run', 'view', run.id, '--log-failed', '-R', run.repo], { timeout: 60000 })).slice(-MAX_LOG);
 }
 
 async function rerun(channel, rec, known) {
   const run = plan.runOf(rec.url);
-  rec.reran = true; rec.ticket = known.id; save();
+  rec.reran = true; rec.rerunAt = Date.now(); if (known) rec.ticket = known.id; save();
   try { await gh.run(['run', 'rerun', run.id, '--failed', '-R', run.repo]); } catch (e) { rec.refused = true; save(); console.error('Main red: gh could not rerun ' + rec.url + ': ' + e.message); return; }
+  if (!known) { chat.announce(channel, 'Main is red on ' + short(rec.url) + ' and no open ticket names why. The relay reran the failed jobs once. If they pass, the fix ticket is filed as a flake; if they fail again, as a bug.'); return; }
   const test = oneLine(rec.tests.names.slice(0, 3).join('; '), 200);
   await tickets().noteAsRelay(channel, known.id, 'Main went red on ' + short(rec.url) + ' only on this known flake: ' + test + '. The relay reran the failed jobs once: ' + rec.url + '. A second failure of the same run is not rerun.');
   jams.record(channel, { kind: 'main-red', ticket: known.id, by: 'the relay', since: rec.at, fix: oneLine('Reran the failed jobs of main run ' + short(rec.url) + ' once. Known flake, ticket ' + known.id + '.', 200) });
   chat.announce(channel, 'The relay reran the failed jobs of main run ' + short(rec.url) + ' once. It is the known flake on ticket ' + known.id + '.');
+}
+
+async function rerunNetwork(channel, rec) {
+  const run = plan.runOf(rec.url);
+  rec.reran = true; rec.network = true; rec.rerunAt = Date.now(); save();
+  try { await gh.run(['run', 'rerun', run.id, '--failed', '-R', run.repo]); } catch (e) { rec.refused = true; save(); console.error('Main red: gh could not rerun ' + rec.url + ': ' + e.message); return; }
+  jams.record(channel, { kind: 'network-rerun', by: 'the relay', worker: 'network', since: rec.at, fix: oneLine('Reran the failed jobs of main run ' + short(rec.url) + ' once. The runner could not reach GitHub.', 200) });
+  chat.announce(channel, 'Main is red on ' + short(rec.url) + ' only because the runner could not reach GitHub. The relay reran the failed jobs once and filed no ticket. If they fail again, the fix ticket is filed.');
 }
 
 async function ensureFix(channel, rec, passed) {
@@ -68,13 +78,16 @@ async function judge(channel, main) {
   const key = keyOf(channel, main.run.url);
   let rec = recs[key];
   if (!rec) {
-    const names = await failedTests(main.run.url);
+    const log = await failedLog(main.run.url);
+    const names = flake.readable(flake.testsOf(log));
     rec = recs[key] = { channel, repo: main.repo, branch: main.branch, url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: names, reran: false, seenNotRed: false, second: false, filed: false };
     save();
+    if (networkPlan.decide({ logs: [log], head: main.run.url, rec: null }).act === 'rerun') { await rerunNetwork(channel, rec); return rec; }
     const known = flake.knownBy(await tickets().listAll(channel), names);
     if (known) await rerun(channel, rec, known);
+    else if (!plan.fixOf(await tickets().listAll(channel), rec)) await rerun(channel, rec, null);
   }
-  if (!rec.fix) await ensureFix(channel, rec, false);
+  if (!rec.fix && !(rec.reran && !rec.ticket && !rec.refused)) await ensureFix(channel, rec, false);
   return rec;
 }
 
@@ -90,18 +103,28 @@ function look(channel, main) {
 }
 
 async function after(channel, rec) {
-  if (rec.refused || rec.second) return;
+  if (rec.refused || (rec.second && rec.fix)) return;
   if (!mainCi.redOf(channel).some((m) => m.run && m.run.url === rec.url)) {
-    const last = mainCi.latest(rec.repo, rec.branch), passed = !rec.passed && !!last && last.state === 'green';
-    if (rec.seenNotRed && !passed) return;
-    rec.seenNotRed = true; rec.passed = rec.passed || passed; save();
-    if (passed) await ensureFix(channel, rec, true);
+    const last = mainCi.latest(rec.repo, rec.branch);
+    rec.seenNotRed = true; rec.passed = rec.passed || (!!last && last.state === 'green'); save();
+    if (rec.passed && !rec.fix && !rec.network) await ensureFix(channel, rec, true);
     return;
   }
-  if (!rec.seenNotRed) return;
+  if (!rec.seenNotRed && !plan.rerunStale(rec, Date.now())) return;
+  const first = !rec.second;
   rec.second = true; save();
-  await tickets().noteAsRelay(channel, rec.ticket, 'Main is red again on ' + short(rec.url) + ' after the relay reran it once: ' + rec.url + '. The relay does not rerun it again. This is a real break, so fix it first.');
-  chat.announce(channel, 'Main is red again on ' + short(rec.url) + ' after one rerun. It is on Needs you.');
+  if (first) {
+    if (rec.ticket) await tickets().noteAsRelay(channel, rec.ticket, 'Main is red again on ' + short(rec.url) + ' after the relay reran it once: ' + rec.url + '. The relay does not rerun it again. This is a real break, so fix it first.');
+    chat.announce(channel, 'Main is red again on ' + short(rec.url) + ' after one rerun. It is on Needs you.');
+  }
+  if (!rec.fix) await ensureFix(channel, rec, false);
+}
+
+async function watchFix(channel, rec) {
+  if (!rec.fix) return;
+  const t = (await tickets().listAll(channel)).find((x) => x.id === rec.fix);
+  if (t && tasks.ofTicket(channel, t)) { if (rec.idleSince) { delete rec.idleSince; save(); } return; }
+  if (!rec.idleSince) { rec.idleSince = Date.now(); save(); }
 }
 
 let sweeping = false;
@@ -111,15 +134,16 @@ async function sweep() {
   try {
     for (const channel of tasks.channels()) {
       for (const main of mainCi.redOf(channel)) await look(channel, Object.assign({ state: 'red' }, main));
+      for (const rec of Object.values<any>(recs)) if (rec.channel === channel && mainCi.redOf(channel).some((m) => m.run && m.run.url === rec.url)) await watchFix(channel, rec).catch((e) => console.error('Main red: ' + e.message));
       for (const rec of Object.values<any>(recs)) if (rec.channel === channel && rec.reran) await after(channel, rec).catch((e) => console.error('Main red: ' + e.message));
     }
   } finally { sweeping = false; }
 }
 
-function needsOf(channel) {
+function needsOf(channel, now = Date.now()) {
   const red = mainCi.redOf(channel);
-  return Object.values<any>(recs).filter((r) => r.channel === channel && r.second && r.fix && red.some((m) => m.run && m.run.url === r.url))
-    .map((r) => ({ url: r.url, line: plan.needsLine(r, r.fix) }));
+  const live = Object.values<any>(recs).filter((r) => r.channel === channel && r.fix && red.some((m) => m.run && m.run.url === r.url));
+  return live.map((r) => (r.second ? { url: r.url, line: plan.needsLine(r, r.fix) } : plan.unbuiltLine(r, r.fix, now, Number(process.env.RELAY_MAIN_RED_UNBUILT_MS) || plan.UNBUILT_MS))).filter(Boolean);
 }
 
 const recOf = (channel, url) => recs[keyOf(channel, url)] || null;

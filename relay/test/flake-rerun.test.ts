@@ -99,7 +99,7 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
     return ticket;
   };
   const flaky = (await R.call('POST', '/tickets', { title: 'pingpong.test.ts fails in the browser job on a PR that does not touch office/', body: 'The test "' + TEST + '" times out.', repo, labels: ['flaky'] })).body.ticket;
-  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').trim().split('\n') : []);
+  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').split('\n').filter(Boolean) : []);
   const needs = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'flake');
 
   await started('Unrelated change', url(1));

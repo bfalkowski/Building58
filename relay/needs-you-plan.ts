@@ -11,9 +11,11 @@
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
-// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
+// quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
+// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
+// noFirstHook says it has sent no hook since it started, for 5 minutes (relay/first-hook.ts),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
@@ -32,15 +34,20 @@
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
 // skills is what relay/skills.ts lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
-// are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }. removed is
-// [{ id, why }], the plugins the container uninstalled because they were not at their pin (relay/container-setup.ts).
+// are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }.
 // A main is one base branch whose latest CI run failed (relay/main-ci.ts): { name, branch, run: { workflow, sha, url, conclusion } }.
 // A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.ts):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
+// lead is set while Let the Lead unstick the board is on: { waitMs, now, tried }. A Dev stopped with no PR (kind prompt) and a task
+// in Waiting on you whose Dev is idle (kind waiting) are the Lead's first (relay/stuck-watch.ts raises them for it): they
+// stay off the list until their Dev has been idle for waitMs, and then the line says what the Lead tried, from tried, the
+// Lead's last --why for the ticket (relay/lead-stuck.ts), or that it has not said.
+// WHY is why only the person can do it, one phrase for each kind. relay/needs-you.ts puts it on each item as why, and the page shows it under the line.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
+// lateProposals is [{ id, pr, line }], the proposals of a PR that the PM left undecided past the limit (relay/proposal-wait.ts).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -80,6 +87,7 @@
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   worker-broken a kind of jam that a person fixed by hand in the last 7 days while the relay worker that covers it fixed none:
 //                "this worker may be broken" (relay/worker-alive-plan.ts)
+//   proposal-late a Dev's proposal that names a PR waited past the limit with no decision of the PM (relay/proposal-wait.ts)
 //   came-back    a jam of a kind marked fixed (relay/jam-kinds.ts): the fix did not hold, for 3 days or until dismissed
 //   undone       a person undid an action of the relay, Autopilot or the Lead within 24 hours of it (a task it moved and the person moved back, a ticket
 //                it rejected or closed as a duplicate and the person brought back, a Dev it restarted and the person stopped): the action and who
@@ -124,7 +132,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -149,6 +157,7 @@ function seatItem(s, t) {
     return item('question', 'Answer the question on the screen of ' + who + (text || choices.length ? ': ' + [text, choices.length ? 'Choices: ' + choices.join(' | ') : ''].filter(Boolean).join(' ') : '.'));
   }
   if (s.live === 'stuck' && s.cause === 'told') return item('stuck', 'Open the session of ' + who + ': the relay told it something and it did not start' + (s.stuckWhy ? ', ' + oneLine(s.stuckWhy, 160) : '') + '.');
+  if (s.noFirstHook) return item('stuck', 'Open the session of ' + who + ': a session is stuck before its first turn. It has sent no hook since it started. This line clears at its first hook.');
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
   if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');
@@ -233,6 +242,66 @@ function writeLine(w) {
   return 'Fix what stops a GitHub write: the relay could not ' + oneLine(w.what, 60) + '. GitHub says: ' + said + (when ? ' It tries again in ' + when + '.' : ' Its wait is over, so the next write to it tries again.');
 }
 
+const WHY = {
+  bench: 'Only you can decide what to do about a failed benchmark of the room.',
+  'rollback-signal': 'Only you can decide whether to roll back.',
+  'spend-cap': 'Only you can raise or keep the spend cap.',
+  'worker-broken': 'Only you can decide whether a broken worker is stopped or brought back.',
+  'came-back': 'Only you can decide what a jam that came back after a fix means.',
+  'proposal-late': 'Only you can decide on a proposal a PR waits on.',
+  'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
+  'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
+  undone: 'Only you can say whether the undone change should come back.',
+  setup: 'Only you can fix the setup of the checkout on your computer.',
+  'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
+  relay: 'Only you can stop another relay: it is a process on your computer.',
+  'sign-in': 'Only you can sign in to Claude: the token is yours.',
+  permission: 'Only you can grant a permission to a session.',
+  question: 'Only you can answer: the answer is yours to give.',
+  denied: 'Only you can allow what auto mode refused.',
+  desks: 'Only you may stop a session that holds a desk.',
+  'main-fix': 'Only you can decide how to fix a red main.',
+  main: 'Only you can decide how to fix a red main.',
+  'relay-behind': 'Only you can press Update: it changes the code the room runs.',
+  oom: 'Only you can free memory on your computer.',
+  claude: 'Only you can change the Claude Code version on your computer.',
+  skills: 'Only you can install skills and plugins: they are code every session runs.',
+  'ticket-write': 'Only you can fix the GitHub access the relay writes with.',
+  'ticket-key': 'Only you can fix the ticket key.',
+  'ticket-changed': 'Only you can approve a ticket whose text changed after you approved it.',
+  merged: 'Only you can move a task to Done.',
+  closed: 'Only you can decide what a closed PR means for its task.',
+  merge: 'Only you may merge this PR: it changes a rule file, or the Lead may not merge it.',
+  'lead-stuck': 'The Lead named it three passes in a row and could not act, so it is yours.',
+  'manager-note': 'The manager may only note it, and acts on nothing.',
+  incident: 'Only you can decide what to change after a failure.',
+  'workflow-push': 'Only you can push a workflow file: GitHub refuses the room\'s App.',
+  'push-refused': 'Only you can lift the push hold.',
+  'handed-over': 'Autopilot stopped and handed it to you: only you move a card or decide.',
+  review: 'Only you can ask again for a review the relay stopped trying.',
+  waiting: 'The Lead had it for the wait you set and did not move it, or Let the Lead unstick the board is off.',
+  'triage-full': 'Only you approve tickets.',
+  triage: 'Only you approve tickets.',
+  stuck: 'Only you can open a session and see why it did not start.',
+  'stuck-job': 'Ending a process on your computer is your call, and End it ends only that one.',
+  undelivered: 'Only you can open the session and see why the message is not typed in.',
+  copies: 'Only you can say whether the copies hold work.',
+  prompt: 'Only you can talk to an idle PM, or a Dev the Lead could not move in the wait you set, or while Let the Lead unstick the board is off.',
+  gone: 'Only you can bring back a worker or move its card.',
+  flake: 'Only you can rerun the job a second time, or fix the flake.',
+};
+const LEAD_FIRST = { prompt: true, waiting: true };
+function leadFirst(it, dev, t, lead) {
+  if (!lead || !it || !LEAD_FIRST[it.kind] || !dev || dev.role !== 'Dev' || dev.live !== 'idle' || !t) return it;
+  const idle = Number(lead.now) - Number(dev.since);
+  if (!Number.isFinite(idle)) return it;
+  if (idle < lead.waitMs) return null;
+  const number = t.pr && (String(t.pr).match(/\/pull\/(\d+)$/) || [])[1], tried = lead.tried || {};
+  const named = [t.ticket, t.pr, number && '#' + number, number && 'PR #' + number].find((k) => k && Object.hasOwn(tried, k));
+  const minutes = Math.floor(idle / 60000), said = oneLine(named ? tried[named] : '', 300).replace(/([^.!?])$/, '$1.');
+  return { ...it, line: it.line + ' The Lead has had it for ' + minutes + ' minutes and ' + (said ? 'tried: ' + said : 'has not said what it tried.') };
+}
+
 function listOf(input) {
   const seats = (input && input.seats) || [], tasks = ((input && input.tasks) || []).filter((t) => t && t.state !== 'done');
   const items = [], covered = new Set();
@@ -247,14 +316,15 @@ function listOf(input) {
     if (t && t.spendHold) continue;
     const it = seatItem(s, t);
     if (!it) continue;
-    items.push(it);
     if (t) covered.add(t.id);
+    const shown = leadFirst(it, s, t, input && input.lead);
+    if (shown) items.push(shown);
   }
   for (const t of tasks) {
     if (covered.has(t.id)) continue;
     const dev = t.owner ? seats.find((s) => s.terminal === t.owner && s.live !== 'gone') || null : null;
     if (dev && items.some((i) => i.terminal === dev.terminal)) continue;
-    const it = taskItem(t, dev);
+    const it = leadFirst(taskItem(t, dev), dev, t, input && input.lead);
     if (it) items.push(it);
   }
   for (const w of (input && input.waits) || []) {
@@ -308,6 +378,12 @@ function listOf(input) {
   }
   for (const n of (input && input.cameBack) || []) {
     if (n && n.id && n.line) items.push({ kind: 'came-back', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.lateProposals) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'proposal-late', who: 'the PM', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.quietRoom) || []) {
+    if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });
@@ -400,18 +476,15 @@ function skillsItem(s) {
   if (!s) return null;
   const roles = (s.roles || []).filter((r) => r && Array.isArray(r.names) && r.names.length);
   const differs = (s.differs || []).filter((d) => d && d.id && d.want && d.have);
-  const removed = (s.removed || []).filter((r) => r && r.id);
-  if (!roles.length && !differs.length && !removed.length) return null;
+  if (!roles.length && !differs.length) return null;
   const parts = [];
   if (roles.length) {
     const cmds = (s.commands || []).map((c) => oneLine(c, 160));
     parts.push('Install the skills the briefs use. Not installed, by role: ' + roles.map((r) => (ROLE_NAME[r.role] || oneLine(r.role, 20)) + ': ' + r.names.map((n) => oneLine(n, 80)).join(', ')).join('; ') +
-      '. Their briefs go out without them.' + (cmds.length ? ' Run: ' + cmds.join('; ') + '.' : removed.length ? '' : ' Their plugins are installed, so update them or turn them on.'));
+      '. Their briefs go out without them.' + (cmds.length ? ' Run: ' + cmds.join('; ') + '.' : ' Their plugins are installed, so update them or turn them on.'));
   }
-  if (removed.length) parts.push('The room removed ' + removed.map((r) => oneLine(r.id, 80) + (r.why ? ' (' + oneLine(r.why, 120) + ')' : '')).join('; ') +
-    ', so no session runs it: a plugin is code every session runs, and the marketplace serves another commit than plugins.json pins. Read what changed upstream, then merge a pull request that moves the pin, and restart the room.');
   if (differs.length) parts.push('Installed plugins differ from plugins.json: ' + differs.map((d) => oneLine(d.id, 80) + ' is ' + versionOf(d.have) + ' here and ' + versionOf(d.want) + ' in the list').join('; ') + '.');
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-export { TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };
+export { WHY, TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };

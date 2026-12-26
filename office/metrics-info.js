@@ -235,6 +235,12 @@
       good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
       bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
     },
+    'card:came-back': {
+      measures: 'The jams of a kind you marked fixed, so the fix did not hold.',
+      counted: 'From the jam log: each jam in the chosen range flagged came back, with its kind, the ticket or PR and the time. A jam of a kind that is open, handled, by design or fixed but not live is not flagged, so it is not listed.',
+      good: 'The card is empty: a fixed kind stays fixed.',
+      bad: 'A row means a fix did not hold. Reopen its ticket or file a new one, and set the kind to open in Settings under Advanced until it is fixed again.'
+    },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
@@ -310,7 +316,7 @@
     },
     'card:memory': {
       measures: 'How much memory the room holds, against the most it may use.',
-      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon). The shade above it is the file cache, which the system frees when programs need room. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
+      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon), never the file cache, which the system frees when programs need room and the table shows apart. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
       good: 'Program memory well under the limit and no red mark. A full file cache is normal.',
       bad: 'A red mark means the system killed a program. Find what grew in Processes on the Health floor, and stop it, or lower the number of sessions.'
     },

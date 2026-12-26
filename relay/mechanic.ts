@@ -10,6 +10,8 @@
 //      answered a fix review with a description edit or a marked reply and no push (reviews.oweAnswer; the PR's lastEditedAt, read with gh api graphql because gh pr view has no such field
 //      and the Dev's marked comments are read only for a PR whose last verdict is fix at its head and whose Dev is idle), or tells the Dev again once and then hands the PR to
 //      the person (Needs you, relay/stuck.ts).
+//      A task handed over as stalled whose Dev's session ended, with restarts left, brings its Dev back (stalled-gone, autopilot.restartHanded, which logs the dev-idle jam by the relay itself).
+//      A task with no PR that was handed over because nothing moved, with its Dev gone, goes back to building when Autopilot can revive the Dev or start the ticket over (no-pr-gone, autopilot.backNoPr); it is tried again after a relay restart and every 6 hours.
 //      A silent Dev whose transcript or screen shows its turn ended is marked idle and its task goes back (silent-ended).
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
@@ -36,6 +38,7 @@ import * as jams from './jams.ts';
 import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import { settled } from './settled.ts';
 import * as prComments from './pr-comments.ts';
 import * as turnEnded from './turn-ended.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -68,8 +71,8 @@ async function tick() {
   if (looking || !ctx || !ON() || gh.paused()) return;
   looking = true;
   try {
-    for (const channel of tasks.channels()) await look(channel);
-  } catch (e) { log(e.message); } finally { looking = false; }
+    for (const channel of tasks.channels()) { await look(channel); await lookNoPr(channel); }
+  } catch (e) { log(e.message); } finally { looking = false; settled('tick:mechanic'); }
 }
 const openTasks = (channel) => tasks.list(channel).filter((t) => t.state !== 'done' && PR_URL.test(t.pr || ''));
 async function look(channel) {
@@ -77,6 +80,28 @@ async function look(channel) {
   for (const pr of Object.keys((store[channel] || { prs: {} }).prs)) if (!list.some((t) => t.pr === pr)) { delete store[channel].prs[pr]; stuck.clear(channel, 'mechanic ' + pr); save(); }
   for (const task of list) {
     try { await lookAt(channel, task, Date.now()); } catch (e) { log('Could not look at ' + task.pr + ': ' + e.message); }
+  }
+}
+const BOOT = String(Date.now());
+async function lookNoPr(channel) {
+  const c = store[channel] || (store[channel] = { prs: {} });
+  const noPr = c.noPr || (c.noPr = {});
+  for (const task of tasks.list(channel).filter((t) => !t.pr && t.state === 'waiting_on_you')) {
+    try {
+      const h = autopilot.noPrHanded(channel, task);
+      if (!h) continue;
+      const dev = terminal.find(channel, task.owner && task.owner.terminal);
+      const left = await autopilot.noPrFacts(channel, task);
+      const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
+      const move = plan.nextNoPr(f);
+      if (!move) continue;
+      noPr[task.id] = { at: f.now, boot: BOOT };
+      if (autopilot.backNoPr(channel, task, move.why)) {
+        jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+        log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
+      }
+      save();
+    } catch (e) { log('Could not look at task ' + task.id + ': ' + e.message); }
   }
 }
 async function factsOf(channel, task, now) {
@@ -97,6 +122,7 @@ async function factsOf(channel, task, now) {
   return {
     answer,
     turnEnded: silent && turnEnded.endedOf(seatSteps.fileOf(dev.cwd, dev.sessionId, process.env.CLAUDE_CONFIG_DIR), String(dev.shown || '').replace(/\s+/g, '')),
+    restartsLeft: autopilot.restartsLeft(channel, task),
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
@@ -141,7 +167,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+    if (move.act !== 'restart-dev') jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();
@@ -172,6 +198,7 @@ async function act(channel, task, move, f) {
     terminal.markIdle(dev);
     return autopilot.backFromSilent(channel, task, move.why);
   }
+  if (move.act === 'restart-dev') return autopilot.restartHanded(channel, task, move.why)[0] < 400;
   if (move.act === 'bring-back') return autopilot.bringBackHanded(channel, task)[0] < 400;
   if (move.act === 'lift-hold') return autopilot.decideFix(channel, task, BY)[0] === 200;
   if (move.act === 'tell-again') {
