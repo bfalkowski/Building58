@@ -90,3 +90,9 @@ test('the Skill calls and self-review texts say what the code counts', () => {
   assert.ok(/Skill tool/.test(calls) && /not counted/.test(calls) && /Skills typed in/.test(calls), 'Skill calls: the typed first message is not counted, and where it is');
   assert.ok(/gh pr create/.test(review) && /code-review/.test(review), 'self-review: the rule names gh pr create and code-review');
 });
+
+test('the cards that were pending have a text, and a key with no text is refused', () => {
+  const keys = ['card:health-memory', 'card:health-events', 'card:health-processes', 'card:health-uptime', 'card:health-restarts', 'card:usd-day', 'card:usd-roles', 'card:tokens-day', 'card:tokens-roles', 'card:tokens-writes', 'card:tokens-role-day', 'card:tokens-biggest', 'card:tokens-none', 'card:dial-guide', 'notice:stall', 'notice:waits'];
+  for (const key of keys) assert.ok(I.filled(I.get(key)), key + ' has no text');
+  assert.ok(!I.filled(I.get('card:not-written')), 'a card with no text is not filled');
+});
