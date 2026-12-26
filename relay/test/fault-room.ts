@@ -1,0 +1,222 @@
+// A fake room that breaks at random, for the fault test (relay/test/fault-room.test.ts). Part 1 of ticket 1932, epic 1931.
+// The room is made of the relay's own plain rules, each handed what a real room would hand it, with a clock handed in
+// (relay/test/fake-clock.ts) and no sleep: Autopilot's start rule (relay/autopilot-plan.ts nextTicket, fixTicket) and its
+// PR step (forPr), the red main rules (relay/main-red-plan.ts: fixes, filing, rerunStale, unbuiltLine, mergeGate), the
+// watchdog for a Dev that ended (relay/dev-gone-plan.ts step) and the push rule for Needs you (relay/needs-alert-plan.ts).
+// Fake gh is the PR and main facts the room keeps in memory. Fake sessions are Devs that take turns, open a PR and end.
+// The relay's I/O wrappers (autopilot.ts, main-red.ts, mechanic.ts) are not run: they hold files and timers.
+// runRoom({ seed, kinds, minutes, rules, only, faults }) steps the room one simulated minute at a time and returns
+// { seed, faults, injected, pushes, violations, ok }. After each step the invariant holds or a violation is recorded:
+// every open task and every approved Ready ticket must, within LIMIT_MIN minutes, move (a turn, a PR, a review, a merge,
+// a start) or have one push sent to the person that names it. A Ready ticket the person's only filter leaves out is not
+// an item, since the person chose it, except the fix ticket of a red main, which the filter must not hold (1909).
+// A task that waits on a red main moves when the main moves. The push comes from Needs you after needsAlertMinutes (15).
+// gapsCheck(broken, listed) says which broken kinds the known-gaps file (fault-gaps.json, kind to ticket) does not list, and which listed kinds no longer break.
+// A new Ready ticket arrives every 25 minutes.
+// A fault is injected on its minute, or at the first minute after it that has a target. Fault kinds (FAULTS):
+//   dev-ends-no-pr        a Dev's session ends before it opened a PR
+//   filter-excludes-all   the only filter names a label no ticket has
+//   main-red-unknown      main goes red on a test no open ticket names
+//   protected-file-pr     a task's PR changes CLAUDE.md, which only a person merges
+// rules is what the run tests: realRules is the code now, before1909 the code before PR 1909 (a fix ticket obeyed only,
+// and no Needs you line for a fix ticket nobody builds). describe(result) is the failure text: seed, fault list, the item.
+import * as autopilot from '../autopilot-plan.ts';
+import * as mainRed from '../main-red-plan.ts';
+import * as devGone from '../dev-gone-plan.ts';
+import * as alert from '../needs-alert-plan.ts';
+import { fakeClock } from './fake-clock.ts';
+
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr'];
+const LIMIT_MIN = 30;
+const MINUTE = 60000;
+const TURN_EVERY = 4 * MINUTE;
+const ALERT_WAIT = 15 * MINUTE;
+
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine };
+const before1909: Rules = {
+  ...realRules,
+  unbuiltLine: null,
+  fixTicket: (all, hasTask, only, fixes) => {
+    if (all.some((t) => hasTask(t) && fixes(t))) return null;
+    return all.filter(fixes).find((t) => { const next = autopilot.nextTicket(all, hasTask, only, t.id); return !!next && next.id === t.id; }) || null;
+  },
+};
+
+function rngOf(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function scheduleOf(seed, kinds, minutes) {
+  const rng = rngOf(seed * 7919 + 13);
+  if (!kinds.length) return [];
+  const count = 2 + Math.floor(rng() * 3), last = Math.max(11, minutes - 150);
+  return Array.from({ length: count }, () => ({ kind: kinds[Math.floor(rng() * kinds.length)], at: 5 + Math.floor(rng() * (last - 5)) })).sort((a, b) => a.at - b.at);
+}
+
+const green = (at) => [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: new Date(at).toISOString(), completedAt: new Date(at).toISOString() }];
+
+function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3 }: { seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
+  const clock = fakeClock(Date.parse('2026-12-25T00:00:00Z'));
+  const rng = rngOf(seed);
+  const schedule = faults ? [...faults] : scheduleOf(seed, kinds, minutes);
+  const room = { only, red: null as any, nextId: 100, runs: 0 };
+  const board: any[] = [], tasks: any[] = [], fresh = new Map<string, number>(), items = new Map<string, { since: number, pushed: boolean }>();
+  const pushes: { at: number, key: string, line: string }[] = [], injected: string[] = [], violations: { item: string, waited: number, at: number }[] = [], told = new Set<string>();
+  let track = {};
+  const pending = [...schedule];
+  const add = (extra) => { const t = { id: String(room.nextId++), status: 'ready', approvedBy: 'you', repo: 'o/r', priority: 'normal', labels: [], title: 'Ticket', body: '', createdAt: new Date(clock.now()).toISOString(), ...extra }; board.push(t); return t; };
+  for (let i = 0; i < tickets; i++) add({ title: 'Ticket ' + i, labels: i === 0 ? ['focus'] : [] });
+
+  const hasTask = (t) => tasks.some((k) => k.open && k.ticket === t.id);
+  const taskOf = (id) => tasks.find((k) => k.open && k.ticket === id);
+  const fixes = (t) => !!room.red && mainRed.fixes(t, room.red);
+  const touch = (key) => { const it = items.get(key); if (it) it.since = clock.now(); };
+  const touchWaiters = () => { for (const k of tasks) if (k.open && k.waitsMain) touch('task:' + k.ticket); };
+  const moved = (task) => { touch('task:' + task.ticket); if (fixes(board.find((t) => t.id === task.ticket))) touchWaiters(); };
+  const allowedBy = (t) => !room.only || room.only.includes(t.id) || t.labels.some((l) => room.only.includes(l));
+
+  function inject(kind) {
+    const open = tasks.filter((k) => k.open);
+    if (kind === 'dev-ends-no-pr') { const k = open.find((x) => x.devAlive && !x.pr); if (!k) return false; k.devAlive = false; return true; }
+    if (kind === 'filter-excludes-all') { room.only = ['focus']; return true; }
+    if (kind === 'main-red-unknown') {
+      if (room.red) return false;
+      room.runs++;
+      room.red = { tests: { names: ['relay/test/unknown-' + room.runs + '.test.ts > breaks on main'], files: [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), fix: null, idleSince: null };
+      touchWaiters();
+      return true;
+    }
+    if (kind === 'protected-file-pr') { const k = open.find((x) => !x.pr && !x.protectedFile); if (!k) return false; k.protectedFile = true; return true; }
+    return false;
+  }
+
+  function watchRed(now) {
+    const red = room.red;
+    if (!red) return;
+    if (!red.fix) {
+      const known = mainRed.fixOf(board, red);
+      if (known) red.fix = known.id;
+      else if (mainRed.rerunStale(red, now)) {
+        const f = mainRed.filing(red, false);
+        red.fix = add({ title: f.title, body: f.text, kind: f.kind, priority: f.priority }).id;
+        touchWaiters();
+      }
+    }
+    if (!red.fix) return;
+    const fixTask = taskOf(red.fix);
+    if (fixTask) red.idleSince = null; else if (!red.idleSince) red.idleSince = now;
+  }
+
+  function start(now) {
+    const only = room.only;
+    const fixing = room.red ? rules.fixTicket(board, hasTask, only, fixes) : null;
+    const next = fixing || rules.nextTicket(board, hasTask, only, undefined, now);
+    if (!next) return;
+    next.status = 'started';
+    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false });
+  }
+
+  function watchdog() {
+    for (const k of tasks.filter((x) => x.open && !x.devAlive && !x.pr)) {
+      const step = devGone.step({ pr: false, commits: 0, dirty: false, restarts: [], fresh: fresh.get(k.ticket) || 0 });
+      if (step.act === 'ready') { fresh.set(k.ticket, (fresh.get(k.ticket) || 0) + 1); k.open = false; board.find((t) => t.id === k.ticket).status = 'ready'; } else { k.devAlive = true; moved(k); }
+    }
+  }
+
+  function work(now) {
+    for (const k of tasks.filter((x) => x.open && x.devAlive && !x.pr && now - x.turnAt >= TURN_EVERY)) {
+      k.turns++; k.turnAt = now; moved(k);
+      if (k.turns >= k.work) {
+        k.pr = { state: 'OPEN', mergeStateStatus: 'CLEAN', headRefOid: 'h' + k.ticket, statusCheckRollup: green(now), files: k.protectedFile ? ['CLAUDE.md', 'relay/x.ts'] : ['relay/x.ts'] };
+        k.verdictAt = now + 2 * MINUTE;
+      }
+    }
+    const needs: any[] = [];
+    for (const k of tasks.filter((x) => x.open && x.pr)) {
+      if (!k.verdict && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
+      if (!k.verdict) continue;
+      const step = rules.forPr(k.pr, k.pr.files, k.verdict, 1, 3, false, undefined, undefined, 'main', false);
+      const ticket = board.find((t) => t.id === k.ticket);
+      k.waitsMain = false;
+      if (step.act === 'person') { needs.push({ id: 'pr:' + k.ticket, severity: 'high', line: step.why, credit: 'task:' + k.ticket }); continue; }
+      if (step.act !== 'merge') continue;
+      const gate = mainRed.mergeGate(room.red, fixes(ticket), k.pr.statusCheckRollup);
+      if (gate) { k.waitsMain = true; continue; }
+      const fixed = fixes(ticket);
+      k.open = false; ticket.status = 'done';
+      if (fixed) { room.red = null; }
+      if (fixed) touchWaiters();
+    }
+    return needs;
+  }
+
+  function track_(now) {
+    const keys = new Set<string>();
+    for (const k of tasks) if (k.open) keys.add('task:' + k.ticket);
+    for (const t of board) if (t.status === 'ready' && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
+    for (const key of keys) if (!items.has(key)) items.set(key, { since: now, pushed: false });
+    for (const key of [...items.keys()]) if (!keys.has(key)) items.delete(key);
+  }
+
+  function push(now, needs) {
+    const red = room.red;
+    if (red && red.fix && rules.unbuiltLine) {
+      const line = rules.unbuiltLine(red, red.fix, now);
+      if (line) needs.push({ id: 'main:' + red.url, severity: 'high', line: line.line, credit: 'ticket:' + red.fix });
+    }
+    const plan = alert.planOf({ items: needs, track, now, waitMs: ALERT_WAIT, leased: false });
+    track = plan.track;
+    for (const s of plan.send) {
+      track = alert.sent(track, s.key, now, ALERT_WAIT);
+      const credit = needs.find((n) => n.id === s.key).credit;
+      if (!told.has(s.key)) { told.add(s.key); pushes.push({ at: now, key: credit, line: s.line }); }
+      const it = items.get(credit);
+      if (it) it.pushed = true;
+    }
+  }
+
+  function check(now) {
+    for (const [key, it] of items) {
+      const waited = Math.floor((now - it.since) / MINUTE);
+      if (!it.pushed && waited > LIMIT_MIN && !violations.some((v) => v.item === key)) violations.push({ item: key, waited, at: now });
+    }
+  }
+
+  for (let minute = 1; minute <= minutes; minute++) {
+    clock.advance(MINUTE);
+    if (minute % 25 === 0) add({ title: 'Ticket at ' + minute });
+    const now = clock.now();
+    track_(now);
+    for (const f of [...pending]) if (f.at <= minute && inject(f.kind)) { pending.splice(pending.indexOf(f), 1); injected.push(f.kind); }
+    watchRed(now);
+    watchdog();
+    start(now);
+    const needs = work(now);
+    track_(now);
+    push(now, needs);
+    check(now);
+  }
+  return { seed, faults: schedule, injected, pushes, violations, ok: violations.length === 0, board, tasks };
+}
+
+function describe(r) {
+  if (r.ok) return 'seed ' + r.seed + ' ok';
+  return 'seed ' + r.seed + ' broke the invariant. Faults: ' + (r.faults.map((f) => f.kind + ' at minute ' + f.at).join(', ') || 'none') + '. ' +
+    r.violations.map((v) => v.item + ' waited ' + v.waited + ' minutes with no move and no push').join('; ') + '.';
+}
+
+function gapsCheck(broken, listed) {
+  const known = Object.keys(listed);
+  return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
+}
+
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, FAULTS, LIMIT_MIN };
+export type { Rules };
