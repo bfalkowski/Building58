@@ -48,6 +48,7 @@
 //      commits after a merge review it reads the PR again (headMoved), and waits for the next look when the head moved. A read that fails does not hold the hand-over back.
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//   1d. Before it starts a ticket it runs the start check (relay/start-check.ts): git identity set and the remote answering git ls-remote. A failed check starts nothing, its idle line names the check, and Needs you shows one item for it.
 //   1c. While the newest push run on a PR's base failed (relay/main-ci.ts), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
@@ -115,6 +116,7 @@ import * as tickets from './tickets.ts';
 import * as mainCi from './main-ci.ts';
 import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
+import * as startCheck from './start-check.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
@@ -1181,6 +1183,8 @@ async function maybeStart(channel) {
     let next = plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
     if (asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
+    const started = await startCheck.gate(channel, next.repo);
+    if (!started.ok) { c.idle = started.idle; return; }
     const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
     if (main && main.state === 'red') {
       const rec = await mainRed.look(channel, main);
