@@ -1,3 +1,8 @@
+// A wait for a PR whose Dev is not running, with review news the Dev was never told, becomes a bring-back for the news (newsBack): a Dev stopped to free a desk
+// is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
+// conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
+// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
+// A reviewer idle past IDLE_TELL_MS with no review posted is told once (idleTell) to post it or say why it cannot; a relay jam, no-first-review, logs the tell.
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -6,10 +11,18 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
+// A reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase. GitHub reports BEHIND only when the branch
+// requires up-to-date branches (with the rule off a PR behind main is CLEAN), so BEHIND is the sign and nothing reads the branch protection. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
+// While one PR updates with main (updateTurnOf), no other PR in the channel is updated or merged, so main holds still for it and its CI run is not wasted.
+// A task at changes_requested whose PR now has a posted merge verdict at its head, green CI and a PR GitHub can merge or update (step act merge or update, so no protected file) moves to in_review at once (movesToReview),
+// so nothing waits for the relay mechanic's waits-on-state row. A fix verdict leaves it at changes_requested.
 // A PR that changes CLAUDE.md, the constitution or the lint rules (PROTECTED) goes to the person to merge. So does one in
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // Autopilot does not merge a PR whose description (pr.body, when gh gave it) is shorter than MIN_BODY characters: it waits with cond body-empty,
 // and the stall check hands the task over with that reason if the Dev does not fix it. A person's merge is not held.
+// At level 6 an Exhibit verdict of inconclusive (a run that could not tell) is a wait for the next nightly run, not a hand-over: inconclusiveNights counts the distinct run times the stored exhibit carries (ranAt), or the days it was seen when the file has none, for the same head (rec.exhibitNights), and at INCONCLUSIVE_NIGHTS (2) the PR goes to the person. A count that is not known (a revert PR) goes to the person too.
+// A PR with a merge verdict that waits only on a red main (waitsOnRedMain, the mergeGate line) is not stalled: it merges by itself when main is green, so the stall check leaves it. A PR that waits on anything else still is.
+// A fix ticket of a red main starts whatever the only filter says (fixTicket): the relay filed it, so it is allowed. Another ticket still obeys only.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
@@ -49,6 +62,7 @@ function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noRevi
   return step.act === 'merge' && emptyBody(pr) ? { act: 'wait', cond: 'body-empty', why: EMPTY_BODY_WHY } : step;
 }
 const MIN_BODY = 100;
+const movesToReview = (task, step) => !!task && task.state === 'changes_requested' && !!step && (step.act === 'merge' || step.act === 'update');
 const EMPTY_BODY_WHY = 'The PR\'s description is empty, so Autopilot does not merge it.';
 const emptyBody = (pr) => typeof pr.body === 'string' && pr.body.trim().length < MIN_BODY;
 const emptyBodyTell = (rec, pr) => {
@@ -64,7 +78,17 @@ const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.joi
   (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
 const WAITS_FOR_REVIEW = 'Waiting for the review.';
-const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for )/;
+const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for |Exhibit says inconclusive)/;
+const INCONCLUSIVE_NIGHTS = 2;
+function inconclusiveNights(rec, exhibit, day) {
+  if (!rec || !exhibit || exhibit.verdict !== 'inconclusive') return { exhibit, fresh: false };
+  const seen = rec.exhibitNights && rec.exhibitNights.commit === exhibit.commit ? rec.exhibitNights.days : [];
+  const key = exhibit.ranAt || day;
+  const fresh = !seen.includes(key);
+  const days = fresh ? [...seen, key] : seen;
+  if (fresh) rec.exhibitNights = { commit: exhibit.commit, days };
+  return { exhibit: { ...exhibit, nights: days.length }, fresh: fresh && days.length < INCONCLUSIVE_NIGHTS };
+}
 const waitsForExhibit = (why) => EXHIBIT_WAITS.test(why || '');
 function exhibitStep(pr, exhibit) {
   if (exhibit === undefined) return null;
@@ -73,6 +97,11 @@ function exhibitStep(pr, exhibit) {
   const head = String(pr.headRefOid || '');
   if (!head.startsWith(exhibit.commit)) return { act: 'wait', cond: 'exhibit', why: 'Exhibit\'s verdict is for ' + exhibit.commit.slice(0, 7) + ', not the head ' + head.slice(0, 7) + ', so Autopilot waits for its next run.' };
   if (exhibit.verdict === 'meets_policy') return null;
+  if (exhibit.verdict === 'inconclusive') {
+    const sc = exhibit.commit.slice(0, 7);
+    if (Number.isInteger(exhibit.nights) && exhibit.nights < INCONCLUSIVE_NIGHTS) return { act: 'wait', cond: 'exhibit', why: 'Exhibit says inconclusive at ' + sc + ', so Autopilot waits for its next nightly run (night ' + exhibit.nights + ' of ' + INCONCLUSIVE_NIGHTS + ').' };
+    return { act: 'person', reason: 'exhibit', cond: 'exhibit', why: 'Exhibit stayed inconclusive at ' + sc + ' for ' + INCONCLUSIVE_NIGHTS + ' nights, so Level 6 leaves the merge to a person.' };
+  }
   return { act: 'person', reason: 'exhibit', cond: 'exhibit', why: 'Exhibit says ' + exhibit.verdict + ' at ' + exhibit.commit.slice(0, 7) + ', so its evidence does not pass. Level 6 leaves the merge to a person.' };
 }
 function heldWhy(pr) {
@@ -108,7 +137,18 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview
   if (!['CLEAN', 'BEHIND', 'HAS_HOOKS'].includes(pr.mergeStateStatus)) return { act: 'wait', cond: 'github-cannot-merge', why: 'GitHub says the PR is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.' };
   const held = exhibitStep(pr, exhibit);
   if (held) return held;
+  if (pr.mergeStateStatus === 'BEHIND') return { act: 'update', cond: 'behind', why: 'Reviewed with no blocking findings and CI is green, but ' + (base || 'main') + ' requires an up-to-date branch, so Autopilot is updating with ' + (base || 'main') + ' first.' };
   return { act: 'merge', why: 'Reviewed with no blocking findings, CI is green, and GitHub can merge it' + (exhibit ? ', and Exhibit says meets_policy.' : '.') };
+}
+
+function updateTurnOf({ updating, me, open }) {
+  return updating && updating !== me && (open || []).includes(updating) ? updating : null;
+}
+
+const NEWS_WHY = 'There is review news its Dev was never told, and its Dev is not running, so Autopilot brings it back to tell it.';
+function newsBack(step: Step, { devGone, news }): Step {
+  if (!devGone || !news || step.act !== 'wait' || step.cond === 'body-empty') return step;
+  return { act: 'bring-back', for: 'news', cond: step.cond, why: NEWS_WHY };
 }
 
 const NO_CHECK_MS = 15 * 60 * 1000;
@@ -160,6 +200,12 @@ function forPersonMerge(pr, locked, verdict, d) {
 const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.ts'];
 const touchesApi = (files) => (files || []).some((f) => API_FILES.includes(f));
 const CONFLICT_ASKS = 2;
+const UPDATE_WAITS = 20;
+function updateStall({ waits, cap = UPDATE_WAITS }) {
+  if (waits + 1 >= cap) return { act: 'person', reason: 'update-stuck', waits: waits + 1 };
+  return { act: 'wait', waits: waits + 1 };
+}
+function updateSettled({ from, head, status }) { return !!from && from === head && status !== 'BEHIND'; }
 function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, cap }) {
   if (!known) return { act: 'ask', merges: 0, asks: 1, first: true };
   if (sameHead) {
@@ -171,6 +217,7 @@ function conflictStep({ known, sameHead, dropped, mergedMain, mainMerges, asks, 
   if (mainMerges + 1 >= cap) return { act: 'person', reason: 'main-kept-moving', merges: mainMerges + 1 };
   return { act: 'ask', merges: mainMerges + 1, asks: 1, moved: true };
 }
+const handedAgain = (last, now) => !!last && !!now.main && last.reason === now.reason && last.head === now.head && last.main === now.main;
 function clearConflictCount(rec) { rec.mainMerges = 0; rec.conflictAsks = 1; return rec; }
 function apiTurn({ touches, seen, seq, asked, head, turn, me, base = 'main' }) {
   if (!touches || seen === seq) return { act: 'merge' };
@@ -189,7 +236,14 @@ function proposalWords(p, id) {
   if (p.action === 'close') return 'close ' + id + (p.commit ? ' as not needed (commit ' + String(p.commit).slice(0, 10) + ')' : '');
   return 'set the blockers of ' + id + ' to ' + (ids || 'none');
 }
-function heldBack(t, all) {
+const OLD_APPROVAL_DAYS = 14;
+function approvalOld(t, now = Date.now()) {
+  if (t.status !== 'ready' || t.priority !== 'low' || !approved(t)) return false;
+  const since = Date.parse(t.approvedAt || t.createdAt);
+  return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
+}
+function heldBack(t, all, now = Date.now()) {
+  if (approvalOld(t, now)) return 'The approval is old: a low-priority ticket approved over ' + OLD_APPROVAL_DAYS + ' days ago needs a fresh yes. Nothing starts it by itself until you approve it again, or reject it.';
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
   const after = ' Nothing starts it by itself until you clear the mark.';
   if (t.mark === 'hold') return 'On hold.' + after;
@@ -199,17 +253,28 @@ function heldBack(t, all) {
   return 'Waiting on design ticket ' + them + ', which shapes it. Nothing starts it by itself until ' + them + (designs.length > 1 ? ' are' : ' is') + ' done or rejected.';
 }
 
+const LABEL = /^[a-z][a-z0-9-]{0,23}$/;
+function onlyItems(words, all) {
+  const items = [], unknown = [];
+  for (const raw of words.map((x) => String(x).trim()).filter(Boolean)) {
+    const known = all.find((t) => t.id === raw) || all.find((t) => String(t.id).toLowerCase() === raw.toLowerCase());
+    if (known) items.push(String(known.id));
+    else if (LABEL.test(raw)) items.push(raw);
+    else unknown.push(raw);
+  }
+  return { items: [...new Set(items)], unknown };
+}
 const allowed = (t, only) => !only || only.includes(t.id) || (Array.isArray(t.labels) && t.labels.some((l) => only.includes(l)));
 const approved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
 const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
-const startableOf = (all, hasTask, only) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
-function nextTicket(all, hasTask, only, prefer?) {
-  const startable = startableOf(all, hasTask, only);
+const startableOf = (all, hasTask, only, now = Date.now()) => boardOrder(all.filter((t) => t.status === 'ready' && t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all, now) && !hasTask(t) && allowed(t, only)));
+function nextTicket(all, hasTask, only, prefer?, now = Date.now()) {
+  const startable = startableOf(all, hasTask, only, now);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
 }
-function fixTicket(all, hasTask, only, fixes) {
+function fixTicket(all, hasTask, _only, fixes) {
   if (all.some((t) => hasTask(t) && fixes(t))) return null;
-  return startableOf(all, hasTask, only).find(fixes) || null;
+  return startableOf(all, hasTask, null).find(fixes) || null;
 }
 function waitsWhy(t, all) {
   if (t.status === 'rejected') return 'Rejected';
@@ -268,7 +333,11 @@ function reviewPostFor(comments, { login, since, commit, kind = undefined }) {
 }
 
 const reviewerIdle = (reviewer, now, stallMs) => !reviewer.posted && reviewer.state === 'idle' && reviewer.since > 0 && now - reviewer.since >= stallMs;
-const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForDesk && !x.waitsOnPerson && !x.bringBack;
+const waitsOnRedMain = (why) => /^Waiting: main is red \(/.test(String(why || ''));
+const IDLE_TELL_MS = 5 * 60 * 1000;
+const IDLE_TELL = 'Your review of this PR is not on GitHub yet. If you have finished it, post it now with ticket.ts verdict. If you cannot post (for example gh is not logged in), say why in one line.';
+const idleTell = (reviewer, now, told, tellMs = IDLE_TELL_MS) => !told && reviewerIdle(reviewer, now, tellMs);
+const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsOnMain && !x.waitsForDesk && !x.waitsOnPerson && !x.bringBack;
 
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
 const pullsRelay = (taskRepo, relayDir, taskBase, relayBranch) => {
@@ -289,4 +358,18 @@ function droppedAsk(rec, dev) {
   return !!rec.conflictTurnAt && dev.state === 'idle' && (dev.turnAt || 0) >= rec.conflictTurnAt;
 }
 
-export { bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, clearConflictCount, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+const conflictWords = (expired, base, pr, at) => expired
+  ? { handover: 'Its Dev was asked twice to merge ' + base + ' into PR ' + pr + ' at ' + at + ', and the asks expired before they were sent, so no turn began. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.',
+    again: 'PR ' + pr + ' still conflicts with ' + base + ' and the last ask expired before it was sent, so its Dev was asked once more.',
+    jam: 'Conflict ask expired: the asks to merge ' + base + ' expired before they were sent.' }
+  : { handover: 'Its Dev was asked twice to merge ' + base + ' into PR ' + pr + ' at ' + at + ', and each turn ended without it. Merge ' + base + ' yourself, or tell the Dev to, then move the card back to Autopilot.',
+    again: 'PR ' + pr + ' still conflicts with ' + base + ' after its Dev\'s turn ended, so its Dev was asked once more.',
+    jam: 'Conflict dropped: the Dev did not merge ' + base + ' after two asks.' };
+
+function waitFrom(rec, kept, run) {
+  if (kept) return { reason: kept, at: Date.parse(rec && rec.handedOverAt) || 0 };
+  const e = run && (run.handed || run.blocked);
+  return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
+}
+
+export { waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

@@ -6,11 +6,16 @@
 // branch, the commits GitHub does not have, the diff of each workflow file and the one command to run. While
 // the item is open the task waits on the person, and Autopilot's stall clock does not run for it. A look every
 // tick asks GitHub for the branch. When it reaches the commit, the item clears, the Dev is told, and the relay
-// logs a workflows-push jam.
+// logs a workflows-push jam. While the branch is not on GitHub, the commits shown are those past origin/<the task base>
+// (origin/main when the task records none).
 //
 //   noteHook(channel, ev)       a hook event with workflow_refused opens the item for that session's task
-//   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, branch, commit, since, commits, files, command }
+//   open(channel, { task, terminal }) -> item   keeps one item for the task: { task, ticket, pr, title, terminal, sessionId, cwd, base, branch, commit, since, commits, files, command }
 //   check(channel)              clears each item whose branch on GitHub has the commit
+//   sweep(channel)              opens an item for a task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks, with no refusal seen
+// The item keeps its branch: a Dev who switches back to the task branch leaves the -workflow branch's commit in it.
+// While an item is open its task is not marked done when its PR merges (relay/autopilot.ts markDone), so the
+// ticket stays open until GitHub has the commit or a person says it is not needed (1863).
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 import { execFile } from 'child_process';
 import * as state from './state.ts';
@@ -33,7 +38,7 @@ const ownsFile = claim(FILE);
 
 let store = {};
 function reload() {
-  store = files.load(FILE, {}, files.isRecord);
+  store = files.load(FILE, {}, files.isRecordOf(files.isRecordOfRecords));
 }
 reload();
 function save() {
@@ -58,20 +63,21 @@ async function remoteSha(cwd, branch) {
   return out ? out.split(/\s/)[0] : '';
 }
 
-async function inspect(cwd) {
-  const branch = await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  const commit = await git(cwd, ['rev-parse', 'HEAD']);
+async function inspect(cwd, named = null, base = null) {
+  const branch = named || await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const commit = await git(cwd, ['rev-parse', named ? 'refs/heads/' + named : 'HEAD']);
   if (!branch || !commit || branch === 'HEAD') return null;
   const remote = await remoteSha(cwd, branch);
   const known = remote && (await git(cwd, ['cat-file', '-t', remote])) === 'commit';
-  const from = known ? remote : (await git(cwd, ['rev-parse', '--verify', '-q', 'origin/' + branch])) || (await git(cwd, ['merge-base', 'HEAD', 'origin/main'])) || null;
-  const range = from ? from + '..HEAD' : '-' + COMMITS_LIMIT;
-  const log = (await git(cwd, ['log', '--format=%h%x09%s', '-n', String(COMMITS_LIMIT), range])) || '';
+  const from = known ? remote : (await git(cwd, ['rev-parse', '--verify', '-q', 'origin/' + branch])) || (await git(cwd, ['merge-base', commit, 'origin/' + (base || 'main')])) || null;
+  const range = from ? from + '..' + commit : '-' + COMMITS_LIMIT;
+  const log = (await git(cwd, ['log', '--format=%h%x09%s', '-n', String(COMMITS_LIMIT), range].concat(from ? [] : [commit]))) || '';
   const commits = log.split('\n').filter(Boolean).map((l) => ({ sha: oneLine(l.split('\t')[0], 12), subject: oneLine(l.split('\t').slice(1).join(' '), 200) }));
-  const names = from ? (await git(cwd, ['diff', '--name-only', from, 'HEAD', '--', '.github/workflows'])) || '' : '';
+  const unpushed = [commit, '--not', '--remotes'];
+  const names = (await git(cwd, from ? ['diff', '--name-only', from, commit, '--', '.github/workflows'] : ['log', '--name-only', '--format=', ...unpushed, '--', '.github/workflows'])) || '';
   const files = [];
-  for (const file of names.split('\n').filter(Boolean).slice(0, FILES_LIMIT)) {
-    const diff = (await git(cwd, ['diff', from, 'HEAD', '--', file])) || '';
+  for (const file of [...new Set(names.split('\n').filter(Boolean))].slice(0, FILES_LIMIT)) {
+    const diff = (await git(cwd, from ? ['diff', from, commit, '--', file] : ['log', '-p', '--format=', ...unpushed, '--', file])) || '';
     files.push({ file: oneLine(file, 200), diff: keepLines(diff, DIFF_LIMIT) });
   }
   return { branch: oneLine(branch, 200), commit, commits, files };
@@ -80,21 +86,22 @@ async function inspect(cwd) {
 const commandOf = (cwd, branch) => 'git -C ' + cwd + ' push origin ' + branch;
 
 async function refresh(item) {
-  const seen = await inspect(item.cwd);
+  const seen = await inspect(item.cwd, item.branch, item.base);
   if (!seen) return false;
   Object.assign(item, seen, { command: commandOf(item.cwd, seen.branch) });
   save();
   return true;
 }
 
-async function open(channel, { task, terminal }) {
+async function open(channel, { task, terminal, branch = null }: any) {
   const c = chOf(channel), have = c[task.id];
   if (have && have.cwd === terminal.cwd) { await refresh(have); return have; }
-  const seen = await inspect(terminal.cwd);
+  const base = oneLine(task.base, 200) || null;
+  const seen = await inspect(terminal.cwd, branch, base);
   if (!seen) return null;
   const item = Object.assign({
     task: task.id, ticket: oneLine(task.ticket, 20) || null, pr: task.pr || null, title: oneLine(task.title, 120) || null,
-    terminal: terminal.id, sessionId: terminal.sessionId || null, cwd: terminal.cwd, since: new Date().toISOString(),
+    terminal: terminal.id || null, sessionId: terminal.sessionId || null, cwd: terminal.cwd, base, since: new Date().toISOString(),
   }, seen, { command: commandOf(terminal.cwd, seen.branch) });
   c[task.id] = item;
   save();
@@ -120,6 +127,7 @@ function noteHook(channel, ev) {
 }
 
 function tell(channel, item) {
+  if (!item.terminal) return;
   const text = 'Your commit is on GitHub, no reset: the person pushed ' + item.branch + ' and GitHub now has ' + item.commit.slice(0, 7) + '. Carry on from your checkout as it is.';
   if (hooks.tell) return hooks.tell(channel, item, text);
   deliveryModule.save(channel, { key: 'workflow-push ' + item.task, terminal: item.terminal, sessionId: item.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 });
@@ -141,12 +149,29 @@ async function check(channel) {
   const c = chOf(channel);
   for (const id of Object.keys(c)) {
     const item = c[id];
-    if ((await git(item.cwd, ['rev-parse', 'HEAD'])) !== item.commit) await refresh(item);
+    if ((await git(item.cwd, ['rev-parse', 'refs/heads/' + item.branch])) !== item.commit) await refresh(item);
     if (!(await reached(item))) continue;
     delete c[id];
     save();
     try { tell(channel, item); } catch (e) { console.error('Could not tell the Dev its commit is on GitHub: ' + e.message); }
     try { logJam(channel, item); } catch (e) { console.error('Could not log the workflows push: ' + e.message); }
+  }
+}
+
+async function holdsWorkflow(cwd, branch) {
+  const out = await git(cwd, ['log', '-n', '1', '--format=%h', 'refs/heads/' + branch, '--not', '--remotes', '--', '.github/workflows']);
+  return !!out;
+}
+async function sweep(channel, list = tasksModule.list(channel)) {
+  for (const task of list) {
+    const cwd = task.worktree || task.repo;
+    if (task.state === 'done' || !task.branch || !cwd || waits(channel, task.id)) continue;
+    for (const branch of [task.branch, task.branch + '-workflow']) {
+      if (!(await holdsWorkflow(cwd, branch))) continue;
+      const seen = await inspect(cwd, branch, oneLine(task.base, 200) || null);
+      if (!seen || !seen.files.length) continue;
+      if (await open(channel, { task, terminal: { cwd }, branch })) break;
+    }
   }
 }
 
@@ -162,8 +187,9 @@ function forget(channel) {
 function begin() {
   configModule.every('autopilotTickSeconds', () => {
     for (const channel of Object.keys(store)) { forget(channel); check(channel).catch((e) => console.error('Could not look at the workflow pushes: ' + e.message)); }
+    for (const channel of tasksModule.channels()) sweep(channel).catch((e) => console.error('Could not sweep for workflow commits GitHub lacks: ' + e.message));
   });
 }
 
 const reasonOfExport = () => WAITS;
-export { REFUSAL, refusedIn, noteHook, open, check, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
+export { REFUSAL, refusedIn, noteHook, open, check, sweep, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };

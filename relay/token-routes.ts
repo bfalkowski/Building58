@@ -4,8 +4,8 @@
 // such as a priority without its switch. rest is the path under /channels/{channel}, and seat is true
 // for a session that is a seat in a game round.
 
-const MANAGER_READS = /^\/(manager|jams|metrics|tickets|rules|lessons|chat(\/[\w-]{1,64})?)$/;
-const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
+const MANAGER_READS = /^\/(manager|jams|jams\/kinds|metrics|tickets|rules|lessons|chat(\/[\w-]{1,64})?)$/;
+const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|pause|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
 function managerReaches(method, rest) {
   return method === 'GET' ? MANAGER_READS.test(rest) || /^\/tickets\/[\w-]{1,64}$/.test(rest) : method === 'POST' && MANAGER_WRITES.test(rest);
 }
@@ -28,8 +28,10 @@ function tokenReaches(agent, method, rest, seat?) {
     ((agent.role === 'pm' || agent.lead) && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/order$/.test(rest)) ||
     ((agent.role === 'pm' || agent.lead) && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/(edit|propose)$/.test(rest)) ||
     (!proposer && agent.role !== 'reviewer' && !agent.reviewOf && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/propose$/.test(rest)) ||
-    (agent.role === 'pm' && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/advice$/.test(rest)) ||
+    (agent.role === 'pm' && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/(advice|pm-approve)$/.test(rest)) ||
+    (agent.role === 'pm' && ((method === 'GET' && rest === '/proposals') || (method === 'POST' && /^\/proposals\/[\w-]{1,64}$/.test(rest)))) ||
     (!proposer && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/note$/.test(rest)) ||
+    (!proposer && agent.role !== 'reviewer' && !agent.reviewOf && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/ask$/.test(rest)) ||
     (agent.lead && method === 'POST' && rest === '/reviews/lead') ||
     (agent.lead && method === 'POST' && rest === '/autopilot/fix') ||
     (agent.lead && agent.merge && method === 'POST' && rest === '/merge') ||

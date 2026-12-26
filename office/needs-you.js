@@ -6,7 +6,10 @@
 // the relay lifts the push hold and tells the Dev (POST /autopilot/fix, relay/autopilot.ts). A Push this as you line has a
 // details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.ts).
 // A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
-// the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts).
+// the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts). Each line has a muted second line, why: why only
+// the person can do it (relay/needs-you-plan.ts).
+// While the page is open and focused it posts a lease every 30 seconds (POST /needs-you/lease, relay/needs-lease.ts), and the relay
+// sends no push for a high item then (relay/needs-alert.ts).
 // A line about a full Ready column (kind ready-full) opens the Board and scrolls to its Ready column (office/tickets.js, event office:column).
 (function () {
   'use strict';
@@ -35,6 +38,7 @@
   function row(item) {
     const li = document.createElement('li');
     li.dataset.kind = item.kind;
+    if (item.severity) li.dataset.severity = item.severity;
     const link = item.link || {};
     const opens = !!(link.terminal || link.column === 'ready' || onGithub(link.url) || (link.ticket && TICKET.test(link.ticket)));
     const b = document.createElement(opens ? 'button' : 'span');
@@ -46,6 +50,11 @@
       b.addEventListener('click', () => open(link));
     }
     li.append(b);
+    if (typeof item.why === 'string' && item.why) {
+      const why = document.createElement('span');
+      why.className = 'needs-why'; why.textContent = item.why;
+      li.append(why);
+    }
     if (Number.isInteger(link.stop) && link.stop > 0) {
       const stop = document.createElement('button');
       stop.type = 'button'; stop.className = 'needs-stop'; stop.textContent = 'Stop';
@@ -93,6 +102,21 @@
           .then((r) => { fix.textContent = r && r.ok ? 'Sent to its Dev' : 'Not sent'; fix.title = (r && r.message) || fix.title; drawn = ''; read().then(draw); });
       });
       li.append(fix);
+    }
+    if (typeof link.spendCap === 'string' && link.spendCap) {
+      const decide = (decision, label, done, extra) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'needs-stop'; b.textContent = label;
+        b.addEventListener('click', () => {
+          b.disabled = true; b.textContent = 'Sending';
+          fetch(base + '/floor/spend-cap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ task: link.spendCap, decision }, extra)) })
+            .then((r) => r.json()).catch(() => null)
+            .then((r) => { b.textContent = r && r.ok ? done : 'Not sent'; b.title = (r && r.message) || b.title; drawn = ''; read().then(draw); });
+        });
+        li.append(b);
+      };
+      decide('resume', 'Raise the cap to $' + link.raiseTo + ' and resume', 'Resumed', { capUsd: link.raiseTo });
+      decide('keep', 'Keep it stopped', 'Kept stopped', {});
     }
     if (item.kind === 'workflow-push' && Array.isArray(item.files)) {
       const more = document.createElement('details');
@@ -166,10 +190,15 @@
     list.textContent = '';
     s.items.forEach((item) => list.append(row(item)));
   }
+  const LEASE_EVERY = 30000;
+  const holdLease = () => { if (document.hasFocus() && !document.hidden) fetch(url + '/lease', { method: 'POST' }).catch(() => {}); };
+  holdLease();
+  window.pollEvery(holdLease, LEASE_EVERY);
+  window.addEventListener('focus', holdLease);
   const read = () => fetch(url).then((r) => r.json()).catch(() => null);
   read().then((s) => {
     if (!s || !s.ok) return;
     draw(s);
-    setInterval(() => read().then(draw), 2000);
+    window.pollEvery(() => read().then(draw), 2000);
   });
 })();

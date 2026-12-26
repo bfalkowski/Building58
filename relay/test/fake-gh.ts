@@ -3,6 +3,8 @@
 //   { "fail": "message" }                  every call fails with that message
 //   { "failApi": { "repos/o/r/issues/7/comments": "message" } }  `gh api` on that path fails with that message
 //   { "prs": { "<branch or PR link>": {...} } }  what `gh pr view` prints. Anything else has no PR.
+//                                          `gh pr view` and `gh pr list` refuse a --json field real gh 2.107 does not know, as real gh does.
+//                                          `gh api graphql` asking for lastEditedAt prints "lastEditedAt" from that PR's answer.
 //   { "api": { "repos/o/r/issues/7/comments": [...] } }  what `gh api --slurp` prints, as one page. Anything else is empty.
 //                                          An item there with no user is the room's own: it gets the user in "self".
 //   { "self": "login" }                   what `gh config get -h github.com user` prints, the room's own login (office-bot).
@@ -12,10 +14,17 @@
 //   { "gateApi": { "repos/o/r/pulls/7/reviews": "/a/file" } }  `gh api` on that path waits until the file exists,
 //                                          then answers from answers.json as it was when the call began (it gives up and answers if the file's folder is gone),
 //                                          and writes the file's name + '.done' as it answers
+//   { "threads": [{ "isResolved": false, "isOutdated": false, "comments": { "nodes": [{ "databaseId": 77 }] } }] }  what the
+//                                          review threads query of `gh api graphql` answers (one page). Without it that query answers with no threads key.
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
+//   { "merged": [...] }                 what `gh pr list --state merged` prints. Without it, [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
 //   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
+//   { "failPrView": "message" }         `gh pr view` fails with that message, after any gate. A call that began before it was written still answers.
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
+//   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
+//                                          Each `gh api -i` call appends its path, page and If-None-Match to etags.log.
+// `gh api <route> -X PUT ...` appends its arguments to put.log, before it answers as any other `gh api` (failApi works on it).
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 //   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
@@ -27,6 +36,7 @@
 // label not in the list fails as gh does, and `gh label create <name>` adds it to the list, or fails with "failLabel".
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { writeAnswers } from './helpers.ts';
 
@@ -45,18 +55,44 @@ if (verb === 'config' && sub === 'get') {
 const own = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' && x.id != null && !x.user && SELF ? Object.assign({ user: { login: SELF } }, x) : x)) : v);
 if (verb === 'api') {
   const at = process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[0];
+  if (process.argv.includes('PUT')) fs.appendFileSync(path.join(dir, 'put.log'), process.argv.slice(3).join(' ') + '\n');
   if ((answers.failApi || {})[at]) { console.error(answers.failApi[at]); process.exit(1); }
   const gate = (answers.gateApi || {})[at];
   while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   if (gate && fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.done', '');
+  if (at === 'graphql' && answers.threads && process.argv.some((a) => a.includes('reviewThreads'))) {
+    console.log(JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { pageInfo: { hasNextPage: false }, nodes: answers.threads } } } } }));
+    process.exit(0);
+  }
+  if (at === 'graphql' && process.argv.some((a) => a.includes('lastEditedAt'))) {
+    const n = (process.argv.find((a) => a.startsWith('p=')) || '').slice(2), pr = Object.entries<Record<string, any>>(answers.prs || {}).find(([k]) => k.endsWith('/pull/' + n));
+    console.log(JSON.stringify({ data: { repository: { pullRequest: { lastEditedAt: pr ? pr[1].lastEditedAt || null : null } } } }));
+    process.exit(0);
+  }
   const value = (answers.api || {})[at] || (at === 'graphql' ? { data: { repository: { pullRequest: { isInMergeQueue: false }, pullRequests: { nodes: [] } } } } : undefined);
+  if (process.argv.includes('-i')) {
+    const q = new URLSearchParams(process.argv.slice(3).find((a, i, all) => !a.startsWith('-') && all[i - 1] !== '-H').split('?')[1] || '');
+    const all = (answers.pages || {})[at], page = Number(q.get('page')) || 1;
+    const body = JSON.stringify(own(all ? all[page - 1] : value) || []);
+    const etag = '"' + createHash('md5').update(body).digest('hex') + '"';
+    fs.appendFileSync(path.join(dir, 'etags.log'), at + ' page ' + page + ' ' + (process.argv.find((a) => a.startsWith('If-None-Match')) || 'none') + '\n');
+    if (process.argv.includes('If-None-Match: ' + etag)) { process.stdout.write('HTTP/2.0 304 Not Modified\nEtag: ' + etag + '\n\n'); process.exit(answers.exit304 ? 1 : 0); }
+    process.stdout.write('HTTP/2.0 200 OK\nEtag: ' + etag + '\n' + (all && page < all.length ? 'Link: <x?page=' + (page + 1) + '>; rel="next"\n' : '') + '\n' + body);
+    process.exit(0);
+  }
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [own(value) || []] : value || {}));
   process.exit(0);
+}
+const PR_FIELDS = 'additions assignees author autoMergeRequest baseRefName baseRefOid body changedFiles closed closedAt closingIssuesReferences comments commits createdAt deletions files fullDatabaseId headRefName headRefOid headRepository headRepositoryOwner id isCrossRepository isDraft labels latestReviews maintainerCanModify mergeCommit mergeStateStatus mergeable mergedAt mergedBy milestone number potentialMergeCommit projectCards projectItems reactionGroups reviewDecision reviewRequests reviews state statusCheckRollup title updatedAt url'.split(' ');
+if (verb === 'pr' && (sub === 'view' || sub === 'list') && process.argv.includes('--json')) {
+  const unknown = String(process.argv[process.argv.indexOf('--json') + 1] || '').split(',').find((f) => !PR_FIELDS.includes(f));
+  if (unknown) { console.error('Unknown JSON field: "' + unknown + '"'); process.exit(1); }
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
   const gate = answers.gatePrView;
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
+if (verb === 'pr' && sub === 'view' && answers.failPrView) { console.error(answers.failPrView); process.exit(1); }
 if (verb === 'pr' && sub === 'view' && (answers.gatePrViewOf || {})[process.argv[4]]) {
   const gate = answers.gatePrViewOf[process.argv[4]];
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
@@ -72,6 +108,10 @@ if (verb === 'run' && sub === 'view') {
 }
 if (verb === 'run' && sub === 'list') {
   console.log(JSON.stringify(answers.runs || []));
+  process.exit(0);
+}
+if (verb === 'pr' && sub === 'list' && process.argv.includes('merged')) {  // prints answers.merged, the merged PRs
+  console.log(JSON.stringify(answers.merged || []));
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'list') {  // prints answers.lists[<--head branch>]

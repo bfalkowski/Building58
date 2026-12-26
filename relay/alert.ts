@@ -6,7 +6,11 @@
 //                    body only: the room's name can be any text, so it is never put in a header. Slack reads text. Resolves true when the webhook answered 2xx.
 //                    With RELAY_ALERT_URL unset, or not an http(s) address, it makes no request and resolves false.
 //                    A failed send is logged once, by the host name only, since the address can hold a secret,
-//                    and never throws. There is no retry.
+//                    and never throws. send tries once.
+//   sendRetry(what, env, waits)  send, and when the webhook did not take it, again after each wait in waits (milliseconds,
+//                    default 2 seconds, then 10 seconds), so at most three tries. It resolves true when one took it, and false
+//                    after the last. Each failed try is logged by send, by host name only. The Needs you push uses it (relay/needs-alert.ts).
+//   configured(env)  true when RELAY_ALERT_URL is an http(s) address, so a caller can tell nothing was sent for want of one.
 //   body(what, now)  the JSON object sent. It holds the room's name (RELAY_ROOM_NAME, default Building58), the
 //                    text, the time and a link to the room (RELAY_REMOTE_URL's origin, else localhost and the port).
 //                    It reads no token or key.
@@ -49,4 +53,16 @@ async function send(what, env?) {
   }
 }
 
-export { send, body };
+async function sendRetry(what, env?, waits = [2000, 10000]) {
+  if (await send(what, env)) return true;
+  if (!urlOf(env)) return false;
+  for (const ms of waits) {
+    await new Promise((resolve) => { setTimeout(resolve, ms).unref(); });
+    if (await send(what, env)) return true;
+  }
+  return false;
+}
+
+const configured = (env?) => !!urlOf(env);
+
+export { send, sendRetry, body, configured };

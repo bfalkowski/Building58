@@ -7,6 +7,7 @@
 // changes and every RETRY_MS while the PM is in a turn. What the PM may do is the PM trust rung, which the brief names: at Advise it only writes advice, and at Off nothing is asked.
 import * as pmCheck from './pm-check.ts';
 import { sortBrief } from './pm-check-brief.ts';
+import * as pmApproveModule from './pm-approve.ts';
 import * as config from './config.ts';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
@@ -37,7 +38,7 @@ async function ask(channel) {
   const all = await ticketsModule.listAll(channel);
   if (!all.some((t) => ['triage', 'ready'].includes(t.status))) return { done: true, why: 'No ticket is in Triage or Ready.' };
   if (startInProgress(channel)) return { done: false, why: 'A start is in progress.' };
-  delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), sortBrief({ all, rung: trust.level(), cli: CLI })), expiresAt: Date.now() + 60 * 60 * 1000 });
+  delivery.save(channel, { key: KEY, terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), sortBrief({ all, rung: trust.level(), cli: CLI, mayApprove: pmApproveModule.listed() })), expiresAt: Date.now() + 60 * 60 * 1000 });
   noteSent(channel, all.filter((t) => t.status === 'triage').length);
   return { done: true, sent: true };
 }

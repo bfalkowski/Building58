@@ -1,0 +1,63 @@
+// The quiet room: the rule that tells the person when the room has stopped with work left. A plain function with no side
+// effects and no clock of its own, so the tests run it with a time they hand it. relay/quiet-room.ts gathers the facts and acts.
+//
+//   planOf({ now, on, paused, limitReached, ready, prs, activeAt, mergedAt, quietMs, idle, track, canPush })
+//     -> { kind, track, tryFix, item, push, jam }
+//   on            Autopilot is on for the channel. paused is the room's pause. limitReached is the merge limit of the day.
+//   ready         ids of Ready tickets Autopilot may start (a person approved them). prs is [{ ticket, pr }], the open tasks with a PR.
+//   activeAt      when a session was last in a turn, mergedAt when a PR last merged (ms, 0 when never).
+//   quietMs       the wait in Settings (quietRoomMinutes, 30). 0 turns the rule off.
+//   idle          Autopilot's own idle line, the reason it gives. track is what this returns, kept by the caller for the channel.
+//   canPush       a push address is set (RELAY_ALERT_URL). Without one, nothing is sent and nothing is counted as sent.
+//
+// kind is 'off' (Autopilot is off or paused, the merge limit is reached, or the rule is off), 'busy' (something moved inside quietMs),
+// 'nothing' (quiet, and there is no approved work and no open PR: Autopilot has nothing it may start) or 'quiet'.
+// A quiet period is what has gone quiet since one last-moved time. It is kept in track as { since, passes, pushes, nextPushAt, jammed },
+// and any other kind forgets it, so work that moves again ends the period and the item goes.
+//   First pass of a period: tryFix is true, so the caller runs the fixes the relay already knows (the mechanic's rows) for the idle reason.
+//   Second pass, still quiet: item is the one Needs you item, the jam is logged once (kind other, "quiet-room: " and the reason),
+//   and push is the one message. Another push comes 2 hours after the last one that went out (sent), and 5 minutes after one the
+//   webhook did not take (retry). The kind 'nothing' gives only its item, and no push and no jam.
+import { oneLine } from './clean.ts';
+
+const PUSH_EVERY_MS = 2 * 60 * 60 * 1000;
+const RETRY_MS = 5 * 60 * 1000;
+const PASSES = 2;
+
+const when = (at) => new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+function waitingOf(ready, prs) {
+  const out = [];
+  for (const p of prs || []) out.push((p.ticket || 'a task') + ' (PR ' + p.pr + ')');
+  for (const id of ready || []) out.push(id + ' (Ready)');
+  return out;
+}
+
+function lineOf(since, idle, ready, prs) {
+  const waits = waitingOf(ready, prs);
+  return oneLine('The room is quiet since ' + when(since) + '. Autopilot says: ' + (oneLine(idle, 200) || 'nothing') + '. Waiting: ' + (waits.slice(0, 5).join(', ') || 'nothing') + (waits.length > 5 ? ' and ' + (waits.length - 5) + ' more' : '') + '.', 600);
+}
+
+function planOf(i) {
+  const none = { track: null, tryFix: false, item: null, push: null, jam: null };
+  if (!(i.quietMs > 0) || !i.on || i.paused || i.limitReached) return { kind: 'off', ...none };
+  const since = Math.max(i.activeAt || 0, i.mergedAt || 0);
+  if (i.now - since < i.quietMs) return { kind: 'busy', ...none };
+  const ready = i.ready || [], prs = i.prs || [];
+  if (!ready.length && !prs.length) {
+    return { kind: 'nothing', ...none, item: { id: 'nothing-to-start', kind: 'nothing-to-start', line: 'Autopilot has nothing it may start: no approved ticket in Ready and no open task with a PR, and nothing has moved since ' + when(since) + '. Approve a ticket, or ask the PM to.' } };
+  }
+  const was = i.track && i.track.since === since ? i.track : { since, passes: 0, pushes: 0, nextPushAt: 0, jammed: false };
+  const track = { ...was, passes: was.passes + 1 };
+  if (track.passes < PASSES) return { kind: 'quiet', track, tryFix: true, item: null, push: null, jam: null };
+  const line = lineOf(since, i.idle, ready, prs);
+  const push = i.canPush && i.now >= track.nextPushAt ? { line, n: track.pushes + 1 } : null;
+  const jam = track.jammed ? null : { fix: oneLine('quiet-room: ' + (oneLine(i.idle, 150) || 'no reason given'), 200), since };
+  track.jammed = true;
+  return { kind: 'quiet', track, tryFix: false, item: { id: 'quiet-room|' + since, kind: 'quiet-room', line }, push, jam };
+}
+
+const sent = (track, now) => ({ ...track, pushes: track.pushes + 1, nextPushAt: now + PUSH_EVERY_MS });
+const retry = (track, now) => ({ ...track, nextPushAt: now + RETRY_MS });
+
+export { planOf, sent, retry, lineOf, PUSH_EVERY_MS, RETRY_MS, PASSES };

@@ -20,7 +20,8 @@ test('the stop verdict', async (t) => {
   const now = Date.now(), min = 60 * 1000;
   // An idle session that finished a turn 20 minutes ago, and that nobody is typing in.
   const idle = (over?) => Object.assign({ id: 'a', state: 'idle', spoke: true, hooked: true, drafting: false, lastEnterAt: now - 20 * min, lastActAt: now - 20 * min }, over);
-  const never = [
+  const UNCHECKED = Symbol('the caller did not look at the screen');
+  const never: any[] = [
     ['working', idle({ state: 'working' }), /it is working/],
     ['waiting on the person', idle({ state: 'waiting', message: 'Claude needs your permission to use Bash' }), /waiting on the person: Claude needs your permission/],
     ['text typed in its prompt', idle({ drafting: true }), /text typed in its prompt/],
@@ -30,21 +31,22 @@ test('the stop verdict', async (t) => {
     ['Enter just pressed', idle({ lastEnterAt: now - ENTER_SETTLES + 1000 }), /Enter was pressed and no hook has answered yet/],
     ['Enter pressed within the told check, and no hook since', idle({ lastEnterAt: now - ENTER_SETTLES - TOLD_CHECK + 1000 }), /Enter was pressed and no hook has answered yet/],
     // T-209: past the relay's check, the Floor says it did not go in, not that a hook may still come.
-    ['Enter pressed long ago, and no hook since', idle({ lastEnterAt: now - 10 * min }), /^Enter was pressed 10 min ago and no turn began, so the prompt did not go in$/],
-    ['a first prompt typed long ago, and no turn began', idle({ lastEnterAt: now - 12 * min, owesPrompt: 'Review PR 154' }), /^Enter was pressed 12 min ago and no turn began, so its first prompt did not go in$/],
-    ['Enter pressed long ago into a session no hook ever reached', idle({ hooked: false, lastEnterAt: now - 10 * min }), /Enter was pressed and no hook has answered yet/],
+    ['Enter pressed long ago, and no hook since', idle({ lastEnterAt: now - 10 * min }), /^Enter was pressed 10 min ago and no turn began, so the prompt did not go in. Sending any prompt clears it$/],
+    ['a first prompt typed long ago, and no turn began', idle({ lastEnterAt: now - 12 * min, owesPrompt: 'Review PR 154' }), /^Enter was pressed 12 min ago and no turn began, so its first prompt did not go in. Sending any prompt clears it$/],
+    ['Enter pressed long ago into a session no hook ever reached', idle({ hooked: false, lastEnterAt: now - 10 * min }), /^no hook has said what state it is in$/],
+    ['Enter just pressed into a session no hook ever reached', idle({ hooked: false, lastEnterAt: now - ENTER_SETTLES + 1000 }), /^no hook has said what state it is in$/],
     ['spoken to with no hook heard', idle({ hooked: false }), /no hook has said/],
     ['ended', idle({ exited: true }), /it has ended/],
     ['the trust question on screen', idle({ spoke: false, hooked: false }), /whether to trust its folder/, null, 'trust'],
     ['a menu open on screen', idle(), /a menu is open/, null, 'menu'],
     ['its first prompt not typed yet', idle({ spoke: false, hooked: false, owesPrompt: 'Review PR 31' }), /still owes it its first prompt/],
     ['a task whose brief is on its way', idle({ spoke: false, hooked: false, task: 'abc123', owesTaskBrief: true }), /still owes it its first prompt or brief/, { state: 'building', briefed: false }],
-    ['a task whose brief failed', idle({ spoke: false, hooked: false, task: 'abc123' }), /its brief was never delivered/, { state: 'building', briefed: false }],
-    ['a caller that did not look at the screen', idle(), /its screen was not checked/, null, undefined],
+    ['a task whose brief failed', idle({ spoke: false, hooked: false, task: 'abc123' }), /its brief was never delivered, and once it is stopped, Bring back starts it over/, { state: 'building', briefed: false }],
+    ['a caller that did not look at the screen', idle(), /its screen was not checked/, null, UNCHECKED],
   ];
   for (const [what, term, why, task, question] of never) {
     await t.test('never safe: ' + what, () => {
-      const v = stopVerdict(term, task || null, now, what.startsWith('a caller') ? undefined : question || null);
+      const v = stopVerdict(term, task || null, now, question === UNCHECKED ? undefined : question || null);
       assert.strictEqual(v.safe, false);
       assert.match(v.reason, why);
     });
@@ -105,6 +107,7 @@ test('the floor', async (t) => {
   await t.test('the relay gives each session a person of its own, and GET /terminals returns it', async () => {
     const list = await terminals(), names = list.map((x) => x.who);
     assert.strictEqual(list.length, 7);
+    assert.strictEqual((await floor()).body.behind, null, 'a room that is up to date has no behind line');
     assert.ok(names.every((n) => typeof n === 'string' && n), names.join(', '));
     assert.strictEqual(new Set(names).size, 7, 'nobody twice');
     assert.ok(!names.includes(LEAD_DESK), 'nobody is at the Lead\'s desk while there is no Lead and other desks are free');

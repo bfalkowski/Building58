@@ -1,0 +1,37 @@
+// When a high item on Needs you is left alone, the relay pushes it, twice, and then stops. A plain function with no
+// side effects, so the tests run it without a relay. relay/needs-alert.ts keeps the state and sends.
+//
+//   planOf({ items, track, now, waitMs, leased }) -> { track, send: [{ key, line, n }] }
+//   items   what Needs you shows now: { id, kind, severity, line }. A dismissed item is not in it, so
+//           dismissing is the acknowledgement. An item that leaves the list is forgotten, so one that comes back
+//           starts again. The same id in two channels is one item.
+//   track   for each high item id: { due, sent }. due is when its next push may go, sent is 0, 1 or 2. The cause of an
+//           item is not part of it: the words of some items change as they stay (the memory programs of an oom line).
+//   leased  true while the room page is open and focused (relay/needs-alert.ts): nothing is sent, and each wait
+//           starts again from now, since the person is looking at the list.
+//   A new high item is due waitMs after it first shows. A push that goes out makes the next due waitMs later. After
+//   the second push the item is never sent again, while it stays on the list.
+//   A push the webhook did not take, after its retries, leaves sent where it was and tries again waitMs later:
+//   retry(track, key, now, waitMs) is what the caller applies to the track when send gave false.
+//   sent(track, key, now, waitMs) is what it applies when send gave true.
+const MAX_PUSHES = 2;
+
+function planOf({ items, track, now, waitMs, leased }) {
+  const next = {}, send = [];
+  if (!(waitMs > 0)) return { track: next, send };
+  for (const i of items || []) {
+    if (!i || i.severity !== 'high' || !i.id) continue;
+    const key = i.id, was = track && track[key];
+    if (next[key]) continue;
+    const t = was ? { ...was } : { due: now + waitMs, sent: 0 };
+    if (leased) t.due = now + waitMs;
+    else if (t.sent < MAX_PUSHES && now >= t.due) send.push({ key, line: i.line, n: t.sent + 1 });
+    next[key] = t;
+  }
+  return { track: next, send };
+}
+
+const sent = (track, key, now, waitMs) => ({ ...track, [key]: { ...track[key], sent: track[key].sent + 1, due: now + waitMs } });
+const retry = (track, key, now, waitMs) => ({ ...track, [key]: { ...track[key], due: now + waitMs } });
+
+export { planOf, sent, retry, MAX_PUSHES };

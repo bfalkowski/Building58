@@ -13,6 +13,7 @@ function home(t) {
   return h;
 }
 const ID = '3d8cf4d9-6a61-47bc-b672-74f78023adfd';
+const ID2 = '3d8cf4d9-6a61-47bc-b672-74f78023ae02', ID3 = '3d8cf4d9-6a61-47bc-b672-74f78023ae03';
 
 test('the transcript is found under the config folder, ~/.claude unless the seat has its own', () => {
   assert.strictEqual(seatSteps.fileOf('/a/b.c/S1', ID, '/cfg'), '/cfg/projects/-a-b-c-S1/' + ID + '.jsonl');
@@ -101,6 +102,33 @@ test('a skill counts once per session however it was run: a Skill call, a read o
   assert.deepStrictEqual(names(turn({ type: 'text', text: 'Skills run: none yet\nSkills run: implement then pr' })), { names: {}, skills: 0 }, 'prose after the colon is not a skill name');
   assert.deepStrictEqual(names(turn(use('Skill', { skill: 'pstack:recall' })), turn(use('Skill', { skill: 'pstack:recall' }))).names, { 'pstack:recall': 2 }, 'a repeated Skill call counts as before');
   assert.deepStrictEqual(names(turn(use('Read', { file_path: '/repo/docs/SKILL.md' }))), { names: {}, skills: 0 }, 'a SKILL.md outside a skills folder is not a skill');
+});
+
+test('a subagent file cut off mid-line adds only its whole lines, and the rest once it is written', (t) => {
+  const h = home(t);
+  const file = writeTranscript(h, '/x/S2', ID2, { brief: 'Do it.', requests: 1 });
+  const alone = seatSteps.read(file);
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  fs.mkdirSync(dir, { recursive: true });
+  const line = (id) => JSON.stringify({ type: 'assistant', isSidechain: true, message: { id, role: 'assistant', model: 'claude-sonnet-5-5', usage: { input_tokens: 1000000 }, content: [] } });
+  const sub = path.join(dir, 'agent-b1.jsonl'), second = line('m2');
+  fs.writeFileSync(sub, line('m1') + '\n' + second.slice(0, 40));
+  assert.strictEqual(seatSteps.read(file).tokens.input, alone.tokens.input + 1000000, 'the half line is skipped, not an error');
+  fs.appendFileSync(sub, second.slice(40) + '\n');
+  assert.strictEqual(seatSteps.read(file).tokens.input, alone.tokens.input + 2000000, 'the finished line counts once it is whole');
+});
+
+test('subagentBytes grows with a subagent transcript, and is 0 with none', (t) => {
+  const h = home(t);
+  const file = writeTranscript(h, '/x/S3', ID3, { brief: 'Do it.', requests: 1 });
+  assert.strictEqual(seatSteps.subagentBytes(file), 0);
+  const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'agent-c1.jsonl'), 'abc\n');
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'not counted');
+  assert.strictEqual(seatSteps.subagentBytes(file), 4);
+  fs.appendFileSync(path.join(dir, 'agent-c1.jsonl'), 'de\n');
+  assert.strictEqual(seatSteps.subagentBytes(file), 7);
 });
 
 test('a subagent transcript adds to its parent session, with its own model, and not to its steps or turns', (t) => {

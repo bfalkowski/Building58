@@ -3,7 +3,8 @@
 // else keeps, in RELAY_METRICS_FILE (metrics.json in the state folder) for 90 days:
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
-//   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc
+//   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
+//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
 //   the PM's verdicts, once something writes them (notePm)
@@ -15,7 +16,7 @@
 //     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
-//     included, from relay/seat-steps.ts), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+//     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
@@ -30,6 +31,7 @@ import * as coo from './coo.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
+import * as roomPressure from './room-pressure.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -44,6 +46,7 @@ import * as autopilot from './autopilot.ts';
 import * as mainCi from './main-ci.ts';
 import { livenessOf } from './liveness.ts';
 import * as jams from './jams.ts';
+import * as undone from './undone.ts';
 import * as seatSteps from './seat-steps.ts';
 import * as wakeSpend from './wake-spend.ts';
 import * as skills from './skills.ts';
@@ -82,6 +85,7 @@ const channels = new Set(Object.keys(store.desks));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } };
 const LOG_LOOP_MS = 100;
 let lastCpu = null;
+let lastPressure = null;
 function cpuNow() {
   const stat = read(CGROUP + '/cpu.stat'), usage = stat && stat.match(/^usage_usec (\d+)/m);
   if (usage) return { at: Date.now(), used: Number(usage[1]) };
@@ -90,7 +94,7 @@ function cpuNow() {
   const idle = line[3] + (line[4] || 0), total = line.reduce((a, b) => a + b, 0);
   return { at: Date.now(), busy: total - idle, total, host: true };
 }
-function roomNow() {
+function roomNow(delay) {
   const was = lastCpu, now = cpuNow();
   lastCpu = now;
   let cpu = null;
@@ -99,11 +103,25 @@ function roomNow() {
     else cpu = now.at > was.at ? ((now.used - was.used) / ((now.at - was.at) * 1000)) * 100 : null;
   }
   const cg = roomMemory.readCgroup(CGROUP);
-  const total = (read('/proc/meminfo') || '').match(/^MemTotal:\s+(\d+) kB/m), free = (read('/proc/meminfo') || '').match(/^MemAvailable:\s+(\d+) kB/m);
+  const meminfo = read('/proc/meminfo') || '';
+  const total = meminfo.match(/^MemTotal:\s+(\d+) kB/m), free = meminfo.match(/^MemAvailable:\s+(\d+) kB/m);
   const limit = cg.limit ? cg.limit : total ? Number(total[1]) * 1024 : os.totalmem();
-  const memory = cg.current ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
   const parts = cg.current && cg.anon !== null && cg.file !== null ? { anon: Math.round(cg.anon), file: Math.round(cg.file), oomKill: cg.oomKill, max: cg.max } : null;
-  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: loopDelay().p99, ...(parts ? { parts } : {}) };
+  const memory = parts ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
+  const wasP = lastPressure, nowP = { at: Date.now(), ...roomPressure.readPressure(CGROUP, '/proc') };
+  lastPressure = nowP;
+  const elapsed = wasP ? nowP.at - wasP.at : 0;
+  const cpus = roomPressure.readCpus(CGROUP);
+  const real = parts ? parts.anon : memory;
+  const share = roomPressure.shares({ used: real, limit, cpu, cpus });
+  const out = {
+    cpu: cpu === null ? null : Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99,
+    memoryPressure: wasP ? roomPressure.pressureShare(wasP.memory, nowP.memory, elapsed) : null,
+    cpuPressure: wasP ? roomPressure.pressureShare(wasP.cpu, nowP.cpu, elapsed) : null,
+    cpus, memoryShare: share.memory, cpuShare: share.cpu,
+    ...(parts ? { parts } : {}),
+  };
+  return cpu === null ? null : out;
 }
 
 function oomKills(now) {
@@ -124,9 +142,9 @@ function tick(now) {
   const rows: Record<string, any> = {};
   for (const t of terminal.everyone()) channels.add(t.channel);
   for (const c of channels) rows[c] = desksOf(c, now);
-  const room = roomNow(), delay = loopDelay();
+  const delay = loopDelay(), room = roomNow(delay);
   if (plan.take(store, now, rows, room)) {
-    console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
+    if (delay.max !== null) console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
     if (room) resetLoopDelay();
     save();
   }
@@ -149,7 +167,7 @@ function watchSkills() {
     const file = role && seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
     if (!file) continue;
     let size;
-    try { size = fs.statSync(file).size; } catch (e) { continue; }
+    try { size = fs.statSync(file).size + seatSteps.subagentBytes(file); } catch (e) { continue; }
     if (seen.get(file) === size) continue;
     seen.set(file, size);
     const at = Date.parse(t.startedAt) || Date.now(), got = seatSteps.read(file, { steps: false, calls: role === 'dev', trace: role === 'dev', cwd: t.cwd });
@@ -176,7 +194,7 @@ function backfillTraces(now) {
 }
 function start(channel) {
   if (channel) channels.add(channel);
-  roomNow();
+  roomNow(loopDelay());
   roomHealth.start();
   setInterval(() => tick(Date.now()), 60 * 1000).unref();
   setInterval(watchReviews, WATCH_MS).unref();
@@ -198,9 +216,17 @@ function noteLeftovers(count) {
 function noteRefused(limit) {
   if (plan.noteRefused(store, limit, Date.now())) save();
 }
+function noteFiled(role) {
+  if (plan.noteFiled(store, role, Date.now())) save();
+}
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
   store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved'), hoursSaved: n('hoursSaved') });
+  save();
+}
+
+function noteCheckBy(who) {
+  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, hoursSaved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
   save();
 }
 
@@ -211,7 +237,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -249,4 +275,15 @@ async function movesWithin(channel) {
 
 const improvingOf = (channel, now) => improving.view(progress, channel, now);
 
-export { oomKills, improvingOf, handle, start, notePm, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+function noteAsk(ticket, session, tokens, models) {
+  const changed = plan.noteAsk(store, ticket, session, Date.now(), tokens, models);
+  if (changed) save();
+  return changed;
+}
+function noteCheck(ticket, session, at, tokens, models) {
+  const changed = plan.noteSpend(store, session, plan.CHECK_ROLE, ticket, at, tokens, 1, models);
+  if (changed) save();
+  return changed;
+}
+const asksOn = (ticket) => plan.asksOf(store, ticket);
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };

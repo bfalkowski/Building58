@@ -70,7 +70,9 @@ test('a first snapshot that fails is sent as a failure once, and the next one th
   assert.strictEqual(said.error, 'snapshot_failed');
   assert.match(said.message, /Bad credentials/);
   assert.match(said.message, /tries again/);
-  await sleep(2500);  // two more tries, the same words
+  const tries = () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').split('\n').filter(Boolean).length;
+  const first = tries();
+  await until(() => tries() >= first + 2, 'two more tries');
   assert.strictEqual(page.tickets().length, 1, 'the same failure is sent once');
   fs.rmSync(path.join(dir, 'fail.json'));
   await until(() => page.tickets().length >= 2, 'the Board after the failure');

@@ -42,7 +42,7 @@
     },
     'dial:desks': {
       measures: 'How many desks were working at the same moment, on average.',
-      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks when that is more than 9.',
+      counted: 'From the desk sample the relay takes every 5 minutes: the average of the working desks over the samples in the range. The line under the number is the share of staffed desks that were idle. The scale ends at the number of desks (the setting ROOM_DESKS, 9 by default) when that is more than 9.',
       good: 'Over 5 is green, 2 to 5 is amber, under 2 is red. The scale runs from 0 to 9.',
       bad: 'Few working desks with work waiting means sessions sit idle or stuck. Look at Stalls by kind and Desks over the day, and start the next ticket when a desk is free.'
     },
@@ -193,6 +193,12 @@
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
       bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
+    'card:new-tickets': {
+      measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
+      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
+      good: 'Well under one new ticket for each merged PR, and flat.',
+      bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
+    },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',
       counted: 'From each task\'s history: the minutes from start to merge, in Building, Waiting for a review, In review, Fixing and Waiting on you. Only the last 300 merged tickets are drawn. The dashed line is the median.',
@@ -222,6 +228,18 @@
       counted: 'Detected by the room: stalls the relay found itself (a silent session, a task not started, a reviewer that never started, desks full, main red, and others), from the COO\'s events, Autopilot\'s runs, the desk samples and the jam log entries the room wrote. Fixed by hand: the jams a person fixed, from the jam log.',
       good: 'Short bars. Hours by hand should shrink as the room learns each kind.',
       bad: 'The top bar is the bug to fix next. File a ticket for it, or follow the fix named in its jam.'
+    },
+    'card:relay-fixed': {
+      measures: 'The jams the relay fixed by itself, by kind and by worker, for each of the last 7 days.',
+      counted: 'From the jam log (relay/worker-alive-plan.ts): each entry the relay wrote with a worker, the relay mechanic, Autopilot, the flake rerun or the prompt closer, on its day (UTC). It always covers 7 days, whatever range is chosen. A kind that a person fixed by hand in those 7 days while the relay fixed none of it also shows on Needs you as "this worker may be broken".',
+      good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
+      bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
+    },
+    'card:came-back': {
+      measures: 'The jams of a kind you marked fixed, so the fix did not hold.',
+      counted: 'From the jam log: each jam in the chosen range flagged came back, with its kind, the ticket or PR and the time. A jam of a kind that is open, handled, by design or fixed but not live is not flagged, so it is not listed.',
+      good: 'The card is empty: a fixed kind stays fixed.',
+      bad: 'A row means a fix did not hold. Reopen its ticket or file a new one, and set the kind to open in Settings under Advanced until it is fixed again.'
     },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
@@ -292,13 +310,13 @@
     },
     'card:delay': {
       measures: 'How late the relay\'s own work runs, in milliseconds. It is the sign of a slow room.',
-      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart averages the samples of each bucket.',
-      good: 'Under 50 ms. An idle relay reads about 0.',
+      counted: 'From the relay\'s event loop timer (relay/loop-delay.ts): the 99th percentile of the lateness over the last 5 minutes, then reset. The chart shows the highest sample of each bucket, so a short spike stays visible in the 7 and 30 day views.',
+      good: 'Low and flat. An idle relay reads about 0. No normal range has been measured in a real room yet.',
       bad: 'High values mean the relay is busy or the CPU is full. Look at Room CPU at the same time, and at what runs then.'
     },
     'card:memory': {
       measures: 'How much memory the room holds, against the most it may use.',
-      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon). The shade above it is the file cache, which the system frees when programs need room. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
+      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon), never the file cache, which the system frees when programs need room and the table shows apart. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
       good: 'Program memory well under the limit and no red mark. A full file cache is normal.',
       bad: 'A red mark means the system killed a program. Find what grew in Processes on the Health floor, and stop it, or lower the number of sessions.'
     },
@@ -308,9 +326,15 @@
       good: 'Most jams fixed by the Lead, a short time to act, and few passed or never acted on.',
       bad: 'Passed or never acted on shows the kinds the Lead cannot fix. File a ticket for the top kind, or change the setting that stops it.'
     },
+    'card:undone': {
+      measures: 'How many actions of the relay, Autopilot or the Lead a person put back within 24 hours, by worker.',
+      counted: 'From the histories the relay keeps (relay/undone-plan.ts): a task a worker moved and you moved back to the state it came from, a ticket a worker rejected or closed as a duplicate and you brought out of Rejected, and a Dev a worker restarted and you stopped. Only a change of yours within 24 hours counts, and only before the worker acted on it again. Each one also shows on Needs you for 3 days, with the action and who undid it.',
+      good: 'None. Each one is a worker that did something you did not want.',
+      bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
+    },
     'card:pm': {
       measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
-      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict, so the card says no data.',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
       good: 'Many checked, and hours saved above zero.',
       bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
     }
