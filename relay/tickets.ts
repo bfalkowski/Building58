@@ -6,6 +6,7 @@
 // See relay/test/main-red-rule.test.ts.
 // A second exception, The PM may approve (setting pmMayApprove, empty by default): the standing PM moves a Triage ticket of a listed kind
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
+// approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket.
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
 // A session's create is not a filing: for a Dev, a reviewer or the Lead, file() adds a proposal to relay/proposals.ts and answers 202 with
@@ -47,7 +48,7 @@ import * as config from './config.ts';
 import * as pmNotes from './pm-notes.ts';
 import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
-import { heldBack, approvalOld, proposalWords } from './autopilot-plan.ts';
+import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
@@ -56,6 +57,7 @@ import * as askSession from './ask-session.ts';
 import * as metrics from './metrics.ts';
 import * as trust from './pm-trust.ts';
 import * as pmApproveModule from './pm-approve.ts';
+import * as autoApprove from './auto-approve.ts';
 import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
@@ -222,7 +224,7 @@ async function view(channel, ticket, all, needs?) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && ticket.approvedVia === 'PM' ? 'PM' : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -1113,6 +1115,30 @@ async function approveAsPm(channel, now, why, agent) {
   return approved;
 }
 
+function githubLogins(channel) {
+  const repo = store.repoOf ? store.repoOf(channel) : null, logins = repo ? [String(repo).split('/')[0]] : [];
+  try {
+    const hosts = fs.readFileSync(path.join(process.env.GH_CONFIG_DIR || path.join(process.env.HOME || '', '.config', 'gh'), 'hosts.yml'), 'utf8');
+    const user = /^\s*user:\s*(\S+)\s*$/m.exec(hosts);
+    if (user && /\[bot\]$/.test(user[1])) logins.push(user[1]);
+  } catch (e) { return logins; }
+  return logins;
+}
+async function approveByItself(channel, only = null) {
+  const done = [];
+  const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
+  for (const first of autoApprove.eligible((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts)) {
+    await inTurn(channel, async () => {
+      const now = (await listAll(channel)).find((t) => t.id === first.id);
+      if (!now || autoApprove.refusal(now, opts) || starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now)) return;
+      await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'auto', autoApprovedAt: new Date().toISOString() }, { person: true });
+      history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
+      done.push(now.id);
+    });
+  }
+  return done;
+}
+
 const proposalOf = (p) => '"' + oneLine(p.title, 80) + '"';
 function tellProposer(channel, p, text) {
   if (!p.terminal && !p.sessionId) return;
@@ -1302,5 +1328,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
