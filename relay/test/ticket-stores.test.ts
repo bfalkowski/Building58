@@ -474,6 +474,39 @@ test('github: only an issue with comments costs a request to read them, and a wr
   assert.strictEqual(reads() - before, 1, 'a write reuses the comments it read, and keeps them');
 });
 
+test('github: a restart reads no comments or blockers for an unchanged ticket, and reads a changed one again', async () => {
+  const s = onGithub();
+  const f = { body: '', status: 'ready', priority: 'normal', blockedBy: [] };
+  const a = await s.create('p', { ...f, title: 'A' });
+  const b = await s.create('p', { ...f, title: 'B', blockedBy: [a.id] });
+  await s.addNote('p', a.id, { by: 'Dev', text: 'one' });
+  await s.addNote('p', b.id, { by: 'Dev', text: 'two' });
+  const open = () => github.open({ repo: 'p=o/r', gh: fakeGh, keyFile: path.join(s.dir, 'key') });
+  const log = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n');
+  const reads = () => log().filter((l) => /^api (-i )?.*(\/comments|dependencies\/blocked_by)/.test(l) && !/POST/.test(l)).length;
+  await open().list('p');
+  const before = reads();
+  assert.deepStrictEqual((await open().list('p')).map((t) => (t.notes || []).length), [1, 1]);
+  assert.strictEqual(reads(), before, 'a restart with a saved cache makes no comment or blocker request');
+  const file = path.join(s.dir, 'state.json');
+  const st = JSON.parse(fs.readFileSync(file, 'utf8'));
+  st['o/r'].issues[1].updated_at = '2099-01-01T00:00:00Z';
+  fs.writeFileSync(file, JSON.stringify(st));
+  const mark = log().length;
+  assert.strictEqual((await open().list('p')).length, 2);
+  const since = log().slice(mark).filter((l) => /^api -i .*\/comments/.test(l));
+  assert.strictEqual(since.filter((l) => /issues\/2\/comments/.test(l)).length, 1, 'a changed ticket is read again');
+  assert.strictEqual(since.filter((l) => /issues\/1\/comments/.test(l)).length, 0, 'the unchanged one is not');
+});
+test('github: a saved cache is not used with another key, so a note signed with the old key is not trusted', async () => {
+  const s = onGithub();
+  const a = await s.create('p', { body: '', status: 'ready', priority: 'normal', blockedBy: [], title: 'A' });
+  await s.addNote('p', a.id, { by: 'Dev', text: 'one' });
+  await github.open({ repo: 'p=o/r', gh: fakeGh, keyFile: path.join(s.dir, 'key') }).list('p');
+  const other = github.open({ repo: 'p=o/r', gh: fakeGh, key: 'another', cacheFile: path.join(s.dir, 'github-cache.json'), keyFile: path.join(s.dir, 'key2') });
+  assert.deepStrictEqual((await other.list('p')).map((t) => (t.notes || []).length), [0], 'the note is read again and does not check');
+});
+
 test('github: notes signed with another key are counted, logged once, and a person\'s move signs a new note', async () => {
   const s = onGithub();
   const a = await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/real', base: 'main', createdBy: 'you', approvedBy: 'you', blockedBy: [] });

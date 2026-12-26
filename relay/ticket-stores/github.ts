@@ -69,7 +69,9 @@
 //
 // A ticket's blockers cost one request each, so the store keeps what it read for each issue and reads
 // them again only when the issue's updated time or GitHub's blocker counts in the list have changed.
-// The first list after the relay starts has none of those copies, so it reads the comments and the blockers of
+// The copies are saved to github-cache.json beside the key (options.cacheFile) after each refresh that changed them, with a hash of the
+// signing key: a file saved under another key is not used. A restart then reads the comments and the blockers only of tickets whose
+// updated time or counts changed since. Only the first start, or one with no saved file, reads the comments and the blockers of
 // every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
 // a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
 // then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
@@ -89,6 +91,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import * as state from '../state.ts';
+import * as store from '../store.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
@@ -250,14 +253,33 @@ function open(options) {
     return { by: oneLine(mark.by, 60), at: c.created_at, text: clean(text).slice(0, MAX_NOTE) };
   }
   const noteReads = new Map();
+  const blockerReads = new Map();
+  const CACHE_FILE = o.cacheFile || path.join(path.dirname(KEY_FILE), 'github-cache.json');
+  const keyId = () => crypto.createHmac('sha256', keyNow()).update('cache').digest('hex').slice(0, 16);
+  let cacheLoaded = false, cacheDirty = false;
+  function loadReads() {
+    if (cacheLoaded) return;
+    cacheLoaded = true;
+    const saved: any = store.load(CACHE_FILE, {}, store.isRecord);
+    if (saved.key !== keyId()) return;
+    for (const [k, v] of Object.entries(saved.notes || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.notes)) noteReads.set(k, v);
+    for (const [k, v] of Object.entries(saved.blockers || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.blockers)) blockerReads.set(k, v);
+  }
+  function saveReads() {
+    if (!cacheDirty) return;
+    cacheDirty = false;
+    try { store.save(CACHE_FILE, { key: keyId(), notes: Object.fromEntries(noteReads), blockers: Object.fromEntries([...blockerReads].filter(([, v]) => v.blockers.length)) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
+  }
   const noteStamp = (issue) => [issue.updated_at, issue.comments].join(' ');
   async function notesOf(repo, issue) {
     if (!issue.comments) return [];
+    loadReads();
     const key = repo + ' #' + issue.number, read = noteReads.get(key);
     if (read && issue.updated_at && read.stamp === noteStamp(issue)) return read.notes.map(copy);
     const pages = await api('GET', '/repos/' + repo + '/issues/' + issue.number + '/comments?per_page=100', null, true);
     const notes = (pages || []).flat().map((c) => noteOfComment(c, issue.number)).filter(Boolean);
     noteReads.set(key, { stamp: noteStamp(issue), notes });
+    cacheDirty = true;
     return notes.map(copy);
   }
 
@@ -289,12 +311,18 @@ function open(options) {
     }, fields.length ? { approvedBy: 'none', changedOnGitHub: { fields } } : {});
   }
   const dbIds = new Map();
-  const blockerReads = new Map();
   const stampOf = (issue) => { const s = issue.issue_dependencies_summary || {}; return [issue.updated_at, s.total_blocked_by, s.blocked_by].join(' '); };
-  const remember = (repo, issue, blockers) => { blockerReads.set(repo + ' #' + issue.number, { stamp: stampOf(issue), blockers: blockers.slice() }); return blockers; };
+  const remember = (repo, issue, blockers) => {
+    loadReads();
+    const k = repo + ' #' + issue.number, was = blockerReads.get(k), stamp = stampOf(issue);
+    if (!was || was.stamp !== stamp || was.blockers.join() !== blockers.join()) cacheDirty = true;
+    blockerReads.set(k, { stamp, blockers: blockers.slice() });
+    return blockers;
+  };
   async function blockersOf(repo, issue, fresh?) {
     const s = issue.issue_dependencies_summary;
     if (s && !s.total_blocked_by && !s.blocked_by) return remember(repo, issue, []);
+    loadReads();
     const read = blockerReads.get(repo + ' #' + issue.number);
     if (!fresh && read && issue.updated_at && read.stamp === stampOf(issue)) return read.blockers.slice();
     let list;
@@ -375,6 +403,10 @@ function open(options) {
       }
       const built = await atOnce(issues, READ_AT_ONCE, async (issue) => ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       issues.forEach((issue, i) => fresh.set(String(issue.number), built[i]));
+      if (full) {
+        const listed = new Set(issues.map((i) => repo + ' #' + i.number));
+        for (const reads of [noteReads, blockerReads]) for (const k of [...reads.keys()]) if (k.startsWith(repo + ' #') && !listed.has(k)) { reads.delete(k); cacheDirty = true; }
+      }
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;
@@ -387,7 +419,7 @@ function open(options) {
       }
       settleAll(project, fresh);
       for (const issue of issues) await baseline(repo, issue);
-    })().finally(() => { c.refreshing = null; });
+    })().finally(() => { c.refreshing = null; saveReads(); });
     return c.refreshing;
   }
 
