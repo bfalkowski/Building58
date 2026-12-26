@@ -39,6 +39,11 @@
 // A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.ts):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
 // leadStuck is the items the Lead named on three passes in a row without acting: { item, why, passes }.
+// lead is set while Let the Lead unstick the board is on: { waitMs, now, tried }. A Dev stopped with no PR (kind prompt) and a task
+// in Waiting on you whose Dev is idle (kind waiting) are the Lead's first (relay/stuck-watch.ts raises them for it): they
+// stay off the list until their Dev has been idle for waitMs, and then the line says what the Lead tried, from tried, the
+// Lead's last --why for the ticket (relay/lead-stuck.ts), or that it has not said.
+// WHY is why only the person can do it, one phrase for each kind. relay/needs-you.ts puts it on each item as why, and the page shows it under the line.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
@@ -237,6 +242,64 @@ function writeLine(w) {
   return 'Fix what stops a GitHub write: the relay could not ' + oneLine(w.what, 60) + '. GitHub says: ' + said + (when ? ' It tries again in ' + when + '.' : ' Its wait is over, so the next write to it tries again.');
 }
 
+const WHY = {
+  bench: 'Only you can decide what to do about a failed benchmark of the room.',
+  'rollback-signal': 'Only you can decide whether to roll back.',
+  'spend-cap': 'Only you can raise or keep the spend cap.',
+  'worker-broken': 'Only you can decide whether a broken worker is stopped or brought back.',
+  'came-back': 'Only you can decide what a jam that came back after a fix means.',
+  'proposal-late': 'Only you can decide on a proposal a PR waits on.',
+  undone: 'Only you can say whether the undone change should come back.',
+  setup: 'Only you can fix the setup of the checkout on your computer.',
+  'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
+  relay: 'Only you can stop another relay: it is a process on your computer.',
+  'sign-in': 'Only you can sign in to Claude: the token is yours.',
+  permission: 'Only you can grant a permission to a session.',
+  question: 'Only you can answer: the answer is yours to give.',
+  denied: 'Only you can allow what auto mode refused.',
+  desks: 'Only you may stop a session that holds a desk.',
+  'main-fix': 'Only you can decide how to fix a red main.',
+  main: 'Only you can decide how to fix a red main.',
+  'relay-behind': 'Only you can press Update: it changes the code the room runs.',
+  oom: 'Only you can free memory on your computer.',
+  claude: 'Only you can change the Claude Code version on your computer.',
+  skills: 'Only you can install skills and plugins: they are code every session runs.',
+  'ticket-write': 'Only you can fix the GitHub access the relay writes with.',
+  'ticket-key': 'Only you can fix the ticket key.',
+  'ticket-changed': 'Only you can approve a ticket whose text changed after you approved it.',
+  merged: 'Only you can move a task to Done.',
+  closed: 'Only you can decide what a closed PR means for its task.',
+  merge: 'Only you may merge this PR: it changes a rule file, or the Lead may not merge it.',
+  'lead-stuck': 'The Lead named it three passes in a row and could not act, so it is yours.',
+  'manager-note': 'The manager may only note it, and acts on nothing.',
+  incident: 'Only you can decide what to change after a failure.',
+  'workflow-push': 'Only you can push a workflow file: GitHub refuses the room\'s App.',
+  'push-refused': 'Only you can lift the push hold.',
+  'handed-over': 'Autopilot stopped and handed it to you: only you move a card or decide.',
+  review: 'Only you can ask again for a review the relay stopped trying.',
+  waiting: 'The Lead had it for the wait you set and did not move it, or Let the Lead unstick the board is off.',
+  'triage-full': 'Only you approve tickets.',
+  triage: 'Only you approve tickets.',
+  stuck: 'Only you can open a session and see why it did not start.',
+  'stuck-job': 'Ending a process on your computer is your call, and End it ends only that one.',
+  undelivered: 'Only you can open the session and see why the message is not typed in.',
+  copies: 'Only you can say whether the copies hold work.',
+  prompt: 'Only you can talk to an idle PM, or a Dev the Lead could not move in the wait you set, or while Let the Lead unstick the board is off.',
+  gone: 'Only you can bring back a worker or move its card.',
+  flake: 'Only you can rerun the job a second time, or fix the flake.',
+};
+const LEAD_FIRST = { prompt: true, waiting: true };
+function leadFirst(it, dev, t, lead) {
+  if (!lead || !it || !LEAD_FIRST[it.kind] || !dev || dev.role !== 'Dev' || dev.live !== 'idle' || !t) return it;
+  const idle = Number(lead.now) - Number(dev.since);
+  if (!Number.isFinite(idle)) return it;
+  if (idle < lead.waitMs) return null;
+  const number = t.pr && (String(t.pr).match(/\/pull\/(\d+)$/) || [])[1], tried = lead.tried || {};
+  const named = [t.ticket, t.pr, number && '#' + number, number && 'PR #' + number].find((k) => k && Object.hasOwn(tried, k));
+  const minutes = Math.floor(idle / 60000), said = oneLine(named ? tried[named] : '', 300).replace(/([^.!?])$/, '$1.');
+  return { ...it, line: it.line + ' The Lead has had it for ' + minutes + ' minutes and ' + (said ? 'tried: ' + said : 'has not said what it tried.') };
+}
+
 function listOf(input) {
   const seats = (input && input.seats) || [], tasks = ((input && input.tasks) || []).filter((t) => t && t.state !== 'done');
   const items = [], covered = new Set();
@@ -251,14 +314,15 @@ function listOf(input) {
     if (t && t.spendHold) continue;
     const it = seatItem(s, t);
     if (!it) continue;
-    items.push(it);
     if (t) covered.add(t.id);
+    const shown = leadFirst(it, s, t, input && input.lead);
+    if (shown) items.push(shown);
   }
   for (const t of tasks) {
     if (covered.has(t.id)) continue;
     const dev = t.owner ? seats.find((s) => s.terminal === t.owner && s.live !== 'gone') || null : null;
     if (dev && items.some((i) => i.terminal === dev.terminal)) continue;
-    const it = taskItem(t, dev);
+    const it = leadFirst(taskItem(t, dev), dev, t, input && input.lead);
     if (it) items.push(it);
   }
   for (const w of (input && input.waits) || []) {
@@ -421,4 +485,4 @@ function skillsItem(s) {
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }
 
-export { TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };
+export { WHY, TRIAGE_WARN, DIFF_LIMIT, SEVERITY, severityOf, listOf, redMain, writeLine, KINDS };

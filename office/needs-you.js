@@ -6,7 +6,8 @@
 // the relay lifts the push hold and tells the Dev (POST /autopilot/fix, relay/autopilot.ts). A Push this as you line has a
 // details block with the commits, the diff of each workflow file and the command to run (relay/workflow-push.ts).
 // A line about iCloud copies in a task's checkout has a Move them away button. It asks the relay to move them under
-// the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts).
+// the checkout's git folder (POST /floor/move-copies, relay/icloud-copies.ts). Each line has a muted second line, why: why only
+// the person can do it (relay/needs-you-plan.ts).
 // While the page is open and focused it posts a lease every 30 seconds (POST /needs-you/lease, relay/needs-lease.ts), and the relay
 // sends no push for a high item then (relay/needs-alert.ts).
 // A line about a full Ready column (kind ready-full) opens the Board and scrolls to its Ready column (office/tickets.js, event office:column).
@@ -49,6 +50,11 @@
       b.addEventListener('click', () => open(link));
     }
     li.append(b);
+    if (typeof item.why === 'string' && item.why) {
+      const why = document.createElement('span');
+      why.className = 'needs-why'; why.textContent = item.why;
+      li.append(why);
+    }
     if (Number.isInteger(link.stop) && link.stop > 0) {
       const stop = document.createElement('button');
       stop.type = 'button'; stop.className = 'needs-stop'; stop.textContent = 'Stop';
