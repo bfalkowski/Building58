@@ -4,6 +4,10 @@
 // Each holiday's decorations show from 14 days before it until the day after it. New Year's runs
 // from Dec 26 to Jan 1 instead, so it follows Christmas, and Christmas ends on Dec 25. On any other
 // day there are no decorations. The dates are the browser's local calendar days.
+//
+// shown(date, on, preview, always) says what the room shows. A preview wins, then the switch: with it
+// off nothing shows. An edition that keeps a holiday up all year (`always`, from office/figures.js
+// decorations()) shows that holiday whatever the date, and otherwise the date's holiday shows.
 (function () {
   'use strict';
   const HOLIDAYS = [
@@ -64,13 +68,14 @@
     const day = dayOf(best.h.key, best.y);
     return { key: best.h.key, name: best.h.name, day: iso(day), year: best.y, showing: today >= best.w.from, from: iso(ymd(best.w.from)), to: iso(ymd(best.w.to)) };
   }
-  function shown(date, on, preview) {
+  function shown(date, on, preview, always) {
     if (KEYS.includes(preview)) {
       const now = holidayOn(date), y = now.key === preview ? now.year : (date instanceof Date ? date.getFullYear() : date.y) + (preview === 'newyear' ? 1 : 0);
       const h = HOLIDAYS.find((x) => x.key === preview);
       return { key: preview, name: h.name, year: y, preview: true };
     }
     if (!on) return null;
+    if (KEYS.includes(always)) return { key: always, name: HOLIDAYS.find((x) => x.key === always).name, year: date instanceof Date ? date.getFullYear() : date.y, preview: false };
     const h = holidayOn(date);
     return h.showing ? { key: h.key, name: h.name, year: h.year, preview: false } : null;
   }

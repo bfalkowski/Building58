@@ -11,6 +11,14 @@
 // figure's mood (work, wait, couch, party or idle) and whether motion is reduced, for its screens
 // and lights. managerLook() gives the manager his look in an edition: its `manager`, or his own
 // look.
+//
+// The christmas edition (figure: 'elf') draws each person at a desk as an elf with elf(): a pointed
+// hat with a bell or a pompom, pointed ears, a tunic and hat in the person's color, a white collar and
+// hem, a belt, striped stockings and curled shoes. The manager there is Santa, through the edition's
+// `manager` look, drawn by buildPerson in office/office.js. decorations(roster, name) names the
+// holiday an edition keeps up all year ('christmas' in the christmas edition, else null): the room
+// shows it whatever the date, until the person turns decorations off (office/holidays.js, shown()).
+// pointedHat() is the hat the elves and Santa share.
 (function () {
   'use strict';
   const FLAT = [Math.PI / 2, 0, 0], SIDES = ['L', 'R'];
@@ -53,8 +61,78 @@
 
   function deskFigure(roster, name, def) {
     const e = editionOf(roster, name), d = def || {};
-    if (!e || e.figure !== 'robot') return null;
-    return { design: (e.designs || {})[d.id], height: (d.look || {}).height || 1, color: d.color || '#9fd3ff' };
+    if (!e || (e.figure !== 'robot' && e.figure !== 'elf')) return null;
+    const look = d.look || {}, color = d.color || '#9fd3ff';
+    if (e.figure === 'elf') return { figure: 'elf', height: look.height || 1, color, skin: look.skin, bell: String(d.id || '').length % 2 === 0 };
+    return { figure: 'robot', design: (e.designs || {})[d.id], height: look.height || 1, color };
+  }
+
+  function decorations(roster, name) {
+    const e = editionOf(roster, name);
+    return (e && typeof e.decorations === 'string' && e.decorations) || null;
+  }
+
+  function pointedHat(k, parent, o) {
+    const T = k.THREE, { std, metal, mesh, ball, cyl } = k;
+    const g = new T.Group(); g.position.set(0, o.y, -0.005); g.rotation.x = o.lean; parent.add(g);
+    const cloth = std(o.color, { roughness: 0.9 }), trim = std(o.trim || '#f6f4ee', { roughness: 0.95 });
+    mesh(new T.CylinderGeometry(o.top, o.base, o.h, 20), cloth, g).position.y = o.h / 2;
+    cyl(g, trim, [0, 0.008, 0], o.base + 0.01, 0.05);
+    const tip = new T.Group(); tip.position.y = o.h; tip.rotation.x = -o.curl; g.add(tip);
+    mesh(new T.CylinderGeometry(0.004, o.top, o.h2, 14), cloth, tip).position.y = o.h2 / 2;
+    if (o.bell) ball(tip, metal('#e3b83d', 0.25), [0, o.h2 + 0.008, 0], 0.03);
+    else ball(tip, trim, [0, o.h2 + 0.005, 0], 0.036);
+    return g;
+  }
+
+  function elf(kit, look) {
+    const k = kit, T = k.THREE, { std, metal, mesh, ball, block, cyl, rod } = k;
+    const L = Object.assign({ height: 1, color: '#9fd3ff', skin: '#e8b98f', bell: false }, look || {});
+    const f = skeleton(T, k.RIG, L.height);
+    const skin = std(L.skin, { roughness: 0.65 }), tunic = std(L.color, { roughness: 0.85 }), white = std('#f6f4ee', { roughness: 0.95 });
+    const leather = std('#4a2d1a', { roughness: 0.6 }), gold = metal('#e3b83d', 0.25), dark = std(0x16110e, { roughness: 0.3 });
+    const shoe = std('#2e6b45', { roughness: 0.55 }), stripes = [std('#c0392b', { roughness: 0.8 }), white];
+    ball(f.pelvis, tunic, [0, 0, 0], 0.16, [1.1, 0.62, 0.76]);
+    cyl(f.pelvis, white, [0, -0.045, 0], 0.165, 0.028).scale.z = 0.115;
+    const torso = mesh(new T.CylinderGeometry(0.165, 0.15, 0.44, 18), tunic, f.spine); torso.position.y = 0.23; torso.scale.z = 0.66;
+    ball(f.spine, tunic, [0, 0.44, 0], 0.17, [1.12, 0.42, 0.64]);
+    ball(f.spine, tunic, [0, 0.03, 0], 0.15, [1.02, 0.42, 0.68]);
+    cyl(f.spine, leather, [0, 0.1, 0], 0.158, 0.04).scale.z = 0.108;
+    block(f.spine, gold, [0, 0.1, 0.108], [0.045, 0.04, 0.012]);
+    ball(f.spine, white, [0, 0.46, 0.03], 1, [0.105, 0.03, 0.085]);
+    [0.37, 0.29, 0.21].forEach((y) => ball(f.spine, gold, [0, y, 0.1], 0.012));
+    cyl(f.neck, skin, [0, 0.04, 0], 0.045, 0.1);
+    ball(f.head, skin, [0, 0, 0.005], 0.105, [0.92, 1.05, 0.98]);
+    ball(f.head, skin, [0, -0.06, 0.03], 0.075, [1, 0.7, 0.95]);
+    for (const s of [-1, 1]) {
+      ball(f.head, dark, [0.036 * s, 0.012, 0.094], 0.012, [1, 1.2, 0.6]);
+      const ear = mesh(new T.ConeGeometry(0.034, 0.11, 10), skin, f.head);
+      ear.position.set(0.146 * s, 0.036, 0); ear.rotation.z = -s * (Math.PI / 2 - 0.5); ear.scale.z = 0.4;
+    }
+    ball(f.head, skin, [0, -0.005, 0.105], 0.016, [0.8, 1, 0.9]);
+    const hat = pointedHat(k, f.head, { color: L.color, y: 0.055, base: 0.1, top: 0.05, h: 0.17, h2: 0.14, lean: -0.12, curl: 0.8, bell: L.bell });
+    for (const side of SIDES) {
+      const { sh, el } = f.arms[side], hand = f.hands[side];
+      rod(sh, tunic, [0, 0.02, 0], [0, -k.RIG.upperArm, 0], 0.05);
+      ball(el, tunic, [0, 0, 0], 0.048);
+      rod(el, tunic, [0, 0, 0], [0, -0.22, 0], 0.041);
+      cyl(el, white, [0, -0.235, 0], 0.046, 0.04);
+      ball(hand, skin, [0, 0, 0], 0.044, [0.85, 1.1, 0.7]);
+    }
+    for (const side of SIDES) {
+      const { hip, knee } = f.legs[side];
+      for (let n = 0; n < 6; n++) {
+        rod(hip, stripes[n % 2], [0, -0.43 * n / 6, 0], [0, -0.43 * (n + 1) / 6, 0], 0.056);
+        rod(knee, stripes[(n + 1) % 2], [0, -0.42 * n / 6, 0], [0, -0.42 * (n + 1) / 6, 0], 0.052);
+      }
+      ball(knee, stripes[1], [0, 0, 0], 0.062);
+      ball(knee, shoe, [0, -0.45, 0.06], 0.075, [0.8, 0.55, 1.5]);
+      rod(knee, shoe, [0, -0.44, 0.15], [0, -0.4, 0.215], 0.028);
+      ball(knee, gold, [0, -0.392, 0.222], 0.02);
+    }
+    f.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    f.kind = 'elf'; f.design = 'elf'; f.color = L.color; f.tunic = tunic; f.hat = hat; f.hatTop = 0.2; f.tagLift = 0.1; f.tick = null;
+    return f;
   }
 
   function withExtras(kit) {
@@ -360,11 +438,11 @@
     const f = skeleton(k.THREE, k.RIG, L.height);
     const design = Object.prototype.hasOwnProperty.call(DESIGNS, L.design) ? L.design : 'tin';
     const extra = DESIGNS[design](k, f, L) || {};
-    f.design = design; f.hatTop = extra.hatTop; f.tick = extra.tick || null;
+    f.kind = 'robot'; f.design = design; f.hatTop = extra.hatTop; f.tick = extra.tick || null;
     f.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     return f;
   }
 
-  const api = { skeleton, edition, deskFigure, managerLook, robot, DESIGNS: Object.keys(DESIGNS) };
+  const api = { skeleton, edition, deskFigure, managerLook, decorations, pointedHat, elf, robot, DESIGNS: Object.keys(DESIGNS) };
   window.OfficeFigures = api;
 })();
