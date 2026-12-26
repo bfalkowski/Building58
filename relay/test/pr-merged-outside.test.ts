@@ -90,7 +90,7 @@ test('a PR merged or closed on GitHub shows in Needs you and on the card', async
     assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, board: true })).body.board, true);
     const token = await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the token');
     const headers = { 'X-Office-Token': token };
-    assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: 'T-999999' })).body.on, true);
+    assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: 'nothing-here' })).body.on, true);
     const no = await R.call('POST', '/tasks/' + closed.task.id + '/move', { to: 'done' }, headers);
     assert.deepStrictEqual([no.status, no.body.error], [403, 'autopilot']);
     const ok = await R.call('POST', '/tasks/' + review.task.id + '/move', { to: 'done' }, headers);

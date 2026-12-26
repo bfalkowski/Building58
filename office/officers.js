@@ -66,7 +66,7 @@
       if (!s.ok) return;
       askBtn.hidden = false; lastBtn.hidden = false;
       draw(s);
-      setInterval(() => api().then(draw), 3000);
+      window.pollEvery(() => api().then(draw), 3000);
     });
   }
   officer('coo', 'COO', 'The COO is writing');

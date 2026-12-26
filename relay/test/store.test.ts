@@ -173,6 +173,14 @@ test('isRecordOfRecords accepts an object of objects and refuses a null entry, a
   for (const bad of [{ a: null }, { a: 0 }, { a: [] }, { a: {}, b: 'x' }, 0, [], 'x']) assert.ok(!store.isRecordOfRecords(bad), JSON.stringify(bad));
 });
 
+test('isRecordOf(check) accepts an object whose entries all pass check, and isListOfRecords a list of objects', () => {
+  const hasPrs = store.isRecordOf((e) => store.isRecord(e) && store.isRecord(e.prs));
+  assert.ok(hasPrs({}) && hasPrs({ a: { prs: {} } }));
+  for (const bad of [{ a: null }, { a: {} }, { a: { prs: [] } }, [], 0]) assert.ok(!hasPrs(bad), JSON.stringify(bad));
+  assert.ok(store.isListOfRecords([]) && store.isListOfRecords([{}]));
+  for (const bad of [[null], {}, [1], 'x']) assert.ok(!store.isListOfRecords(bad), JSON.stringify(bad));
+});
+
 test('isRecordOfLists accepts channels of session lists and refuses a null session, a non-list or a non-object', () => {
   assert.ok(store.isRecordOfLists({}));
   assert.ok(store.isRecordOfLists({ a: [], b: [{ sessionId: 'x' }] }));
@@ -199,4 +207,17 @@ test('every state file read in relay/ passes a shape check, except the files tha
     }
   }
   assert.deepStrictEqual([...bare].sort(), own);
+});
+
+test('a store put in use takes the saves and loads of every caller, and use gives back the one it replaced', () => {
+  const kept = new Map();
+  const mine: store.Store = { load: (f, empty) => (kept.has(f) ? kept.get(f) : empty), save: (f, v) => { kept.set(f, v); }, write: () => {}, secure: () => {}, read: () => null, append: () => {} };
+  const before = store.use(mine);
+  try {
+    store.save('/nowhere/x.json', { a: 1 });
+    assert.deepStrictEqual(store.load('/nowhere/x.json', {}), { a: 1 });
+    assert.ok(!fs.existsSync('/nowhere'), 'the files store was not reached');
+    assert.strictEqual(store.inUse(), mine);
+  } finally { assert.strictEqual(store.use(before), mine); }
+  assert.deepStrictEqual(store.load('/nowhere/x.json', { none: 1 }), { none: 1 });
 });

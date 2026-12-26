@@ -1,6 +1,7 @@
 // The room keeps the Mac awake while it has work (relay/awake.ts). Here the relay runs a fake caffeinate
 // (relay/test/fake-caffeinate.sh) that logs when it starts and ends. After a wake, a session whose turn the
-// sleep cut off gets one carry-on note, and one waiting on the person gets none.
+// sleep cut off gets one carry-on note, and one waiting on the person gets none. What holds and what counts as
+// cut is decided in relay/awake-plan.ts and tested as units in awake-plan.test.ts, so this file checks the wiring.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
@@ -49,21 +50,6 @@ test('a building task holds the keep-awake process, and no work releases it', as
   await until(() => live(home) === 0, 'the hold to end with no work');
 });
 
-test('a building task whose worker has stopped holds nothing', async (t) => {
-  const home = homeNeeded();
-  const R = await relay(env(home));
-  t.after(async () => { await R.stop().catch(() => {}); fs.rmSync(home, { recursive: true, force: true }); });
-  const repo = makeRepo(R.home);
-  const task = await building(R, repo, 'Add a radio');
-  await until(() => live(home) === 1, 'the hold while the worker runs');
-  await R.call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
-  await until(() => live(home) === 0, 'the hold to end with the worker gone');
-  const now = (await R.call('GET', '/tasks')).body;
-  assert.ok(JSON.stringify(now).includes('"building"'), 'the task is still building');
-  await sleep(500);
-  assert.strictEqual(live(home), 0, 'it stays released');
-});
-
 test('the switch off holds none, and turning it off ends the hold', async (t) => {
   const home = homeNeeded();
   const R = await relay(env(home, { RELAY_KEEP_AWAKE: '0' }));
@@ -78,18 +64,6 @@ test('the switch off holds none, and turning it off ends the hold', async (t) =>
   await until(() => live(home) === 0, 'the hold to end once the switch is off');
 });
 
-test('Autopilot on holds it with no task', async (t) => {
-  const home = homeNeeded();
-  const R = await relay(env(home));
-  t.after(async () => { await R.stop().catch(() => {}); fs.rmSync(home, { recursive: true, force: true }); });
-  await sleep(400);
-  assert.strictEqual(starts(home).length, 0);
-  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
-  await until(() => live(home) === 1, 'the hold while Autopilot is on');
-  await R.call('POST', '/autopilot', { on: false });
-  await until(() => live(home) === 0, 'the hold to end when Autopilot is off');
-});
-
 test('the hold ends when the relay stops, and when it is killed', async (t) => {
   for (const how of ['SIGTERM', 'SIGKILL']) {
     const home = homeNeeded();
@@ -100,16 +74,6 @@ test('the hold ends when the relay stops, and when it is killed', async (t) => {
     if (how === 'SIGKILL') process.kill(workerOf(R), 'SIGKILL'); else await R.kill();
     await until(() => live(home) === 0, 'the hold to end after ' + how);
   }
-});
-
-test('a Mac that is not told which tool to use, and is not a Mac, holds none', async (t) => {
-  if (process.platform === 'darwin') return t.skip('this one is a Mac');
-  const home = homeNeeded();
-  const R = await relay({ ...FAST });
-  t.after(async () => { await R.stop().catch(() => {}); fs.rmSync(home, { recursive: true, force: true }); });
-  await R.call('POST', '/autopilot', { on: true });
-  await sleep(600);
-  assert.ok(!/could not keep the computer awake/.test(R.output()), 'it says nothing and does nothing');
 });
 
 test('after a wake, a session cut off by the sleep gets one carry-on note, and one waiting on you none', async (t) => {

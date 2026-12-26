@@ -52,6 +52,13 @@ test('what is installed comes from Claude Code\'s plugin files', (t) => {
   for (const bad of ['rm -rf /;', 'a:b:c', '-x', '$(x)', 'a'.repeat(401), Array(13).fill('a').map((x, i) => x + i).join(' '), 7]) assert.strictEqual(skills.names(bad), null, JSON.stringify(bad));
 });
 
+// The rules are in --append-system-prompt and the ticket is typed (ticket 1367), so a brief is the typed text, then the flag's.
+const briefOn = (screen) => {
+  const typed = screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
+  const rules = screen.match(/--append-system-prompt ([^\r\n]*?) --settings /)[1];
+  return typed + ' ' + rules;
+};
+
 test('a brief names its installed skills, #office says once what is missing, and empty means none', async (t) => {
   const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': MATT });
   const R = await relay({ RELAY_WIP_LIMIT: '5', CLAUDE_CONFIG_DIR: dir });
@@ -60,7 +67,7 @@ test('a brief names its installed skills, #office says once what is missing, and
   const brief = async (title) => {
     const task = (await R.call('POST', '/tasks', { title, repo })).body.task;
     const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[[^\]\r\n]*Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-    return screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
+    return briefOn(screen);
   };
   const office = async () => (await R.call('GET', '/chat/office')).body.posts.map((p) => p.text);
 
@@ -74,7 +81,7 @@ test('a brief names its installed skills, #office says once what is missing, and
   assert.ok(first.startsWith('/mattpocock-skills:implement Your task is to build this now: First.'), 'a person-only implement starts the session as a slash command: ' + first.slice(0, 120));
   assert.ok(!first.includes('For the whole build') && !first.includes('SKILL.md'), 'and the paragraph no longer sends the session to read its file');
   assert.ok(first.includes('Start another PR body line "Self-review: "'), 'a Dev with code-review is told to write the line');
-  assert.ok(first.includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then mattpocock-skills:pr for the PR body. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
+  assert.ok(first.includes('When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Why: finds the cause of a failing or flaky test instead of a retry, which the house rules forbid. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md. Why: catches what breaks the coding standards or misses the ticket before the reviewer does, which saves a review round. Before you open the PR, run mattpocock-skills:pr for the PR body. Why: writes the PR body in the house form, with the evidence and the Skills run line. Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure).'), first);
   assert.ok(first.includes('Put a line in the PR body that starts "Skills run: " and lists the skills you ran, or says "Skills run: none".'), first);
   assert.ok(first.includes('Where a skill and CLAUDE.md or the constitution differ, the repo\'s rules win.'));
   assert.ok(!first.includes('pstack:'), 'a skill that is not installed stays out of the brief');
@@ -101,8 +108,8 @@ test('a skill only a person can run is named with its SKILL.md to read, and a ca
   const file = path.join(dir, 'plugins', 'cache', 'cursor-plugins', 'pstack', '1.0.0', 'skills', 'blast-radius', 'SKILL.md');
   const task = (await R.call('POST', '/tasks', { title: 'Build it', repo })).body.task;
   const screen = await until(async () => { const s = await R.screen(task.owner.terminal); return /GOT\[[^\]\r\n]*Your task is to build[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
-  const brief = screen.match(/GOT\[([^\]\r\n]*Your task is to build[^\]\r\n]*)\]/)[1];
-  assert.ok(brief.includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it), then mattpocock-skills:pr for the PR body.'), brief);
+  const brief = briefOn(screen);
+  assert.ok(brief.includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md. Why: catches what breaks the coding standards or misses the ticket before the reviewer does, which saves a review round. Before you open the PR, run pstack:blast-radius (it cannot be called, so read ' + file + ' and follow it). Why: lists what else the change can break, which the PR\'s evidence must name. Before you open the PR, run mattpocock-skills:pr for the PR body.'), brief);
   assert.ok(brief.startsWith('/mattpocock-skills:implement Your task'), brief.slice(0, 80));
   assert.strictEqual(brief.split('SKILL.md').length, 2, 'only blast-radius gets a path: implement is typed as its slash command');
   // The path is local: it stays out of Settings and #office.

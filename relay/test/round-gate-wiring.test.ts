@@ -1,6 +1,7 @@
 // Ticket 615: the round-3 gate through a real relay with a fake claude and a fake gh. A review that is the PR's
 // third and says fix goes to the Lead (technical) and the PM (functional), one saved message for each finding. An
-// answer is kept, and a session that does not own the finding is refused.
+// answer is kept, and a session that does not own the finding is refused. The PM and the Lead are in a turn from the
+// start, so a saved ask is never typed into one while the test reads the saved list (a typed ask leaves the list).
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -88,6 +89,11 @@ test('the third review gates its findings; answers settle it; nothing merges thr
     api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [], 'repos/acme/widgets/issues/comments/101': { body: BODY } }
   }));
   const pm = (await R.call('POST', '/terminals', { cwd: repo, role: 'pm' })).body;
+  await say(pm, 'UserPromptSubmit');
+  const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });
+  assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
+  const leadT = { 'X-Office-Token': await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the Lead\'s token') };
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
@@ -107,11 +113,6 @@ test('the third review gates its findings; answers settle it; nothing merges thr
   const line = async () => (await R.call('GET', '/autopilot')).body.prs.find((p) => p.pr === PR);
   await until(async () => /round-3 gate/.test((await line()).why || ''), 'Autopilot to say it waits at the gate');
   assert.strictEqual((await line()).act, 'wait');
-
-  const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
-  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });
-  assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
-  const leadT = { 'X-Office-Token': await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the Lead\'s token') };
   const gate = (id, answer, who) => R.call('POST', '/autopilot/gate', { pr: PR, id, answer }, who);
   assert.strictEqual((await gate('f2', 'follow-up', leadT)).status, 403, 'the Lead does not decide a functional finding');
   assert.strictEqual((await gate('f1', 'maybe', leadT)).status, 400);

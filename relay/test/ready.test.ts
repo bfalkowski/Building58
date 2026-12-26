@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers } = require('./helpers.ts');
+const { relay, makeRepo, removeDir, sleep, until, sessionToken, ROOT, writeAnswers, runAsync } = require('./helpers.ts');
 
 const CLI = path.join(ROOT, 'relay', 'ticket.ts');
 const PR = 'https://github.com/acme/widgets/pull/12';
@@ -56,7 +56,7 @@ test('ticket.ts ready', async (t) => {
   const read = (f) => { try { return fs.readFileSync(path.join(gh, f), 'utf8'); } catch (e) { return ''; } };
   const finish = async (s) => { for (const e of ['UserPromptSubmit', 'Stop']) { await R.hook({ session_id: s.sessionId.slice(0, 12), hook_event_name: e, title: '' }); await sleep(150); } };
   const tokenOf = (s) => until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
-  const run = (token, args, input) => spawnSync(process.execPath, [CLI, 'ready', ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, input: input || '', encoding: 'utf8' });
+  const run = (token, args, input?) => runAsync(process.execPath, [CLI, 'ready', ...args], { env: { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token }, input });
 
   const lead = (await R.call('POST', '/terminals', { cwd: repo })).body, other = (await R.call('POST', '/terminals', { cwd: repo })).body;
   await finish(lead); await finish(other);
@@ -64,23 +64,23 @@ test('ticket.ts ready', async (t) => {
   const token = await tokenOf(lead), otherToken = await tokenOf(other);
   const ready = (args, input?) => run(token, args, input);
 
-  await t.test('run bare, it says what to check and what the note says', () => {
-    const r = ready([]);
+  await t.test('run bare, it says what to check and what the note says', async () => {
+    const r = await ready([]);
     assert.strictEqual(r.status, 1);
     for (const words of ['a review of its current head is posted', 'every blocking and fix-now finding is fixed', 'Reviews:', 'Findings:', 'Hand checks still open:', 'A new commit takes the label off']) assert.ok(r.stderr.includes(words), words);
     assert.strictEqual(read('posted.log'), '');
   });
 
-  await t.test('only the Lead may mark a PR', () => {
+  await t.test('only the Lead may mark a PR', async () => {
     answers({ prs: { [PR]: pr() }, api: files('relay/x.js') });
-    const r = run(otherToken, [PR, HEAD, '--body', '-'], NOTE);
+    const r = await run(otherToken, [PR, HEAD, '--body', '-'], NOTE);
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /This session can only/);
     assert.strictEqual(read('posted.log'), '');
   });
 
-  await t.test('a note that leaves out a part is refused', () => {
-    const r = ready([PR, HEAD, '--body', '-'], 'Reviews: one\nFindings: fixed\n');
+  await t.test('a note that leaves out a part is refused', async () => {
+    const r = await ready([PR, HEAD, '--body', '-'], 'Reviews: one\nFindings: fixed\n');
     assert.strictEqual(r.status, 1);
     assert.match(r.stderr, /needs a line starting with each of: Hand checks still open:/);
     assert.strictEqual(read('posted.log'), '');
@@ -94,9 +94,9 @@ test('ticket.ts ready', async (t) => {
     ['another base', { baseRefName: 'develop' }, /Its base is develop, not main/],
     ['a merged PR', { state: 'MERGED' }, /It is merged, not open/],
   ] as any[]) {
-    await t.test('the relay refuses ' + why + ', and posts nothing', () => {
+    await t.test('the relay refuses ' + why + ', and posts nothing', async () => {
       answers({ prs: { [PR]: pr(extra) }, api: files('relay/x.js') });
-      const r = ready([PR, HEAD.slice(0, 7), '--body', '-'], NOTE);
+      const r = await ready([PR, HEAD.slice(0, 7), '--body', '-'], NOTE);
       assert.strictEqual(r.status, 1, r.stdout);
       assert.match(r.stderr, words);
       assert.strictEqual(read('posted.log'), '');
@@ -104,9 +104,9 @@ test('ticket.ts ready', async (t) => {
     });
   }
 
-  await t.test('a ready PR gets one note headed Ready to merge, and the label, made first if the repo has none', () => {
+  await t.test('a ready PR gets one note headed Ready to merge, and the label, made first if the repo has none', async () => {
     answers({ prs: { [PR]: pr() }, api: files('relay/x.js'), labels: [] });
-    const r = ready([PR, HEAD.slice(0, 7), '--body', '-'], NOTE);
+    const r = await ready([PR, HEAD.slice(0, 7), '--body', '-'], NOTE);
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /^Marked https:\/\/github\.com\/acme\/widgets\/pull\/12 ready to merge at a1b2c3d: .*#issuecomment-\d+\. Who merges: the person\./);
     const posted = read('posted.log').split('\n---\n').filter(Boolean);
@@ -117,9 +117,9 @@ test('ticket.ts ready', async (t) => {
     assert.strictEqual(read('edited.log'), PR + ' --add-label ready to merge\n');
   });
 
-  await t.test('marking the same head again posts no second note', () => {
+  await t.test('marking the same head again posts no second note', async () => {
     answers({ prs: { [PR]: pr({ labels: [{ name: 'ready to merge' }] }) }, api: files('relay/x.js'), labels: ['ready to merge'] });
-    const r = ready([PR, HEAD, '--body', '-'], NOTE);
+    const r = await ready([PR, HEAD, '--body', '-'], NOTE);
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /^Already marked .* at a1b2c3d: .*#issuecomment-\d+\. No new note/);
     assert.strictEqual(read('edited.log').split('--add-label').length - 1, 1, 'the label is on, so nothing is edited');
@@ -146,15 +146,15 @@ test('ticket.ts ready', async (t) => {
     await finish(lead);
     assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, merge: true })).body.merge, true);
     answers({ prs: { [PR]: pr({ headRefOid: NEXT }) }, api: files('relay/x.js'), labels: ['ready to merge'] });
-    let r = ready([PR, NEXT, '--body', '-'], NOTE);
+    let r = await ready([PR, NEXT, '--body', '-'], NOTE);
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /Who merges: the Lead, under the merge rung/);
     answers({ prs: { [PR]: pr({ headRefOid: THIRD }) }, api: files('relay/x.js', 'docs/constitution.md'), labels: ['ready to merge'] });
-    r = ready([PR, THIRD, '--body', '-'], NOTE);
+    r = await ready([PR, THIRD, '--body', '-'], NOTE);
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /Who merges: the person, since it changes docs\/constitution\.md/);
     answers({ prs: { [PR]: pr({ headRefOid: FOURTH }) }, api: files({ filename: 'docs/rules.md', previous_filename: 'CLAUDE.md' }), labels: ['ready to merge'] });
-    r = ready([PR, FOURTH, '--body', '-'], NOTE);
+    r = await ready([PR, FOURTH, '--body', '-'], NOTE);
     assert.strictEqual(r.status, 0, r.stderr);
     assert.match(r.stdout, /Who merges: the person, since it changes CLAUDE\.md/, 'a rename counts');
     assert.match(read('calls.log'), /^api --paginate --slurp repos\/acme\/widgets\/pulls\/12\/files\?per_page=100$/m, 'every page of files, not the first 100');

@@ -25,6 +25,13 @@ test('make keeps a jam, refuses a bad one, and keeps nothing older than 90 days'
   assert.deepStrictEqual(jams.prune(old, now), [old[1]]);
 });
 
+test('make keeps the worker of a relay fix and refuses a worker that is not one of the relay\'s', () => {
+  const now = Date.parse('2026-11-24T12:00:00.000Z');
+  assert.strictEqual(jams.make({ kind: 'no-first-review', fix: 'x', by: 'the relay', worker: 'mechanic' }, now).jam.worker, 'mechanic');
+  assert.strictEqual(jams.make({ kind: 'no-first-review', fix: 'x' }, now).jam.worker, undefined);
+  assert.ok(jams.make({ kind: 'no-first-review', fix: 'x', worker: 'nobody' }, now).error);
+});
+
 test('record keeps a hand-over by autopilot for each reason, and keeps the jam without a bad ticket or pr', () => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-jams-record-')));
   const saved = process.env.RELAY_JAMS_FILE;
@@ -85,7 +92,7 @@ test('each jam kind from the stall analysis is kept, and Stalls by kind counts i
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-jams-')));
   const R = await relay({}, home);
   t.after(async () => { await R.kill(); await R.remove(); });
-  const kinds = ['stuck-job', 'stale-cache', 'out-of-rounds', 'permission-prompt', 'news-behind-menu', 'dev-asks', 'not-needed', 'handover-starts-new', 'flake-blocks', 'push-hold-red-ci', 'update-waits'];
+  const kinds = ['stuck-job', 'stale-cache', 'out-of-rounds', 'permission-prompt', 'news-behind-menu', 'dev-asks', 'not-needed', 'handover-starts-new', 'flake-blocks', 'push-hold-red-ci', 'update-waits', 'silent-ended'];
   for (const kind of kinds) assert.strictEqual((await R.call('POST', '/jams', { kind, fix: 'Fixed by hand.' })).status, 201, kind);
   assert.deepStrictEqual((await R.call('GET', '/jams?range=1d')).body.jams.map((j) => j.kind), kinds);
   const m = (await R.call('GET', '/metrics?range=7d')).body;

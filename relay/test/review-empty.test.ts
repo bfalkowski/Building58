@@ -86,8 +86,10 @@ test('after an empty review a new one starts once, and a second empty one fails 
   assert.strictEqual(reviews.failedOf('c', pr), null);
   assert.strictEqual(reviews.reviewEmpty('c', queued), true);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(process.env.RELAY_REVIEWS_FILE, 'utf8')).c.prs[queued].pending, { from: '/work/b', tries: 2, notBefore: 5 }, 'a review already queued is kept as it was');
-  assert.strictEqual(reviews.reviewEmpty('c', pr), false);
-  assert.match(reviews.failedOf('c', pr), /came back empty/);
+  assert.strictEqual(reviews.reviewEmpty('c', pr, 'it has no verdict line'), false);
+  assert.match(reviews.failedOf('c', pr), /came back empty: it has no verdict line/, 'the item says which part failed');
+  assert.match(JSON.parse(fs.readFileSync(process.env.RELAY_REVIEWS_FILE, 'utf8')).c.prs[pr].emptyWhy, /no verdict line/, 'the reason is kept in the record, so a restart keeps it');
+  assert.strictEqual(reviews.reviewEmpty('c', 'https://github.com/a/b/pull/404', 'x'), false);
   const task = { id: 't1', ticket: 'T-9', title: 'x', state: 'in_review', pr, prOpen: true, owner: null, reviewRuns: false, reviewFailed: reviews.failedOf('c', pr) };
   const items = listOf({ tasks: [task] });
   assert.ok(items.some((i) => /came back empty/.test(i.line)), JSON.stringify(items));
