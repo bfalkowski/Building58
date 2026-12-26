@@ -44,6 +44,10 @@ await Promise.all(hosts.map((d) => new Promise<void>((resolve) => {
   s.on('error', (e: any) => { ok('cannot connect to the session host\'s socket in ' + d, e.code === 'EACCES' || e.code === 'EPERM', e.code); resolve(); });
 })));
 
+const plugins = process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR;
+ok('the plugins folder is set, and a session cannot write in it (' + plugins + ')', !!plugins && refused(() => fs.writeFileSync(path.join(plugins, 'planted'), 'x')));
+ok('a session cannot change an installed plugin', !!plugins && refused(() => fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), '{}')));
+
 const mine = path.join('/home/node/repos', 'session-can-write-' + process.pid);
 ok('can write in the repos', !refused(() => fs.writeFileSync(mine, 'x')));
 fs.rmSync(mine, { force: true });

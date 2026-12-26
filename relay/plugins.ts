@@ -6,16 +6,14 @@
 //
 //   list() -> { marketplaces: { name: 'owner/repo' }, plugins: [{ name, marketplace, version, commit }] }
 //   ids(text) -> the name@marketplace items and owner/repo items in a ROOM_PLUGINS value, split by spaces or commas
-//   installedIn(dir) -> Map of name@marketplace -> { version, commit } from Claude Code's installed_plugins.json
-//   entriesIn(dir, id) -> each install of one plugin: [{ scope, projectPath, version, commit }]. Claude Code keeps one per
-//                       scope, and one per project folder for project and local scope
+//   pluginsDir(env) -> the folder Claude Code keeps its plugins in: CLAUDE_CODE_PLUGIN_CACHE_DIR, which the container's
+//                       image sets to a folder outside the claude volume (Dockerfile), else plugins/ in Claude Code's folder
+//   installedIn(dir) -> Map of name@marketplace -> { version, commit } from installed_plugins.json in a plugins folder
 //   differs(have) -> the pinned plugins installed at another version or commit: [{ id, want, have }]
 //   commands(names, known, inContainer) -> the commands that install the plugins named, in Claude Code's own CLI
-//   offPin(id, have) -> why an installed plugin may not run, or null: it has no pin with a commit in plugins.json, its
-//                       installed commit is unknown, or it is another commit. The container uninstalls such a plugin
-//                       (relay/container-setup.ts), since a plugin is code every session runs.
-//   removedIn(dir) -> [{ id, why }], the plugins the container removed at its last start, from
-//                       plugins/room-removed.json in Claude Code's folder, so Needs you does not say to install them
+//   offPin(id, have) -> why an installed plugin is not the pinned one, or null: it has no pin with a commit in plugins.json,
+//                       its installed commit is unknown, or it is another commit. The image build fails on one
+//                       (relay/install-plugins.ts), since a plugin is code every session runs.
 //
 // A commit matches when one is the start of the other, so a short commit is enough to compare.
 import fs from 'fs';
@@ -31,6 +29,7 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const list = () => readJson(FILE) || { marketplaces: {}, plugins: [] };
 const idOf = (p) => p.name + '@' + p.marketplace;
 const claudeDir = (env) => (env || process.env).CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+const pluginsDir = (env) => (env || process.env).CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(claudeDir(env), 'plugins');
 
 function ids(text) {
   const out = { plugins: [], sources: [], bad: [] };
@@ -42,19 +41,13 @@ function ids(text) {
 }
 
 function installedIn(dir) {
-  const all = (readJson(path.join(dir, 'plugins', 'installed_plugins.json')) || {}).plugins || {};
+  const all = (readJson(path.join(dir, 'installed_plugins.json')) || {}).plugins || {};
   const out = new Map();
   for (const [id, raw] of Object.entries(all)) {
     const at = [].concat(raw).find((x) => x && typeof x.installPath === 'string');
     if (at) out.set(id, { version: String(at.version || ''), commit: String(at.gitCommitSha || '') });
   }
   return out;
-}
-
-function entriesIn(dir, id) {
-  const all = (readJson(path.join(dir, 'plugins', 'installed_plugins.json')) || {}).plugins || {};
-  return [].concat(all[id] || []).filter((x) => x && typeof x.installPath === 'string')
-    .map((x) => ({ scope: String(x.scope || 'user'), projectPath: typeof x.projectPath === 'string' ? x.projectPath : '', version: String(x.version || ''), commit: String(x.gitCommitSha || '') }));
 }
 
 const sameCommit = (a, b) => !!a && !!b && a.length >= 7 && b.length >= 7 && (a.startsWith(b) || b.startsWith(a));
@@ -93,9 +86,6 @@ function offPin(id, have) {
   return null;
 }
 
-const removedFile = (dir) => path.join(dir, 'plugins', 'room-removed.json');
-const removedIn = (dir) => [].concat(readJson(removedFile(dir)) || []).filter((r) => r && typeof r.id === 'string' && ID.test(r.id)).map((r) => ({ id: r.id, why: String(r.why || '') }));
+const knownMarkets = (dir) => Object.keys(readJson(path.join(dir, 'known_marketplaces.json')) || {});
 
-const knownMarkets = (dir) => Object.keys(readJson(path.join(dir, 'plugins', 'known_marketplaces.json')) || {});
-
-export { list, ids, idOf, installedIn, entriesIn, differs, offPin, removedIn, removedFile, commands, knownMarkets, claudeDir, sameCommit, label, short, readJson, ID, SOURCE, BUILT_IN };
+export { list, ids, idOf, installedIn, differs, offPin, commands, knownMarkets, claudeDir, pluginsDir, sameCommit, label, short, readJson, ID, SOURCE, BUILT_IN };

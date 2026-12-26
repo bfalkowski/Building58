@@ -142,6 +142,12 @@ test('GET /about: the person reads it, a session token gets 401, another site ge
   assert.strictEqual(other.status, 403);
 });
 
+test('the plugins come from CLAUDE_CODE_PLUGIN_CACHE_DIR when it is set, not from the claude volume', () => {
+  const files = { '/opt/claude-plugins/installed_plugins.json': JSON.stringify({ plugins: { 'pstack@cursor-plugins': [{ version: '0.15.48' }] } }), '/relay/plugins.json': JSON.stringify({ plugins: [{ name: 'pstack', version: '0.15.48' }] }) };
+  const a = collect(fakeIo({ files, env: { CLAUDE_CODE_PLUGIN_CACHE_DIR: '/opt/claude-plugins' } }), live());
+  assert.deepStrictEqual(a.runtime.plugins.map((p) => [p.id, p.versions, p.pinned, p.ok]), [['pstack@cursor-plugins', ['0.15.48'], '0.15.48', true]]);
+});
+
 test('where.repos carries each repo\'s setup file text, and null for a repo with no file', () => {
   const files = { '/home/node/repos/Building58': '{"cleanup":"docker compose down"}' };
   const a = collect(fakeIo(), live({

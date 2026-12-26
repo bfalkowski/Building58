@@ -38,7 +38,7 @@ Then, in a clone of this repo:
 
 It asks only for what it cannot make itself (the Claude sign-in, the repos, and whether to install the Claude Code plugins the briefs use), makes the room's GitHub App, starts the room, and opens its page. It is safe to run again. See the [quickstart](https://docs.building58.ai/quickstart).
 
-**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and a container installs the ones in `ROOM_PLUGINS`. A container keeps a plugin only at the commit `plugins.json` pins: it removes one that the marketplace serves at another commit, or that has no pin, since a plugin is code every session runs. A missing skill leaves the brief without it, and Needs you says so.
+**Skills.** The briefs name skills from Claude Code plugins, which are installed per machine, not in the repo. `plugins.json` pins the plugins (version and commit), `.claude/settings.json` makes Claude Code offer them when you trust a clone of this repo, and the container image holds the pinned plugins in `/opt/claude-plugins`, outside the claude volume, where no session can write (`CLAUDE_CODE_PLUGIN_CACHE_DIR`). The image build fails when a plugin is not at the commit `plugins.json` pins, and a start installs nothing: it turns on the ones in `ROOM_PLUGINS`. A pin moves with a pull request and a new image (`RELEASING.md`), since a plugin is code every session runs. A missing skill leaves the brief without it, and Needs you says so.
 
 ### What the room can reach
 
