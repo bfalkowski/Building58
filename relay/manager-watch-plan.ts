@@ -14,6 +14,8 @@
 //   ready   [{ id, title, repo, rejected: [ids], since }]
 //   waiting-long: a task in waiting_on_you past limits.waitingMs, whose hand-over reason is in CHECKABLE (the relay's own belief, not
 //   the person's decision) or whose last review says merge with green CI. BY_DESIGN reasons (protected-file, merged-by-person) never count.
+//   behind: board.behind { merges, since, says } is set while the relay runs code behind main (relay/relay-behind.ts lineOf). It is a sign
+//   once now - since passes limits.behindMs. One sign for the relay, key 'behind'.
 // key says which problem it is, so a problem that lasts is one problem: the same key on the next look is the
 // same finding. reason is the full words for Activity and the ticket, say is the short line in the manager's bubble.
 
@@ -91,9 +93,16 @@ function waitingLong(board) {
   });
 }
 
+function behind(board) {
+  const b = board.behind;
+  if (!b || !b.since || board.now - b.since <= board.limits.behindMs) return [];
+  const m = minutes(board.now - b.since);
+  return [finding('behind', 'behind', { ticket: null, repo: null }, 'The relay has run code ' + b.says + ', ' + m + ' minutes, and has not updated.', 'The relay is ' + b.says + '.')];
+}
+
 function findings(board) {
   const held = slots(board), heldTasks = new Set(held.map((f) => f.task));
-  return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board), waitingLong(board));
+  return [].concat(quiet(board).filter((f) => !heldTasks.has(f.task)), checks(board), unbriefed(board), held, handoffs(board), skipped(board), waitingLong(board), behind(board));
 }
 
 const green = (rollup, failing, head) => !!head && failing === 0 && rollup.length > 0 && rollup.every((x) => ['pass', 'skipped'].includes(classify(x)));

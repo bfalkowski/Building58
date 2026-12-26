@@ -19,6 +19,7 @@
 // the relay's own repo (own) that changes the room's setup (relay/setup-files.ts), unless SETUP_GATE=off.
 // Autopilot does not merge a PR whose description (pr.body, when gh gave it) is shorter than MIN_BODY characters: it waits with cond body-empty,
 // and the stall check hands the task over with that reason if the Dev does not fix it. A person's merge is not held.
+// At level 6 an Exhibit verdict of inconclusive (a run that could not tell) is a wait for the next nightly run, not a hand-over: inconclusiveNights counts the distinct run times the stored exhibit carries (ranAt), or the days it was seen when the file has none, for the same head (rec.exhibitNights), and at INCONCLUSIVE_NIGHTS (2) the PR goes to the person. A count that is not known (a revert PR) goes to the person too.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
@@ -74,7 +75,17 @@ const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.joi
   (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
 const WAITS_FOR_REVIEW = 'Waiting for the review.';
-const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for )/;
+const EXHIBIT_WAITS = /^(Level 6 waits for the nightly Exhibit run|Exhibit's verdict is for |Exhibit says inconclusive)/;
+const INCONCLUSIVE_NIGHTS = 2;
+function inconclusiveNights(rec, exhibit, day) {
+  if (!rec || !exhibit || exhibit.verdict !== 'inconclusive') return { exhibit, fresh: false };
+  const seen = rec.exhibitNights && rec.exhibitNights.commit === exhibit.commit ? rec.exhibitNights.days : [];
+  const key = exhibit.ranAt || day;
+  const fresh = !seen.includes(key);
+  const days = fresh ? [...seen, key] : seen;
+  if (fresh) rec.exhibitNights = { commit: exhibit.commit, days };
+  return { exhibit: { ...exhibit, nights: days.length }, fresh: fresh && days.length < INCONCLUSIVE_NIGHTS };
+}
 const waitsForExhibit = (why) => EXHIBIT_WAITS.test(why || '');
 function exhibitStep(pr, exhibit) {
   if (exhibit === undefined) return null;
@@ -83,6 +94,11 @@ function exhibitStep(pr, exhibit) {
   const head = String(pr.headRefOid || '');
   if (!head.startsWith(exhibit.commit)) return { act: 'wait', cond: 'exhibit', why: 'Exhibit\'s verdict is for ' + exhibit.commit.slice(0, 7) + ', not the head ' + head.slice(0, 7) + ', so Autopilot waits for its next run.' };
   if (exhibit.verdict === 'meets_policy') return null;
+  if (exhibit.verdict === 'inconclusive') {
+    const sc = exhibit.commit.slice(0, 7);
+    if (Number.isInteger(exhibit.nights) && exhibit.nights < INCONCLUSIVE_NIGHTS) return { act: 'wait', cond: 'exhibit', why: 'Exhibit says inconclusive at ' + sc + ', so Autopilot waits for its next nightly run (night ' + exhibit.nights + ' of ' + INCONCLUSIVE_NIGHTS + ').' };
+    return { act: 'person', reason: 'exhibit', cond: 'exhibit', why: 'Exhibit stayed inconclusive at ' + sc + ' for ' + INCONCLUSIVE_NIGHTS + ' nights, so Level 6 leaves the merge to a person.' };
+  }
   return { act: 'person', reason: 'exhibit', cond: 'exhibit', why: 'Exhibit says ' + exhibit.verdict + ' at ' + exhibit.commit.slice(0, 7) + ', so its evidence does not pass. Level 6 leaves the merge to a person.' };
 }
 function heldWhy(pr) {
@@ -349,4 +365,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
