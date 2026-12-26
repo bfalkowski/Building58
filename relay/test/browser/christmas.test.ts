@@ -16,8 +16,8 @@ const get = () => o;
 const PICTURES = path.resolve(process.env.BROWSER_ARTIFACTS || path.join(import.meta.dirname, '..', '..', '..', 'test-results', 'browser'));
 const SEPTEMBER = new Date(2026, 8, 1, 12, 0);
 
-async function open(p, edition) {
-  await p.page.clock.setFixedTime(SEPTEMBER);
+async function open(p, edition, day = SEPTEMBER) {
+  await p.page.clock.setFixedTime(day);
   await p.page.goto(o.address + '&edition=' + edition);
   await p.page.locator('#relay-status[data-state="on"]').waitFor();
   await p.page.evaluate(() => window.run.ready());
@@ -41,10 +41,14 @@ pageTest('edition christmas draws each desk as an elf in its person\'s color, th
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
 
-pageTest('the people and robots editions are unchanged: their figures, and no decorations on 1 September', get, async (p) => {
+pageTest('the people and robots editions are unchanged: their figures, and no decorations on 1 September, Christmas ones on 20 December', get, async (p) => {
   for (const [edition, kind, manager] of [['people', 'person', 'person'], ['robots', 'robot', 'person']]) {
     const s = await open(p, edition);
     assert.deepStrictEqual([s.edition, ...new Set(kinds(s)), s.manager.figure, s.holiday.showing], [edition, kind, manager, null], edition);
+  }
+  for (const edition of ['people', 'robots']) {
+    const s = await open(p, edition, new Date(2026, 11, 20, 12, 0));
+    assert.deepStrictEqual([s.edition, s.holiday.showing, s.holiday.preview], [edition, 'christmas', null], edition + ' decorates from 14 days before Christmas, as it did');
   }
   assert.deepStrictEqual(p.errors, []);
 }, SOFTWARE);
