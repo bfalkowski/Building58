@@ -72,7 +72,7 @@ async function room(t, extra?) {
   const R = await relay(Object.assign({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' }, extra));
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
-  const reruns = () => (fs.existsSync(path.join(ghDir, 'rerun.log')) ? fs.readFileSync(path.join(ghDir, 'rerun.log'), 'utf8').trim().split('\n') : []);
+  const reruns = () => (fs.existsSync(path.join(ghDir, 'rerun.log')) ? fs.readFileSync(path.join(ghDir, 'rerun.log'), 'utf8').split('\n').filter(Boolean) : []);
   const ticket = async (body) => (await R.call('POST', '/tickets', Object.assign({ body: 'Do it.', repo }, body))).body.ticket;
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const taskTickets = async () => (await R.call('GET', '/tasks')).body.tasks.map((x) => x.ticket);

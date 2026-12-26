@@ -45,6 +45,9 @@ services:
     depends_on:
       egress:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+        required: false
     volumes:
       - egress:/home/node/egress:ro
       - building58:/home/node/building58
@@ -84,6 +87,34 @@ services:
       timeout: 5s
       retries: 3
 
+  # The Postgres store's server (ticket 1527), started only with the postgres profile: docker compose --profile postgres up -d.
+  # It is on the inside network only and publishes no port, so only the room reaches it, at postgres:5432. Its data has its own
+  # volume. The room waits for its health check when it runs. The password is POSTGRES_PASSWORD in .env, a key like the others:
+  # relay/session-env.ts takes it and RELAY_DATABASE_URL out of every session's environment. The image is pinned by version and
+  # digest, so a moved tag changes nothing. To move it: docker pull postgres:<version>, then docker image inspect --format '{{json .RepoDigests}}'.
+  # It has no env_file, so it holds nothing of the room's. The cutover to it is the person's (docs/postgres.md).
+  postgres:
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: building58
+      POSTGRES_DB: building58
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to use the postgres profile}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"]
+    pids_limit: 256
+    restart: unless-stopped
+    networks:
+      - inside
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U building58 -d building58"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   # The front (relay/front-forward.ts): publishes the room's page, on this computer only, and passes it to the room.
   # The room page can run any command in the container, so the port is on 127.0.0.1 and nowhere else.
   # It has no env_file, so it holds no token.
@@ -117,5 +148,6 @@ volumes:
   egress:
   building58:
   state:
+  postgres:
   claude:
   repos:
