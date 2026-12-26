@@ -7,6 +7,8 @@
 //
 // Only SubagentStop closes one. The PostToolUse of an Agent call run in the background comes when the
 // call starts, not when the subagent ends, so no PostToolUse, Stop or other hook of the parent closes it.
+// A person's interrupt of the parent (Esc) kills its subagents and sends no SubagentStop, and no hook says it happened.
+// So an interrupted subagent stays open until the silence setting passes, and the Floor shows job for up to that long.
 // A session that ends (SessionEnd) or moves to another session id drops them all.
 //
 // A subagent counts as open and live until it has been silent for the subagent silence setting

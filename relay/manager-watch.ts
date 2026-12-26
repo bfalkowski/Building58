@@ -10,9 +10,14 @@
 //     again, the PR's CI is green, or the ticket is out of Ready.
 //   - Once for each hand-over reason with no mechanic row (relay/mechanic-plan.ts), a jam ticket, when a task has waited on
 //     the person past managerWaitingMinutes (the waiting-long sign).
+//   - The behind sign: the relay runs code behind main for longer than managerBehindMinutes (30), from relay/relay-behind.ts lineOf.
 //   - Once, the close as not needed of each alert ticket an older watch filed and left open in Triage or Ready.
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
 //     step down the trust level (relay/trust-brake.ts).
+//
+// The manager's wake turn (relay/manager-wake.ts): after each look the watch asks it to type one turn to the manager when
+// a note, a stall that opened or cleared, or the trust level changed since the last turn. What it last told is kept in
+// manager-wake.json, so a relay restart does not lose it.
 //
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one item: the
@@ -41,6 +46,7 @@ import * as jamReview from './manager-jams.ts';
 import * as wake from './manager-wake.ts';
 import * as delivery from './delivery.ts';
 import * as retro from './manager-retro.ts';
+import * as relayBehind from './relay-behind.ts';
 import * as cooModule from './coo.ts';
 
 const FILE = state.file('manager-watch.json', 'RELAY_MANAGER_WATCH_FILE');
@@ -73,7 +79,7 @@ const ms = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
 const limits = () => ({
   buildingMs: config.get('managerBuildingMinutes') * 60000, checkFails: config.get('managerCheckFails'), briefMs: config.get('managerBriefMinutes') * 60000,
-  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), skipMs: config.get('managerSkipMinutes') * 60000, waitingMs: config.get('managerWaitingMinutes') * 60000
+  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), skipMs: config.get('managerSkipMinutes') * 60000, waitingMs: config.get('managerWaitingMinutes') * 60000, behindMs: config.get('managerBehindMinutes') * 60000
 });
 const checkName = (c) => oneLine(c.name || c.context || '', 60);
 
@@ -106,7 +112,7 @@ function waitingOf(channel, t) {
 async function boardOf(channel, now, every) {
   const c = chOf(channel), all = tasks.list(channel).filter((t) => t.state !== 'done');
   const terminals = terminal.all(channel);
-  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [] };
+  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [], behind: relayBehind.lineOf() };
   for (const t of all) {
     const seen = t.state !== 'done' && t.pr ? await failedChecks(channel, t) : { failing: [], green: false };
     const dev = terminal.find(channel, t.owner && t.owner.terminal), lv = dev ? livenessOf(dev, now) : null;
@@ -238,7 +244,7 @@ async function tick() {
 function viewOf(channel) {
   const c = chOf(channel);
   const l = looked.get(channel);
-  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes'), waitingMinutes: config.get('managerWaitingMinutes') },
+  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes'), waitingMinutes: config.get('managerWaitingMinutes'), behindMinutes: config.get('managerBehindMinutes') },
     checks: Object.entries<any>(c.checks).flatMap(([pr, mine]) => Object.entries<any>(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
     retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] })), notes: c.notes.map((n) => Object.assign({}, n)) };
 }
