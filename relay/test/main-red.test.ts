@@ -238,3 +238,46 @@ test('worker controls: the newest run of main is green, so the same failed run e
   assert.strictEqual((await R.call('GET', '/tickets')).body.tickets.length, 2, 'no ticket filed');
   assert.deepStrictEqual((await R.call('GET', '/needs-you')).body.items.filter((i) => /^main/.test(i.kind)), []);
 });
+
+const NET = '1\tCheckout\t2026-11-20T11:00:00.0000000Z fatal: unable to access \'https://github.com/acme/widgets/\': Failed to connect to github.com port 443 after 133 ms\n';
+
+test('a main run that failed only on a GitHub network error is rerun once with no ticket and a network-rerun jam; the same run is not rerun again', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const next = await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()], logs: { 42: NET } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().length === 1, 'the rerun');
+  assert.strictEqual(reruns()[0], '42 --failed -R acme/widgets');
+  const jam = await until(async () => (await R.call('GET', '/jams')).body.jams.find((j) => j.kind === 'network-rerun'), 'the jam');
+  assert.strictEqual(jam.by, 'the relay');
+  assert.strictEqual((await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'main-red').length, 0);
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => i.kind === 'main'), 'the plain red line');
+  assert.strictEqual(reruns().length, 1, 'the same run is not rerun again');
+  assert.deepStrictEqual((await ticketsOf(R)).map((x) => x.id), [next.id], 'no fix ticket while the rerun runs');
+  passes(answer);
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.every((i) => i.kind !== 'main'), 'a run that is not red');
+  assert.deepStrictEqual((await ticketsOf(R)).map((x) => x.id), [next.id], 'a passing rerun files nothing');
+});
+
+test('a main run that failed on a network error and is red again after the rerun gets a fix ticket and no second rerun', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const next = await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()], logs: { 42: NET } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().length === 1, 'the rerun');
+  passes(answer);
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.every((i) => i.kind !== 'main'), 'a run that is not red');
+  answer({ runs: [FAILED, run()], logs: { 42: NET } });
+  const filed = await until(async () => (await ticketsOf(R)).find((x) => x.id !== next.id), 'the filed ticket');
+  assert.strictEqual(filed.kind, 'bug');
+  assert.strictEqual(reruns().length, 1);
+});
+
+test('a main run with a real failure beside a network line is not a network rerun', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG + 'Failed to connect to github.com port 443\n' } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().length === 1, 'the flake rerun');
+  assert.strictEqual((await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'network-rerun').length, 0);
+});

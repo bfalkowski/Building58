@@ -2965,6 +2965,55 @@
         }
       }
     },
+    "/channels/{channel}/pause/test-notification": {
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Test notification",
+        "description": "Send one test notification to NTFY_TOPIC (relay/ntfy.ts), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when NTFY_TOPIC is not set or the send failed twice. Only the person. Every session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "testNotification",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/play": {
       "post": {
         "tags": [
@@ -5957,7 +6006,7 @@
           "Tickets"
         ],
         "summary": "Start ticket",
-        "description": "Start a Ready ticket: a task, a checkout and a worker. A Lead's token is held to its limits. With {\"headToHead\": {\"sets\": [first, second]}} the person starts a head-to-head: two tasks on the one ticket, each in its own checkout and branch, each given one skill set (a set in the base's .claude/skill-sets.json, or plugins), so the person can see which skills make the better Dev. The answer has both in tasks. Each Dev opens its own PR, and a fresh reviewer reviews each with the same brief, which does not name the set. The cost is two Devs and two reviews for one ticket, and it needs room for two in the WIP limit (409 wip_limit otherwise). Neither PR merges by itself: Autopilot and the Lead leave both to the person, who picks the winner, merges it or neither, and closes the other. Only the person starts one (403 for a session's token). The sets must be two different names (400 bad_head_to_head), a set that is not in the repo is 400 bad_skill_set, and if the second Dev cannot start the first is taken back and the ticket stays Ready. role is dev, the default; reviewer is 400 not_built. The side-by-side result is not built yet (ticket 1516).\n\nTokens: the relay key, and the token of a Lead you let start tickets. A route a token reaches can still refuse it, as the description says.",
+        "description": "Start a Ready ticket: a task, a checkout and a worker. A Lead's token is held to its limits. With {\"headToHead\": {\"sets\": [first, second]}} the person starts a head-to-head: two tasks on the one ticket, each in its own checkout and branch, each given one skill set (a set in the base's .claude/skill-sets.json, or plugins), so the person can see which skills make the better Dev. The answer has both in tasks. Each Dev opens its own PR, and a fresh reviewer reviews each with the same brief, which does not name the set. The cost is two Devs and two reviews for one ticket, and it needs room for two in the WIP limit (409 wip_limit otherwise). Neither PR merges by itself: Autopilot and the Lead leave both to the person, who picks the winner, merges it or neither, and closes the other. Only the person starts one (403 for a session's token). The sets must be two different names (400 bad_head_to_head), a set that is not in the repo is 400 bad_skill_set, and if the second Dev cannot start the first is taken back and the ticket stays Ready. role is dev, the default; reviewer is 400 not_built. The side-by-side result is not built yet (ticket 1516). Before the checkout is made the relay runs the start check (docs/manual/start-check.md): a repo whose git has no user.name or user.email, or whose remote does not answer git ls-remote, is 409 start_check.\n\nTokens: the relay key, and the token of a Lead you let start tickets. A route a token reaches can still refuse it, as the description says.",
         "operationId": "startTicket",
         "x-tokens": [
           "a Lead you let start tickets"
