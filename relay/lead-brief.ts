@@ -47,7 +47,9 @@
 // one line tells the Lead to look for stuck work first, name each stuck item with ticket.ts stuck, act through the
 // routes that exist, and run the shared failure channels. While it is off, the brief says nothing of it, and the relay
 // refuses its routes with the reason. The line costs about 380 bytes of the budget above.
-// While the relay mechanic is on (mechanic, relay/mechanic.ts), one more sentence says the relay does its five fixes, so the Lead does not.
+// While the relay mechanic is on (mechanic, relay/mechanic.ts), one more sentence says the relay does its six fixes, so the Lead does not (no-new-commit joined the five in 1780, after the mechanic logged it 14 times in 2026-12-20 to 26 while the Lead fixed none).
+// The other unstick duties stay: dev-idle (2 stalls by hand, 263.5 hours), handed-over (5, 142.7 hours), main-red, push-refused and the rest have no
+// relay fix in that window that leaves no stall by hand, or too few runs (1780).
 import path from 'path';
 import { WAIT_LINES_SHORT } from './wait-lines.ts';
 
@@ -61,7 +63,7 @@ const UNSTICK = 'Each pass, look for stuck work first and act on it, then report
   'ticket.ts stuck <PR or ticket> --why --kind says what you saw; the third report with no action goes to the person. Send a kind with every stuck report: main-red (main fails its checks), desks-full (no free desk to start work), flake-blocks (a flaky test blocks PRs), no-first-review (a green PR with no review), dev-idle (a Dev stopped with work left), person-merge (a PR waits for the person to merge), handed-over (Autopilot gave a task to the person), stuck-job (a command never ends), push-refused (a push is refused), other only when none of these fits; the relay refuses a report with no kind or an unknown kind and lists them all. ticket.ts tell takes --kind only when no stuck report names that jam; without one it logs no jam. ' +
   'A failure on two or more PRs has a channel, ticket.ts chat failure-<check>: read it, tell blocked Devs by name whose fix passes, ticket.ts rerun <PR> once for a known flaky job. A chat post can start with @PM, @Manager, @COO or @Security as well as a name: the role word reaches that session, and the reply lists who can be mentioned when it reaches nobody. ';
 
-const MECHANIC = 'The relay\'s mechanic is on and does these fixes by itself: a first review for a PR with none, a merged PR\'s task to Done, a merge review at changes requested back to in review, a Dev brought back for untold review news, a push hold lifted for red CI. Do not do them. ';
+const MECHANIC = 'The relay\'s mechanic is on and does these fixes by itself: a first review for a PR with none, a merged PR\'s task to Done, a merge review at changes requested back to in review, a Dev brought back for untold review news, a push hold lifted for red CI, a follow-up review for a Dev that answered a fix review with no new commit. Do not do them. ';
 
 function leadBrief(relayDir, { merge = false, autopilot = false, order = false, unstick = false, mechanic = false } = {}) {
   const cli = JSON.stringify(path.join(relayDir, 'ticket.ts'));

@@ -373,4 +373,7 @@ test('the Lead\'s brief says the relay does the known unstick fixes only while t
   const brief = (mechanic) => leadBrief('/r', { unstick: true, mechanic });
   assert.match(brief(true), /The relay's mechanic is on and does these fixes by itself/);
   assert.doesNotMatch(brief(false), /mechanic/);
+  assert.match(brief(true), /a follow-up review for a Dev that answered a fix review with no new commit/);
+  assert.doesNotMatch(brief(false), /no new commit/);
+  for (const kind of ['dev-idle', 'handed-over', 'main-red', 'push-refused']) assert.ok(brief(true).includes(kind), kind + ' stays with the Lead');
 });
