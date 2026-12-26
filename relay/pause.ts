@@ -100,6 +100,7 @@ function pause(opts, channel) {
   const why = ['usage-limit', 'sign-in', 'manager'].includes(o.why) ? o.why : 'person';
   saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason };
   saved.ignored = null;
+  if (!was && why === 'manager') saved.managerAt = saved.managerAt.filter((x) => at - x < DAY).concat(at);
   keep(); arm();
   if (!was) jam(saved.on.channel, saved.on.why === 'manager' ? 'manager: ' + saved.on.reason : saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
   else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
@@ -128,9 +129,7 @@ function managerPause(body, channel) {
   if (saved.on) return { status: 409, body: { ok: false, error: 'already_paused', message: 'The room is already paused. ' + reasonOf(saved.on) } };
   const now = Date.now(), today = saved.managerAt.filter((x) => now - x < DAY);
   if (today.length >= MANAGER_PER_DAY) return { status: 429, body: { ok: false, error: 'limit', message: 'The manager paused the room ' + today.length + ' times in the last day already (the most is ' + MANAGER_PER_DAY + '). The rest is the person\'s.' } };
-  const r = pause({ why: 'manager', reason: why, by: 'the manager' }, channel);
-  if (r.status === 200) { saved.managerAt = today.concat(now); keep(); }
-  return r;
+  return pause({ why: 'manager', reason: why, by: 'the manager' }, channel);
 }
 function fromUsageLimit(channel, at, who) {
   if (saved.on || !Number.isFinite(at) || at <= Date.now() || Date.now() - saved.resumedAt < STALE_FOR) return false;
