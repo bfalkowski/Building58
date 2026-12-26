@@ -68,3 +68,40 @@ test('a claim removes the temp file of a relay that died between the write and t
   assert.strictEqual(fs.existsSync(other), true);
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+test('a lock that is empty and just made is held by the relay still writing its pid, so it is left alone', () => {
+  const d = dir(), file = path.join(d, 'tasks.json');
+  const link = fs.linkSync;
+  fs.linkSync = () => { throw Object.assign(new Error('link failed'), { code: 'EPERM' }); };
+  try {
+    fs.writeFileSync(file + '.lock', '');
+    assert.strictEqual(claim(file), false);
+    assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), '');
+  } finally { fs.linkSync = link; fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('a lock that is empty and old was left by a relay that died before it wrote its pid, so it is taken', () => {
+  const d = dir(), file = path.join(d, 'tasks.json');
+  const link = fs.linkSync;
+  fs.linkSync = () => { throw Object.assign(new Error('link failed'), { code: 'EPERM' }); };
+  try {
+    fs.writeFileSync(file + '.lock', '');
+    const old = new Date(0);
+    fs.utimesSync(file + '.lock', old, old);
+    assert.strictEqual(claim(file), true);
+    assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), String(process.pid));
+  } finally { fs.linkSync = link; fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('a lock that is empty and dated in the future is stale, not held for ever', () => {
+  const d = dir(), file = path.join(d, 'tasks.json');
+  const link = fs.linkSync;
+  fs.linkSync = () => { throw Object.assign(new Error('link failed'), { code: 'EPERM' }); };
+  try {
+    fs.writeFileSync(file + '.lock', '');
+    const ahead = new Date(4102444800000);
+    fs.utimesSync(file + '.lock', ahead, ahead);
+    assert.strictEqual(claim(file), true);
+    assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), String(process.pid));
+  } finally { fs.linkSync = link; fs.rmSync(d, { recursive: true, force: true }); }
+});
