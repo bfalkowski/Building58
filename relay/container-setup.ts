@@ -20,7 +20,7 @@
 // volume. One already there is left as it is: the room fetches what it needs.
 //
 // Skills: the image holds the plugins plugins.json pins, in a folder outside the claude volume (Dockerfile,
-// docker/install-plugins.ts), and CLAUDE_CODE_PLUGIN_CACHE_DIR points Claude Code at it, so nothing is installed
+// relay/install-plugins.ts), and CLAUDE_CODE_PLUGIN_CACHE_DIR points Claude Code at it, so nothing is installed
 // here and no session can change what a plugin is: the volume's own plugins folder is not read. What the
 // volume keeps is which plugins are on: this turns on, in settings.json in Claude Code's folder, each plugin
 // listed in ROOM_PLUGINS (plugin@marketplace, by spaces or commas; none turns none on) that the image holds at its pin.
