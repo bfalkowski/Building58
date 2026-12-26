@@ -180,6 +180,23 @@ test('a red whose failing test no ticket names is rerun once, fails again, and t
   assert.strictEqual(reruns().length, 1, 'never a second rerun');
 });
 
+test('a fix ticket that no task builds shows on Needs you after the wait, and the item goes when a task starts', async (t) => {
+  const { R, answer, ticket, taskTickets } = await room(t, { RELAY_MAIN_RED_UNBUILT_MS: '1500', RELAY_WIP_LIMIT: '8' });
+  const busy = await ticket({ title: 'Busy work' });
+  answer({ runs: [run()] });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(async () => (await taskTickets()).includes(busy.id), 'the first task, which fills the one slot');
+  const fix = await ticket({ title: 'Fix coffee', body: 'Run: ' + RUN });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  const item = async () => (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'main-fix');
+  const line = await until(async () => (await item()) && (await item()).line, 'the unbuilt item');
+  assert.ok(line.includes(fix.id) && line.includes('no task has built it'), line);
+  assert.deepStrictEqual(await taskTickets(), [busy.id], 'no task builds the fix');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotAtOnce: 2 } })).status, 200);
+  await until(async () => (await taskTickets()).includes(fix.id), 'the fix to start');
+  await until(async () => !(await item()), 'the item to go');
+});
+
 test('the fix ticket without a focus label starts while only holds the others back', async (t) => {
   const { R, answer, ticket, taskTickets } = await room(t);
   const labelled = await ticket({ title: 'Focus work', labels: ['focus'] });

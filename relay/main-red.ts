@@ -132,7 +132,7 @@ async function sweep() {
 function needsOf(channel, now = Date.now()) {
   const red = mainCi.redOf(channel);
   const live = Object.values<any>(recs).filter((r) => r.channel === channel && r.fix && red.some((m) => m.run && m.run.url === r.url));
-  return live.map((r) => (r.second ? { url: r.url, line: plan.needsLine(r, r.fix) } : plan.unbuiltLine(r, r.fix, now))).filter(Boolean);
+  return live.map((r) => (r.second ? { url: r.url, line: plan.needsLine(r, r.fix) } : plan.unbuiltLine(r, r.fix, now, Number(process.env.RELAY_MAIN_RED_UNBUILT_MS) || plan.UNBUILT_MS))).filter(Boolean);
 }
 
 const recOf = (channel, url) => recs[keyOf(channel, url)] || null;
