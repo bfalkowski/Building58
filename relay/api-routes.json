@@ -228,7 +228,7 @@
   "name": "cleanTask",
   "method": "POST",
   "path": "/channels/{channel}/tasks/{id}/clean",
-  "about": "Remove the task's checkout. If the checkout holds only files git ignores, Clean up answers 409 with error: \"ignored\" and the list in ignored. Send that list back as { \"ignored\": [...] } to delete them too. A file not on the list is asked about again."
+  "about": "Remove the task's checkout. If the checkout holds only files git ignores, Clean up answers 409 with error: \"ignored\" and the list in ignored. Send that list back as { \"ignored\": [...] } to delete them too. A file not on the list is asked about again. Before it removes the checkout it takes a last snapshot of uncommitted work. The 200 answer has snapshot, null or { ref, commit, keptUntil }: ref is refs/office/wip/<task id> in the task's repo, kept for 7 days. Restore it with git stash apply <ref>."
  },
  {
   "section": "routes",
