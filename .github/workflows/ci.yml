@@ -103,6 +103,10 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: bun .githooks/check-secrets.js --diff "$BASE" HEAD
+      - name: pg_dump and pg_restore 17, for relay/test/backup-real.test.ts
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
       - run: bun install --frozen-lockfile
       - run: bun run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
