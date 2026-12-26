@@ -120,6 +120,8 @@ interface PageIds {
   "huddle-rows": HTMLElementTagNameMap['ol'];
   "huddle-title": HTMLElementTagNameMap['span'];
   "huddle-what": HTMLElementTagNameMap['p'];
+  "jamkinds-list": HTMLElementTagNameMap['div'];
+  "jamkinds-said": HTMLElementTagNameMap['p'];
   "key-warn": HTMLElementTagNameMap['p'];
   "lobby": HTMLElementTagNameMap['div'];
   "metrics-link": HTMLElementTagNameMap['a'];
@@ -210,6 +212,7 @@ interface PageIds {
   "set-cfg-trust-title": HTMLElementTagNameMap['h3'];
   "set-empty": HTMLElementTagNameMap['p'];
   "set-huddle-title": HTMLElementTagNameMap['h3'];
+  "set-jamkinds-title": HTMLElementTagNameMap['h3'];
   "set-lead": HTMLElementTagNameMap['div'];
   "set-lead-title": HTMLElementTagNameMap['h3'];
   "set-lead-who": HTMLElementTagNameMap['p'];

@@ -1,7 +1,7 @@
 // What needs the person (relay/needs-you-plan.ts), one kind of item at a time, from plain state.
 import test from 'node:test';
 import assert from 'node:assert';
-import { listOf, KINDS, writeLine, severityOf, SEVERITY } from '../needs-you-plan.ts';
+import { listOf, KINDS, writeLine, severityOf, SEVERITY, WHY } from '../needs-you-plan.ts';
 import { mergesSince } from '../merged-at.ts';
 
 const PR = 'https://github.com/o/r/pull/12';
@@ -407,4 +407,50 @@ test('the kinds that are high are set in code (relay/needs-alert.ts pushes them)
   assert.strictEqual(severityOf('permission'), 'normal');
   assert.strictEqual(severityOf('sign-in'), 'normal', 'the sign-in pause already pushes once (relay/pause.ts)');
   assert.strictEqual(severityOf('nothing'), 'normal');
+});
+
+const MIN = 60000, NOW = 1e9;
+const lead = (o?) => Object.assign({ waitMs: 30 * MIN, now: NOW, tried: {} }, o);
+const stopped = (minutes, extra?) => ({ seats: [seat({ task: 'k1', spoke: true, since: NOW - minutes * MIN })], tasks: [task({ owner: 'aaaaaaaaaaaa' })], ...extra });
+
+test('with the Lead first, a Dev that stopped with no PR stays off the list until the wait is over, then says what the Lead tried', () => {
+  assert.deepStrictEqual(listOf(stopped(29, { lead: lead() })), [], 'under the wait: the Lead has it');
+  assert.deepStrictEqual(kinds(listOf(stopped(29))), ['prompt'], 'switch off: at once');
+  const [late] = listOf(stopped(31, { lead: lead({ tried: { 'T-5': 'Prompted the Dev twice' } }) }));
+  assert.strictEqual(late.kind, 'prompt');
+  assert.strictEqual(late.line, 'Prompt Ada: it stopped on T-5 with no PR. The Lead has had it for 31 minutes and tried: Prompted the Dev twice.');
+  assert.match(listOf(stopped(31, { lead: lead() }))[0].line, /The Lead has had it for 31 minutes and has not said what it tried\.$/);
+  assert.strictEqual(listOf(stopped(30, { lead: lead() })).length, 1, 'exactly at the wait');
+  assert.deepStrictEqual(listOf(stopped(29, { lead: lead({ waitMs: 10 * MIN }) })).length, 1, 'the setting sets the wait');
+});
+
+test('with the Lead first, a waiting task with an idle Dev waits the same way, and one with no Dev does not', () => {
+  const waiting = (minutes) => ({ seats: [seat({ task: 'k1', since: NOW - minutes * MIN })], tasks: [task({ state: 'waiting_on_you', owner: 'aaaaaaaaaaaa', note: 'Check it' })], lead: lead({ tried: { 'T-5': 'Moved nothing.' } }) });
+  assert.deepStrictEqual(listOf(waiting(5)), []);
+  const [late] = listOf(waiting(45));
+  assert.strictEqual(late.kind, 'waiting');
+  assert.match(late.line, /Check it The Lead has had it for 45 minutes and tried: Moved nothing\.$/);
+  const noDev = listOf({ seats: [], tasks: [task({ state: 'waiting_on_you', note: 'Check it' })], lead: lead() });
+  assert.deepStrictEqual(kinds(noDev), ['waiting'], 'no Dev: nothing for the Lead to prompt, so no wait');
+});
+
+test('the wait holds back neither a person-only item nor a Dev that is not idle', () => {
+  const asking = { seats: [seat({ task: 'k1', live: 'waiting', message: 'a question', since: NOW - MIN })], tasks: [task({ owner: 'aaaaaaaaaaaa' })], lead: lead() };
+  assert.deepStrictEqual(kinds(listOf(asking)), ['question']);
+  const merge = { seats: [], tasks: [task({ pr: PR, prOpen: true, onlyYouMerge: 'the rule file' })], lead: lead() };
+  assert.deepStrictEqual(kinds(listOf(merge)), ['merge']);
+  const pm = { seats: [seat({ role: 'PM', pmIdle: true, since: NOW - MIN })], tasks: [], lead: lead() };
+  assert.deepStrictEqual(kinds(listOf(pm)), ['prompt'], 'the PM line is the person\'s');
+  assert.deepStrictEqual(kinds(listOf(stopped(1, { seats: [seat({ task: 'k1', spoke: true, since: null })], lead: lead() }))), ['prompt'], 'an unknown start shows the line');
+});
+
+test('each kind says why only the person can do it', () => {
+  for (const k of [...KINDS, 'flake']) assert.ok(WHY[k], k + ' has a why');
+  assert.match(WHY.permission, /^Only you/);
+});
+
+test('what the Lead tried is found under the ticket, the PR link, #N or PR #N', () => {
+  const withPr = (tried) => listOf({ ...stopped(40), seats: [seat({ task: 'k1', since: NOW - 40 * MIN, role: 'Dev', spoke: true })], tasks: [task({ owner: 'aaaaaaaaaaaa', state: 'waiting_on_you', pr: PR, prOpen: true })], lead: lead({ tried }) });
+  for (const key of ['T-5', PR, '#12', 'PR #12']) assert.match(withPr({ [key]: 'Reran the job' })[0].line, /tried: Reran the job\.$/, key);
+  assert.match(withPr({ 'T-6': 'Other' })[0].line, /has not said what it tried\.$/);
 });
