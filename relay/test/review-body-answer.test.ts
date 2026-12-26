@@ -43,9 +43,12 @@ test('a Dev that fixes only the PR body owes a follow-up review; a title edit ow
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
   assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
   const others = async () => (await terminals()).filter((y) => y.id !== dev.id);
-  for (const y of await others()) await R.call('POST', '/terminals/' + y.id + '/stop', {});
-  await until(async () => (await others()).length === 0, 'the reviewers to stop');
-  await until(async () => { const p = await record(); return p.head && !p.held && !p.pending && !p.waits && !p.failed; }, 'the review of the PR to settle: no review held back or waiting for a desk');
+  await until(async () => {
+    const left = await others();
+    for (const y of left) await R.call('POST', '/terminals/' + y.id + '/stop', {});
+    const p = await record();
+    return left.length === 0 && p.head && !p.held && !p.pending && !p.waits && !p.failed;
+  }, 'the reviewers to stop and the review of the PR to settle: no review held back or waiting for a desk');
   const before = await started();
 
   const edit = (command) => say(dev, 'PostToolUse', { tool_name: 'Bash', cwd: wt, tool_input: { command }, tool_response: { stdout: PR + '\n' }, edited: /--body/.test(command) ? { pr: 7, repo: 'acme/widgets', marked: !/unmarked/.test(command) } : undefined });
