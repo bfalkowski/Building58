@@ -53,6 +53,18 @@ test('news-untold: a gone Dev is brought back, a running Dev or another hand-ove
   assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'news-untold' } })), null);
 });
 
+test('stalled-gone: a gone Dev with restarts left is brought back; a running Dev, no restarts left or another reason is left to the person', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'waiting_on_you', handedReason: 'stalled' }, dev: { state: 'gone' }, restartsLeft: true }, o));
+  assert.deepStrictEqual(row(at()), ['stalled-gone', 'restart-dev']);
+  assert.deepStrictEqual(row(at({ dev: null })), ['stalled-gone', 'restart-dev']);
+  assert.strictEqual(jamOf('stalled-gone'), 'dev-idle');
+  assert.strictEqual(row(at({ restartsLeft: false })), null);
+  assert.strictEqual(row(at({ dev: { state: 'idle', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'silent' } })), null);
+  assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'stalled' } })), null);
+  assert.strictEqual(row(at({ done: { ['stalled-gone stalled ' + H]: 'x' } })), null);
+});
+
 test('red-hold: an idle Dev under a push hold with red CI is released; green CI, a working Dev or no hold is not', () => {
   const at = (o?) => facts(Object.assign({ hold: true, ci: 'red' }, o));
   assert.deepStrictEqual(row(at()), ['red-hold', 'lift-hold']);
