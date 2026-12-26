@@ -138,3 +138,21 @@ test('silent-ended: a silent Dev whose turn ended is marked idle; a turn still g
   assert.strictEqual(row(at({ dev: { state: 'stuck', cause: 'told', toldAt: 0, turnAt: 0 } })), null);
   assert.strictEqual(row(at({ done: { [m.key]: 'x' } })), null, 'once for each head');
 });
+
+test('no-pr-gone: a no-PR task handed over as stalled goes back when its Dev is gone and revives or an empty checkout allow it, each refusal leaves it', async () => {
+  const { nextNoPr, NO_PR_RETRY_MS } = await import('../mechanic-plan.ts');
+  const at = (o?) => Object.assign({ task: { state: 'waiting_on_you', handedReason: 'stalled' }, dev: null, revivesLeft: true, startsOver: false, tried: null, boot: 'b1', now: T0 }, o);
+  const act = (f) => { const m = nextNoPr(f); return m ? [m.row, m.act] : null; };
+  assert.deepStrictEqual(act(at()), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ dev: { state: 'gone' } })), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ revivesLeft: false, startsOver: true })), ['no-pr-gone', 'back-to-building']);
+  assert.strictEqual(act(at({ dev: { state: 'idle' } })), null, 'its Dev runs');
+  assert.strictEqual(act(at({ revivesLeft: false, startsOver: false })), null, 'no revives left and work in the checkout');
+  assert.strictEqual(act(at({ task: { state: 'building', handedReason: 'stalled' } })), null);
+  assert.strictEqual(act(at({ task: { state: 'waiting_on_you', handedReason: 'question' } })), null);
+  const tried = { at: T0, boot: 'b1' };
+  assert.strictEqual(act(at({ tried, now: T0 + NO_PR_RETRY_MS - 1 })), null, 'tried less than 6 hours ago');
+  assert.deepStrictEqual(act(at({ tried, now: T0 + NO_PR_RETRY_MS })), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ tried, boot: 'b2' })), ['no-pr-gone', 'back-to-building'], 'after a relay restart');
+  assert.strictEqual(jamOf('no-pr-gone'), 'dev-idle');
+});
