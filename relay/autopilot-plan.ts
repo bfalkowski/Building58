@@ -2,6 +2,7 @@
 // is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
 // Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
+// A reviewer idle past IDLE_TELL_MS with no review posted is told once (idleTell) to post it or say why it cannot; a relay jam, no-first-review, logs the tell.
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -330,6 +331,9 @@ function reviewPostFor(comments, { login, since, commit, kind = undefined }) {
 }
 
 const reviewerIdle = (reviewer, now, stallMs) => !reviewer.posted && reviewer.state === 'idle' && reviewer.since > 0 && now - reviewer.since >= stallMs;
+const IDLE_TELL_MS = 5 * 60 * 1000;
+const IDLE_TELL = 'Your review of this PR is not on GitHub yet. If you have finished it, post it now with ticket.ts verdict. If you cannot post (for example gh is not logged in), say why in one line.';
+const idleTell = (reviewer, now, told, tellMs = IDLE_TELL_MS) => !told && reviewerIdle(reviewer, now, tellMs);
 const stalls = (x) => !x.devBusy && !x.reviewing && !x.waitsOnCi && !x.waitsForDesk && !x.waitsOnPerson && !x.bringBack;
 
 const realOf = (f) => { try { return fs.realpathSync(f); } catch (e) { return path.resolve(String(f)); } };
@@ -365,4 +369,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
