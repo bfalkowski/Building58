@@ -1,0 +1,56 @@
+// The rules of the push for a high item left alone (relay/needs-alert-plan.ts).
+import test from 'node:test';
+import assert from 'node:assert';
+import { planOf, sent, retry } from '../needs-alert-plan.ts';
+
+const WAIT = 15 * 60000, T0 = 1000000;
+const item = (extra?) => ({ id: 'main|run1', kind: 'main', severity: 'high', line: 'Look at the failed CI run', ...extra });
+const run = (steps) => {
+  let track = {}; const out = [];
+  for (const [at, items, leased] of steps) {
+    const p = planOf({ items, track, now: T0 + at, waitMs: WAIT, leased: !!leased });
+    track = p.track;
+    for (const s of p.send) track = sent(track, s.key, T0 + at, WAIT);
+    out.push(p.send.map((s) => s.n));
+  }
+  return { out, track };
+};
+
+test('a high item pushes at the threshold, once more after a second wait, and then never', () => {
+  const { out } = run([[0, [item()]], [WAIT - 1, [item()]], [WAIT, [item()]], [WAIT + 5, [item()]], [2 * WAIT - 1, [item()]], [2 * WAIT, [item()]], [10 * WAIT, [item()]]]);
+  assert.deepStrictEqual(out, [[], [], [1], [], [], [2], []]);
+});
+
+test('dismissing the item stops the pushes, and a dismissed item that comes back starts again', () => {
+  const { out } = run([[0, [item()]], [WAIT, [item()]], [WAIT + 1, []], [2 * WAIT, []], [2 * WAIT + 1, [item()]], [3 * WAIT + 1, [item()]]]);
+  assert.deepStrictEqual(out, [[], [1], [], [], [], [1]]);
+});
+
+test('words that change while the item stays do not start it again, and the same id from two channels is one item', () => {
+  const { out } = run([[0, [item({ line: 'Memory 1' })]], [WAIT, [item({ line: 'Memory 2' }), item({ line: 'Memory 2' })]], [2 * WAIT, [item({ line: 'Memory 3' })]], [3 * WAIT, [item({ line: 'Memory 4' })]]]);
+  assert.deepStrictEqual(out, [[], [1], [2], []]);
+});
+
+test('a held lease holds the push, and the wait starts again when it lapses', () => {
+  const { out } = run([[0, [item()]], [WAIT, [item()], true], [WAIT + 30000, [item()], true], [2 * WAIT, [item()]], [2 * WAIT + 30000 + WAIT, [item()]]]);
+  assert.deepStrictEqual(out, [[], [], [], [], [1]], 'nothing at the end of the first wait, since the page was open; the next wait counts from the last lease');
+});
+
+test('only a high item is pushed, and a wait of 0 pushes nothing', () => {
+  const rest = [item({ severity: 'normal' }), item({ id: 'x', severity: 'low' })];
+  assert.deepStrictEqual(planOf({ items: rest, track: {}, now: T0 + 5 * WAIT, waitMs: WAIT, leased: false }), { track: {}, send: [] });
+  const due = planOf({ items: [item()], track: { 'main|run1': { due: T0, sent: 0 } }, now: T0 + 1, waitMs: 0, leased: false });
+  assert.deepStrictEqual(due.send, []);
+});
+
+test('a push the webhook did not take is not counted, and is tried again after a wait', () => {
+  let track = planOf({ items: [item()], track: {}, now: T0, waitMs: WAIT, leased: false }).track;
+  let p = planOf({ items: [item()], track, now: T0 + WAIT, waitMs: WAIT, leased: false });
+  assert.deepStrictEqual(p.send.map((s) => s.n), [1]);
+  track = retry(p.track, p.send[0].key, T0 + WAIT, WAIT);
+  assert.strictEqual(track['main|run1'].sent, 0);
+  p = planOf({ items: [item()], track, now: T0 + WAIT + 1, waitMs: WAIT, leased: false });
+  assert.deepStrictEqual(p.send, []);
+  p = planOf({ items: [item()], track, now: T0 + 2 * WAIT, waitMs: WAIT, leased: false });
+  assert.deepStrictEqual(p.send.map((s) => s.n), [1]);
+});

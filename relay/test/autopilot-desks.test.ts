@@ -100,7 +100,7 @@ test('every desk is taken and nothing is Autopilot\'s to stop: it waits, then st
   assert.strictEqual((await o.started(next)).by, 'Autopilot');
   a = await o.ap();
   assert.strictEqual(a.on, true);
-  assert.strictEqual(a.idle, null, 'the wait is over');
+  await until(async () => (await o.ap()).idle === null, 'the wait to be over');
 });
 
 // Only a full Floor is a wait. A start that fails for any other reason turns Autopilot off, as before.

@@ -128,3 +128,54 @@ test('CI goes red on a PR whose Dev ended: Autopilot brings the Dev back once an
   assert.ok(a.notes.some((n) => /brought it back for the failed check/.test(n.text)), JSON.stringify(a.notes));
   assert.notStrictEqual(back.state, 'waiting_on_you');
 });
+
+// 924: the review said fix at one commit, the Dev ended, and a newer head went red. The stale verdict does not
+// ask for a fix; the failed check does, and Autopilot brings the Dev back for it once.
+test('a stale fix verdict, a red newer head and a gone Dev: Autopilot brings the Dev back for the failed check, not for the old fixes', async (t) => {
+  const o = await office(t);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await fixVerdict(o);
+  const answers = path.join(o.ghDir, 'answers.json'), NEWER = 'f'.repeat(40);
+  const set = (rollup) => {
+    const held = JSON.parse(fs.readFileSync(answers, 'utf8'));
+    Object.assign(held.prs[PR], { headRefOid: NEWER, statusCheckRollup: rollup });
+    writeAnswers(path.dirname(answers), JSON.stringify(held));
+  };
+  set(GREEN);
+  await o.R.call('POST', '/autopilot', { on: true, only: null });
+  const seen = async () => JSON.stringify(await o.ap());
+  await until(async () => /follow-up review/.test(await seen()), 'a look at the green newer head', 20).catch(async (e) => { throw new Error(e.message + ' ' + await seen()); });
+  assert.strictEqual((await o.tasks())[0].worker, null, 'a green newer head does not bring the Dev back');
+  assert.ok(!(await o.ap()).notes.some((n) => /brought it back/.test(n.text)), 'no bring-back note while CI is green');
+  set([{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }]);
+  const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back for the red head');
+  assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'));
+  const notes = (await o.ap()).notes.map((n) => n.text);
+  assert.strictEqual(notes.filter((n) => /brought it back for the failed check/.test(n)).length, 1, JSON.stringify(notes));
+  assert.ok(!notes.some((n) => /brought it back for the fixes the last review asks for/.test(n)), JSON.stringify(notes));
+  await o.say((await o.terminals()).find((y) => y.id === back.worker.terminal), 'Stop');
+  await until(async () => /GOT\[[^\]]*Run gh pr checks/.test(await o.R.screen(back.worker.terminal)), 'the Dev told the check failed').catch(async (e) => { throw new Error(e.message + ' ' + (await o.R.screen(back.worker.terminal)).slice(-600)); });
+  assert.notStrictEqual(back.state, 'waiting_on_you');
+});
+
+// 1777: a Dev that ends again after its bring-back is brought back twice more, with the PR, the review and the reason in the prompt, then the task goes to the person.
+test('a Dev that keeps ending is brought back twice with its findings in the prompt, then handed over with both reasons', async (t) => {
+  const o = await office(t);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await fixVerdict(o);
+  await o.R.call('POST', '/autopilot', { on: true, only: null });
+  const backOf = (was) => until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== was && y; }, 'the Dev back');
+  const exit = async (id) => { await o.R.call('POST', '/terminals/' + id + '/stop', {}); await until(async () => !(await o.terminals()).some((y) => y.id === id), 'the Dev to end'); };
+  const one = await backOf(o.dev.id);
+  await exit(one.worker.terminal);
+  const two = await backOf(one.worker.terminal);
+  await o.say((await o.terminals()).find((y) => y.id === two.worker.terminal), 'Stop');
+  await until(async () => { const screen = await o.R.screen(two.worker.terminal); return /issuecomment-101/.test(screen) && /Why it stopped/.test(screen); }, 'the prompt with the review and the reason');
+  await exit(two.worker.terminal);
+  const three = await backOf(two.worker.terminal);
+  await exit(three.worker.terminal);
+  const handed = await until(async () => { const y = (await o.tasks())[0]; return y.state === 'waiting_on_you' && y; }, 'the task to go to the person');
+  assert.match(handed.history.filter((h) => h.type === 'moved').pop().note, /First: .*Second: /);
+  const jams = (await o.R.call('GET', '/jams')).body.jams.filter((j) => j.by === 'the relay' && /restart/.test(j.fix));
+  assert.strictEqual(jams.length, 2, JSON.stringify(jams));
+});

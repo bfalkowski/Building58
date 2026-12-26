@@ -36,6 +36,22 @@ RUN apt-get update \
 COPY docker/install-bun.sh /tmp/install-bun.sh
 RUN sh /tmp/install-bun.sh /usr/local/bin && rm /tmp/install-bun.sh
 
+# The browser tests (relay/test/browser/) need Chromium, so a Dev can run them, or reproduce a flake, in a
+# checkout. The libraries are what playwright-core install-deps lists for chromium on Debian 12, and the
+# browser is the headless shell at the version of playwright-core in package.json, in a folder every user
+# can read (relay/test/browser-image.test.ts keeps the two in step). fontconfig and a font: without them
+# Chromium dies on start.
+ARG PLAYWRIGHT_VERSION=1.64.1
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fontconfig fonts-liberation libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 \
+    libcairo2 libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+    libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+ && rm -rf /var/lib/apt/lists/* \
+ && bun x playwright-core@${PLAYWRIGHT_VERSION} install --only-shell chromium \
+ && chmod -R a+rX /opt/ms-playwright \
+ && rm -rf /root/.bun/install/cache
+
 # One Claude Code version, its native binary, checked against Anthropic's signed release manifest, and no
 # self-update: a new version changes only with a new image.
 COPY docker/install-claude-code.sh /tmp/install-claude-code.sh

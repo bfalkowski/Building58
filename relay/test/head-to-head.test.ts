@@ -11,7 +11,7 @@ import { relay, makeRepo } from './helpers.ts';
 const SETS = { sets: { ours: { dev: { implement: 'implement' } }, theirs: { dev: { implement: 'tdd' } } } };
 
 test('a head-to-head start makes two tasks on one ticket, one skill set each', async (t) => {
-  const R = await relay({ RELAY_WIP_LIMIT: '4' });
+  const R = await relay({ RELAY_WIP_LIMIT: '8' });
   t.after(R.stop);
   const repo = makeRepo(R.home);
   fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });

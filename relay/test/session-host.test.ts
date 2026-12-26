@@ -82,3 +82,23 @@ test('a session outlives the connection that started it, and ends with the host'
     assert.ok(!fs.existsSync(host.socket), 'its socket is gone');
   });
 });
+
+test('a session whose command line is too long to start ends with its error, and the host and its other sessions keep running', async (t) => {
+  const host = launch();
+  t.after(() => new Promise<any>((r) => host.stop(r)));
+  assert.strictEqual(await host.ready, true);
+  const c = await connect(host.socket);
+  c.send({ op: 'spawn', id: 'cccccccccccc', cwd: process.cwd(), env: process.env, cmd: ['/bin/sh', '-c', 'echo "pid $$"; exec cat'], cols: 80, rows: 24, meta: {} });
+  const pid = Number((await until(() => c.output('cccccccccccc').match(/pid (\d+)/), 'the first session'))[1]);
+  c.send({ op: 'spawn', id: 'dddddddddddd', cwd: process.cwd(), env: process.env, cmd: ['/bin/echo', 'x'.repeat(4 * 1024 * 1024)], cols: 80, rows: 24, meta: {} });
+  const exit = await until(() => c.got.find((m) => m.op === 'exit' && m.id === 'dddddddddddd'), 'the long one to end');
+  assert.strictEqual(exit.code, 1);
+  assert.match(c.output('dddddddddddd'), /Could not start the terminal: .*E2BIG|Could not start the terminal: .*too long/i);
+  assert.strictEqual(host.child.exitCode, null, 'the host still runs');
+  assert.ok(alive(pid), 'the other session still runs');
+  c.send({ op: 'write', id: 'cccccccccccc', data: Buffer.from('still here\r').toString('base64') });
+  await until(() => /still here/.test(c.output('cccccccccccc')), 'the other session to take keys');
+  c.send({ op: 'spawn', id: 'eeeeeeeeeeee', cwd: process.cwd(), env: process.env, cmd: ['/bin/echo', 'short'], cols: 80, rows: 24, meta: {} });
+  await until(() => /short/.test(c.output('eeeeeeeeeeee')), 'a new session with a short command line to start');
+  await c.close();
+});

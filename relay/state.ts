@@ -3,6 +3,11 @@
 // variable, such as RELAY_TICKETS_FILE, still wins over the folder. shown() writes a path under the home
 // folder as ~/..., for briefs, except when sessions run as their own user (ROOM_SESSION_USER), whose ~ is
 // another folder: then the path stays whole.
+// Which store keeps the state (relay/store.ts): the JSON files in this folder (the default), or PostgreSQL (relay/store-postgres.ts).
+// To switch, set RELAY_STORE=postgres and RELAY_DATABASE_URL=<connection string> in .env, and restart. They are read once at start by
+// relay/store-start.ts, and the connection string is then removed from the environment. The first start with postgres imports every
+// state file in this folder, once, and leaves the files in place as a backup. To switch back, remove RELAY_STORE (or set it to files):
+// the files are then as they were at the import, and what was saved in postgres since is not in them. Postgres runs on Bun only.
 import os from 'os';
 import path from 'path';
 

@@ -38,34 +38,33 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   const skills = require('../skills.ts'), config = require('../config.ts');
   const of = (role) => skills.brief(role);
   const file = path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', 'implement', 'SKILL.md');
-  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). When a test fails'), of('dev'));
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement (it cannot be called, so read ' + file + ' and follow it) (it runs tdd at agreed seams, the full suite at the end). Why: keeps the work to the ticket and runs tdd and the full suite before a review. When a test fails'), of('dev'));
   assert.ok(!of('dev').includes('Before you write code'), 'tdd is not on the default list, implement runs it');
-  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (bun ' + path.resolve(import.meta.dirname, '..', 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.ts, the PR needs evidence from a real run, and one ticket is one PR, then pstack:blast-radius on the diff.'), of('reviewer'));
+  assert.ok(of('reviewer').includes('mattpocock-skills:code-review with the ticket body as its spec (bun ' + path.resolve(import.meta.dirname, '..', 'ticket.ts') + ' show, then the number the PR title starts with). Give it this room\'s rules to check: a route change needs its row in relay/api-routes.json and its schema in relay/api-schemas.ts, the PR needs evidence from a real run, and one ticket is one PR. Why: one review on two axes, the standards and the ticket, so the verdict covers both. Start by running pstack:blast-radius on the diff. Why: checks what the diff can break outside the files it touches.'), of('reviewer'));
   config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd, ' + config.get('devExtraSkills') } });
-  assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius, then mattpocock-skills:pr for the PR body.'), of('dev'));
+  assert.ok(of('dev').includes('Before you write code, run mattpocock-skills:tdd (for a code change). Why: a test that fails before the change and passes after it is the evidence the house rules ask for, and it finds the seam to change. When a test fails and the cause is not clear, run mattpocock-skills:diagnosing-bugs. Why: finds the cause of a failing or flaky test instead of a retry, which the house rules forbid. Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md. Why: catches what breaks the coding standards or misses the ticket before the reviewer does, which saves a review round. Before you open the PR, run pstack:blast-radius. Why: lists what else the change can break, which the PR\'s evidence must name. Before you open the PR, run mattpocock-skills:pr for the PR body. Why: writes the PR body in the house form, with the evidence and the Skills run line.'), of('dev'));
   assert.ok(of('dev').includes('Fix what it finds. Start another PR body line "Self-review: " with what you checked and fixed, or "nothing found".'), 'the Dev is told to write a Self-review line');
   assert.ok(!of('reviewer').includes('Self-review'), 'the reviewer is not told about it, so it is not anchored on it');
   assert.ok(of('dev').includes('Use these skills where they fit: mattpocock-skills:codebase-design (for a change of structure), pstack:principle-prove-it-works.'), 'a skill with no step keeps where it fits');
   assert.ok(of('dev').includes('Put a line in the PR body that starts "Skills run: "'));
-  assert.ok(of('reviewer').includes('then pstack:blast-radius on the diff.'), of('reviewer'));
-  assert.ok(of('reviewer').includes('Put a line in each review comment that starts "Skills run: "'));
-  assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it.'), of('pm'));
+    assert.ok(of('reviewer').includes('Put a line in each review comment that starts "Skills run: "'));
+  assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it. Why: makes a ticket small and checkable before a Dev starts it.'), of('pm'));
   assert.ok(of('pm').includes('Use these skills where they fit: mattpocock-skills:writing-for-agents.'));
-  assert.ok(of('lead').includes('At the start of each look, run pstack:recall.'), of('lead'));
+  assert.ok(of('lead').includes('At the start of each look, run pstack:recall. Why: brings back what the Lead knew before its memory filled.'), of('lead'));
   const fileOf = (n) => path.join(dir, 'plugins', 'cache', 'claude-plugins-official', 'mattpocock-skills', '1.0.0', 'skills', n, 'SKILL.md');
   const read = (n) => 'mattpocock-skills:' + n + ' (it cannot be called, so read ' + fileOf(n) + ' and follow it)';
-  assert.ok(of('pm').includes('On every Triage ticket in the board sort, and before a ticket starts, run ' + read('triage') + '.'), of('pm'));
-  assert.ok(of('pm').includes('When an idea becomes tickets, run ' + read('to-tickets') + ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers).'), of('pm'));
-  assert.ok(of('pm').includes('For an idea too big for a few tickets, run ' + read('grill-with-docs') + ' (put what it would write in the ticket body, not in files), then ' + read('to-spec') + '.'), of('pm'));
-  for (const role of ['lead', 'manager']) assert.ok(of(role).includes('For a pattern ticket (the same jam more than once), run ' + read('retro') + ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets.'), of(role));
+  assert.ok(of('pm').includes('On every Triage ticket in the board sort, and before a ticket starts, run ' + read('triage') + '. Why: the same questions for every ticket: still needed, already on main, part of another.'), of('pm'));
+  assert.ok(of('pm').includes('When an idea becomes tickets, run ' + read('to-tickets') + ' (file each blocking edge with ticket.ts create --blocked-by or ticket.ts blockers). Why: splits an idea into ordered tickets with their blockers, so two Devs do not collide.'), of('pm'));
+  assert.ok(of('pm').includes('For an idea too big for a few tickets, run ' + read('grill-with-docs') + ' (put what it would write in the ticket body, not in files). Why: questions a big idea before any code, so the tickets build the right thing. For an idea too big for a few tickets, run ' + read('to-spec') + '. Why: '), of('pm'));
+  for (const role of ['lead', 'manager']) assert.ok(of(role).includes('For a pattern ticket (the same jam more than once), run ' + read('retro') + ' on the session logs, and end with proposed checks, rules or brief changes, filed as tickets. Why: turns what went wrong into at most a few changes, with evidence.'), of(role));
   assert.ok(require('../manager-brief.ts').managerBrief({ cli: 'x', skills: of('manager') }).includes('For a pattern ticket'), 'the manager session gets it');
   assert.ok(of('coo').includes('Use these skills where they fit: pstack:principle-explain-the-number.'));
   config.set({ reset: ['devExtraSkills'] });
-  const limits = { dev: 1100, reviewer: 850, pm: 1500, lead: 800, manager: 800, coo: 300, security: 300 };
+  const limits = { dev: 1650, reviewer: 1000, pm: 1850, lead: 750, manager: 650, coo: 300, security: 300 };
   for (const role of skills.ROLES) assert.ok(Buffer.byteLength(of(role)) <= limits[role], role + ' brief is ' + Buffer.byteLength(of(role)) + ' bytes, over ' + limits[role]);
 
   config.set({ values: { devExtraSkills: '' } });
-  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md, then pstack:blast-radius'), 'the coded skills stay when the extras are empty');
+  assert.ok(of('dev').includes('For the whole build, run mattpocock-skills:implement') && of('dev').includes('Before you open the PR, run mattpocock-skills:code-review on your own diff against the ticket and CODING_STANDARDS.md. Why:'), 'the coded skills stay when the extras are empty');
   assert.ok(!of('dev').includes('codebase-design'), 'an extra taken off is not named');
   config.set({ values: { pmExtraSkills: 'other:missing' } });
   assert.ok(of('pm').includes('When you check a ticket, run pstack:sharpen on it.') && of('pm').includes('When an idea becomes tickets, run'), 'the PM keeps its coded skills');
@@ -140,6 +139,31 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
+test('the sampler reads a session again when a subagent finishes after the session\'s own last write', () => {
+  const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
+  process.env.CLAUDE_CONFIG_DIR = claude;
+  const terminal = require('./fake-module.ts').swappable('terminal.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts');
+  const cwd = path.join(scratch, 'sub-checkout'), sessionId = '0123abcd-0123-4abc-8abc-0123456789ac';
+  const folder = path.join(claude, 'projects', seatBoundary.projectFolder(cwd));
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, sessionId + '.jsonl');
+  const sub = path.join(folder, sessionId, 'subagents', 'agent-a1.jsonl');
+  fs.mkdirSync(path.dirname(sub), { recursive: true });
+  const usage = (id) => JSON.stringify({ type: 'assistant', uuid: 'u' + id, message: { id: 'm' + id, model: 'claude-sonnet-5-5', role: 'assistant', content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1000000, output_tokens: 0 } } }) + '\n';
+  const spent = () => JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.find((x) => x.id === sessionId).tokens.input;
+  const was = terminal.everyone;
+  terminal.everyone = () => [{ channel: 'c', task: 'T', role: null, cwd, sessionId, startedAt: '2026-12-01T00:00:00.000Z', lead: false }];
+  try {
+    fs.writeFileSync(file, usage('p1'));
+    fs.writeFileSync(sub, usage('s1'));
+    metrics.watchSkills();
+    assert.strictEqual(spent(), 2000000);
+    fs.appendFileSync(sub, usage('s2'));
+    metrics.watchSkills();
+    assert.strictEqual(spent(), 3000000, 'the subagent grew and the session\'s own transcript did not');
+  } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
+});
+
 test('slash names a person-only skill on the role\'s list, and startWith puts its command before the text', (t) => {
   const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'triage', 'code-review'], 'other@elsewhere': ['implement'] });
   const was = process.env.CLAUDE_CONFIG_DIR;
@@ -167,7 +191,7 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   assert.ok(!typedBrief.includes('Start by running mattpocock-skills:code-review'), 'the paragraph does not ask for the step it typed');
   assert.ok(typedBrief.includes('mattpocock-skills:code-review is typed for you with the ticket body as its spec'), typedBrief);
   assert.ok(typedBrief.includes('Skills run: '), 'the Skills run line stays');
-  assert.ok(Buffer.byteLength(typedBrief) <= 850, 'and it stays under the reviewer budget');
+  assert.ok(Buffer.byteLength(typedBrief) <= 1000, 'and it stays under the reviewer budget');
   config.set({ values: { devExtraSkills: 'other:implement' } });
   assert.strictEqual(skills.slash('dev', 'mattpocock-skills:implement'), 'mattpocock-skills:implement', 'another plugin\'s implement on the extras is not typed in its place');
   assert.strictEqual(skills.slash('dev', 'other:implement'), 'other:implement', 'and is typed when it is asked for by its full name');
@@ -176,4 +200,102 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd' } });
   assert.ok(skills.brief('dev', { started: skills.slash('dev', 'mattpocock-skills:implement') }).includes('run mattpocock-skills:tdd'), 'a callable skill is not typed, so its paragraph stays');
   config.set({ reset: ['devExtraSkills'] });
+});
+
+test('a role\'s steps come from Settings: the start skill is typed, a Reset gives the defaults back, each step line has its why, and an uninstalled skill or one nobody names is left out', (t) => {
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['implement', 'tdd', 'diagnosing-bugs', 'pr', 'code-review', 'triage', 'retro', 'grill-with-docs'], 'pstack@cursor-plugins': ['blast-radius', 'sharpen', 'recall'] });
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
+  const skills = require('../skills.ts'), config = require('../config.ts'), names = require('../skill-names.ts');
+  const defaults = (role) => JSON.parse(JSON.stringify(names.STEPS[role]));
+  assert.deepStrictEqual(config.get('devSteps'), defaults('dev'), 'a new room has the coded steps');
+  for (const role of Object.keys(names.STEPS)) for (const st of names.STEPS[role]) assert.ok(st.why && st.why.length > 20, role + ' ' + st.skill + ' has a default why');
+  assert.strictEqual(skills.start('dev'), 'mattpocock-skills:implement', 'a person-only start is typed');
+  assert.strictEqual(skills.start('reviewer'), null, 'a callable start is typed only when asked for with any');
+  assert.strictEqual(skills.start('reviewer', { any: true }), 'mattpocock-skills:code-review');
+  assert.strictEqual(skills.start('pm'), 'mattpocock-skills:triage');
+  assert.strictEqual(skills.start('lead'), null, 'the Lead has no start step');
+
+  const moved = defaults('reviewer').map((st) => ({ ...st, start: st.skill === 'pstack:blast-radius' }));
+  assert.strictEqual(config.set({ values: { reviewerSteps: moved } })[0], 200);
+  assert.strictEqual(skills.start('reviewer', { any: true }), 'pstack:blast-radius', 'a start changed in Settings changes the command the session begins with');
+  const first = skills.start('reviewer', { any: true });
+  const typed = skills.startWith(first, skills.brief('reviewer', { started: first }));
+  assert.ok(typed.startsWith('/pstack:blast-radius '), typed.slice(0, 60));
+  assert.ok(typed.includes('Start by running mattpocock-skills:code-review') && !typed.includes('Start by running pstack:blast-radius'), 'the old start is a step now, and the typed one is not told twice');
+  config.set({ reset: ['reviewerSteps'] });
+  assert.deepStrictEqual(config.get('reviewerSteps'), defaults('reviewer'), 'Reset gives the defaults back');
+  assert.strictEqual(skills.start('reviewer', { any: true }), 'mattpocock-skills:code-review');
+
+  config.set({ values: { devExtraSkills: 'mattpocock-skills:tdd' } });
+  for (const role of ['dev', 'reviewer', 'pm', 'lead', 'manager']) {
+    const text = skills.brief(role);
+    for (const st of config.get(role + 'Steps').filter((x) => !x.optional || role === 'dev')) {
+      if (!skills.installed().skills.has(st.skill)) continue;
+      const at = text.indexOf(st.when + ' ' + st.skill);
+      assert.ok(at >= 0, role + ' names ' + st.skill + ': ' + text);
+      assert.ok(text.slice(at).split(' Why: ')[1].startsWith(st.why), role + ' ' + st.skill + ' is followed by its why');
+    }
+  }
+  config.set({ reset: ['devExtraSkills'] });
+
+  const mine = [{ skill: 'mattpocock-skills:retro', when: 'On a Friday, run', why: 'the week\'s mistakes in one place' }, { skill: 'other:gone', when: 'Always run', why: 'it is not here' }, { skill: 'pstack:recall', when: 'No why here, run', why: '' }];
+  assert.strictEqual(config.set({ values: { managerSteps: mine } })[0], 200);
+  const text = skills.brief('manager');
+  assert.ok(text.includes('On a Friday, run mattpocock-skills:retro (it cannot be called, so read ') && text.includes(' Why: the week\'s mistakes in one place.'), text);
+  assert.ok(!text.includes('other:gone'), 'a step whose skill is not installed is left out');
+  assert.ok(text.includes('No why here, run pstack:recall.') && !text.includes('recall. Why:'), 'a step with no why has no Why');
+  assert.ok(skills.missingText().includes('other:gone'), '#office says which one is missing');
+  assert.ok(!text.includes('grill-with-docs') && !text.includes('diagnosing-bugs'), 'installed skills the role does not name are left out');
+  config.set({ reset: ['managerSteps'] });
+
+  config.set({ values: { devExtraSkills: 'mattpocock-skills:grill-with-docs', devExtraWhy: { 'mattpocock-skills:grill-with-docs': 'asks before it builds' } } });
+  assert.ok(skills.brief('dev').includes('mattpocock-skills:grill-with-docs (asks before it builds) at '), 'an extra skill carries its why');
+  config.set({ reset: ['devExtraSkills', 'devExtraWhy'] });
+
+  const bad = (v) => config.set({ values: { devSteps: v } })[1].error;
+  const one = defaults('dev')[0];
+  assert.strictEqual(bad('x'), 'bad_value', 'not a list');
+  assert.strictEqual(bad([{ ...one, skill: 'a b' }]), 'bad_value', 'a skill name that is not a name');
+  assert.strictEqual(bad([{ ...one, why: 'a\nb' }]), 'bad_value', 'a why of more than one line');
+  assert.strictEqual(bad([{ ...one, why: 'x'.repeat(241) }]), 'bad_value', 'a why that is too long');
+  assert.strictEqual(bad([one, { ...one }]), 'bad_value', 'a skill twice');
+  assert.strictEqual(bad([one, { ...defaults('dev')[2], start: true }]), 'bad_value', 'two starts');
+  assert.strictEqual(bad(Array(13).fill(0).map((_, i) => ({ ...one, skill: 'p:s' + i }))), 'bad_value', 'more than 12 steps');
+  assert.strictEqual(bad([{ ...one, other: 1 }]), 'bad_value', 'a field no one reads');
+  assert.deepStrictEqual(config.get('devSteps'), defaults('dev'), 'a refused list changes nothing');
+  assert.strictEqual(config.set({ values: { devExtraWhy: { 'a:b': 'c\nd' } } })[1].error, 'bad_value');
+});
+
+test('a Dev transcript reaches the stored session entry with its steps and its ticket, and a reviewer entry keeps no ticket', () => {
+  const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['code-review', 'pr'] });
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  const fake = require('./fake-module.ts'), terminal = fake.swappable('terminal.ts'), tasks = fake.swappable('tasks.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts'), skills = require('../skills.ts');
+  const PR = 'https://github.com/o/r/pull/8';
+  const seat = (n, extra) => {
+    const cwd = path.join(scratch, 'wire-' + n), sessionId = '0123abcd-0123-4abc-8abc-01234567891' + n;
+    const folder = path.join(dir, 'projects', seatBoundary.projectFolder(cwd));
+    fs.mkdirSync(folder, { recursive: true });
+    const line = (o) => JSON.stringify(o) + '\n';
+    fs.writeFileSync(path.join(folder, sessionId + '.jsonl'),
+      line({ type: 'user', uuid: 'u0', message: { role: 'user', content: 'Run ' + skills.wanted('dev').join(' and ') + '.' } }) +
+      line({ type: 'assistant', uuid: 'a1', message: { id: 'm1', role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Skill', input: { skill: 'mattpocock-skills:code-review' } }] } }) +
+      line({ type: 'assistant', uuid: 'a2', message: { id: 'm2', role: 'assistant', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'gh pr create --title x' } }] } }));
+    return Object.assign({ channel: 'c', role: null, cwd, sessionId, startedAt: '2026-12-17T08:00:00.000Z', lead: false }, extra);
+  };
+  const dev = seat(1, { task: 'a1' }), reviewer = seat(2, { reviewOf: PR });
+  const was = terminal.everyone, wasList = tasks.list;
+  terminal.everyone = () => [dev, reviewer];
+  tasks.list = () => [{ id: 'a1', ticket: 'T-8', pr: PR }];
+  try {
+    metrics.watchSkills();
+    const stored = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).skills;
+    const d = stored.find((x) => x.id === dev.sessionId), r = stored.find((x) => x.id === reviewer.sessionId);
+    assert.strictEqual(d.ticket, 'T-8');
+    assert.deepStrictEqual([d.steps.pr, d.steps.review, d.steps.ran], [true, true, ['mattpocock-skills:code-review']]);
+    assert.ok(d.steps.asked.includes('mattpocock-skills:code-review'));
+    assert.strictEqual(r.ticket, undefined, 'only a Dev entry keeps the ticket');
+    assert.strictEqual(r.steps, undefined);
+  } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
 });
