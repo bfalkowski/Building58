@@ -13,6 +13,7 @@
 //
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
 // startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), kind start-check.
+// noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
@@ -134,7 +135,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -255,6 +256,7 @@ const WHY = {
   'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
   'start-check': 'Only you can fix the checkout\'s git identity or the remote\'s credentials.',
+  'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
   undone: 'Only you can say whether the undone change should come back.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
@@ -391,6 +393,9 @@ function listOf(input) {
   }
   for (const n of (input && input.push) || []) {
     if (n && n.id && n.line) items.push({ kind: 'push-channel', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.noPrHold) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'no-pr-hold', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
