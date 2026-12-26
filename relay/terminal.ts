@@ -484,7 +484,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     t.io = got.io;
     if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); readRows(t); }
     t.lastOutAt = Date.now();
-    if (t.state === 'working' && turnEndedWhileAway(t)) { t.state = 'idle'; t.message = null; }
+    if (t.state === 'working' && turnEndedWhileAway(t)) { t.state = 'idle'; t.message = null; t.toolAt = null; t.stuck = null; }
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
     const role = skills.roleOf(body, own, lead);
@@ -790,7 +790,7 @@ function noteHook(channel, ev) {
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
-  else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; } }
+  else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
