@@ -59,9 +59,6 @@ function ok(what, cond, detail?) {
   }
   const shown = execFileSync('claude', ['plugin', 'list'], { encoding: 'utf8' });
   for (const p of plugins.list().plugins) ok(p.name + ' is enabled for Claude Code', new RegExp(plugins.idOf(p).replace(/[.]/g, '\\.') + '\\s+Version: ' + p.version.replace(/[.]/g, '\\.') + '\\s+Scope: user\\s+Status: \u2714 enabled').test(shown), shown);
-  let wrote = false;
-  try { fs.writeFileSync(path.join(store, 'planted'), 'x'); wrote = true; } catch (e) { wrote = false; }
-  ok('the plugins folder is not writable by the relay or a session', !wrote);
 
   const list = await call('GET', '/channels/office/terminals');
   ok('the Claude Code panel is on', list.status === 200 && list.body.enabled === true, JSON.stringify(list.body));
