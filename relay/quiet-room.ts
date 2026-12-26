@@ -5,7 +5,7 @@
 //   First pass of a quiet period: the relay runs the mechanic (relay/mechanic.ts), the fixes it already knows.
 //   Second pass, still quiet: Needs you shows one item (kind quiet-room) with the time, Autopilot's idle line and what waits,
 //   a jam is logged by 'the relay', kind other, "quiet-room: " and the reason, and one push goes through relay/alert.ts
-//   (RELAY_ALERT_URL, the one push channel: an ntfy topic works; with it unset nothing is sent), and one more every 2 hours.
+//   (the one push channel, NTFY_TOPIC or RELAY_ALERT_URL; with none set nothing is sent), and one more every 2 hours.
 //   Work that moves again ends the period and the item goes. With no approved work and no open PR, Needs you shows
 //   "Autopilot has nothing it may start" and nothing is pushed.
 // The merge limit of the day, a pause and Autopilot off are not quiet. The periods are kept in memory: a restart starts a new one.

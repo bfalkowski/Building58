@@ -1,4 +1,4 @@
-// The ntfy notice (relay/ntfy.ts, relay/pause.ts): a real relay with a fake ntfy server posts one message for a pause and one for a
+// The ntfy notice (relay/alert.ts, relay/pause.ts): a real relay with a fake ntfy server posts one message for a pause and one for a
 // resume, with the title, priority and tags, the token only in Authorization, and no key in the body. With no topic nothing is
 // sent. A first send that fails is tried once more and the pause still happens. The test button is the person's: a session's token gets 403.
 import test from 'node:test';
@@ -80,6 +80,6 @@ test('with no topic nothing is sent, and the test button says so', async (t) => 
   assert.strictEqual((await R.call(POST, '/resume')).status, 200);
   const r = await R.call(POST, '/pause/test-notification', {});
   assert.deepStrictEqual([r.status, r.body.ok], [200, false]);
-  assert.match(r.body.message, /NTFY_TOPIC is not set/);
+  assert.match(r.body.message, /No push channel is set/);
   assert.strictEqual(ntfy.calls(), 0);
 });
