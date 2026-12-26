@@ -113,3 +113,16 @@ test('a scenario file outside the checkouts is not readable by a Dev\'s or a rev
 test('the manager, the security officer and the Lead are not given the wall of a Dev for the scenarios', () => {
   for (const role of ['manager', 'security', 'lead']) assert.ok(!seat.deny(role).some((r) => r.includes('/acceptance/**')), role);
 });
+
+test('scenarios() skips a file that is not a scenario and lists the rest', (t) => {
+  const dir = inState(t);
+  acceptance.saveScenario(scenario());
+  fs.writeFileSync(path.join(dir, 'acceptance', 'scenarios', 'bad.json'), JSON.stringify({ id: 'bad' }));
+  fs.writeFileSync(path.join(dir, 'acceptance', 'scenarios', 'worse.json'), '{not json');
+  const lines = [];
+  const was = console.error;
+  console.error = (m) => lines.push(String(m));
+  t.after(() => { console.error = was; });
+  assert.deepStrictEqual(acceptance.scenarios().map((s) => s.id), ['add-a-ticket']);
+  assert.ok(lines.some((l) => /bad\.json/.test(l)), 'a log line names the skipped file');
+});

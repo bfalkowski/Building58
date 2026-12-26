@@ -82,7 +82,7 @@ async function gitHubApp(env) {
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
-  const lost = r.roleErrors && r.roleErrors.length ? ' Dev and reviewer sessions have no GitHub login until it works: ' + r.roleErrors.map((m) => oneLine(m, 200)).join('; ') + '.' : '';
+  const lost = r.roleErrors && r.roleErrors.length ? ' Dev and reviewer sessions get no new GitHub login until it works (a role token made before may still work, for up to an hour): ' + r.roleErrors.map((m) => oneLine(m, 200)).join('; ') + '.' : '';
   return 'GitHub: signed in as the App ' + r.login + '. Its token is made again every 10 minutes. git pushes with it.' + lost;
 }
 
