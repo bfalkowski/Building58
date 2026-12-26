@@ -15,6 +15,10 @@
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
 //     step down the trust level (relay/trust-brake.ts).
 //
+// The manager's wake turn (relay/manager-wake.ts): after each look the watch asks it to type one turn to the manager when
+// a note, a stall that opened or cleared, or the trust level changed since the last turn. What it last told is kept in
+// manager-wake.json, so a relay restart does not lose it.
+//
 // Each problem is one note, kept with a sequence number. The room page reads them (GET /manager), puts each new one
 // in Activity, and walks the manager to the desk it is about. A problem that lasts is one note and one item: the
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
