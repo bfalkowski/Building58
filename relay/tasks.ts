@@ -36,6 +36,8 @@
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
 // bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts). abandon takes a task that never
 // finished starting back: it stops its worker and removes its checkout and branch.
+// Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
+// commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -58,6 +60,7 @@ import { keepLines } from './clean.ts';
 import * as worktrees from './worktrees.ts';
 import * as mergeDriver from './merge-driver.ts';
 import * as leftovers from './leftovers.ts';
+import * as wip from './wip-snapshots.ts';
 import { git, mending, batchSsh } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
 import * as skillsModule from './skills.ts';
@@ -498,6 +501,7 @@ async function clean(channel, task, body) {
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
     await leftovers.stopIn(task.worktree);
+    await wip.snapshot(task.repo, task.worktree, task.id).catch((e) => console.error('Could not take the last snapshot of task ' + task.id + ': ' + e.message));
     await cleanUpFirst(task);
     try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
@@ -506,7 +510,9 @@ async function clean(channel, task, body) {
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
-  return [200, { ok: true, removed: task.id, branch: task.branch }];
+  const last = await wip.lastOf(task.repo, task.id).catch(() => null);
+  const snapshot = last && { ...last, keptUntil: wip.keep(task.repo, task.id) };
+  return [200, { ok: true, removed: task.id, branch: task.branch, snapshot }];
 }
 const AFTER_BUILDING = ['in_review', 'waiting_on_you'];
 function pipelineOf(task) {
