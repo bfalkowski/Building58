@@ -1296,8 +1296,9 @@ function stalled(channel) {
     tellIdleReviewers(channel, task, reviewers);
     const reviewing = reviewers.length > 0 && !idleReviewer;
     const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why) || (!!task.pr && reviews.selfReviewWaits(channel, task.pr)));
+    const waitsOnMain = plan.waitsOnRedMain(rec && rec.why);
     const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
-    const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
+    const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsOnMain, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;
     if (!stuck) { stuckSince.delete(key); continue; }
     if (!stuckSince.has(key)) { stuckSince.set(key, Date.now()); continue; }
@@ -1649,4 +1650,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { view, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

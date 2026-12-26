@@ -12,6 +12,7 @@
 //                    after the last. Each failed try is logged by send, by host name only. The Needs you push uses it (relay/needs-alert.ts).
 //   deliver(url, payload, headers)  the one post this file and relay/ntfy.ts share: JSON, a 5 second limit, true on 2xx, a failure
 //                    logged by host name only, never throwing.
+//   configured(env)  true when RELAY_ALERT_URL is an http(s) address, so a caller can tell nothing was sent for want of one.
 //   body(what, now)  the JSON object sent. It holds the room's name (RELAY_ROOM_NAME, default Building58), the
 //                    text, the time and a link to the room (RELAY_REMOTE_URL's origin, else localhost and the port).
 //                    It reads no token or key.
@@ -67,4 +68,6 @@ async function sendRetry(what, env?, waits = [2000, 10000]) {
   return false;
 }
 
-export { send, sendRetry, body, deliver };
+const configured = (env?) => !!urlOf(env);
+
+export { send, sendRetry, body, deliver, configured };
