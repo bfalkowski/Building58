@@ -10,6 +10,7 @@
 // both looks, each with a Good looks like line. Two cards above them show dollars per merged PR, by role and by day
 // (usd-roles, usd-day). Every token card counts a session's subagent transcripts under the session. The dollar cards are each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
 // price table is marked as a guess, and a session with no model reads "unpriced", never $0 (shared/prices.js, 1354).
+// The Jams that came back card (came-back) lists the jams the jam log flagged cameBack in the chosen range, read with GET /jams, with the kind, the ticket or PR and the time.
 // Each card, dial and tile carries data-info-id, and when office/metrics-info.js has a text for that key it also has an
 // info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
 // number measures, how it is counted, a good value and what to do. A click on the icon, or Enter or Space on it, opens
@@ -528,6 +529,17 @@
     stackedBars(c, f.days.map(dayText), f.rows.map(function (r, k) { return { name: names[k], vals: r.days }; }), String, { whole: true });
     table(c, ['Worker', 'Kind'].concat(f.days.map(dayText), ['Total']), f.rows.map(function (r) { return [r.workerLabel, r.label].concat(r.days, [r.total]); }));
   }
+  function drawCameBack(d) {
+    var c = card('came-back', 'Jams that came back', 'The jams of a kind marked fixed: the fix did not hold. A jam of a kind that is open, handled or by design is not listed.');
+    if (!d.cameBack) return empty(c, 'The jam log did not answer.');
+    var rows = d.cameBack;
+    if (!rows.length) return empty(c, 'No jam came back in this range.');
+    var ul = document.createElement('ul');
+    ul.className = 'reasons';
+    ul.innerHTML = rows.map(function (j) { return '<li><b>' + esc(j.label) + '</b>: ' + esc(j.pr || j.ticket || 'no ticket or PR') + ', ' + esc(j.at.slice(0, 16).replace('T', ' ')) + ' UTC</li>'; }).join('');
+    c.appendChild(ul);
+    table(c, ['Kind', 'Ticket', 'PR', 'When'], rows.map(function (j) { return [j.label, j.ticket || '', j.pr || '', j.at]; }));
+  }
   function drawWaits(d) {
     var c = card('waits', 'Waits on you', 'How often the room waited for you, and why. The tooltip adds how long.');
     var days = d.waits.days, reasons = Object.keys(d.waits.reasons), names = reasons.map(function (r) { return d.waits.reasons[r]; });
@@ -948,7 +960,7 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
@@ -1019,7 +1031,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
@@ -1034,13 +1046,21 @@
       cap = s ? Number(s.value) : null;
     }).catch(function () { cap = null; });
   }
+  function loadCameBack() {
+    return fetch(location.origin + '/channels/' + encodeURIComponent(channel || '') + '/jams?range=' + range).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) return null;
+      return (r.jams || []).filter(function (j) { return j.cameBack === true; }).map(function (j) { return { label: r.kinds[j.kind] || j.kind, ticket: j.ticket, pr: j.pr, at: j.at }; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    }).catch(function () { return null; });
+  }
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
-    loadCap().then(function () { return fetch(url()); }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: 'The relay did not answer.' }; }).then(function (r) {
+    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer.' }, null]; }).then(function (both) {
+      var r = both[0];
       if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
       problem('');
       data = r;
+      data.cameBack = both[1];
       draw();
     });
   }

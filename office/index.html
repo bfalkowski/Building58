@@ -941,6 +941,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-advanced" aria-labelledby="set-tab-advanced" tabindex="0" hidden>
       <section aria-labelledby="set-cfg-advanced-title"><h3 id="set-cfg-advanced-title">How often the relay checks</h3><p class="set-what">How often the relay asks GitHub, git and the Lead. Few people need to change these. A value of 0 stops that check.</p><div id="set-cfg-advanced"></div></section>
+      <section aria-labelledby="set-jamkinds-title"><h3 id="set-jamkinds-title">Jam kinds</h3><p class="set-what">Whether the cause of each kind of jam is fixed. A jam of a kind marked fixed is flagged as came back: it shows on Metrics and on Needs you. Fixed, not live needs the commit the fix waits for, and turns fixed by itself once the relay runs that commit. A kind nobody has marked is open.</p><p id="jamkinds-said" role="status"></p><div id="jamkinds-list"></div></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-about" aria-labelledby="set-tab-about" tabindex="0" hidden>
       <section aria-labelledby="set-about-title"><h3 id="set-about-title">About this room</h3><p class="set-what">What this room runs, read from the relay when you open this tab: its code and image, Bun and Claude Code, where it runs and its limits, who it is on GitHub, when each part started, and its safety switches. Nothing here is a setting, and nothing here is a key.</p><p><button type="button" class="btn" id="set-about-copy">Copy for a bug report</button></p><div id="set-about" class="about-box"></div><div id="set-cfg-about"></div></section>
@@ -1031,6 +1032,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
 <script src="about.js"></script>
 <script src="terminal.js"></script>
 <script src="rules.js"></script>
+<script src="jam-kinds.js"></script>
 <script src="tasks.js"></script>
 <script src="games.js"></script>
 <script src="ticket-history.js"></script>
