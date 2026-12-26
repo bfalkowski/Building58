@@ -1,8 +1,13 @@
 # Constitution: the long form and its history
 
-This is the constitution as it stood on 2026-12-26, with the dated history of each rule, the failure behind
-it, and the tests that enforce it. [constitution.md](constitution.md) is the short form, and it wins where
-the two differ. Add the date and the failure behind each later change at the end of this file.
+**This file is a record, not the rules.** Do not take a rule from this file. The rules are in
+[constitution.md](constitution.md) and `CLAUDE.md`, and they win where this file differs.
+
+This is the long form of the constitution as it stood on 2026-12-26, with the dated history of each
+rule, the failure behind it, and the tests that enforced it. Read it to learn why a rule exists.
+Each passage headed "as it was on 2026-12-26", and each dated *Today* line, says what was true on
+that date. It can be out of date now. Add the date and the failure behind each later change at the
+end of this file.
 
 This is the constitution of this repo, and mostly of the room. `CLAUDE.md` holds the short
 rules that every session needs, because Claude Code loads it into every session. This file holds
@@ -422,11 +427,11 @@ Two things are not built, and nothing below says otherwise:
 Levels 3, 4 and 5 take the person out of a step, so they would wait for the hidden checks and for
 sessions with only the access they need (article 7). They do not wait today.
 
-**Level 1, Review loop, as it is today.** Review findings go back to the Dev by themselves, with a
+**Level 1, Review loop, as it was on 2026-12-26.** Review findings go back to the Dev by themselves, with a
 limit on the rounds (T-4, T-17). The limit is **Automatic reviews per PR** (`maxAutoReviews` in `relay/config.ts`, 3 by default).
 A PR that reaches it gets no more automatic reviews, and the person decides what next.
 
-**Level 2, The Lead keeps work moving, as it is today.** The Lead keeps tickets moving (T-18), and stops finished or idle sessions (article 3). The stop is the part with its own switch, as follows. On 2026-11-03 the person could not tell which sessions could
+**Level 2, The Lead keeps work moving, as it was on 2026-12-26.** The Lead keeps tickets moving (T-18), and stops finished or idle sessions (article 3). The stop is the part with its own switch, as follows. On 2026-11-03 the person could not tell which sessions could
 be stopped, idle sessions held desks, and the Mac ran hot. So a Lead the person let move the board
 can stop a session with `relay/ticket.ts stop`, while the relay runs with `RELAY_LEAD_STOPS=1`. It
 is off by default. The way back is to start the relay without it, or to take back **Let the Lead
@@ -447,7 +452,7 @@ The five questions, for this level:
 5. What stops two sessions from doing the same work? There is one Lead at a time, only its token
    can ask, and the relay stops one session per request after asking the verdict.
 
-**Level 3, The Lead starts tickets, as it is today.** The Lead, not a label, starts a
+**Level 3, The Lead starts tickets, as it was on 2026-12-26.** The Lead, not a label, starts a
 ticket. The failure behind it, from real sessions on 2026-11-03 and 2026-11-04: Ready tickets waited
 for the person to press Start. T-83, a flaky test failing on three pull requests, waited until the
 person was free, and T-84's work, already merged, needed a person's Start just to put the Board
@@ -490,7 +495,7 @@ The five questions, for this level:
 5. What stops two sessions from doing the same work? A ticket has one task, there is one Lead at
    a time, and the relay lets the Lead start one ticket at a time.
 
-**Level 4, The Lead merges, as it is today.** On 2026-11-03 the person turned on the Lead's merge,
+**Level 4, The Lead merges, as it was on 2026-12-26.** On 2026-11-03 the person turned on the Lead's merge,
 because reviewed and green pull requests sat waiting only on them. The person chose to turn it on
 before the hidden checks and the narrow access are in place: there are no hidden checks (article 4), and the
 Lead asks the relay to merge through the one door below, so the merge runs with the relay's GitHub
@@ -539,7 +544,7 @@ The five questions, for this level:
 5. What stops two sessions from doing the same work? There is one Lead at a time, and only the
    Lead's brief allows a merge.
 
-**One door for every merge, as it is today.** Every merge that is not Autopilot's own goes through
+**One door for every merge, as it was on 2026-12-26.** Every merge that is not Autopilot's own goes through
 the relay: `POST /channels/{channel}/merge`, which `bun relay/ticket.ts merge-pr` sends with the PR
 and one line on why it merges now. It runs the checks Autopilot's merge runs (a merge verdict on the
 current head with its comment linked, no blocking finding left, the pipeline green, GitHub can merge
@@ -550,7 +555,7 @@ file is refused for the Lead with 403 `protected-file`, and only the person merg
 409 and names the check that failed. Ticket 1460 moves the Lead's merge to levels 5 and 6.
 *Enforced by:* `relay/autopilot.ts` (`mergeFor`, `lastChecks`) and `relay/test/merge-route.test.ts`.
 
-**Level 5, Autopilot, as it is today.** The loop at the level that the relay runs, not a session.
+**Level 5, Autopilot, as it was on 2026-12-26.** The loop at the level that the relay runs, not a session.
 The failure behind it: on 2026-11-04 the room finished 4 tickets in a day. Every step waited on
 someone: the Lead had no starts left, follow-up reviews were off, the Lead's merge switch was off,
 and each merge of main gave a pull request a new head that needed a whole new review. Three pull
@@ -609,7 +614,7 @@ The five questions, for this level:
 5. What stops two sessions from doing the same work? A ticket has one task, the relay runs one
    loop, and a verdict is kept per reviewer and per commit.
 
-**The PR watch, as it is today.** The failure behind it: a missed hook, a closed room page or a
+**The PR watch, as it was on 2026-12-26.** The failure behind it: a missed hook, a closed room page or a
 relay restart left a pull request with no review, a failed check or an unanswered finding until a
 person looked (T-106). The relay now reads every open task PR on a timer, so a missed event costs
 one look, not a night.
@@ -640,7 +645,7 @@ The five questions, for this permission:
 Its loop is limited: reviews stay within the automatic limit, and each action happens once for a
 head and a cause.
 
-**The manager lowers the trust level, as it is today.** The failure behind it: Autopilot can hand
+**The manager lowers the trust level, as it was on 2026-12-26.** The failure behind it: Autopilot can hand
 task after task to the person, or a check can fail on commit after commit, and the room keeps
 running at the level that let it get there. The rung is a brake. It is off by default. The person
 turns it on with **Let the manager lower the trust level** (`managerLowersTrust`, Settings > Trust).
@@ -666,7 +671,7 @@ The five questions, for this rung:
 5. What stops two sessions from doing the same work? One relay holds one watch, it lowers one level
    for each stall, and the stall's key is lowered once while it lasts.
 
-**Revert the merge that turned main red, as it is today.** A switch in Settings > Main CI
+**Revert the merge that turned main red, as it was on 2026-12-26.** A switch in Settings > Main CI
 (`revertRedMain`, off by default, with `revertRedMainMinutes`, 30). While it is on and main has been
 red for that long since the run that broke it, the relay opens a revert pull request of the merge
 that turned it red (`git revert -m 1`) and files the ticket "Re-land <title>". It does not when an
@@ -676,7 +681,7 @@ It opens at most one revert for each break, and it merges nothing: a person merg
 request, until ticket 1577 lets Autopilot do it. *Enforced by:* `relay/main-revert.ts` and its
 tests.
 
-**Shadow mode, as it is today.** A rung earns its place on real work before it acts. Each of rungs 3,
+**Shadow mode, as it was on 2026-12-26.** A rung earns its place on real work before it acts. Each of rungs 3,
 4 and 5 has a shadow switch, off by default, which can be on only while its rung is off. Only the
 person turns it: every session's token gets 403. While it is on, the relay records what the rung
 would start or merge and compares it with what the person does within the **Shadow window**
@@ -685,7 +690,7 @@ closes nothing, and tells no session anything. Records are JSON lines in `shadow
 times only. The Lead's rungs 3 and 4 answer `not_built` until ticket 1607. *Enforced by:*
 `relay/shadow.ts` and `relay/test/shadow.test.ts`.
 
-**PM trust, as it is today.** Two failures are behind it. On 2026-11-02 the person asked the PM
+**PM trust, as it was on 2026-12-26.** Two failures are behind it. On 2026-11-02 the person asked the PM
 what to work on next, and the PM could only recommend an order in chat, because it could not set
 priority (T-42 added priority to `ticket.ts list`; T-45 let the PM set it). And on 2026-11-24
 ticket 375 started although PR #376 had already put all of it on main, and a Dev spent hours
@@ -782,7 +787,7 @@ Its loops are limited: a check ends at its time limit, and an answer of another 
 Autopilot to at most three tickets in a row before it starts the one it was checking. The sort runs
 once an interval and never while a start is in progress.
 
-**The Lead's order, as it is today.** The failure behind it: on 2026-11-06 the PM recommended a new
+**The Lead's order, as it was on 2026-12-26.** The failure behind it: on 2026-11-06 the PM recommended a new
 order for Autopilot (T-122, T-127, T-117 and T-125, T-116, T-118, T-100, with T-106, T-81, T-107
 and T-98 lowered). Neither the PM nor the Lead could apply it, so the person made about a dozen
 changes on the Board by hand. The Lead is the session the person talks to about the work, so it
@@ -828,7 +833,7 @@ The five questions, for this permission:
 Its loop is limited: the Lead sets the order once for each time the person asks, and never on its
 own.
 
-**The Lead's review, as it is today.** The failure behind it: on 2026-11-04 the person told the Lead
+**The Lead's review, as it was on 2026-12-26.** The failure behind it: on 2026-11-04 the person told the Lead
 it could start a review itself. With no way to start one, the Lead reviewed PR 42 with a subagent
 in its own session. The Floor could not see that review, and a refresh had just cleared the Lead's
 conversation.
@@ -864,7 +869,7 @@ Its loop is limited by that one count. The way back is the switch.
 by default. It stays on when the person makes a different session the Lead, and only the Lead there
 is now may use it. The Lead's brief says to start reviews this way and never in its own session.
 
-**The Lead unsticks the board, as it is today.** The failure behind it: on 2026-11-25 one flaky
+**The Lead unsticks the board, as it was on 2026-12-26.** The failure behind it: on 2026-11-25 one flaky
 browser test failed the browser check on five open PRs for hours. Each Dev saw the failure was not
 its own and filed a ticket, five tickets for one bug, and none could fix it in its own PR or start a
 ticket. The Lead wrote every five minutes that six PRs were red and took no actions. A PR green and
@@ -906,7 +911,7 @@ The five questions, for this permission:
 5. What stops two sessions from doing the same work? One Lead at a time, one channel per failure,
    one rerun for each commit, and a separate fix starts only when no blocked Dev runs.
 
-**The relay mechanic, as it is today.** The failure behind it: stalls that a person cleared by hand,
+**The relay mechanic, as it was on 2026-12-26.** The failure behind it: stalls that a person cleared by hand,
 each time the same way (a first review not asked for, a merged PR whose task stayed open, a green
 PR left at changes requested, a Dev that never heard its review news, a push hold left on after CI
 went red, an idle Dev told once and not again). While the switch **Let the mechanic clear known
@@ -925,7 +930,7 @@ repeat it.
 *Enforced by:* `relay/test/mechanic-plan.test.ts`, `relay/test/mechanic.test.ts` and
 `relay/test/mechanic-setting.test.ts`.
 
-**What Needs you shows, as it is today.** Besides the stalls above, it shows these kinds, among
+**What Needs you shows, as it was on 2026-12-26.** Besides the stalls above, it shows these kinds, among
 others:
 
 - `stuck` also covers a running session with no hook since its start for 5 minutes
@@ -938,7 +943,7 @@ others:
 The jam log has an optional `worker` field (mechanic, autopilot, flake, prompt, and so on) that
 names the relay worker behind a fix, which Metrics counts by kind and worker (`relay/jams.ts`).
 
-**The manager, as it is today.** The room keeps one manager session running, in a third front-office
+**The manager, as it was on 2026-12-26.** The room keeps one manager session running, in a third front-office
 seat beside the Lead and the PM, and starts it again when it ends. It watches the room and reads the
 jam log. It may do five things: lower the trust level by one step, never raise it; put a note on
 Needs you that explains a stall; file tickets, and add notes to them; post on the chat board; and pause the room. It
