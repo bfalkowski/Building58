@@ -118,7 +118,7 @@ async function linkModules(top, folder, start?) {
   if (!fs.existsSync(main) || fs.existsSync(own) || isLink(own)) return false;
   if (start && !(await sharedModules.matches(top, start))) return false;
   if (!(await git(folder, ['check-ignore', '-q', MODULES]).then(() => true, () => false))) return false;
-  try { fs.symlinkSync(path.relative(folder, main), own); return true; } catch (e) { return false; }
+  try { fs.symlinkSync(path.relative(folder, fs.realpathSync(main)), own); return true; } catch (e) { return false; }
 }
 async function writeStubEnv(top, folder) {
   if (!(await git(folder, ['check-ignore', '-q', stubEnv.NAME]).then(() => true, () => false))) return null;
@@ -293,13 +293,13 @@ async function createTask(channel, body, ctx) {
   }
   const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id;
   const worktree = path.join(worktrees.dirFor(top), name), branch = 'task/' + name;
-  let checked;
+  let checked, modulesProblem = null;
   try {
     checked = await checkRemote(top, base);
     await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
     await sharedModules.follow(top, base, checked.start);
-    await sharedModules.ensure(top);
-    await linkModules(top, worktree, checked.start);
+    modulesProblem = await sharedModules.ensure(top);
+    await serial(top + '#modules', () => linkModules(top, worktree, checked.start));
     mergeDriver.ensure(top);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
@@ -316,6 +316,7 @@ async function createTask(channel, body, ctx) {
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
   else if (baseNote) record(task, { type: 'note', note: baseNote });
   if (envProblem) record(task, { type: 'note', note: 'The checkout has no stub ' + stubEnv.NAME + ': ' + envProblem });
+  if (modulesProblem) record(task, { type: 'note', note: 'The shared packages are missing, so node_modules is not linked: ' + modulesProblem });
   const sink: Sink[] = [], made = briefing(task, sink);
   const started = startWorker(channel, task, ctx, body, made.rules);
   if (started.status < 400) receipt.add(started.body.sessionId, receiptParts(task, sink));
