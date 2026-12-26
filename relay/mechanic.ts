@@ -38,6 +38,7 @@ import * as jams from './jams.ts';
 import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import { settled } from './settled.ts';
 import * as prComments from './pr-comments.ts';
 import * as turnEnded from './turn-ended.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -71,7 +72,7 @@ async function tick() {
   looking = true;
   try {
     for (const channel of tasks.channels()) { await look(channel); await lookNoPr(channel); }
-  } catch (e) { log(e.message); } finally { looking = false; }
+  } catch (e) { log(e.message); } finally { looking = false; settled('tick:mechanic'); }
 }
 const openTasks = (channel) => tasks.list(channel).filter((t) => t.state !== 'done' && PR_URL.test(t.pr || ''));
 async function look(channel) {
