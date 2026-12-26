@@ -616,6 +616,7 @@ async function look(channel) {
   liftHold(channel);
   if (!isOn(channel)) return;
   stalled(channel);
+  await Promise.all(ends);
   await maybeStart(channel);
 }
 async function readPr(task, rec) {
@@ -1334,7 +1335,7 @@ function stalled(channel) {
       handRun(channel, task, 'stalled', stopNow);
       if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };
       tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
-      if (!task.pr) endedNoPr(channel, task, last).catch((e) => console.error('Could not count a task that ended with no PR: ' + e.message));
+      if (!task.pr) countEnd(channel, task, last);
     }
   }
 }
@@ -1350,6 +1351,11 @@ function streak(channel, event) {
   const was = noPrHold.holdsStarts(c.noPrHold);
   c.noPrHold = r.state; save();
   if (!was && noPrHold.holdsStarts(r.state)) note(channel, noPrHold.idleOf(r.state.hold));
+}
+const ends = new Set<Promise<void>>();
+function countEnd(channel, task, last) {
+  const p: Promise<void> = endedNoPr(channel, task, last).catch((e) => console.error('Could not count a task that ended with no PR: ' + e.message)).finally(() => ends.delete(p));
+  ends.add(p);
 }
 async function endedNoPr(channel, task, last, facts?) {
   const done = facts || (task.ticket ? await tasks.workDone(task) : { commits: null });
@@ -1423,7 +1429,7 @@ function reviveDev(channel, task, dev) {
   if (worked.get(own) === 'ready') return true;
   const give = (said) => {
     const last = lastOf(task, null), why = withLast(said, last);
-    endedNoPr(channel, task, last).catch((e) => console.error('Could not count a task that ended with no PR: ' + e.message));
+    countEnd(channel, task, last);
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');
     tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save();
