@@ -51,6 +51,16 @@ test('an empty guard left long ago is not a live one, so the takeover goes on', 
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('an empty guard just made is held by the relay still writing it, so the takeover does not go on', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lockguard-')), file = path.join(d, 'tasks.json');
+  try {
+    fs.writeFileSync(file + '.lock', '999999');
+    fs.writeFileSync(file + '.lock.takeover', '');
+    assert.strictEqual(require('../lockfile.ts').claim(file), false);
+    assert.strictEqual(fs.readFileSync(file + '.lock', 'utf8'), '999999');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('a guard held by a live relay makes the takeover wait: this relay does not save, and the lock is left alone', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lockguard-')), file = path.join(d, 'tasks.json');
   const holder = spawn(process.execPath, ['-e', 'process.stdout.write("up"); setTimeout(() => {}, 30000)', 'relay/server.ts'], { stdio: ['ignore', 'pipe', 'inherit'] });

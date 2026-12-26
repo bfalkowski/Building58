@@ -9,7 +9,7 @@
 // Where the state folder has no hard links, a claim is made by creating the lock empty and then writing
 // the pid. A lock that is empty and younger than FILLING counts as held by the relay still writing, so a
 // second relay does not take it over in between. An empty lock older than that was left by a relay that
-// died before it wrote, and is stale, as is one with an mtime in the future (a clock that runs ahead). The age
+// died before it wrote, and is stale, as is one with an mtime more than that far ahead (a clock that runs ahead). The age
 // comes from the file's mtime, so no one waits. A relay that meets a fresh empty lock does not claim the file.
 import fs from 'fs';
 import path from 'path';
@@ -27,7 +27,7 @@ function isRelay(pid) {
 function quietly(fn) { try { return fn(); } catch (e) { return undefined; } }
 function filling(lock, text) {
   if (text !== '') return false;
-  try { const age = Date.now() - fs.statSync(lock).mtimeMs; return age >= 0 && age < FILLING; } catch (e) { return false; }
+  try { const age = Date.now() - fs.statSync(lock).mtimeMs; return Math.abs(age) < FILLING; } catch (e) { return false; }
 }
 function owned(lock) {
   let text;
