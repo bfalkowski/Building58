@@ -628,7 +628,7 @@ async function handle(req, res, channel, rest, ctx) {
   let out;
   if (!id && req.method === 'GET') {
     out = [200, { ok: true, states: STATES, tasks: tasksOf(channel).map((t) => (ctx.agent ? { id: t.id, state: t.state, title: t.title, branch: t.branch, pr: t.pr } : view(channel, t))) }];
-  } else if (!id && req.method === 'POST') out = await create(channel, await ctx.readJson(req), ctx);
+  } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined }), ctx);
   else if (id) {
     const task = tasksOf(channel).find((t) => t.id === id);
     if (!task) { ctx.problem(res, 404, 'no_task', 'No such task on this channel.'); return true; }

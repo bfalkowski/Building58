@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo } from './helpers.ts';
+import { relay, makeRepo, until, sessionToken } from './helpers.ts';
 
 const SETS = { sets: { ours: { dev: { implement: 'implement' } }, theirs: { dev: { implement: 'tdd' } } } };
 
@@ -72,6 +72,51 @@ test('a head-to-head start makes two tasks on one ticket, one skill set each', a
     assert.strictEqual(git('branch', '--list', 'task/*'), branches, 'no branch is left');
     assert.strictEqual((await R.call('GET', '/tickets/' + ticket.id)).body.ticket.status, 'ready');
   });
+});
+
+test('only the person starts one, and it needs room for both Devs', async (t) => {
+  const R = await relay({ RELAY_WIP_LIMIT: '3' });
+  t.after(R.stop);
+  const repo = makeRepo(R.home);
+  fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), JSON.stringify(SETS));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
+  git('add', '.'); git('commit', '-qm', 'sets');
+  const file = async (title) => (await R.call('POST', '/tickets', { title, repo })).body.ticket;
+  const tasks = async () => (await R.call('GET', '/tasks')).body.tasks;
+  const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });
+  const token = await until(() => { try { return { 'X-Office-Token': sessionToken(lead.sessionId) }; } catch (e) { return null; } }, 'the session');
+  await R.call('POST', '/terminals/lead', { terminal: lead.id, board: true });
+  assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id, starts: 2, total: 10 })).status, 200);
+
+  const asked = await file('Lead asks');
+  const plainAsLead = await R.call('POST', '/tickets/' + asked.id + '/start', {}, token);
+  assert.strictEqual(plainAsLead.status, 200, 'the Lead may start a plain ticket: ' + JSON.stringify(plainAsLead.body));
+  const other = await file('Lead asks again');
+  const refused = await R.call('POST', '/tickets/' + other.id + '/start', { headToHead: { sets: ['ours', 'theirs'] } }, token);
+  assert.strictEqual(refused.status, 403);
+  assert.strictEqual(refused.body.error, 'forbidden');
+  assert.strictEqual((await R.call('GET', '/tickets/' + other.id)).body.ticket.status, 'ready');
+
+  const second = await file('Second plain');
+  assert.strictEqual((await R.call('POST', '/tickets/' + second.id + '/start', {})).status, 200);
+  const before = (await tasks()).length;
+  const full = await R.call('POST', '/tickets/' + other.id + '/start', { headToHead: { sets: ['ours', 'theirs'] } });
+  assert.strictEqual(full.status, 409, 'two are building and the limit is 3, so one side has no room');
+  assert.strictEqual(full.body.error, 'wip_limit');
+  assert.strictEqual((await tasks()).length, before);
+
+  await R.call('POST', '/terminals/' + lead.id + '/stop', {});
+});
+
+test('a task made on the tasks route cannot name itself a side of a head-to-head', async (t) => {
+  const R = await relay({ RELAY_WIP_LIMIT: '3' });
+  t.after(R.stop);
+  const repo = makeRepo(R.home);
+  const r = await R.call('POST', '/tasks', { title: 'Forged', repo, headToHead: { id: 'x', side: 'a', role: 'dev' } });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  assert.strictEqual(r.body.task.headToHead, null);
 });
 
 test('the Lead and Autopilot never merge a side of a head-to-head, and the person can', async (t) => {
