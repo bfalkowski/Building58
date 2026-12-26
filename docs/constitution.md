@@ -24,15 +24,18 @@ The repo can be anything. Exhibit is one example. Building58 is another, but onl
 works.
 
 **The room is done** when it does this on a repo that is not Building58, at trust level 6
-(Autopilot with evidence), with no more than 2 jams a day that need the person, for 7 days in a
-row. After that, the room changes only to fix a fault.
+(Autopilot with evidence), with no jam that needs the person, for 7 days in a row. After that,
+the room changes only to fix a fault.
+
+**The goal for jams is zero.** No number of jams a day is allowed or normal. Each jam is a fault.
+The room frees the work at once, and a ticket for the cause goes before feature work.
 
 **The order of work.** A ticket for the room is worth doing only if it serves a step below, and an
 earlier step comes first.
 
 | Step | What it means | How we know |
 | --- | --- | --- |
-| 1. A stable room | Work moves with no person. A jam is a fault to remove, not a normal event. | No more than 2 jams a day that need the person. |
+| 1. A stable room | Work moves with no person. A jam is a fault to remove, not a normal event. | No jam that needs the person. Each jam has a ticket for its cause. |
 | 2. Autopilot with evidence | The relay merges only on a review and on Exhibit's verdict. | Level 6 is on, and it holds. |
 | 3. Other repos | A new repo and a plan go in, and software comes out. | The run above, on a repo that is not Building58. |
 
