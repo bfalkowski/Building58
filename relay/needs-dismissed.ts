@@ -36,4 +36,6 @@ function visible(channel, items) {
   return items.filter((i) => mine[i.id] !== i.cause);
 }
 
-export { dismiss, visible, idOf, causeOf };
+const has = (channel, id, cause) => of(channel)[id] === cause;
+
+export { dismiss, visible, has, idOf, causeOf };

@@ -60,6 +60,14 @@ ENV DISABLE_AUTOUPDATER=1 DISABLE_UPDATES=1
 # Claude Code keeps all of its files, .claude.json too, in the claude volume.
 ENV CLAUDE_CONFIG_DIR=/home/node/.claude
 
+# The plugins plugins.json pins, in a folder outside the claude volume: Claude Code loads plugins from
+# CLAUDE_CODE_PLUGIN_CACHE_DIR, so the image decides which plugin code every session runs. Root owns the folder and
+# nobody else can write it. The build fails when a marketplace serves another commit than the pin (relay/install-plugins.ts).
+ENV CLAUDE_CODE_PLUGIN_CACHE_DIR=/opt/claude-plugins
+COPY plugins.json /opt/plugins-pin/plugins.json
+COPY relay/plugins.ts relay/install-plugins.ts /opt/plugins-pin/relay/
+RUN bun /opt/plugins-pin/relay/install-plugins.ts && rm -rf /opt/plugins-pin && chmod -R go-w,a+rX /opt/claude-plugins
+
 # The code the first start copies into the Building58 volume, with its git history, so Update works there.
 COPY --chown=node:node . /opt/building58
 COPY docker/start.sh /usr/local/bin/building58

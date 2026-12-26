@@ -6,12 +6,14 @@
 // See relay/test/main-red-rule.test.ts.
 // A second exception, The PM may approve (setting pmMayApprove, empty by default): the standing PM moves a Triage ticket of a listed kind
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
+// approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket.
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
 // A session's create is not a filing: for a Dev, a reviewer or the Lead, file() adds a proposal to relay/proposals.ts and answers 202 with
 // "Proposed to the PM as P<n>". The PM decides it through POST /proposals/{id} (decideProposal): file (Ready for a kind The PM may approve allows,
 // Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
 // Not proposed: the person's own create, the PM's, the manager's, the relay's, a jam, and a ticket the red-main rule files. RELAY_PROPOSALS=0 turns it off for the tests.
+// Each new proposal wakes the PM, and relay/proposal-wait.ts puts one with no decision on Needs you after 30 minutes.
 // See relay/test/proposals.test.ts.
 //
 // Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
@@ -46,7 +48,7 @@ import * as config from './config.ts';
 import * as pmNotes from './pm-notes.ts';
 import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
-import { heldBack, approvalOld, proposalWords } from './autopilot-plan.ts';
+import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
@@ -55,6 +57,7 @@ import * as askSession from './ask-session.ts';
 import * as metrics from './metrics.ts';
 import * as trust from './pm-trust.ts';
 import * as pmApproveModule from './pm-approve.ts';
+import * as autoApprove from './auto-approve.ts';
 import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
@@ -75,6 +78,7 @@ import * as rulesModule from './rules.ts';
 import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
+import * as headToHead from './head-to-head.ts';
 import * as words from './words.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
@@ -220,7 +224,7 @@ async function view(channel, ticket, all, needs?) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && ticket.approvedVia === 'PM' ? 'PM' : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -389,7 +393,7 @@ function addProposal(channel, fields, agent) {
   const made = proposals.add(channel, Object.assign({}, fields, { by: agentName(agent), source: sourceOf(agent), terminal: agent.id || null, sessionId: agent.sessionId || null }));
   if (made.full) return [429, { ok: false, error: 'proposals_full', message: 'The PM has ' + made.full + ' proposals to decide. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' }];
   const p = made.proposal;
-  if (!made.again && proposals.waiting(channel).length === 1) chatModule.announce(channel, '@PM A session proposed a ticket, ' + p.id + '. Run ticket.ts proposals, then decide each one with ticket.ts decide.');
+  if (!made.again) chatModule.announce(channel, '@PM A session proposed a ticket, ' + p.id + (p.fromPr ? ', and the review of ' + p.fromPr + ' waits on it, so decide it now' : '') + '. Run ticket.ts proposals, then decide each one with ticket.ts decide.');
   return [202, { ok: true, proposed: true, again: !!made.again, proposal: proposals.view(p), message: 'Proposed to the PM as ' + p.id + '; it will be filed, added to a ticket or dropped, with a reason.' }];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
@@ -857,8 +861,17 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
+const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
+  let pair = null;
+  if (body.headToHead !== undefined) {
+    if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person starts a head-to-head: it costs two Devs and two reviews for one ticket.' }];
+    const p = headToHead.plan(body.headToHead);
+    if (!p.ok) return [p.status, { ok: false, error: p.error, message: p.message }];
+    if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
+    pair = p;
+  }
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
   if (!ticket.repo) return [409, { ok: false, error: 'no_repo', message: 'This ticket names no repo to work in.' }];
@@ -880,13 +893,23 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, approved: personApproved(ticket), by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
+    const made = (extra) => tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by: by || (agent ? 'Lead' : 'you'), approved: personApproved(ticket), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
+    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
+    let second = null;
+    if (pair && status < 400) {
+      [status, second] = await made({ skillSet: pair.sets[1], headToHead: pairSide(pair, 1) });
+      if (status >= 400) {
+        const first = tasks.list(channel).find((t) => t.id === out.task.id);
+        await tasks.abandon(channel, first).catch((e) => ctx.log('Could not take back the first head-to-head task ' + first.id + ': ' + e.message));
+        out = { ...second, message: 'The second Dev did not start, so the first was taken back: ' + second.message };
+      }
+    }
     if (status >= 400) {
       const baseGone = out.error === 'no_base' && ticket.base;
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
       return [status, baseGone ? { ...out, message: out.message + ' Change this ticket\'s base on the Board, then press Start again.' } : out];
     }
-    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task }];
+    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task, ...(second ? { tasks: [out.task, second.task] } : {}) }];
   } finally { starting.delete(key); }
 }
 
@@ -1092,6 +1115,30 @@ async function approveAsPm(channel, now, why, agent) {
   return approved;
 }
 
+function githubLogins(channel) {
+  const repo = store.repoOf ? store.repoOf(channel) : null, logins = repo ? [String(repo).split('/')[0]] : [];
+  try {
+    const hosts = fs.readFileSync(path.join(process.env.GH_CONFIG_DIR || path.join(process.env.HOME || '', '.config', 'gh'), 'hosts.yml'), 'utf8');
+    const user = /^\s*user:\s*(\S+)\s*$/m.exec(hosts);
+    if (user && /\[bot\]$/.test(user[1])) logins.push(user[1]);
+  } catch (e) { return logins; }
+  return logins;
+}
+async function approveByItself(channel, only = null) {
+  const done = [];
+  const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
+  for (const first of autoApprove.eligible((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts)) {
+    await inTurn(channel, async () => {
+      const now = (await listAll(channel)).find((t) => t.id === first.id);
+      if (!now || autoApprove.refusal(now, opts) || starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now)) return;
+      await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'auto', autoApprovedAt: new Date().toISOString() }, { person: true });
+      history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
+      done.push(now.id);
+    });
+  }
+  return done;
+}
+
 const proposalOf = (p) => '"' + oneLine(p.title, 80) + '"';
 function tellProposer(channel, p, text) {
   if (!p.terminal && !p.sessionId) return;
@@ -1281,5 +1328,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

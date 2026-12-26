@@ -5,10 +5,17 @@
 // process by the time the next relay starts: after a reboot, or in a new container, which numbers its
 // processes from 1 again. So a claim counts only while its pid is still a relay (relay/server.ts), read
 // from /proc/<pid>/cmdline, or from ps where there is no /proc. If neither can say, it counts.
+//
+// Where the state folder has no hard links, a claim is made by creating the lock empty and then writing
+// the pid. A lock that is empty and younger than FILLING counts as held by the relay still writing, so a
+// second relay does not take it over in between. An empty lock older than that was left by a relay that
+// died before it wrote, and is stale, as is one with an mtime more than that far ahead (a clock that runs ahead). The age
+// comes from the file's mtime, so no one waits. A relay that meets a fresh empty lock does not claim the file.
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 
+const FILLING = 5000;
 const RELAY = /relay[\\/]server\.[jt]s/;
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
 function isRelay(pid) {
@@ -18,9 +25,15 @@ function isRelay(pid) {
   try { return RELAY.test(execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000 })); } catch (e) { return e.status !== 1; }
 }
 function quietly(fn) { try { return fn(); } catch (e) { return undefined; } }
+function filling(lock, text) {
+  if (text !== '') return false;
+  try { const age = Date.now() - fs.statSync(lock).mtimeMs; return Math.abs(age) < FILLING; } catch (e) { return false; }
+}
 function owned(lock) {
-  let pid;
-  try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e) { return false; }
+  let text;
+  try { text = fs.readFileSync(lock, 'utf8'); } catch (e) { return false; }
+  const pid = Number(text);
+  if (filling(lock, text)) return true;
   return !!pid && alive(pid) && isRelay(pid);
 }
 function holdOnExit(lock) {
@@ -72,9 +85,11 @@ function claim(file) {
       return true;
     } catch (e) {
       if (e.code !== 'EEXIST') { console.error('Could not claim ' + file + ': ' + e.message); return true; }
-      let pid;
-      try { pid = Number(fs.readFileSync(lock, 'utf8')); } catch (e2) { continue; }
+      let text;
+      try { text = fs.readFileSync(lock, 'utf8'); } catch (e2) { continue; }
+      const pid = Number(text);
       if (pid === process.pid) return true;
+      if (filling(lock, text)) { console.error('Another relay is claiming ' + file + '. This one will not save to it.'); return false; }
       if (pid && alive(pid) && isRelay(pid)) { console.error('Another relay (pid ' + pid + ') owns ' + file + '. This one will not save to it.'); return false; }
       if (takeOver(lock)) { holdOnExit(lock); return true; }
       if (owned(lock)) return false;

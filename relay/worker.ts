@@ -271,6 +271,8 @@ async function handle(req, res) {
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/shadow') { problem(res, 403, 'person_only', 'Only the person turns shadow mode on or off.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/settings') { problem(res, 403, 'person_only', 'Only the person changes the settings, PM trust included.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/advice$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM answers the check of a ticket.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/pause/test-notification') { problem(res, 403, 'person_only', 'Only the person sends a test notification.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/(pause|resume)$/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person pauses or resumes the room, and the manager pauses it while the person allows that.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/pm-approve$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM approves a ticket through this route, and only for the kinds the person lists in The PM may approve.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/proposals(\/|$)/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM reads and decides the proposals. A session proposes a ticket with ticket.ts create.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/rules(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person adds, changes or removes a standing rule. A session can read the list.'); return; }
@@ -487,6 +489,7 @@ server.listen(PORT, HOST, async () => {
     office.prWatch.begin({ log });
     office.mechanic.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
     office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
@@ -500,6 +503,7 @@ server.listen(PORT, HOST, async () => {
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
+    office.quietRoom.begin();
     office.awake.begin({ log });
     hooksOpen = true;
     try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
@@ -515,7 +519,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); const kept: any = store.inUse(); if (kept.flush) await kept.flush(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); if (!await store.flushWithin(store.inUse(), 5000)) console.error('The store did not finish its writes (in 5 seconds, or it failed), so the worker exits without them.'); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

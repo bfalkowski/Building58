@@ -99,6 +99,10 @@
     "made": 43,
     "caught": 36
   },
+  "relay/no-pr-hold-plan.ts": {
+    "made": 70,
+    "caught": 53
+  },
   "relay/old-relays-plan.ts": {
     "made": 94,
     "caught": 86
@@ -123,6 +127,10 @@
     "made": 219,
     "caught": 158
   },
+  "relay/quiet-room-plan.ts": {
+    "made": 87,
+    "caught": 87
+  },
   "relay/ready-plan.ts": {
     "made": 96,
     "caught": 57
@@ -138,6 +146,10 @@
   "relay/spend-cap-plan.ts": {
     "made": 60,
     "caught": 57
+  },
+  "relay/start-check-plan.ts": {
+    "made": 38,
+    "caught": 38
   },
   "relay/trust-brake-plan.ts": {
     "made": 24,

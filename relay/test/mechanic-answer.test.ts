@@ -43,8 +43,7 @@ test('the mechanic asks for a same-commit review when the PR description changed
   assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
   await R.hook({ hook_event_name: 'PostToolUse', session_id: r.sessionId.slice(0, 12), tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   const others = async () => (await terminals()).filter((y) => y.id !== dev.id);
-  for (const y of await others()) await R.call('POST', '/terminals/' + y.id + '/stop', {});
-  await until(async () => (await others()).length === 0, 'the reviewers to stop');
+  await until(async () => { const open = await others(); for (const y of open) await R.call('POST', '/terminals/' + y.id + '/stop', {}); return open.length === 0; }, 'the reviewers to stop');
   await until(async () => { const p = await record(); return p.head && !p.held && !p.pending && !p.waits && !p.failed; }, 'the review of the PR to settle: no review held back or waiting for a desk');
   const before = await started();
 
@@ -54,9 +53,10 @@ test('the mechanic asks for a same-commit review when the PR description changed
   answer({ lastEditedAt: '2000-01-01T00:00:00Z' });
   assert.strictEqual((await R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   const seen = looks();
-  await until(() => looks() >= seen + 3, 'the mechanic to look');
+  for (let i = 0; i < 3; i++) await R.settled('tick:mechanic', { fresh: true });
+  assert.ok(looks() >= seen + 3, 'each look of the mechanic read the PR');
   assert.strictEqual(await started(), before, 'a description edited before the review is no answer');
   answer({ lastEditedAt: '2099-01-01T00:00:00Z' });
-  await until(async () => (await started()) === before + 1, 'the follow-up review of the same commit');
+  await R.settledUntil('tick:mechanic', async () => (await started()) === before + 1, 'the follow-up review of the same commit');
   assert.ok((await R.call('GET', '/jams')).body.jams.some((j) => j.kind === 'no-new-commit' && j.by === 'the relay'));
 });

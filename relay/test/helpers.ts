@@ -74,6 +74,8 @@ const removeDir = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRet
 function makeRepo(home, name?) {
   const repo = path.join(home, name || 'repo');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  execFileSync('git', ['config', 'user.name', 't'], { cwd: repo });
+  execFileSync('git', ['config', 'user.email', 't@t'], { cwd: repo });
   fs.writeFileSync(path.join(repo, 'a.txt'), 'hi\n');
   execFileSync('git', ['add', 'a.txt'], { cwd: repo });
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'], { cwd: repo });
@@ -139,7 +141,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_PROPOSALS: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_START_CHECK_REMOTE: '0', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_PROPOSALS: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   let lineBuffer = '';
   const happened = new Map<string, number>(), taken = new Map<string, number>(), waiting: { what: string, wake: () => void }[] = [];

@@ -50,3 +50,16 @@ test('another PR updating with main holds the turn, and a PR that is gone or is 
   assert.strictEqual(plan.updateTurnOf({ updating: 'pr-1', me: 'pr-2', open: ['pr-2'] }), null);
   assert.strictEqual(plan.updateTurnOf({ updating: null, me: 'pr-2', open: ['pr-2'] }), null);
 });
+
+test('an update that never changes the head hands over after a count of looks, and a head that is no longer BEHIND is let go', () => {
+  assert.deepStrictEqual(plan.updateStall({ waits: 0, cap: 3 }), { act: 'wait', waits: 1 });
+  assert.deepStrictEqual(plan.updateStall({ waits: 1, cap: 3 }), { act: 'wait', waits: 2 });
+  assert.deepStrictEqual(plan.updateStall({ waits: 2, cap: 3 }), { act: 'person', reason: 'update-stuck', waits: 3 });
+  assert.strictEqual(plan.updateStall({ waits: plan.UPDATE_WAITS - 2 }).act, 'wait');
+  assert.strictEqual(plan.updateStall({ waits: plan.UPDATE_WAITS - 1 }).act, 'person');
+  assert.strictEqual(plan.updateSettled({ from: OLD, head: OLD, status: 'CLEAN' }), true, 'GitHub no longer says BEHIND');
+  assert.strictEqual(plan.updateSettled({ from: OLD, head: OLD, status: 'UNKNOWN' }), true);
+  assert.strictEqual(plan.updateSettled({ from: OLD, head: OLD, status: 'BEHIND' }), false, 'still BEHIND, keep waiting');
+  assert.strictEqual(plan.updateSettled({ from: OLD, head: NEW, status: 'CLEAN' }), false, 'the head moved: settleUpdate owns it');
+  assert.strictEqual(plan.updateSettled({ from: null, head: OLD, status: 'CLEAN' }), false);
+});

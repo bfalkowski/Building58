@@ -26,6 +26,9 @@
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
 //
+// A Dev reply (the Dev mark, on a self item) that holds words which look like commit shas is passed to Autopilot
+// (hooks.prNamed), which lifts the push hold when one is an unpushed commit of the Dev's checkout (relay/push-hold.ts).
+//
 // Who wrote an item counts. The repo may be public, so any GitHub account may comment, and a room mark is
 // plain text anyone can type. itemsOf() gives each item self, true when it is by the room's own login (the
 // user in gh's own settings: the App's bot in a container, the person on a Mac), and trusted, true for self,
@@ -205,6 +208,7 @@ async function check(channel, task) {
     seen.add(item.id); r.seen.push(item.id);
     words.fromItem(task.pr, item);
     if (item.self && item.body.startsWith(DEV_MARK) && item.body.includes(HOLD_MARK)) held(channel, task, item.url);
+    if (item.self && item.body.startsWith(DEV_MARK) && !task.session) hooks.prNamed.fn(channel, task, [...new Set(item.body.toLowerCase().match(/\b[0-9a-f]{7,40}\b/g) || [])].slice(0, 20), item.url);
     if (!item.trusted) { outside(task, item); continue; }
     if (!isNews(r, item)) continue;
     news.push(item);
@@ -271,7 +275,7 @@ function tell(channel, task, pr, links, opts) {
   if (!before && !task.session) chat.reviewNews(channel, task, added.length);
   queue(channel, task);
 }
-const useVerdicts = hooks.prVerdicts, useGates = hooks.prGates, useHolds = hooks.prHolds, useUnlisted = hooks.prUnlisted, useHandOvers = hooks.prHandOvers;
+const useVerdicts = hooks.prVerdicts, useGates = hooks.prGates, useHolds = hooks.prHolds, useNamed = hooks.prNamed, useUnlisted = hooks.prUnlisted, useHandOvers = hooks.prHandOvers;
 const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(import.meta.dirname, 'ticket.ts') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. A hand check, where a person runs the real check once, is not a ticket: add it as a note on the one standing ticket "Hand checks" with bun ' + path.join(import.meta.dirname, 'ticket.ts') +
   ' note "Hand checks" --body - and a quoted heredoc, naming the PR and the check. Polish (a space, a long line, a wording nit) is fixed in this PR or dropped, and gets only your reply, never a ticket.';
@@ -491,4 +495,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-export { itemsOf, selfLogin, forgetSelf, DATA, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };
+export { itemsOf, selfLogin, forgetSelf, DATA, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useNamed, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };

@@ -42,7 +42,11 @@ function loadScenario(id) {
 function scenarios() {
   let names = [];
   try { names = fs.readdirSync(path.join(root(), 'scenarios')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  return names.filter((n) => n.endsWith('.json')).sort().map((n) => loadScenario(n.slice(0, -5))).filter(Boolean);
+  const found = [];
+  for (const n of names.filter((x) => x.endsWith('.json')).sort()) {
+    try { const s = loadScenario(n.slice(0, -5)); if (s) found.push(s); } catch (e) { console.error('Skipped the scenario file ' + n + ': ' + e.message); }
+  }
+  return found;
 }
 
 function record(id, pr, run, now = Date.now()) {

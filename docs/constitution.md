@@ -66,7 +66,7 @@ miss it.
 | A Dev | Builds one ticket in one checkout and opens one pull request. | Merges. Edits another checkout. |
 | A reviewer | Reads the diff cold, posts findings and a verdict, then ends. | Changes code. |
 | The Lead | Stops finished sessions, marks merged tasks done, asks for a review. Talks with the person about the work. | Reviews code in its own session. Merges, unless the merge rung is on. |
-| The manager | Watches for stalls. May lower the trust level one step, put a note on Needs you, file tickets. | Starts, moves, merges or closes work. Raises the trust level. |
+| The manager | Watches for stalls. May lower the trust level one step, put a note on Needs you, file tickets, and pause the room while the person allows it. | Starts, moves, merges or closes work. Raises the trust level. Resumes a paused room. |
 | The COO | Runs only when the person asks. | |
 
 ## Where it is going
@@ -128,7 +128,9 @@ A ticket says:
 - **Out of scope:** what it leaves alone.
 
 Describe behavior, not file paths or line numbers. They go stale while the ticket waits. When a
-Dev finds other work, it files a ticket and leaves that work out of its pull request.
+Dev finds other work, it proposes a ticket with `relay/ticket.ts create` and leaves that work out
+of its pull request. The PM files the proposal, adds it as a note on a named ticket, or drops it,
+each with a reason, and the Dev is told. A jam and a red-main ticket still file at once.
 
 One exception: a failure outside the ticket that blocks its merge, such as a flaky test or a red
 main. Each blocked Dev fixes it in its own pull request, as its own commit. The first fix to merge
@@ -257,7 +259,18 @@ file, `CLAUDE.md`, workflows, settings, trust, permissions or keys.
 
 **Other switches.** Each is off by default and has its own limit: the Lead sets priority, the Lead
 starts reviews, the Lead unsticks the board, the PR watch, the manager lowers the trust level,
-revert the merge that turned main red, and shadow mode for a level that is still off.
+the manager pauses the room (at most 3 a day, and it never resumes), revert the merge that turned
+main red, and shadow mode for a level that is still off.
+
+**The mechanic.** One switch is on by default: **Let the mechanic clear known jams**. The relay
+then clears the stalls that a person cleared by hand in the same way each time, one move for one
+task at a time, and logs each as a jam that the relay fixed. It never merges, and it never changes
+a priority or a setting.
+
+**Needs you.** While **Let the Lead unstick the board** is on, a Dev that stopped with no pull
+request, and a task in Waiting on you with an idle Dev, go to the Lead first. They reach Needs you
+only after **Give the Lead first** (30 minutes by default). Each Needs you line says why only the
+person can do it.
 
 **The red-main rule.** While main is red, a jam or flaky ticket that names a test failing in the
 newest red run is approved when it is filed, and Autopilot starts it first.

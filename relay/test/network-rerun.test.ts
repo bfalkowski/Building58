@@ -32,7 +32,7 @@ test('a PR red only on a GitHub network failure is rerun once per head', async (
     await R.hook({ session_id: task.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: link });
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === link, 'the PR link');
   };
-  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').trim().split('\n') : []);
+  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').split('\n').filter(Boolean) : []);
   const jamsOf = async () => (await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'network-rerun');
 
   await started('Network PR', url(1));

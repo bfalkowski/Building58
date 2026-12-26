@@ -7,6 +7,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import * as pluginsModule from './plugins.ts';
 
 const ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9.[\]-]{0,63}$/;
@@ -91,8 +92,8 @@ function skillOf(dir) {
 
 let cache = { key: null, skills: new Map(), plugins: new Map() };
 function installed() {
-  const dir = claudeDir(), list = path.join(dir, 'plugins', 'installed_plugins.json'), settings = path.join(dir, 'settings.json');
-  const key = dir + ' ' + mtime(list) + ' ' + mtime(settings);
+  const dir = claudeDir(), list = path.join(pluginsModule.pluginsDir(process.env), 'installed_plugins.json'), settings = path.join(dir, 'settings.json');
+  const key = list + ' ' + mtime(list) + ' ' + mtime(settings);
   if (cache.key === key) return cache;
   const skills = new Map(), plugins = new Map();
   const all = (readJson(list) || {}).plugins || {};

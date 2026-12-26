@@ -49,7 +49,7 @@ const SCHEMAS = {
     rejectedBlockers: list(S()),
     approved: B,
     approvedBy: orNull(S()),
-    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve. The Board says approved by the PM.' })),
+    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
@@ -158,7 +158,7 @@ const SCHEMAS = {
     stuckJobs: list(obj({ pid: N(), command: S(), minutes: N() }, ['pid', 'command', 'minutes'])),
     desk: { type: 'object' }
   }, ['terminal', 'name', 'role', 'state', 'safe', 'canStop', 'why']),
-  Floor: okWith({ desks: N(), workerDesks: N(), sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
+  Floor: okWith({ desks: N(), workerDesks: N(), sessions: list(ref('FloorRow')), ended: list(obj({ ticket: orNull(S()), task: S(), pr: S(), title: orNull(S()), mergeHold: orNull(S()) })), pm: obj({ trust: N(), trustName: S(), sortHours: N(), nextSortAt: orNull(S()) }), behind: orNull(obj({ merges: N(), since: N(), says: S() })), manager: { type: 'object', description: 'The manager seat: the trust level and its name, when the manager last lowered it, the cause it watches and whether the jam count fell after the fix, and the COO\'s last report.' }, leadEnded: { type: ['object', 'null'] }, mainRed: list(obj({ branch: S(), repo: S(), says: S() })) }, ['sessions']),
   NewJam: obj({
     kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
     ticket: S({ maxLength: 300, description: 'Optional: the ticket, such as T-5.' }),
@@ -170,7 +170,17 @@ const SCHEMAS = {
     blocked: N({ description: 'Optional: how many PRs a shared failure channel blocked.' }),
     worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS), description: 'Optional: the relay worker that fixed it, for a jam by the relay.' })
   }, ['kind', 'fix'], { examples: [{ kind: 'no-first-review', ticket: 'T-5', since: '2026-11-24T10:00:00.000Z', fix: 'Pressed Get a review.', by: 'you' }] }),
-  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N(), worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS) }) }, ['at', 'kind', 'fix', 'by']),
+  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N(), worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS) }), cameBack: B }, ['at', 'kind', 'fix', 'by']),
+  NewJamKind: obj({
+    kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
+    status: S({ enum: ['fixed', 'fixed-not-live', 'handled', 'by-design', 'open'] }),
+    ticket: S({ maxLength: 300, description: 'Optional: the ticket that fixed it.' }),
+    pr: S({ maxLength: 300, description: 'Optional: the PR that fixed it.' }),
+    commit: S({ maxLength: 64, description: 'The commit the fix needs to be live. Required for fixed-not-live.' })
+  }, ['kind', 'status'], { examples: [{ kind: 'no-first-review', status: 'fixed-not-live', pr: 'https://github.com/o/r/pull/5', commit: 'abc1234' }] }),
+  JamKind: obj({ kind: S(), status: S({ enum: ['fixed', 'fixed-not-live', 'handled', 'by-design', 'open'] }), ticket: orNull(S()), pr: orNull(S()), commit: orNull(S()), at: orNull(S()) }, ['kind', 'status']),
+  JamKindOne: okWith({ kind: ref('JamKind') }, ['kind']),
+  JamKindList: okWith({ statuses: list(S()), kinds: list(obj({ kind: S(), label: S(), status: S(), ticket: orNull(S()), pr: orNull(S()), commit: orNull(S()), at: orNull(S()) }, ['kind', 'label', 'status'])) }, ['statuses', 'kinds']),
   JamOne: okWith({ jam: ref('Jam') }, ['jam']),
   JamList: okWith({ range: S({ enum: ['1d', '7d', '30d'] }), keptDays: N(), kinds: { type: 'object' }, jams: list(ref('Jam')) }, ['range', 'jams']),
   NewLesson: obj({
@@ -212,7 +222,7 @@ const SCHEMAS = {
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
-    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
+    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
     relayFixed: obj({ days: list(S()), rows: list(obj({ worker: S(), workerLabel: S(), kind: S(), label: S(), days: list(N()), total: N() }, ['worker', 'workerLabel', 'kind', 'label', 'days', 'total'])) }, ['days', 'rows']),
     lead: obj({
       available: B,
@@ -290,6 +300,7 @@ const REQUESTS = {
   'POST /shadow': 'ShadowSwitch',
   'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
+  'POST /jams/kinds': 'NewJamKind',
   'POST /lessons': 'NewLesson',
   'PATCH /lessons/{id}': 'LessonChange'
 };
@@ -314,6 +325,8 @@ const RESPONSES = {
   'POST /shadow': 'Shadow',
   'POST /jams': 'JamOne',
   'GET /jams': 'JamList',
+  'POST /jams/kinds': 'JamKindOne',
+  'GET /jams/kinds': 'JamKindList',
   'GET /lessons': 'LessonList',
   'POST /lessons': 'LessonOne',
   'PATCH /lessons/{id}': 'LessonOne',

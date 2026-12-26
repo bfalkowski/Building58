@@ -4,6 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const wakeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'manager-wake-'));
+process.env.RELAY_MANAGER_WAKE_FILE = path.join(wakeDir, 'manager-wake.json');
 const wake = require('../manager-wake.ts');
 const { managerBrief } = require('../manager-brief.ts');
 
@@ -96,4 +101,22 @@ test('the brief tells the manager to keep no timer of its own', () => {
   const text = managerBrief({ cli: '/x/ticket.ts', skills: '' });
   assert.match(text, /Do not set a timer, a loop or a schedule of your own/);
   assert.doesNotMatch(text, /every 2 hours/);
+});
+
+test('a relay restart keeps what the manager was told: no second first look, no repeat of a told change', () => {
+  const ch = room();
+  run(ch, facts(), 0);
+  const told = run(ch, facts({ notes: [{ seq: 1, reason: 'T-1 is quiet.' }], open: ['quiet:T-1'] }), 2 * 3600000);
+  assert.strictEqual(told.out, 'sent');
+  const path = require.resolve('../manager-wake.ts');
+  delete require.cache[path];
+  const again = require('../manager-wake.ts');
+  const sent = [];
+  const send = (text, done) => { sent.push(text); done(null); };
+  const same = facts({ notes: [{ seq: 1, reason: 'T-1 is quiet.' }], open: ['quiet:T-1'] });
+  assert.strictEqual(again.consider({ channel: ch, facts: same, now: 2 * 3600000 + 1000, wakeMs: WAKE, send }), 'none');
+  const soon = facts({ notes: [{ seq: 1, reason: 'T-1 is quiet.' }, { seq: 2, reason: 'T-2 is red.' }], open: ['quiet:T-1', 'check:T-2'] });
+  assert.strictEqual(again.consider({ channel: ch, facts: soon, now: 2 * 3600000 + 60000, wakeMs: WAKE, send }), 'waiting');
+  assert.strictEqual(again.consider({ channel: ch, facts: soon, now: 2 * 3600000 + WAKE, wakeMs: WAKE, send }), 'sent');
+  assert.match(sent[0], /T-2 is red/);
 });

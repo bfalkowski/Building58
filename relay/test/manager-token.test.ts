@@ -20,6 +20,8 @@ test('the manager\'s token reaches the watch and the brake, and gets 403 for the
     assert.strictEqual(seen.ok, true);
     assert.strictEqual(typeof seen.lowersTrust, 'boolean');
     assert.strictEqual((await as(GET, '/jams')).status, 200);
+    assert.strictEqual((await as(GET, '/jams/kinds')).status, 200);
+    assert.strictEqual((await as(POST, '/jams/kinds', { kind: 'other', status: 'fixed' })).status, 403);
     assert.strictEqual((await as(GET, '/metrics?range=1d')).status, 200);
     assert.strictEqual((await as(GET, '/tickets')).status, 200);
     assert.strictEqual((await as(GET, '/chat')).status, 200);

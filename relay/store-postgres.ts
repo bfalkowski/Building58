@@ -10,8 +10,11 @@
 // transaction, so a save is all there or not there. A write that fails is logged (the connection string is never in the line) and stays at
 // the head of the queue: the next save, or flush(), tries it again, and nothing behind it is written before it. A pending save of a file
 // that a later save of the same file replaces is dropped, so a long outage does not grow the queue; the later one is written.
+// A change that postgres refuses for good (a jsonb value with a null character, SQLSTATE 22P05, 22021 or 22P02) is not tried again: its text is kept in
+// <state folder>/quarantine/, it is logged, and the queue goes on, so later state is not lost behind it. A lost connection is still tried again.
+// An add carries an id the table keeps (unique, made in the same transaction, and marked done only after it commits), so a retry after a commit whose reply was lost stores the line once.
 // A crash between a change and its commit: the change is lost, and the database holds the last commit, a whole earlier state of each
-// file and never half of one. Unlike the files store, save returns before the data is durable. flush() waits for the queue, and the worker calls it on SIGINT, SIGTERM and SIGHUP before it exits.
+// file and never half of one. Unlike the files store, save returns before the data is durable. flush() waits for the queue, and the worker calls it on SIGINT, SIGTERM and SIGHUP before it exits, and waits at most 5 seconds for it (flushWithin in store.ts).
 // write of anything but a .jsonl log (a script, a stub) is a file, kept by the files store, since other programs read it from the folder.
 // First start with postgres: when state_meta has no import mark, every .json and .jsonl file in the state folder (not worktrees, seats,
 // a folder that starts with a dot, or hook-queue.jsonl) is imported in one transaction under an advisory lock, with the mark, so a second start, or a second relay
@@ -32,7 +35,7 @@ const SKIP_FILES = new Set(['hook-queue.jsonl']);
 
 type Db = ReturnType<typeof bunDb>;
 type Run = Db['run'];
-type Op = { kind: 'save'; key: string; text: string } | { kind: 'lines'; key: string; lines: string[] } | { kind: 'add'; key: string; line: string };
+type Op = { kind: 'save'; key: string; text: string } | { kind: 'lines'; key: string; lines: string[] } | { kind: 'add'; key: string; line: string; id: string };
 
 function bunDb(url: string) {
   const Sql = (globalThis as any).Bun && (globalThis as any).Bun.SQL;
@@ -63,26 +66,42 @@ function walk(dir: string, found: string[] = []): string[] {
   return found;
 }
 
-const ensure = async (run: Run, key: string, kind: 'state' | 'log') => {
+type Mig = { done: Set<string>; pending: Set<string> };
+const newMig = (): Mig => ({ done: new Set(), pending: new Set() });
+const committed = (m: Mig) => { for (const t of m.pending) m.done.add(t); m.pending.clear(); };
+const rolledBack = (m: Mig) => m.pending.clear();
+const ensure = async (run: Run, m: Mig, key: string, kind: 'state' | 'log') => {
   const tbl = tableOf(key, kind);
   await run('CREATE TABLE IF NOT EXISTS ' + tbl + (kind === 'state'
     ? ' (id int PRIMARY KEY CHECK (id = 1), format int NOT NULL, record jsonb NOT NULL, body text NOT NULL)'
-    : ' (n bigserial PRIMARY KEY, line text NOT NULL)'));
+    : ' (n bigserial PRIMARY KEY, line text NOT NULL, op text)'));
+  if (kind === 'log' && !m.done.has(tbl)) {
+    await run('ALTER TABLE ' + tbl + ' ADD COLUMN IF NOT EXISTS op text');
+    await run('CREATE UNIQUE INDEX IF NOT EXISTS ' + tbl + '_op ON ' + tbl + ' (op)');
+    m.pending.add(tbl);
+  }
   await run('INSERT INTO state_files (key, tbl, kind) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING', [key, tbl, kind]);
   return tbl;
 };
-const putState = async (run: Run, key: string, text: string) => {
-  const tbl = await ensure(run, key, 'state');
+const putState = async (run: Run, m: Mig, key: string, text: string) => {
+  const tbl = await ensure(run, m, key, 'state');
   await run('INSERT INTO ' + tbl + ' (id, format, record, body) VALUES (1, $1::int, $2::jsonb, $3) ON CONFLICT (id) DO UPDATE SET format = EXCLUDED.format, record = EXCLUDED.record, body = EXCLUDED.body', [FORMAT, text, text]);
 };
-const putLines = async (run: Run, key: string, lines: string[], replace: boolean) => {
-  const tbl = await ensure(run, key, 'log');
-  if (replace) await run('DELETE FROM ' + tbl);
+const putLines = async (run: Run, m: Mig, key: string, lines: string[]) => {
+  const tbl = await ensure(run, m, key, 'log');
+  await run('DELETE FROM ' + tbl);
   for (const line of lines) await run('INSERT INTO ' + tbl + ' (line) VALUES ($1)', [line]);
 };
-const apply = (run: Run, op: Op) => (op.kind === 'save' ? putState(run, op.key, op.text) : op.kind === 'lines' ? putLines(run, op.key, op.lines, true) : putLines(run, op.key, [op.line], false));
+const putLine = async (run: Run, m: Mig, key: string, line: string, id: string) => {
+  const tbl = await ensure(run, m, key, 'log');
+  await run('INSERT INTO ' + tbl + ' (line, op) VALUES ($1, $2) ON CONFLICT (op) DO NOTHING', [line, id]);
+};
+const apply = (run: Run, m: Mig, op: Op) => (op.kind === 'save' ? putState(run, m, op.key, op.text) : op.kind === 'lines' ? putLines(run, m, op.key, op.lines) : putLine(run, m, op.key, op.line, op.id));
+const REFUSED = /^(22P05|22021|22P02)$/;
+const refused = (e) => REFUSED.test(String(e && e.errno)) || REFUSED.test(String(e && e.code)) || /unsupported Unicode escape|invalid byte sequence|cannot be converted to text/.test(String(e && e.message));
+const content = (op: Op) => (op.kind === 'save' ? op.text : op.kind === 'lines' ? op.lines.join('\n') : op.line) + '\n';
 
-async function importFiles(run: Run, dir: string) {
+async function importFiles(run: Run, m: Mig, dir: string) {
   await run('SELECT pg_advisory_xact_lock($1::bigint)', [LOCK]);
   await run('CREATE TABLE IF NOT EXISTS state_meta (name text PRIMARY KEY, value text NOT NULL)');
   await run('CREATE TABLE IF NOT EXISTS state_files (key text PRIMARY KEY, tbl text NOT NULL UNIQUE, kind text NOT NULL)');
@@ -94,14 +113,14 @@ async function importFiles(run: Run, dir: string) {
     let text: string;
     try { text = fs.readFileSync(file, 'utf8'); } catch (e) { console.error('Left out of the import: ' + file + ' could not be read: ' + oneLine(e.message, 200)); continue; }
     if (isLog(file)) {
-      await putLines(run, key, text.split('\n').filter((l) => l.trim()), true);
+      await putLines(run, m, key, text.split('\n').filter((l) => l.trim()));
       logs++;
       continue;
     }
     let value;
     try { value = JSON.parse(text); } catch (e) { console.error('Left out of the import: ' + file + ' is not JSON: ' + oneLine(e.message, 200)); continue; }
     if (value === null) continue;
-    await putState(run, key, JSON.stringify(value));
+    await putState(run, m, key, JSON.stringify(value));
     states++;
   }
   await run('INSERT INTO state_meta (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value', ['imported', new Date().toISOString()]);
@@ -113,7 +132,8 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
   const db = options.db || bunDb(options.url || '');
   const secret = options.url || '';
   const said = (e) => { const t = oneLine(e && e.message ? e.message : e, 300); return secret ? t.split(secret).join('[database]') : t; };
-  await db.tx((run) => importFiles(run, dir));
+  const mig = newMig();
+  try { await db.tx((run) => importFiles(run, mig, dir)); committed(mig); } catch (e) { rolledBack(mig); throw e; }
   const format = await db.run('SELECT value FROM state_meta WHERE name = $1', ['format']);
   if (format.length && Number(format[0].value) > FORMAT) throw new Error('the database holds format ' + format[0].value + ', and this relay knows ' + FORMAT);
   if (!format.length) await db.run('INSERT INTO state_meta (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value', ['format', String(FORMAT)]);
@@ -132,11 +152,22 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
   let running: Promise<void> | null = null;
   const keyOf = (file: string) => { const rel = path.relative(dir, path.resolve(file)); return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : path.resolve(file); };
 
+  function setAside(op: Op, e) {
+    const name = path.basename(op.key).replace(/[^A-Za-z0-9._-]+/g, '_') + '.' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
+    const where = path.join('quarantine', name);
+    try { fileStore.write(path.join(dir, where), content(op)); } catch (x) { console.error('Could not keep ' + op.key + ' aside: ' + said(x)); }
+    if (op.kind === 'add') { const mine = logs.get(op.key); const at = mine ? mine.indexOf(op.line) : -1; if (at >= 0) mine.splice(at, 1); }
+    console.error('Postgres refused a change to ' + op.key + ' for good, so it is set aside in ' + where + ' and the saves behind it go on: ' + said(e));
+  }
   async function drain() {
     try {
       while (queue.length) {
         const op = queue[0];
-        try { await db.tx((run) => apply(run, op)); } catch (e) { console.error('Could not save ' + op.key + ' to postgres, it will be tried again at the next save: ' + said(e)); return; }
+        try { await db.tx((run) => apply(run, mig, op)); committed(mig); } catch (e) {
+          rolledBack(mig);
+          if (!refused(e)) { console.error('Could not save ' + op.key + ' to postgres, it will be tried again at the next save: ' + said(e)); return; }
+          setAside(op, e);
+        }
         queue.shift();
       }
     } finally { running = null; }
@@ -193,7 +224,7 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
       const key = keyOf(file);
       if (!logs.has(key)) logs.set(key, []);
       logs.get(key).push(line);
-      enqueue({ kind: 'add', key, line });
+      enqueue({ kind: 'add', key, line, id: crypto.randomUUID() });
     },
     secure: fileStore.secure,
     flush,

@@ -9,8 +9,12 @@
 //   POST /pause             { until?, now? }  pauses; until is a full ISO time with an offset (the page sends one in the person's zone), or a plain 18:00 read on the relay's clock, now sends Esc to each working session
 //   POST /resume            resumes; the held messages go in, once each, in the order they were saved
 //
-// Only the person pauses or resumes: a session's token gets 401. The state is kept in pause.json in the
-// state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
+// Only the person pauses or resumes, and a session's token gets 403. One exception: the manager's token
+// may POST /pause { why } while Let the manager pause the room is on (bun relay/ticket.ts pause --why "reason").
+// That is the same pause with why manager and the reason kept, never Pause now and never an until time (400),
+// at most MANAGER_PER_DAY in 24 hours (429 with the count, then the rest is the person's), 403 with the switch
+// off, and 409 when the room is already paused. The manager never resumes. Its jam reads "pause: manager: <reason>".
+// The state is kept in pause.json in the state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
 //
@@ -20,25 +24,31 @@
 //   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
 //   fromSignIn(channel, who)  keeps a sign-in failure once, and pauses with no reset time: from a person's pause it leaves that pause as it is, from a usage-limit pause it takes the reset time away; none when the person resumed in the last 10 minutes
 //                            and sends one alert to RELAY_ALERT_URL (relay/alert.ts), once per failure, never one per session
+//                            Each pause and each resume also sends one ntfy notice (relay/ntfy.ts, NTFY_TOPIC); a failed send never blocks them
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
+//   POST /pause/test-notification  the person only: sends one test ntfy notice and answers { ok, message }
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as plan from './pause-plan.ts';
 import { oneLine } from './clean.ts';
 import * as alert from './alert.ts';
+import * as ntfy from './ntfy.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as jamsModule from './jams.ts';
+import * as config from './config.ts';
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
 const STALE_FOR = 10 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const MANAGER_PER_DAY = 3;
 
-let saved = { on: null, ignored: null, resumedAt: 0, signIn: null };
+let saved = { on: null, ignored: null, resumedAt: 0, signIn: null, managerAt: [] as number[] };
 {
   const r = files.load(FILE, null);
-  if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0, signIn: r.signIn && typeof r.signIn.at === 'number' ? { at: r.signIn.at, who: oneLine(r.signIn.who, 60) } : null };
+  if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0, signIn: r.signIn && typeof r.signIn.at === 'number' ? { at: r.signIn.at, who: oneLine(r.signIn.who, 60) } : null, managerAt: Array.isArray(r.managerAt) ? r.managerAt.filter((x) => typeof x === 'number') : [] };
 }
 function keep() {
   try {
@@ -55,6 +65,7 @@ function isPaused() { return !!saved.on; }
 function reasonOf(p) {
   if (p.why === 'sign-in') return 'Paused because Claude rejected the room\'s sign-in at ' + plan.when(p.since, p.since) + '. Run claude setup-token, put the new token in .env, restart the room, then resume.';
   if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + plan.when(p.since, p.since) + (p.until ? '. It resumes by itself at ' + plan.when(p.until, p.since) : '') + '.';
+  if (p.why === 'manager') return 'Paused by the manager at ' + plan.when(p.since, p.since) + ': ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '. It stays paused until the person resumes.';
   return 'Paused by the person at ' + plan.when(p.since, p.since) + (p.until ? ', until ' + plan.when(p.until, p.since) : ', until they resume') + '.';
 }
 function idleLine() { return saved.on ? reasonOf(saved.on).replace(/\.$/, '') : null; }
@@ -89,13 +100,15 @@ function pause(opts, channel) {
   if (o.now !== undefined && typeof o.now !== 'boolean') return { status: 400, body: { ok: false, error: 'bad_param', message: '"now" is true or false.' } };
   const was = saved.on;
   if (was && until === null) until = was.until;
-  const why = ['usage-limit', 'sign-in'].includes(o.why) ? o.why : 'person';
-  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person' };
+  const why = ['usage-limit', 'sign-in', 'manager'].includes(o.why) ? o.why : 'person';
+  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason };
   saved.ignored = null;
+  if (!was && why === 'manager') saved.managerAt = saved.managerAt.filter((x) => at - x < DAY).concat(at);
   keep(); arm();
-  if (!was) jam(saved.on.channel, saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
+  if (!was) jam(saved.on.channel, saved.on.why === 'manager' ? 'manager: ' + saved.on.reason : saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
   else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
   console.log(reasonOf(saved.on));
+  if (!was) void ntfy.paused(saved.on);
   run(pauseFns, 'a pause', saved.on, !was || (!!o.now && !was.now));
   return { status: 200, body: Object.assign({ ok: true }, view()) };
 }
@@ -109,8 +122,19 @@ function resume(by, channel?) {
   keep(); arm();
   jam(channel || p.channel, 'resumed by ' + oneLine(by || 'the person', 40) + ' after ' + Math.max(1, Math.round((Date.now() - p.since) / 60000)) + ' min');
   console.log('The room resumed.');
+  void ntfy.resumed(p, by);
   run(resumeFns, 'a resume', p, Date.now() - p.since);
   return { status: 200, body: Object.assign({ ok: true }, view()) };
+}
+function managerPause(body, channel) {
+  if (!config.get('managerPausesRoom')) return { status: 403, body: { ok: false, error: 'forbidden', message: 'The person has not let the manager pause the room. They turn it on with Let the manager pause the room in Settings.' } };
+  if (body && (body.now !== undefined || body.until !== undefined)) return { status: 400, body: { ok: false, error: 'bad_param', message: 'The manager pauses until the person resumes, and never uses Pause now. Send only "why".' } };
+  const why = oneLine(body && body.why, 200);
+  if (!why) return { status: 400, body: { ok: false, error: 'bad_param', message: 'Say why: what you saw, in one line.' } };
+  if (saved.on) return { status: 409, body: { ok: false, error: 'already_paused', message: 'The room is already paused. ' + reasonOf(saved.on) } };
+  const now = Date.now(), today = saved.managerAt.filter((x) => now - x < DAY);
+  if (today.length >= MANAGER_PER_DAY) return { status: 429, body: { ok: false, error: 'limit', message: 'The manager paused the room ' + today.length + ' times in the last day already (the most is ' + MANAGER_PER_DAY + '). The rest is the person\'s.' } };
+  return pause({ why: 'manager', reason: why, by: 'the manager' }, channel);
 }
 function fromUsageLimit(channel, at, who) {
   if (saved.on || !Number.isFinite(at) || at <= Date.now() || Date.now() - saved.resumedAt < STALE_FOR) return false;
@@ -133,10 +157,18 @@ function fromSignIn(channel, who) {
 const signInOf = () => saved.signIn;
 
 async function handle(req, res, channel, rest, ctx) {
-  if (rest !== '/pause' && rest !== '/resume') return false;
+  if (rest !== '/pause' && rest !== '/resume' && rest !== '/pause/test-notification') return false;
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
-  if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person pauses or resumes the room.'); return true; }
+  if (rest === '/pause/test-notification') {
+    if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person sends a test notification.'); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 405, 'method', 'POST sends the test notification.'); return true; }
+    const r = await ntfy.test();
+    ctx.send(res, 200, r);
+    return true;
+  }
+  if (ctx.agent && !(rest === '/pause' && req.method === 'POST' && ctx.agent.role === 'manager' && !ctx.agent.lead)) { ctx.problem(res, 403, 'person_only', 'Only the person pauses or resumes the room.'); return true; }
+  if (ctx.agent) { const r = managerPause(await ctx.readJson(req), channel); ctx.send(res, r.status, r.body); return true; }
   if (rest === '/pause' && req.method === 'GET') { ctx.send(res, 200, Object.assign({ ok: true }, view())); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 405, 'method', rest === '/pause' ? 'GET reads the pause, POST pauses.' : 'POST resumes.'); return true; }
   const body = rest === '/pause' ? await ctx.readJson(req) : {};

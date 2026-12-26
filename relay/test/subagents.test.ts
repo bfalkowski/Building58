@@ -117,3 +117,10 @@ test('a real transcript that grows is read with fs', () => {
     assert.strictEqual(subagents.liveCount(t, Date.now() + 40 * min), 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the header block says an interrupt of the parent sends no SubagentStop', async () => {
+  const fs = await import('node:fs');
+  const head = fs.readFileSync(new URL('../subagents.ts', import.meta.url), 'utf8').split('\nimport')[0];
+  assert.match(head, /interrupt of the parent/);
+  assert.match(head, /no SubagentStop/);
+});

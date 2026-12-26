@@ -64,121 +64,70 @@ test('the folders the room works in are trusted, so a new checkout under one ask
   fs.rmSync(d, { recursive: true });
 });
 
-// ROOM_PLUGINS: each plugin not installed is installed once into the claude volume, and the Skills line says so.
-function fakeRun(dir, log, options?) {
-  const o = options || {};
-  const pins = require('../plugins.ts').list().plugins;
-  return (cmd, args, ms?, cwd?) => {
-    log.push(args.join(' ') + (cwd ? ' in ' + cwd : ''));
-    if (cmd !== 'claude') throw new Error('only claude');
-    if (args[1] === 'marketplace') {
-      const known = path.join(dir, 'plugins', 'known_marketplaces.json');
-      fs.mkdirSync(path.dirname(known), { recursive: true });
-      const now = fs.existsSync(known) ? read(known) : {};
-      const markets = require('../plugins.ts').list().marketplaces;
-      now[Object.keys(markets).find((k) => markets[k] === args[3])] = {};
-      fs.writeFileSync(known, JSON.stringify(now));
-      return '';
-    }
-    const id = args[2];
-    const file = path.join(dir, 'plugins', 'installed_plugins.json');
-    if (args[1] === 'uninstall') {
-      if (o.failUninstall) { const e: any = new Error('Command failed'); e.stderr = 'disk full\n'; throw e; }
-      const all = read(file), scope = args[args.indexOf('--scope') + 1];
-      const here = (x) => (x.scope || 'user') === scope && (scope === 'user' || x.projectPath === cwd);
-      if (!(all.plugins[id] || []).some(here)) throw Object.assign(new Error('Command failed'), { stderr: 'not installed in ' + scope + ' scope\n' });
-      all.plugins[id] = all.plugins[id].filter((x) => !here(x));
-      if (!all.plugins[id].length) delete all.plugins[id];
-      fs.writeFileSync(file, JSON.stringify(all));
-      return '';
-    }
-    if (o.fail === id) { const e: any = new Error('Command failed'); e.stderr = 'network down\n'; throw e; }
-    const pin = pins.find((p) => p.name + '@' + p.marketplace === id) || { version: '1.0.0', commit: 'd'.repeat(40) };
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const all = fs.existsSync(file) ? read(file) : { version: 2, plugins: {} };
-    all.plugins[id] = [{ installPath: path.join(dir, 'x'), version: o.version || pin.version, gitCommitSha: o.commit || pin.commit }];
-    fs.writeFileSync(file, JSON.stringify(all));
-    return '';
-  };
+// ROOM_PLUGINS: the image holds the pinned plugins outside the claude volume (CLAUDE_CODE_PLUGIN_CACHE_DIR), and the
+// start turns each listed one on in settings.json in Claude Code's folder. Nothing is installed.
+const IDS = 'mattpocock-skills@claude-plugins-official pstack@cursor-plugins';
+function image(options?) {
+  const o = options || {}, store = dir(), pins = require('../plugins.ts').list().plugins;
+  const held = {};
+  for (const p of pins) {
+    const id = p.name + '@' + p.marketplace;
+    if (o.without === id) continue;
+    held[id] = [{ scope: 'user', installPath: path.join(store, 'cache', id), version: o.version || p.version, gitCommitSha: o.commit || p.commit }];
+  }
+  fs.writeFileSync(path.join(store, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: held }));
+  return store;
 }
+const enabled = (d) => read(path.join(d, 'settings.json')).enabledPlugins;
 
-test('ROOM_PLUGINS installs each listed plugin once, skips the ones installed, and prints the Skills line', () => {
-  const d = dir(), log = [], env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'mattpocock-skills@claude-plugins-official, pstack@cursor-plugins' };
-  const first = skills(env, fakeRun(d, log));
-  assert.deepStrictEqual(first, ['Skills: installed mattpocock-skills@claude-plugins-official, pstack@cursor-plugins.']);
-  assert.deepStrictEqual(log, ['plugin install mattpocock-skills@claude-plugins-official', 'plugin marketplace add cursor/plugins', 'plugin install pstack@cursor-plugins'], 'the built-in marketplace needs no add');
-  log.length = 0;
-  assert.deepStrictEqual(skills(env, fakeRun(d, log)), ['Skills: already there mattpocock-skills@claude-plugins-official, pstack@cursor-plugins.']);
-  assert.deepStrictEqual(log, [], 'a second start installs nothing');
-  fs.rmSync(d, { recursive: true });
+test('ROOM_PLUGINS turns on each listed plugin the image holds at its pin, once, and prints the Skills line', () => {
+  const d = dir(), store = image(), env = { CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: store, ROOM_PLUGINS: IDS };
+  assert.deepStrictEqual(skills(env), ['Skills: turned on mattpocock-skills@claude-plugins-official, pstack@cursor-plugins.']);
+  assert.deepStrictEqual(enabled(d), { 'mattpocock-skills@claude-plugins-official': true, 'pstack@cursor-plugins': true });
+  assert.deepStrictEqual(skills(env), ['Skills: already on mattpocock-skills@claude-plugins-official, pstack@cursor-plugins.']);
+  assert.deepStrictEqual(fs.readdirSync(d), ['settings.json'], 'nothing is installed in the claude volume');
+  fs.rmSync(d, { recursive: true }); fs.rmSync(store, { recursive: true });
 });
 
-test('a failed install is named and does not stop the others or the start', () => {
-  const d = dir(), log = [], env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins mattpocock-skills@claude-plugins-official' };
-  const out = skills(env, fakeRun(d, log, { fail: 'pstack@cursor-plugins' }));
-  assert.deepStrictEqual(out, ['Skills: installed mattpocock-skills@claude-plugins-official. failed pstack@cursor-plugins (network down), so the next start tries again.']);
-  fs.rmSync(d, { recursive: true });
+test('what else is in settings.json is kept, and a plugin the person turned off stays off', () => {
+  const d = dir(), store = image(), env = { CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: store, ROOM_PLUGINS: IDS };
+  fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify({ model: 'opus', enabledPlugins: { 'pstack@cursor-plugins': false, 'other@x': true } }));
+  const [line] = skills(env);
+  assert.match(line, /^Skills: turned on mattpocock-skills@claude-plugins-official\. left off, as it is turned off in .*settings\.json: pstack@cursor-plugins\.$/);
+  assert.deepStrictEqual(read(path.join(d, 'settings.json')), { model: 'opus', enabledPlugins: { 'pstack@cursor-plugins': false, 'other@x': true, 'mattpocock-skills@claude-plugins-official': true } });
+  fs.rmSync(d, { recursive: true }); fs.rmSync(store, { recursive: true });
 });
 
-const installedIds = (d) => Object.keys(read(path.join(d, 'plugins', 'installed_plugins.json')).plugins);
-
-test('a marketplace that serves another commit than the pin ends with the plugin not installed, and the line says why', () => {
-  const d = dir(), log = [], env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins mattpocock-skills@claude-plugins-official' };
-  const [line] = skills(env, fakeRun(d, log, { version: '9.9.9', commit: 'c'.repeat(40) }));
-  assert.deepStrictEqual(installedIds(d), [], 'neither plugin stays installed, so no session runs either');
-  assert.ok(log.includes('plugin uninstall pstack@cursor-plugins --keep-data --scope user'), log.join('; '));
-  assert.match(line, /removed, so no session runs it: pstack@cursor-plugins \(it is 9\.9\.9 \(ccccccc\), and the pin is 0\.\d+\.\d+ \(41e4009\)\);/);
-  assert.match(line, /a pull request that moves the pin brings it back\.$/);
-  fs.rmSync(d, { recursive: true });
+test('a listed plugin the image does not hold, or holds at another commit, is named and not turned on', () => {
+  const d = dir(), missing = image({ without: 'pstack@cursor-plugins' }), moved = image({ commit: 'c'.repeat(40), version: '9.9.9' });
+  const [a] = skills({ CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: missing, ROOM_PLUGINS: IDS });
+  assert.strictEqual(a, 'Skills: turned on mattpocock-skills@claude-plugins-official. failed pstack@cursor-plugins (not in the image), so the next start tries again.');
+  assert.deepStrictEqual(enabled(d), { 'mattpocock-skills@claude-plugins-official': true });
+  const e = dir();
+  const [b] = skills({ CLAUDE_CONFIG_DIR: e, CLAUDE_CODE_PLUGIN_CACHE_DIR: moved, ROOM_PLUGINS: 'pstack@cursor-plugins' });
+  assert.match(b, /^Skills: failed pstack@cursor-plugins \(it is 9\.9\.9 \(ccccccc\), and the pin is 0\.\d+\.\d+ \(41e4009\)\), so the next start tries again\.$/);
+  assert.strictEqual(fs.existsSync(path.join(e, 'settings.json')), false, 'nothing to turn on, so nothing is written');
+  for (const x of [d, e, missing, moved]) fs.rmSync(x, { recursive: true });
 });
 
-test('a plugin at its pin stays, one with no pin is removed, and one installed before at another commit is removed at the next start', () => {
-  const d = dir(), env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins unpinned@cursor-plugins' };
-  const [line] = skills(env, fakeRun(d, []));
-  assert.deepStrictEqual(installedIds(d), ['pstack@cursor-plugins']);
-  assert.match(line, /removed, so no session runs it: unpinned@cursor-plugins \(plugins\.json has no commit for it\)/);
-  const file = path.join(d, 'plugins', 'installed_plugins.json'), all = read(file);
-  all.plugins['pstack@cursor-plugins'][0].gitCommitSha = 'e'.repeat(40);
-  fs.writeFileSync(file, JSON.stringify(all));
-  const [again] = skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins' }, fakeRun(d, []));
-  assert.deepStrictEqual(installedIds(d), []);
-  assert.match(again, /^Skills: already there pstack@cursor-plugins\. removed, so no session runs it: pstack@cursor-plugins \(it is 0\.\d+\.\d+ \(eeeeeee\)/);
-  fs.rmSync(d, { recursive: true });
+test('a settings.json that cannot be saved is named, and nothing is said to be turned on', () => {
+  const store = image();
+  const [line] = skills({ CLAUDE_CONFIG_DIR: '/proc/no-such-folder', CLAUDE_CODE_PLUGIN_CACHE_DIR: store, ROOM_PLUGINS: 'pstack@cursor-plugins' });
+  assert.match(line, /^Skills: failed saving .*settings\.json \(.+\), so the next start tries again\.$/);
+  assert.doesNotMatch(line, /turned on/);
+  fs.rmSync(store, { recursive: true });
 });
 
-test('every install off the pin goes: the user one by Claude Code\'s command, and each project one from the list, with no repo file edited', () => {
-  const d = dir(), log = [], here = fs.mkdtempSync(path.join(os.tmpdir(), 'office-project-')), gone = path.join(here, 'old-checkout');
-  const file = path.join(d, 'plugins', 'installed_plugins.json'), at = (scope, projectPath?, commit?) => ({ scope, projectPath, installPath: path.join(d, 'x'), version: '0.15.51', gitCommitSha: commit || '0a7e681' + '0'.repeat(33) });
-  const settings = path.join(here, '.claude', 'settings.json'), was = '{ "enabledPlugins": { "pstack@cursor-plugins": true } }\n';
-  fs.mkdirSync(path.dirname(settings));
-  fs.writeFileSync(settings, was);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ version: 2, plugins: { 'pstack@cursor-plugins': [at('user'), at('project', here), at('project', gone)], 'mattpocock-skills@claude-plugins-official': [at('user', undefined, '49dd158d1076134a641b33efb035946536778336')] } }));
-  const [line] = skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins mattpocock-skills@claude-plugins-official' }, fakeRun(d, log));
-  assert.deepStrictEqual(log, ['plugin uninstall pstack@cursor-plugins --keep-data --scope user'], 'no command runs in a project folder, so its .claude/settings.json is not edited');
-  assert.deepStrictEqual(installedIds(d), ['mattpocock-skills@claude-plugins-official'], 'both project installs are taken out of the list');
-  assert.strictEqual(fs.readFileSync(settings, 'utf8'), was, 'the repo\'s settings file is as it was');
-  assert.match(line, /removed, so no session runs it: pstack@cursor-plugins \(it is 0\.15\.51 \(0a7e681\)/);
-  fs.rmSync(d, { recursive: true }); fs.rmSync(here, { recursive: true });
-});
-
-test('a removal that fails is named, so the next start tries again', () => {
-  const d = dir(), env = { CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'pstack@cursor-plugins' };
-  const [line] = skills(env, fakeRun(d, [], { commit: 'c'.repeat(40), failUninstall: true }));
-  assert.match(line, /failed removing pstack@cursor-plugins \(disk full\); removing pstack@cursor-plugins \(1 install is still there\), so the next start tries again\.$/);
-  assert.doesNotMatch(line, /removed, so no session runs it/);
-  fs.rmSync(d, { recursive: true });
-});
-
-test('no ROOM_PLUGINS, or none, installs nothing and says so; a bad item is left out', () => {
-  const d = dir(), log = [];
-  assert.match(skills({ CLAUDE_CONFIG_DIR: d }, fakeRun(d, log))[0], /^Skills: none in ROOM_PLUGINS/);
-  assert.match(skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'none' }, fakeRun(d, log))[0], /^Skills: none in ROOM_PLUGINS/);
-  const out = skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: 'a;b nope@x' }, fakeRun(d, log));
-  assert.match(out[0], /^Skills: a;b is not plugin@marketplace or owner\/repo, so it is left out\./);
-  assert.match(out[1], /failed nope@x \(no marketplace x in plugins\.json/);
-  assert.deepStrictEqual(log, []);
-  fs.rmSync(d, { recursive: true });
+test('no ROOM_PLUGINS, or none, turns nothing on and says so; a bad item or a marketplace is left out; no image folder is said', () => {
+  const d = dir(), store = image();
+  assert.match(skills({ CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: store })[0], /^Skills: none in ROOM_PLUGINS/);
+  assert.match(skills({ CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: store, ROOM_PLUGINS: 'none' })[0], /^Skills: none in ROOM_PLUGINS/);
+  const out = skills({ CLAUDE_CONFIG_DIR: d, CLAUDE_CODE_PLUGIN_CACHE_DIR: store, ROOM_PLUGINS: 'a;b other/market pstack@cursor-plugins' });
+  assert.match(out[0], /^Skills: a;b is not plugin@marketplace, so it is left out\.$/);
+  assert.match(out[1], /^Skills: other\/market is a marketplace, and the image fixes the marketplaces in plugins\.json, so it is left out\.$/);
+  assert.strictEqual(out[2], 'Skills: turned on pstack@cursor-plugins.');
+  assert.match(skills({ CLAUDE_CONFIG_DIR: d, ROOM_PLUGINS: IDS })[0], /^Skills: CLAUDE_CODE_PLUGIN_CACHE_DIR is not set, so there is no folder of the image's plugins, and none is turned on\.$/);
+  fs.rmSync(d, { recursive: true }); fs.rmSync(store, { recursive: true });
 });
 
 test('the auto mode environment prompt is marked dismissed, and a dismissal already there is kept', () => {

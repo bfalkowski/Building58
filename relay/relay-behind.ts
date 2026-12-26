@@ -6,6 +6,8 @@
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
 // behindOf is what Needs you says: a relay more than BEHIND_MS behind main, or at once, with held and the files, when an
 // Update the relay started by itself held a change to the room's setup for the person (relay/update.ts heldOf).
+// lineOf is the same measure for the status (GET /about) and the Floor: { merges, since, says } with says "behind by N merges since T"
+// while the relay is behind main, else null. The manager's behind sign reads it too (relay/manager-watch.ts), so merges are counted once.
 import * as tasks from './tasks.ts';
 import * as update from './update.ts';
 import * as rollback from './rollback.ts';
@@ -54,6 +56,11 @@ function behindOf(now = Date.now()) {
   if (held && update.loaded()) return { running: update.loaded(), held: held.files, to: held.to, date: (measured && measured.date) || 'an earlier commit', merges: (measured && measured.merges) || 0 };
   return measured && measured.relay !== false && now - measured.since > BEHIND_MS ? { running: measured.running, date: measured.date, merges: measured.merges } : null;
 }
+function lineOf() {
+  if (!measured || measured.relay === false) return null;
+  const merges = measured.merges, at = new Date(measured.since).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  return { merges, since: measured.since, says: 'behind by ' + merges + (merges === 1 ? ' merge' : ' merges') + ' since ' + at };
+}
 const reset = () => { seen = null; tried = null; measured = null; };
 
-export { check, behindOf, reset, BEHIND_MS };
+export { check, behindOf, lineOf, reset, BEHIND_MS };

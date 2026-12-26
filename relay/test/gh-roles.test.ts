@@ -153,7 +153,7 @@ test('the container setup still sets up git when a Dev or reviewer token cannot 
     assert.match(calls, /gh auth setup-git/);
     assert.match(calls, /git config --global user\.name room\[bot\]/);
     assert.match(said, /signed in as the App room\[bot\]/);
-    assert.match(said, /Dev and reviewer sessions have no GitHub login.*the dev token/);
+    assert.match(said, /Dev and reviewer sessions get no new GitHub login.*may still work.*the dev token/);
   } finally { process.env.PATH = path0; s.done(); }
 });
 

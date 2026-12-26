@@ -47,7 +47,7 @@ async function room(t, settings?, env?) {
   const created = () => { const f = path.join(ghDir, 'created.log'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n---\n').filter(Boolean) : []; };
   const asked = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
   const tickets = async () => (await R.call('GET', '/tickets')).body.tickets;
-  return { R, answer, repo, origin, sha, failed, created, asked, tickets };
+  return { R, answer, repo, origin, sha, failed, created, asked, tickets, ghDir };
 }
 
 test('main red past the wait with no fix: one revert PR and one Re-land ticket, and a second check opens no second', async (t) => {
@@ -74,8 +74,8 @@ test('main red past the wait with no fix: one revert PR and one Re-land ticket, 
 });
 
 test('the setting is off by default: a red main is looked at and nothing is reverted', async (t) => {
-  const { tickets, created, asked } = await room(t);
-  await until(async () => (await tickets()).find((x) => x.title.startsWith('Main is red on')), 'the relay\'s own red-main ticket');
+  const { created, asked, ghDir } = await room(t);
+  await until(() => fs.existsSync(path.join(ghDir, 'rerun.log')), 'the one rerun of the red run');
   assert.strictEqual(created().length, 0);
   assert.strictEqual(asked(), 0);
 });

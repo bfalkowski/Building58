@@ -1,0 +1,54 @@
+name: Security scan
+
+# What bun audit (audit.yml) does not look at, every Monday and on demand (Actions, Security scan, Run workflow):
+# - secrets: a key or token in any file, or in any commit on any branch, since the pre-commit check covers new commits on
+#   one computer only (.githooks/check-secrets.js --all and --history);
+# - workflows: every action pinned to a commit, permissions on each job, and no text from a pull request or an issue used
+#   in a run: step (relay/security-scan.ts workflows);
+# - image: the Dockerfile's base image pin built no more than 60 days ago, so it still gets Debian's security updates
+#   (relay/security-scan.ts image).
+# A finding fails the run, and GitHub emails the repo's owner, as audit.yml does. It never runs on a push or a pull
+# request and is not part of the required pipeline check, so it never blocks a pull request, and a failed Monday run is not a push
+# run, so relay/main-ci.ts does not count it and Autopilot is not stopped. It uses no secrets and no tools but git and Bun, which
+# docker/install-bun.sh installs at a pinned version and checks by sha256.
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets, files and history
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun .githooks/check-secrets.js --all
+      - run: bun .githooks/check-secrets.js --history
+
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun relay/security-scan.ts workflows
+
+  image:
+    name: Image pin age
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun relay/security-scan.ts image

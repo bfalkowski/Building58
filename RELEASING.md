@@ -32,7 +32,7 @@ publishes an image.
    ```
 
    That takes `latest`, or the version `BUILDING58_VERSION` names in `.env`. A new image brings new
-   tools, such as Bun and Claude Code. It does not change the room's own code: a room keeps the code
+   tools, such as Bun and Claude Code, and the plugins `plugins.json` pins (`relay/install-plugins.ts`: the build fails when one is not at its pin, so a pin change needs a new image). It does not change the room's own code: a room keeps the code
    in its Building58 volume (`docker/start.sh`). So press **Update** in the room after the restart,
    to bring that code to main.
 

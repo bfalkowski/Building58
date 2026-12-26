@@ -217,10 +217,11 @@
   #needs-you:not([data-count="0"]) #needs-you-count { color: var(--wait); }
   #needs-you-empty { margin: 0; padding: 0 12px 8px; color: var(--pane-dim); }
   #needs-you-list { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; gap: 4px; max-height: 108px; min-height: 0; overflow-y: auto; }
-  #needs-you-list li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0 1px 8px; border-left: 3px solid var(--wait); overflow-wrap: anywhere; }
+  #needs-you-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 1px 0 1px 8px; border-left: 3px solid var(--wait); overflow-wrap: anywhere; }
   #needs-you-list .needs-line { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--pane-strong); text-align: left; }
   #needs-you-list .needs-diff { flex-basis: 100%; }
   #needs-you-list .needs-diff pre { max-height: 240px; overflow: auto; margin: 4px 0 0; font-size: 11px; white-space: pre-wrap; }
+  #needs-you-list .needs-why { display: block; flex-basis: 100%; font-size: 0.85em; color: var(--pane-dim); }
   #needs-you-list button.needs-line { cursor: pointer; }
   #needs-you-list button.needs-line:hover { color: var(--link); text-decoration: underline; }
   #needs-you-list button.needs-line:focus-visible { outline: 2px solid var(--pane-dim); }
@@ -440,7 +441,7 @@
   .about-box .about-group { margin: 12px 0 4px; font: 700 13px var(--sans); color: var(--pane-strong); }
   .about-box .about-list { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
   .about-box .about-list dt { color: var(--pane-fg); opacity: .8; }
-  .about-box .about-list dd { margin: 0; font-family: var(--mono, monospace); overflow-wrap: anywhere; }
+  .about-box .about-list dd { margin: 0; font-family: var(--mono, monospace); overflow-wrap: anywhere; white-space: pre-wrap; }
   #settings .set-count, #settings .set-mark-key, #settings .set-mark { font: 600 11px var(--mono); color: var(--work); border: 1px solid var(--work); border-radius: 9px; padding: 0 6px; }
   #settings .set-mark { margin-left: 4px; }
   #settings .set-nav select { display: none; width: 100%; font: 600 13px var(--sans); }
@@ -930,6 +931,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
         <div class="set-row"><div><label for="set-metrics-look">Metrics page look <select id="set-metrics-look" data-metrics-look-select><option value="lobby">Lobby</option><option value="plain">Plain</option></select></label></div><p class="set-what">Lobby draws the Metrics page as the building: flip letters, dials and floors. Plain draws every card in one grid. The Metrics page has the same switch in its header. This browser keeps your choice, and it applies at once.</p></div>
         <div class="set-row"><div><label><input id="set-navpad" type="checkbox" checked> Show the camera pad</label></div><p class="set-what">The pad at the bottom right of the room that turns, raises and zooms the camera. Off hides the whole pad. The arrow keys, + and - still move the camera with the room in focus. The pad's own hide button changes this same choice. This browser keeps it.</p></div>
       </section>
+      <section aria-labelledby="set-ntfy-title"><h3 id="set-ntfy-title">Notifications</h3><div class="set-row"><div><button type="button" class="btn" id="set-ntfy-test">Send a test notification</button> <span id="set-ntfy-said" role="status"></span></div><p class="set-what">When the room pauses or resumes, the relay sends one ntfy notification to the topic in NTFY_TOPIC in .env (NTFY_URL and NTFY_TOKEN are optional). With no topic nothing is sent. This button sends one test message to check the topic, the server and the token. Its host must be on the egress list.</p></div></section>
       <section aria-labelledby="set-cfg-room-title"><h3 id="set-cfg-room-title">Sessions and updates</h3><div id="set-cfg-room"></div></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-chat" aria-labelledby="set-tab-chat" tabindex="0" hidden>
@@ -941,6 +943,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-advanced" aria-labelledby="set-tab-advanced" tabindex="0" hidden>
       <section aria-labelledby="set-cfg-advanced-title"><h3 id="set-cfg-advanced-title">How often the relay checks</h3><p class="set-what">How often the relay asks GitHub, git and the Lead. Few people need to change these. A value of 0 stops that check.</p><div id="set-cfg-advanced"></div></section>
+      <section aria-labelledby="set-jamkinds-title"><h3 id="set-jamkinds-title">Jam kinds</h3><p class="set-what">Whether the cause of each kind of jam is fixed. A jam of a kind marked fixed is flagged as came back: it shows on Metrics and on Needs you. Fixed, not live needs the commit the fix waits for, and turns fixed by itself once the relay runs that commit. A kind nobody has marked is open.</p><p id="jamkinds-said" role="status"></p><div id="jamkinds-list"></div></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-about" aria-labelledby="set-tab-about" tabindex="0" hidden>
       <section aria-labelledby="set-about-title"><h3 id="set-about-title">About this room</h3><p class="set-what">What this room runs, read from the relay when you open this tab: its code and image, Bun and Claude Code, where it runs and its limits, who it is on GitHub, when each part started, and its safety switches. Nothing here is a setting, and nothing here is a key.</p><p><button type="button" class="btn" id="set-about-copy">Copy for a bug report</button></p><div id="set-about" class="about-box"></div><div id="set-cfg-about"></div></section>
@@ -1031,6 +1034,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
 <script src="about.js"></script>
 <script src="terminal.js"></script>
 <script src="rules.js"></script>
+<script src="jam-kinds.js"></script>
 <script src="tasks.js"></script>
 <script src="games.js"></script>
 <script src="ticket-history.js"></script>

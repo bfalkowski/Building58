@@ -59,7 +59,8 @@ With no browser to install, say so in the pull request, and check the page and t
 ## 4. Stop the room and check nothing is left
 
 ```bash
-kill -TERM $(cat $SCRATCH/pid); sleep 3
+kill -TERM $(cat $SCRATCH/pid)
+HERE=$PWD; for i in $(seq 60); do [ -z "$(cd /; find /proc -maxdepth 2 -name cwd -lname "$HERE" 2>/dev/null | grep -v "^/proc/$$/cwd")" ] && break; sleep 0.5; done
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/health   # 000: nothing answers
 pgrep -af "$PWD" | grep -v pgrep                                          # prints nothing
 rm -rf $SCRATCH

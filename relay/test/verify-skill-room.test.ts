@@ -6,6 +6,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'child_process';
+import { setTimeout as wait } from 'timers/promises';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const SKILL = fs.readFileSync(path.join(ROOT, '.claude/skills/verify/SKILL.md'), 'utf8');
@@ -28,6 +29,12 @@ function holders(dir: string) {
   }
   return found;
 }
+
+test('step 4 waits for the room to stop, not a fixed time', () => {
+  const four = step(4);
+  assert.ok(!/^\s*kill .*;\s*sleep \d/m.test(four), 'step 4 does not sleep a fixed time after kill');
+  assert.match(four, /for i in \$\(seq \d+\); do .*find \/proc .*&& break; sleep/, 'step 4 polls until the room and its sessions have ended');
+});
 
 test('step 1 starts a room that answers /health and step 4 leaves nothing running', { timeout: 120000 }, async (t) => {
   const port = await FREE();
@@ -52,6 +59,8 @@ test('step 1 starts a room that answers /health and step 4 leaves nothing runnin
   assert.strictEqual(lines[0], '000', 'step 4 prints 000: nothing answers');
   assert.strictEqual(lines.length, 1, 'pgrep prints nothing: ' + down.stdout);
   assert.strictEqual(health(), '000');
-  assert.deepStrictEqual(holders(dir), [], 'no process from the checkout is left');
+  let left = holders(dir);
+  for (let n = 0; left.length && n < 120; n++) { await wait(250); left = holders(dir); }
+  assert.deepStrictEqual(left, [], 'no process from the checkout is left');
   assert.ok(!fs.existsSync('/tmp/verify-' + port), 'step 4 removes its scratch folder');
 });

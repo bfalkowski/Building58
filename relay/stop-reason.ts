@@ -5,11 +5,16 @@
 // is never resumed). The sign-in pause (relay/pause.ts) stays as it is: auth is only named here.
 // A kind is checked in the order of KINDS, so the more exact cause wins: a full context is a 400 too, and
 // is named context-overflow, not invalid-request. Plain functions, so the tests load them without a relay.
-// The retry itself, with its ceiling on tries for each ticket, is ticket 1576 (part 2 of 1360).
+// Only an API-error entry of the transcript and the last SCREEN_LINES lines of the screen are read, so a
+// Dev that writes "fatal error" in a reply is not named a crash. act() turns a kind and the tries so far
+// on a ticket into what the relay does: continue (type one "continue", up to RETRY_CEILING tries for each
+// ticket), fresh (stop the session, start over with the brief, never --resume) or none (as before).
 import fs from 'fs';
 
 const TAIL_BYTES = 16 * 1024;
 const TRANSCRIPT_LINES = 5;
+const SCREEN_LINES = 6;
+const RETRY_CEILING = 3;
 const KINDS = {
   auth: { label: 'its sign-in ran out', retry: false, fresh: false, test: /authentication_error|invalid api key|please run \/login|oauth token (has )?(expired|revoked)|api error:?\s*401|\b401\b.{0,40}(unauthorized|authenticat)|not logged in/i },
   quota: { label: 'its plan\'s usage limit is reached', retry: false, fresh: false, test: /usage limit reached|you['’]ve hit your (usage )?limit|(5|five)-hour limit reached|weekly limit reached|credit balance is too low|billing_error|insufficient_quota|monthly (usage )?limit/i },
@@ -27,8 +32,8 @@ const ESC = String.fromCharCode(27), BEL = String.fromCharCode(7);
 const CSI = new RegExp(ESC + '\\[[0-9;?]*[ -/]*[@-~]|' + ESC + '\\][^' + BEL + ESC + ']*(' + BEL + '|' + ESC + '\\\\)|' + ESC + '[()][A-Z0-9]|' + ESC + '.', 'g');
 
 const plain = (text) => String(text || '').replace(CSI, ' ');
-function match(text) {
-  const seen = plain(text);
+function match(text, lines?) {
+  const seen = lines ? plain(text).split(/[\r\n]+/).filter((l) => l.trim()).slice(-lines).join('\n') : plain(text);
   return seen ? ORDER.find((k) => KINDS[k].test.test(seen)) || null : null;
 }
 
@@ -42,8 +47,9 @@ function lastLines(file, bytes) {
 }
 function wordsOf(line) {
   try {
-    const e = JSON.parse(line), c = e.message && e.message.content;
-    return e.isApiErrorMessage || e.error || e.type === 'system' ? JSON.stringify(e).slice(0, 2000) : Array.isArray(c) ? c.map((x) => x.text || '').join(' ') : typeof c === 'string' ? c : '';
+    const e = JSON.parse(line);
+    const failed = e.isApiErrorMessage || e.error || (e.type === 'system' && (e.level === 'error' || /api_error|error/.test(e.subtype || '')));
+    return failed ? JSON.stringify(e).slice(0, 2000) : '';
   } catch (err) { return ''; }
 }
 function transcriptText(file, bytes = TAIL_BYTES) {
@@ -52,7 +58,7 @@ function transcriptText(file, bytes = TAIL_BYTES) {
 }
 
 function classify(input: { output?: string; transcript?: string; exited?: boolean; exitCode?: number | null } = {}) {
-  const kind = match(input.transcript) || match(input.output);
+  const kind = match(input.transcript) || match(input.output, SCREEN_LINES);
   if (kind) return kind;
   if (input.exited && input.exitCode !== 0 && input.exitCode !== undefined && input.exitCode !== null) return 'crash';
   if (!plain(input.output).trim() && !plain(input.transcript).trim()) return 'empty';
@@ -61,7 +67,11 @@ function classify(input: { output?: string; transcript?: string; exited?: boolea
 
 const retryable = (kind) => !!(ALL[kind] && ALL[kind].retry);
 const needsFresh = (kind) => !!(ALL[kind] && ALL[kind].fresh);
+function act(kind, tries = 0) {
+  if (needsFresh(kind)) return 'fresh';
+  return retryable(kind) && tries < RETRY_CEILING ? 'continue' : 'none';
+}
 const labelOf = (kind) => (ALL[kind] ? ALL[kind].label : null);
 const isKind = (kind) => typeof kind === 'string' && Object.prototype.hasOwnProperty.call(ALL, kind);
 
-export { classify, retryable, needsFresh, labelOf, isKind, transcriptText, ALL as KINDS };
+export { classify, act, RETRY_CEILING, retryable, needsFresh, labelOf, isKind, transcriptText, ALL as KINDS };

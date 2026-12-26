@@ -3,7 +3,8 @@
 // else keeps, in RELAY_METRICS_FILE (metrics.json in the state folder) for 90 days:
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
-//   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc
+//   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
+//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
 //   the PM's verdicts, once something writes them (notePm)
@@ -30,6 +31,7 @@ import * as coo from './coo.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
+import * as roomPressure from './room-pressure.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -83,6 +85,7 @@ const channels = new Set(Object.keys(store.desks));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } };
 const LOG_LOOP_MS = 100;
 let lastCpu = null;
+let lastPressure = null;
 function cpuNow() {
   const stat = read(CGROUP + '/cpu.stat'), usage = stat && stat.match(/^usage_usec (\d+)/m);
   if (usage) return { at: Date.now(), used: Number(usage[1]) };
@@ -100,11 +103,25 @@ function roomNow(delay) {
     else cpu = now.at > was.at ? ((now.used - was.used) / ((now.at - was.at) * 1000)) * 100 : null;
   }
   const cg = roomMemory.readCgroup(CGROUP);
-  const total = (read('/proc/meminfo') || '').match(/^MemTotal:\s+(\d+) kB/m), free = (read('/proc/meminfo') || '').match(/^MemAvailable:\s+(\d+) kB/m);
+  const meminfo = read('/proc/meminfo') || '';
+  const total = meminfo.match(/^MemTotal:\s+(\d+) kB/m), free = meminfo.match(/^MemAvailable:\s+(\d+) kB/m);
   const limit = cg.limit ? cg.limit : total ? Number(total[1]) * 1024 : os.totalmem();
-  const memory = cg.current ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
   const parts = cg.current && cg.anon !== null && cg.file !== null ? { anon: Math.round(cg.anon), file: Math.round(cg.file), oomKill: cg.oomKill, max: cg.max } : null;
-  return cpu === null ? null : { cpu: Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99, ...(parts ? { parts } : {}) };
+  const memory = parts ? cg.current : total && free ? (Number(total[1]) - Number(free[1])) * 1024 : os.totalmem() - os.freemem();
+  const wasP = lastPressure, nowP = { at: Date.now(), ...roomPressure.readPressure(CGROUP, '/proc') };
+  lastPressure = nowP;
+  const elapsed = wasP ? nowP.at - wasP.at : 0;
+  const cpus = roomPressure.readCpus(CGROUP);
+  const real = parts ? parts.anon : memory;
+  const share = roomPressure.shares({ used: real, limit, cpu, cpus });
+  const out = {
+    cpu: cpu === null ? null : Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99,
+    memoryPressure: wasP ? roomPressure.pressureShare(wasP.memory, nowP.memory, elapsed) : null,
+    cpuPressure: wasP ? roomPressure.pressureShare(wasP.cpu, nowP.cpu, elapsed) : null,
+    cpus, memoryShare: share.memory, cpuShare: share.cpu,
+    ...(parts ? { parts } : {}),
+  };
+  return cpu === null ? null : out;
 }
 
 function oomKills(now) {

@@ -21,7 +21,7 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   const agent = { 'X-Office-Token': token };
-  for (const [method, p] of [['POST', '/pause'], ['POST', '/resume'], ['GET', '/pause']]) assert.strictEqual((await R.call(method, p, null, agent)).status, 401, method + ' ' + p + ' with a session token');
+  for (const [method, p] of [['POST', '/pause'], ['POST', '/resume'], ['GET', '/pause']]) assert.strictEqual((await R.call(method, p, null, agent)).status, 403, method + ' ' + p + ' with a session token');
   const other = await fetch(R.base + '/pause', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403, 'a page from another site cannot pause the room');
 

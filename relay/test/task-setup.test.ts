@@ -88,4 +88,54 @@ test('setup for each new Dev checkout', async (t) => {
     assert.doesNotMatch(screen, /setup has run/);
     await stop(made.worker.terminal);
   });
+
+  const finishAndClean = async (made) => {
+    await until(async () => (await task(made.id)).setup.ok === true, 'setup to pass');
+    await stop(made.worker.terminal);
+    assert.strictEqual((await call('POST', '/tasks/' + made.id + '/move', { to: 'waiting_on_you' })).status, 200);
+    assert.strictEqual((await call('POST', '/tasks/' + made.id + '/move', { to: 'done' })).status, 200);
+    return call('POST', '/tasks/' + made.id + '/clean', {});
+  };
+
+  await t.test('Clean up runs the repo\'s clean-up in the checkout before it is removed, with no relay key', async () => {
+    const mark = path.join(R.home, 'cleaned-ok');
+    const repo = project(R.home, 'tidy', { setup: 'true', cleanup: 'pwd > ' + JSON.stringify(mark) + ' && env >> ' + JSON.stringify(mark) + ' && ls room-setup.json >> ' + JSON.stringify(mark) + ' 2>&1; test -d .git' });
+    const made = (await call('POST', '/tasks', { title: 'Tidy', repo })).body.task;
+    const cleaned = await finishAndClean(made);
+    assert.strictEqual(cleaned.status, 200, JSON.stringify(cleaned.body));
+    const out = fs.readFileSync(mark, 'utf8');
+    assert.strictEqual(path.basename(out.split('\n')[0]), path.basename(made.worktree), 'it ran in the checkout, before the folder was removed');
+    assert.doesNotMatch(out, /RELAY_KEY|RELAY_TERMINAL/, 'clean-up never sees the relay\'s keys');
+    assert.strictEqual(fs.existsSync(made.worktree), false, 'the checkout is removed');
+  });
+
+  await t.test('a clean-up that fails, or runs past the limit, does not stop the removal', async () => {
+    for (const [name, cleanup] of [['fails', 'echo ran > MARK; echo boom >&2; exit 3'], ['slow', 'echo ran > MARK; sleep 60']]) {
+      const mark = path.join(R.home, 'cleaned-' + name);
+      const repo = project(R.home, 'clean-' + name, { setup: 'true', cleanup: cleanup.replace('MARK', JSON.stringify(mark)) });
+      const made = (await call('POST', '/tasks', { title: 'Clean ' + name, repo })).body.task;
+      const cleaned = await finishAndClean(made);
+      assert.strictEqual(cleaned.status, 200, name + ': ' + JSON.stringify(cleaned.body));
+      assert.strictEqual(fs.readFileSync(mark, 'utf8'), 'ran\n', name + ': clean-up ran');
+      assert.strictEqual(fs.existsSync(made.worktree), false, name + ': the checkout is removed');
+      assert.strictEqual((await call('GET', '/tasks')).body.tasks.some((x) => x.id === made.id), false, name + ': the task is gone');
+    }
+  });
+
+  await t.test('a repo with no clean-up, or whose setup never ran, runs none', async () => {
+    const mark = path.join(R.home, 'cleaned-never');
+    const repo = project(R.home, 'nofile', null);
+    fs.writeFileSync(path.join(repo, 'room-setup.json'), JSON.stringify({ cleanup: 'echo ran > ' + JSON.stringify(mark) }));
+    const made = (await call('POST', '/tasks', { title: 'Late file', repo })).body.task;
+    assert.strictEqual(made.setup.state, 'running', 'this one has a file at the start');
+    const plain = project(R.home, 'plain2', null);
+    const other = (await call('POST', '/tasks', { title: 'No file', repo: plain })).body.task;
+    await stop(other.worker.terminal);
+    assert.strictEqual((await call('POST', '/tasks/' + other.id + '/move', { to: 'waiting_on_you' })).status, 200);
+    assert.strictEqual((await call('POST', '/tasks/' + other.id + '/move', { to: 'done' })).status, 200);
+    fs.writeFileSync(path.join(plain, 'room-setup.json'), JSON.stringify({ cleanup: 'echo ran > ' + JSON.stringify(mark + '2') }));
+    assert.strictEqual((await call('POST', '/tasks/' + other.id + '/clean', {})).status, 200);
+    assert.strictEqual(fs.existsSync(mark + '2'), false, 'a file added after the task started, with no setup run, runs no clean-up');
+    assert.strictEqual(fs.existsSync(other.worktree), false);
+  });
 });

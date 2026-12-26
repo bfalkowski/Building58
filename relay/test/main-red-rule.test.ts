@@ -50,6 +50,7 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   assert.notStrictEqual(green.approvedBy, 'you');
 
   answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotApproveTriage: false } })).status, 200);
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   await until(async () => /^Main is red, so /.test(((await R.call('GET', '/autopilot')).body.idle) || ''), 'the relay to know the red run');
 

@@ -151,6 +151,8 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
   fit('GET /jams', await R.call('GET', '/jams'));
+  fit('POST /jams/kinds', await R.call('POST', '/jams/kinds', { kind: 'other', status: 'handled' }));
+  fit('GET /jams/kinds', await R.call('GET', '/jams/kinds'));
   const lesson = fit('POST /lessons', await R.call('POST', '/lessons', { text: 'Run lint before the push.', roles: ['dev'], ticket: made.ticket.id, quote: 'lint failed' })).lesson;
   fit('PATCH /lessons/{id}', await R.call('PATCH', '/lessons/' + lesson.id, { tier: 'rule', check: made.ticket.id }));
   fit('GET /lessons', await R.call('GET', '/lessons'));
@@ -183,7 +185,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
     'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
-    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }],
+    'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /jams/kinds': ['/jams/kinds', { kind: 'other', status: 'handled' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }],
     'POST /reviews/start': ['/reviews/start', { pr: 'https://github.com/o/r/pull/7' }], 'POST /shadow': ['/shadow', { rung: 5, on: false }],
     'POST /lessons': ['/lessons', { text: 'Fine' }], 'PATCH /lessons/{id}': ['/lessons/' + lessonId, { text: 'Fine' }] };
   assert.deepStrictEqual(Object.keys(routes).sort(), Object.keys(api.REQUESTS).sort(), 'each request schema is checked here');

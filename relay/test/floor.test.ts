@@ -107,6 +107,7 @@ test('the floor', async (t) => {
   await t.test('the relay gives each session a person of its own, and GET /terminals returns it', async () => {
     const list = await terminals(), names = list.map((x) => x.who);
     assert.strictEqual(list.length, 7);
+    assert.strictEqual((await floor()).body.behind, null, 'a room that is up to date has no behind line');
     assert.ok(names.every((n) => typeof n === 'string' && n), names.join(', '));
     assert.strictEqual(new Set(names).size, 7, 'nobody twice');
     assert.ok(!names.includes(LEAD_DESK), 'nobody is at the Lead\'s desk while there is no Lead and other desks are free');
