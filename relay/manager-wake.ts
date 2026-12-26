@@ -8,7 +8,8 @@
 // Nothing is written to a ticket, a setting or a note here: the manager's own notes on Needs you stay as they are.
 // A turn that could not be typed is not counted, so the same change is tried again on the next look. It is saved
 // under its own delivery key, so it never replaces the daily review or the retro. The text names at most the last 5
-// notes. The state is in memory: the first look after a relay start only records where things stand.
+// notes. The state is kept in RELAY_MANAGER_WAKE_FILE (manager-wake.json), so a relay restart keeps what the manager was told
+// and when: the first look of a channel never seen before only records where things stand.
 //
 //   consider({ channel, facts, now, wakeMs, send }) -> 'sent' | 'none' | 'waiting' | 'busy'
 //     facts { notes: [{ seq, reason }], open: [stall keys], level }. send(text, done) types the text to the manager,
@@ -18,8 +19,25 @@
 //   touch(channel, now)  a turn typed by another part of the relay
 const STABLE = 'Something changed in the room since your last turn. Read bun ticket.ts manager, say on Needs you what the person must know, and lower the trust level only by the rules in your brief. Do not set a timer or a loop: the room types to you when something changed. What changed:';
 
+import * as state from './state.ts';
+import * as files from './store.ts';
+
+const FILE = () => state.file('manager-wake.json', 'RELAY_MANAGER_WAKE_FILE');
+let loaded: string | null = null;
 const seen = new Map<string, any>();
 const touched = new Map<string, number>();
+function ready() {
+  const file = FILE();
+  if (loaded === file) return;
+  loaded = file;
+  seen.clear(); touched.clear();
+  const kept = files.load(file, {}, files.isRecord);
+  for (const [k, v] of Object.entries<any>(kept.seen || {})) if (v && typeof v === 'object') seen.set(k, v);
+  for (const [k, v] of Object.entries<any>(kept.touched || {})) if (typeof v === 'number') touched.set(k, v);
+}
+function keep() {
+  try { files.save(FILE(), { seen: Object.fromEntries(seen), touched: Object.fromEntries(touched) }); } catch (e) { console.error('Could not save the manager wake state: ' + e.message); }
+}
 const busy = new Set<string>();
 
 const digestOf = (facts) => JSON.stringify({ open: [...facts.open].sort(), level: facts.level === undefined ? null : facts.level });
@@ -34,12 +52,13 @@ function due({ changed, lastAt, now, wakeMs }) {
   return !!changed && now - lastAt >= wakeMs;
 }
 
-function touch(channel, now) { touched.set(channel, now); }
+function touch(channel, now) { ready(); touched.set(channel, now); keep(); }
 
 function consider({ channel, facts, now, wakeMs, send }) {
+  ready();
   if (busy.has(channel)) return 'busy';
   const was = seen.get(channel);
-  if (!was) { seen.set(channel, { seq: Math.max(0, ...facts.notes.map((n) => n.seq)), digest: digestOf(facts), at: 0 }); return 'none'; }
+  if (!was) { seen.set(channel, { seq: Math.max(0, ...facts.notes.map((n) => n.seq)), digest: digestOf(facts), at: 0 }); keep(); return 'none'; }
   const news = facts.notes.filter((n) => n.seq > was.seq);
   const changed = news.length > 0 || digestOf(facts) !== was.digest;
   if (!changed) return 'none';
@@ -49,7 +68,7 @@ function consider({ channel, facts, now, wakeMs, send }) {
   const top = Math.max(was.seq, ...news.map((n) => n.seq)), digest = digestOf(facts);
   send(wakeText(news, facts), (problem) => {
     busy.delete(channel);
-    if (!problem) { seen.set(channel, { seq: top, digest, at: now }); touched.set(channel, now); }
+    if (!problem) { seen.set(channel, { seq: top, digest, at: now }); touched.set(channel, now); keep(); }
   });
   return 'sent';
 }
