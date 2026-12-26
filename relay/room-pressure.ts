@@ -1,8 +1,8 @@
 // What the room sample keeps about pressure and the machine's limits, read from plain files (989, part 1):
-//   pressure   the share of time work waited, 0 to 1, over the time between two samples. Linux gives it as the
+//   pressure   the share of time work waited, 0 to 1, over the time between two readings. Linux gives it as the
 //              "some" line of memory.pressure and cpu.pressure in the cgroup folder, or of /proc/pressure/memory
 //              and /proc/pressure/cpu when the cgroup has none. The line's total is the microseconds work waited,
-//              so the share is the rise in total over the time passed. A Mac has no such file: the share is null,
+//              so the share is the rise in total over the time since the last reading. The room reads every minute and stores a row every 5 minutes, like CPU, so a stored share is for the last minute before the row. A Mac has no such file: the share is null,
 //              never a guess from load.
 //   cpus       the CPUs the room may use: the cgroup's cpu.max quota over its period, or the host's count
 // A value the files do not give is null, so a sample made without it still reads.
