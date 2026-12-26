@@ -2,6 +2,7 @@
 // ticket Autopilot starts: when it started, when its Dev got the brief, when its PR opened, each posted
 // verdict, when it merged or went to the person, and its outcome. A record holds only ids, times,
 // verdicts and reason words from REASONS, and for a blocked run the kind of stop (relay/stop-reason.ts), never a key, a prompt or a ticket's words. Plain functions with
+// exhibitWaits counts the nights Autopilot waited on an inconclusive Exhibit verdict (exhibitWait). Plain functions with
 // no side effects, so the tests load them without a relay.
 
 const KEEP_DAYS = 90;
@@ -36,7 +37,7 @@ const MANUAL = {
   'merged-by-person': 'a person merged it'
 };
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
-const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'selfSkipped', 'blocked', 'fixAfter', 'moves'];
+const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'selfSkipped', 'blocked', 'fixAfter', 'moves', 'exhibitWaits'];
 
 import { oneLine } from './clean.ts';
 import { isKind } from './stop-reason.ts';
@@ -44,7 +45,7 @@ const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 
 function start({ task, ticket, kind, at }) {
-  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, selfSkipped: null, blocked: null, fixAfter: null, moves: null };
+  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, selfSkipped: null, blocked: null, fixAfter: null, moves: null, exhibitWaits: 0 };
 }
 function once(run, field, value) {
   if (run[field] !== null && run[field] !== undefined) return false;
@@ -78,6 +79,10 @@ function verdict(run, v) {
   const commit = String(v.commit || '').slice(0, 12), at = iso(v.at);
   if (run.verdicts.some((x) => x.at === at && x.commit === commit)) return false;
   run.verdicts.push({ kind: v.kind, commit, at });
+  return true;
+}
+function exhibitWait(run) {
+  run.exhibitWaits = (run.exhibitWaits || 0) + 1;
   return true;
 }
 function mergedBy(run, at, by) {
@@ -141,4 +146,4 @@ function prune(store: Record<string, any>, now) {
 
 const viewOf = (run) => { const { moves, ...rest } = run; return Object.assign(rest, { outcome: outcomeOf(run) }); };
 
-export { start, fromTask, keepMoves, verdict, mergedBy as merged, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };
+export { start, fromTask, keepMoves, verdict, exhibitWait, mergedBy as merged, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };

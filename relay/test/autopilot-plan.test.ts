@@ -259,6 +259,31 @@ test('level 6: with Exhibit read, a merge also needs meets_policy at the head', 
   assert.strictEqual(forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2, false, null).why, 'Waiting for CI.', 'CI is asked first');
 });
 
+test('level 6: inconclusive waits for the next night, then goes to the person; needs_person goes at once', () => {
+  const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
+  const short = HEAD.slice(0, 7);
+  const { waitsForExhibit, inconclusiveNights } = require('../autopilot-plan.ts');
+  const first = at({ verdict: 'inconclusive', commit: short, nights: 1 });
+  assert.deepStrictEqual([first.act, first.cond], ['wait', 'exhibit']);
+  assert.match(first.why, /next nightly run/);
+  assert.strictEqual(waitsForExhibit(first.why), true);
+  const second = at({ verdict: 'inconclusive', commit: short, nights: 2 });
+  assert.deepStrictEqual([second.act, second.reason], ['person', 'exhibit']);
+  assert.strictEqual(waitsForExhibit(second.why), false);
+  assert.strictEqual(at({ verdict: 'inconclusive', commit: short }).act, 'person', 'no count means no safe wait');
+  assert.strictEqual(at({ verdict: 'needs_person', commit: short, nights: 1 }).act, 'person');
+  const rec: any = {};
+  const day1 = inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25');
+  assert.deepStrictEqual([day1.exhibit.nights, day1.fresh], [1, true]);
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25').exhibit.nights, 1, 'the same day counts once');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-26').exhibit.nights, 2);
+  const timed: any = {};
+  const run = (ranAt, day) => inconclusiveNights(timed, { verdict: 'inconclusive', commit: short, ranAt }, day).exhibit.nights;
+  assert.deepStrictEqual([run('t1', 'd1'), run('t1', 'd2'), run('t2', 'd3')], [1, 1, 2], 'the same stored run read on two days is one night');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: 'bbbbbbb' }, '2026-12-27').exhibit.nights, 1, 'a new head starts over');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'needs_person', commit: short }, '2026-12-28').exhibit.nights, undefined);
+});
+
 test('level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one', () => {
   const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
   const short = HEAD.slice(0, 7);
