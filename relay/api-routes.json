@@ -302,6 +302,13 @@
  },
  {
   "section": "routes",
+  "name": "testNotification",
+  "method": "POST",
+  "path": "/channels/{channel}/pause/test-notification",
+  "about": "Send one test notification to NTFY_TOPIC (relay/ntfy.ts), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when NTFY_TOPIC is not set or the send failed twice. Only the person. Every session's token gets 403."
+ },
+ {
+  "section": "routes",
   "name": "getShadow",
   "method": "GET",
   "path": "/channels/{channel}/shadow",

@@ -10,6 +10,8 @@
 //   sendRetry(what, env, waits)  send, and when the webhook did not take it, again after each wait in waits (milliseconds,
 //                    default 2 seconds, then 10 seconds), so at most three tries. It resolves true when one took it, and false
 //                    after the last. Each failed try is logged by send, by host name only. The Needs you push uses it (relay/needs-alert.ts).
+//   deliver(url, payload, headers)  the one post this file and relay/ntfy.ts share: JSON, a 5 second limit, true on 2xx, a failure
+//                    logged by host name only, never throwing.
 //   body(what, now)  the JSON object sent. It holds the room's name (RELAY_ROOM_NAME, default Building58), the
 //                    text, the time and a link to the room (RELAY_REMOTE_URL's origin, else localhost and the port).
 //                    It reads no token or key.
@@ -37,19 +39,22 @@ function body(what, now, env) {
   return { text: room + ': ' + line + ' (' + at + ') ' + link, room, what: line, at, link };
 }
 
-async function send(what, env?) {
-  env = env || process.env;
-  const url = urlOf(env);
-  if (!url) return false;
-  const payload = body(what, Date.now(), env);
+async function deliver(url, payload, headers?) {
   try {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(payload), signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error('answered ' + res.status);
     return true;
   } catch (e) {
     console.error('Alert: the send to ' + url.hostname + ' failed: ' + oneLine(e && e.message, 120));
     return false;
   }
+}
+
+async function send(what, env?) {
+  env = env || process.env;
+  const url = urlOf(env);
+  if (!url) return false;
+  return deliver(url, body(what, Date.now(), env));
 }
 
 async function sendRetry(what, env?, waits = [2000, 10000]) {
@@ -62,4 +67,4 @@ async function sendRetry(what, env?, waits = [2000, 10000]) {
   return false;
 }
 
-export { send, sendRetry, body };
+export { send, sendRetry, body, deliver };
