@@ -76,6 +76,18 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+        env:
+          POSTGRES_USER: building58
+          POSTGRES_DB: building58
+          POSTGRES_PASSWORD: ${{ github.run_id }}-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U building58 -d building58"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -99,6 +111,7 @@ jobs:
         env:
           TEST_SLOTS: '0'
           TEST_JOBS: '8'
+          TEST_POSTGRES_URL: postgres://building58:${{ github.run_id }}-ci-only@localhost:5432/building58
         run: bun run test
 
   # The office page in a real browser (relay/test/browser/), with the test files on Bun. The tests serve
