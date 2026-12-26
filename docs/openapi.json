@@ -8788,6 +8788,30 @@
                         "null"
                       ]
                     },
+                    "memoryShare": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "cpuShare": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "memoryPressure": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "cpuPressure": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "killed": {
                       "type": "boolean"
                     }
