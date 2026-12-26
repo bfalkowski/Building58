@@ -49,6 +49,8 @@ test('a red main holds Autopilot and shows in Needs you and on the Floor, and a 
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo })).body.ticket;
   await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'ready' });
+  const named = (await R.call('POST', '/tickets', { title: 'Fix the red main', body: 'Run: ' + RUN, repo })).body.ticket;
+  await R.call('POST', '/tickets/' + named.id + '/move', { to: 'ready' });
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const mains = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'main');
   const began = Date.now();

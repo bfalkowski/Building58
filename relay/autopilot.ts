@@ -1258,8 +1258,9 @@ function stalled(channel) {
     const reviewers = reviewersOf(channel, task), idleReviewer = idleOnly(reviewers);
     const reviewing = reviewers.length > 0 && !idleReviewer;
     const waitsOnCi = rec && (/CI|GitHub says|PRs today/.test(rec.why || '') || plan.waitsForExhibit(rec.why) || (!!task.pr && reviews.selfReviewWaits(channel, task.pr)));
+    const waitsOnMain = plan.waitsOnRedMain(rec && rec.why);
     const waitsForDesk = !!task.pr && !idleReviewer && reviews.owes(channel, task.pr);
-    const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
+    const stuck = plan.stalls({ devBusy, reviewing, waitsOnCi, waitsOnMain, waitsForDesk, waitsOnPerson: workflowPush.waits(channel, task.id), bringBack: !!task.bringBack });
     const key = channel + ' ' + task.id;
     if (!stuck) { stuckSince.delete(key); continue; }
     if (!stuckSince.has(key)) { stuckSince.set(key, Date.now()); continue; }
