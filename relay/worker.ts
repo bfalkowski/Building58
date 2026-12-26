@@ -488,6 +488,7 @@ server.listen(PORT, HOST, async () => {
     office.prWatch.begin({ log });
     office.mechanic.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
     office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
