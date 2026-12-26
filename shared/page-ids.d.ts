@@ -224,6 +224,7 @@ interface PageIds {
   "set-ntfy-said": HTMLElementTagNameMap['span'];
   "set-ntfy-test": HTMLElementTagNameMap['button'];
   "set-ntfy-title": HTMLElementTagNameMap['h3'];
+  "set-ntfy-using": HTMLElementTagNameMap['p'];
   "set-panel-about": HTMLElementTagNameMap['div'];
   "set-panel-advanced": HTMLElementTagNameMap['div'];
   "set-panel-autopilot": HTMLElementTagNameMap['div'];

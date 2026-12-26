@@ -2971,7 +2971,7 @@
           "Pause"
         ],
         "summary": "Test notification",
-        "description": "Send one test notification to NTFY_TOPIC (relay/ntfy.ts), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when NTFY_TOPIC is not set or the send failed twice. Only the person. Every session's token gets 403.\n\nTokens: the relay key only.",
+        "description": "Send one test notification through the room's one push channel (relay/alert.ts: NTFY_TOPIC, else RELAY_ALERT_URL), the Send a test notification button in Settings. Answers 200 { ok, message }: ok false with a message when no channel is set or the send failed twice. A taken test clears the Needs you item for the channel. Only the person. Every session's token gets 403.\n\nTokens: the relay key only.",
         "operationId": "testNotification",
         "x-tokens": [],
         "responses": {
@@ -3012,6 +3012,42 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Get push channel",
+        "description": "Which push channel the room uses, for Settings. Answers 200 { ok, set, name, host, onEgress, ignored, tested }: name is NTFY_TOPIC or RELAY_ALERT_URL, host is its host name, onEgress says the host is in relay/egress-hosts.json, ignored names the other setting when both are set. Never the topic, token or address. Only the person. Every session's token gets 403.\n\nTokens: the relay key only.",
+        "operationId": "getPushChannel",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
       }
     },
     "/channels/{channel}/play": {
