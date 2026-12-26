@@ -6514,7 +6514,7 @@
               "string",
               "null"
             ],
-            "description": "PM when the PM approved it, under The PM may approve. The Board says approved by the PM."
+            "description": "PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself."
           },
           "parkedReason": {
             "type": [
