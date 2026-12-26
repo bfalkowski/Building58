@@ -258,8 +258,7 @@
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
-    var top = pts.map(function (p, i) { return x(i) + ',' + y(p.memoryMb); }), base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
-    el('polygon', { points: top.concat(base.slice().reverse()).join(' '), fill: SERIES[2], opacity: 0.25, class: 'mark', 'data-series': 'File cache' }, svg);
+    var base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
     el('polyline', { points: pts.map(function (p, i) { return x(i) + ',' + y(p.limitMb); }).join(' '), fill: 'none', stroke: 'var(--pane-strong)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, svg);
     el('polyline', { points: base.join(' '), fill: 'none', stroke: SERIES[2], 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': 'Program memory' }, svg);
     pts.forEach(function (p, i) { if (p.killed) el('circle', { cx: x(i), cy: y(mainOf(p)), r: 5, fill: '#d33', class: 'kill' }, svg); });
@@ -271,7 +270,6 @@
       var i = areaIndex(svg, ev, W, L, n), p = pts[i];
       cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
       var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
-      if (p.cacheMb !== null) rows.push({ k: 'File cache', v: fmt(p.cacheMb), c: SERIES[2] });
       rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
       if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
       showTip(ev, xs[i], rows);
@@ -585,13 +583,13 @@
       lineChart(delay, lx, lag.map(function (p) { return p.delayMs; }), dmax, function (v) { return Math.round(v) + ' ms'; }, 'Delay', SERIES[1]);
       table(delay, ['Time', 'Delay ms'], lag.map(function (p, i) { return [lx[i], p.delayMs]; }));
     }
-    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, with the file cache the system frees when programs need room shaded above it, against the most the room may use. A red mark is a program the system killed for lack of memory.');
+    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, against the most the room may use. The file cache, which the system frees when programs need room, is not counted, and is in the table. A red mark is a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
-      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(p.memoryMb, p.limitMb); }));
       var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
       var mainOf = function (p) { return p.programMb === null ? p.memoryMb : p.programMb; };
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
+      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(mainOf(p), p.limitMb); }));
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
       memoryChart(mem, xs, pts, mmax, gb, mainOf);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
     }
@@ -600,12 +598,12 @@
     var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
     h.memory.events.forEach(function (e) { hours[e.at.slice(0, 13)] = e; });
     var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
-    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, with the file cache above it, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
+    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
       var view = pts.map(function (p) { var e = hours[p.at.slice(0, 13)]; return { memoryMb: p.currentMb, limitMb: p.limitMb, programMb: p.usedMb, cacheMb: Math.max(0, p.currentMb - p.usedMb), killed: !!(e && e.oomKills) }; });
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
-      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.currentMb, p.limitMb); })), gb, function (p) { return p.programMb; });
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
+      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.usedMb, p.limitMb); })), gb, function (p) { return p.programMb; });
       table(mem, ['Time', 'Program MB', 'Total MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.usedMb, p.currentMb, p.limitMb]; }));
     }
     var ev = card('health-events', 'Limit hits and killed programs, per hour', 'How often the container hit its memory limit, and how many programs the system killed, in each hour. A hit is not a kill: the system first frees cache. Any bar here is worth a look.');
