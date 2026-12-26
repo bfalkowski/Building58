@@ -4,6 +4,7 @@
 // The order at start matters, as the tests show: The sweep must run after restoreAll, and works only because terminal.start is synchronous: a restored
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
+// With the Postgres store, backup.begin starts the daily database dump (relay/backup.ts).
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
 // and the docs in DOCS, each with a type in TYPES. The real path of a file, after symlinks, must stay inside the root and pass the same refusals (no dot folder, relay/ or node_modules), or it gets 404. Anything else, such as a note or an export left in the relay's
@@ -25,6 +26,8 @@ import fs from 'fs';
 import * as api from './api-schemas.ts';
 import * as store from './store.ts';
 import * as state from './state.ts';
+import * as backup from './backup.ts';
+import { databaseUrl } from './store-start.ts';
 import * as websocket from './websocket.ts';
 import * as roundSeats from './round-seats.ts';
 import { tokenReaches } from './token-routes.ts';
@@ -487,6 +490,7 @@ server.listen(PORT, HOST, async () => {
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    if (databaseUrl()) backup.begin(databaseUrl());
     office.mechanic.begin({ log });
     office.leftoversWatch.begin({ log });
     office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
