@@ -10,7 +10,8 @@
 //             ("behind by N merges since T") while the relay runs code behind main (relay/relay-behind.ts lineOf), else null
 //   runtime   Bun and Node, Claude Code against its tested range, each plugin installed against its pin
 //   where     container or computer, the host (ROOM_HOST in .env names it, since a container cannot see
-//             its host; on a computer, its own name), the processor, the container's memory and CPU limits, the repos
+//             its host; on a computer, its own name), the processor, the container's memory and CPU limits, the repos,
+//             each with setupFile: the text of its room-setup.json (relay/repo-setup.ts shown), or null when it has none
 //   identity  who the room is on GitHub (gh's login, no token) and the kind of Claude sign-in, by name only
 //   uptime    when the container, the relay and the session host started, and how often the relay started
 //   safety    rollback, the trust level, the pause, Tickets at once, the WIP limit and Merges a day
@@ -38,6 +39,7 @@ import * as updateModule from './update.ts';
 import * as relayBehindModule from './relay-behind.ts';
 import * as claudeVersionModule from './claude-version.ts';
 import * as containerSetupModule from './container-setup.ts';
+import * as repoSetupModule from './repo-setup.ts';
 import * as pauseModule from './pause.ts';
 
 type Claude = { version: string; oldest: string; newest: string; ok: boolean };
@@ -48,6 +50,7 @@ export type Live = {
   update?: string | null;
   behind?: { merges: number; since: number; says: string } | null;
   repos?: Repo[];
+  setupFile?: typeof repoSetupModule.shown;
   rollback?: boolean;
   goodCommit?: string | null;
   safety?: Record<string, unknown>;
@@ -120,9 +123,9 @@ function limits(io: Io): { memoryGb: number | null; cpus: number | null } {
   };
 }
 
-function plugins(io: Io, configDir: string, relayDir: string): Plugin[] {
+function plugins(io: Io, pluginsDir: string, relayDir: string): Plugin[] {
   let installed: Record<string, unknown> = {}, pins: { name: string; version: string }[] = [];
-  try { installed = JSON.parse(io.read(path.join(configDir, 'plugins', 'installed_plugins.json')) || '{}').plugins || {}; } catch (e) { installed = {}; }
+  try { installed = JSON.parse(io.read(path.join(pluginsDir, 'installed_plugins.json')) || '{}').plugins || {}; } catch (e) { installed = {}; }
   try { pins = JSON.parse(io.read(path.join(relayDir, 'plugins.json')) || '{}').plugins || []; } catch (e) { pins = []; }
   return Object.entries(installed).map(([id, list]) => {
     const name = id.split('@')[0], pin = pins.find((p) => p.name === name);
@@ -149,7 +152,7 @@ function collect(io: Io, live: Live) {
   const login = ghLogin(io, home);
   const pid = hostPid(io);
   const starts = Number(env.RELAY_STARTS) || 1;
-  const installed = plugins(io, env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), dir);
+  const installed = plugins(io, env.CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'plugins'), dir);
   const warnings: string[] = [];
   if (pkg && tagVersion && pkg !== tagVersion) warnings.push('package.json says ' + pkg + ', but the code is at ' + relayCode?.tag + '.');
   if (claude && !claude.ok) warnings.push('The sessions run Claude Code ' + claude.version + ', outside the tested range ' + claude.oldest + ' to ' + claude.newest + '.');
@@ -172,7 +175,7 @@ function collect(io: Io, live: Live) {
     },
     where: Object.assign({ container: inContainer, host: env.ROOM_HOST || (inContainer ? null : io.hostname()), platform: io.platform, arch: io.arch, cpusSeen: io.cpus(), memorySeenGb: gb(io.memory()) },
       inContainer ? limits(io) : { memoryGb: null, cpus: null },
-      { repos: (live.repos || []).map((r) => ({ name: r.full, dir: path.join(home, 'repos', r.name) })) }),
+      { repos: (live.repos || []).map((r) => ({ name: r.full, dir: path.join(home, 'repos', r.name), setupFile: live.setupFile ? live.setupFile(path.join(home, 'repos', r.name)) : null })) }),
     identity: {
       github: login ? { login, kind: /\[bot\]$/.test(login) ? 'app' : 'person' } : null,
       claude: signIn(env)
@@ -203,6 +206,7 @@ function liveViews(channel: string): Live {
     update: update.waiting() ? 'waiting' : update.updating() ? 'running' : null,
     behind: relayBehindModule.lineOf(),
     repos: containerSetupModule.repoList(process.env.ROOM_REPOS).ok,
+    setupFile: (dir) => repoSetupModule.shown(dir),
     rollback: rollback.ON(),
     goodCommit: rollback.ON() ? rollback.read().commit : null,
     safety: {

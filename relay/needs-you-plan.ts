@@ -11,6 +11,8 @@
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
+// startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), kind start-check.
+// quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
@@ -33,8 +35,7 @@
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
 // skills is what relay/skills.ts lacking() gives, or null: { roles: [{ role, names }], commands, differs: [{ id, want, have }] }, where
 // roles are the roles whose skills are not installed, commands install them (with docker compose exec in a container), and differs
-// are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }. removed is
-// [{ id, why }], the plugins the container uninstalled because they were not at their pin (relay/container-setup.ts).
+// are plugins installed at another version or commit than plugins.json pins, each side as { version, commit }.
 // A main is one base branch whose latest CI run failed (relay/main-ci.ts): { name, branch, run: { workflow, sha, url, conclusion } }.
 // A write is one ticket whose last write to the GitHub ticket store failed (relay/ticket-stores/github.ts):
 // { id, what, message, inMs }, where message is what GitHub said and inMs is the time to the next try.
@@ -132,7 +133,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'start-check', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -249,6 +250,9 @@ const WHY = {
   'worker-broken': 'Only you can decide whether a broken worker is stopped or brought back.',
   'came-back': 'Only you can decide what a jam that came back after a fix means.',
   'proposal-late': 'Only you can decide on a proposal a PR waits on.',
+  'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
+  'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
+  'start-check': 'Only you can fix the checkout\'s git identity or the remote\'s credentials.',
   undone: 'Only you can say whether the undone change should come back.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
@@ -380,6 +384,12 @@ function listOf(input) {
   for (const n of (input && input.lateProposals) || []) {
     if (n && n.id && n.line) items.push({ kind: 'proposal-late', who: 'the PM', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
+  for (const n of (input && input.startCheck) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'start-check', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.quietRoom) || []) {
+    if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });
   }
@@ -471,16 +481,13 @@ function skillsItem(s) {
   if (!s) return null;
   const roles = (s.roles || []).filter((r) => r && Array.isArray(r.names) && r.names.length);
   const differs = (s.differs || []).filter((d) => d && d.id && d.want && d.have);
-  const removed = (s.removed || []).filter((r) => r && r.id);
-  if (!roles.length && !differs.length && !removed.length) return null;
+  if (!roles.length && !differs.length) return null;
   const parts = [];
   if (roles.length) {
     const cmds = (s.commands || []).map((c) => oneLine(c, 160));
     parts.push('Install the skills the briefs use. Not installed, by role: ' + roles.map((r) => (ROLE_NAME[r.role] || oneLine(r.role, 20)) + ': ' + r.names.map((n) => oneLine(n, 80)).join(', ')).join('; ') +
-      '. Their briefs go out without them.' + (cmds.length ? ' Run: ' + cmds.join('; ') + '.' : removed.length ? '' : ' Their plugins are installed, so update them or turn them on.'));
+      '. Their briefs go out without them.' + (cmds.length ? ' Run: ' + cmds.join('; ') + '.' : ' Their plugins are installed, so update them or turn them on.'));
   }
-  if (removed.length) parts.push('The room removed ' + removed.map((r) => oneLine(r.id, 80) + (r.why ? ' (' + oneLine(r.why, 120) + ')' : '')).join('; ') +
-    ', so no session runs it: a plugin is code every session runs, and the marketplace serves another commit than plugins.json pins. Read what changed upstream, then merge a pull request that moves the pin, and restart the room.');
   if (differs.length) parts.push('Installed plugins differ from plugins.json: ' + differs.map((d) => oneLine(d.id, 80) + ' is ' + versionOf(d.have) + ' here and ' + versionOf(d.want) + ' in the list').join('; ') + '.');
   return { kind: 'skills', who: 'Skills', terminal: null, task: null, ticket: null, pr: null, line: parts.join(' '), link: {} };
 }

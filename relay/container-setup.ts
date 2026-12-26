@@ -19,19 +19,14 @@
 // Repos: each owner/name in ROOM_REPOS that is not in ~/repos yet is cloned there, into the repos
 // volume. One already there is left as it is: the room fetches what it needs.
 //
-// Skills: with ROOM_PLUGINS (plugin@marketplace, by spaces or commas), each plugin not installed yet is installed
-// into the claude volume, once the person has listed it, since a plugin is code every session runs. A marketplace
-// serves its newest release, so then each listed plugin is held to its pin: one whose installed commit is not the
-// commit plugins.json pins, or that has no pin, is uninstalled (its data is kept) before any session starts. Turning
-// it off is not enough, since the repo's .claude/settings.json turns it on again in every session in the repo.
-// Claude Code keeps one install per scope, and one per folder at project scope. The user one is uninstalled with
-// Claude Code's own command. One at project or local scope is taken out of plugins/installed_plugins.json, since
-// Claude Code's uninstall at that scope also edits the folder's .claude/settings.json, a file the repo tracks, in
-// the room's checkout and in every task's. Any install still there is named as a failure. A
-// session then runs without it (Claude Code only warns), and each start tries again, so the plugin is back once
-// plugins.json pins the commit the marketplace serves. The line says what was installed, what was there, what failed,
-// and what was removed and why. What was removed is kept in plugins/room-removed.json (relay/plugins.ts removedIn),
-// so Needs you says why and does not say to install it.
+// Skills: the image holds the plugins plugins.json pins, in a folder outside the claude volume (Dockerfile,
+// relay/install-plugins.ts), and CLAUDE_CODE_PLUGIN_CACHE_DIR points Claude Code at it, so nothing is installed
+// here and no session can change what a plugin is: the volume's own plugins folder is not read. What the
+// volume keeps is which plugins are on: this turns on, in settings.json in Claude Code's folder, each plugin
+// listed in ROOM_PLUGINS (plugin@marketplace, by spaces or commas; none turns none on) that the image holds at its pin.
+// One the person turned off there stays off. A listed plugin the image does not hold is named as a failure, and the
+// next start tries again, so a pull request that adds it to plugins.json and a new image bring it. The line says what
+// was turned on, what was on, what is not in the image and what failed.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -82,7 +77,7 @@ async function gitHubApp(env) {
   try { run('gh', ['auth', 'setup-git']); } catch (e) { return 'GitHub: signed in as ' + r.login + ', but git cannot push with it: ' + said(e); }
   run('git', ['config', '--global', 'user.name', r.login]);
   run('git', ['config', '--global', 'user.email', r.botId + '+' + r.login + '@users.noreply.github.com']);
-  const lost = r.roleErrors && r.roleErrors.length ? ' Dev and reviewer sessions have no GitHub login until it works: ' + r.roleErrors.map((m) => oneLine(m, 200)).join('; ') + '.' : '';
+  const lost = r.roleErrors && r.roleErrors.length ? ' Dev and reviewer sessions get no new GitHub login until it works (a role token made before may still work, for up to an hour): ' + r.roleErrors.map((m) => oneLine(m, 200)).join('; ') + '.' : '';
   return 'GitHub: signed in as the App ' + r.login + '. Its token is made again every 10 minutes. git pushes with it.' + lost;
 }
 
@@ -133,58 +128,31 @@ function repos(env, home) {
   return lines;
 }
 
-function skills(env, run) {
-  const pl = pluginsModule, dir = pl.claudeDir(env), want = pl.ids(env.ROOM_PLUGINS), pins = pl.list();
-  const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace or owner/repo, so it is left out.');
-  if (!want.plugins.length && !want.sources.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to install.');
-  const did: any[] = [], had: any[] = [], failed: any[] = [];
-  const attempt = (what, args) => { try { run('claude', args, 300000); return true; } catch (e) { failed.push(what + ' (' + said(e) + ')'); return false; } };
-  const markets = new Set(pl.knownMarkets(dir));
-  for (const source of want.sources) attempt('marketplace ' + source, ['plugin', 'marketplace', 'add', source]);
+function skills(env) {
+  const pl = pluginsModule, want = pl.ids(env.ROOM_PLUGINS), store = env.CLAUDE_CODE_PLUGIN_CACHE_DIR;
+  const lines = want.bad.map((b) => 'Skills: ' + b + ' is not plugin@marketplace, so it is left out.')
+    .concat(want.sources.map((x) => 'Skills: ' + x + ' is a marketplace, and the image fixes the marketplaces in plugins.json, so it is left out.'));
+  if (!want.plugins.length) return lines.concat('Skills: none in ROOM_PLUGINS, so briefs name no skills. Add plugin@marketplace for each plugin to turn on.');
+  if (!store) return lines.concat('Skills: CLAUDE_CODE_PLUGIN_CACHE_DIR is not set, so there is no folder of the image\'s plugins, and none is turned on.');
+  const held = pl.installedIn(store), file = path.join(pl.claudeDir(env), 'settings.json');
+  const settings = files.load(file, {}, files.isRecord), on = settings.enabledPlugins && typeof settings.enabledPlugins === 'object' ? settings.enabledPlugins : {};
+  const did: any[] = [], had: any[] = [], off: any[] = [], failed: any[] = [];
   for (const id of want.plugins) {
-    const have = pl.installedIn(dir).get(id);
-    if (have) { had.push(id); continue; }
-    const market = id.split('@')[1], repo = pins.marketplaces[market];
-    if (!markets.has(market) && market !== pl.BUILT_IN) {
-      if (!repo) { failed.push(id + ' (no marketplace ' + market + ' in plugins.json: add its owner/repo to ROOM_PLUGINS)'); continue; }
-      if (!attempt('marketplace ' + repo, ['plugin', 'marketplace', 'add', repo])) continue;
-      markets.add(market);
-    }
-    if (attempt(id, ['plugin', 'install', id])) did.push(id);
+    const have = held.get(id), why = have ? pl.offPin(id, have) : 'not in the image';
+    if (why) { failed.push(id + ' (' + why + ')'); continue; }
+    if (on[id] === false) off.push(id);
+    else if (on[id] === true) had.push(id);
+    else { on[id] = true; did.push(id); }
   }
-  const removed = hold(dir, want.plugins, run, failed);
-  try { files.write(pl.removedFile(dir), JSON.stringify(removed) + '\n'); } catch (e) { failed.push('saving what was removed (' + said(e) + ')'); }
+  if (did.length) {
+    try { files.save(file, Object.assign(settings, { enabledPlugins: on })); } catch (e) { failed.push('saving ' + file + ' (' + said(e) + ')'); did.length = 0; }
+  }
   const parts: any[] = [];
-  if (did.length) parts.push('installed ' + did.join(', '));
-  if (had.length) parts.push('already there ' + had.join(', '));
+  if (did.length) parts.push('turned on ' + did.join(', '));
+  if (had.length) parts.push('already on ' + had.join(', '));
+  if (off.length) parts.push('left off, as it is turned off in ' + file + ': ' + off.join(', '));
   if (failed.length) parts.push('failed ' + failed.join('; ') + ', so the next start tries again');
-  if (removed.length) parts.push('removed, so no session runs it: ' + removed.map((r) => r.id + ' (' + r.why + ')').join('; ') + '. The marketplace serves another commit than plugins.json pins: a pull request that moves the pin brings it back');
   return lines.concat('Skills: ' + parts.join('. ') + '.');
-}
-
-function hold(dir, wanted, run, failed) {
-  const pl = pluginsModule, out: { id: string, why: string }[] = [];
-  for (const id of wanted) {
-    const off = pl.entriesIn(dir, id).filter((e) => pl.offPin(id, e));
-    if (!off.length) continue;
-    if (off.some((e) => e.scope === 'user')) {
-      try { run('claude', ['plugin', 'uninstall', id, '--keep-data', '--scope', 'user'], 120000); } catch (err) { failed.push('removing ' + id + ' (' + said(err) + ')'); }
-    }
-    dropFolders(dir, id, failed);
-    const left = pl.entriesIn(dir, id).filter((e) => pl.offPin(id, e));
-    if (left.length) failed.push('removing ' + id + ' (' + left.length + ' install' + (left.length === 1 ? ' is' : 's are') + ' still there)');
-    else out.push({ id, why: pl.offPin(id, off[0]) });
-  }
-  return out;
-}
-
-function dropFolders(dir, id, failed) {
-  const pl = pluginsModule, file = path.join(dir, 'plugins', 'installed_plugins.json'), all = pl.readJson(file);
-  if (!all || !all.plugins || !Array.isArray(all.plugins[id])) return;
-  const keep = all.plugins[id].filter((x) => !(x && (x.scope || 'user') !== 'user' && pl.offPin(id, { commit: String(x.gitCommitSha || '') })));
-  if (keep.length === all.plugins[id].length) return;
-  if (keep.length) all.plugins[id] = keep; else delete all.plugins[id];
-  try { files.write(file, JSON.stringify(all, null, 2) + '\n'); } catch (e) { failed.push('removing ' + id + ' from ' + file + ' (' + said(e) + ')'); }
 }
 
 const trustedFolders = (home, env) => [path.join(home, 'building58'), worktreesModule.root(env)].concat(repoList(env.ROOM_REPOS).ok.map((r) => path.join(home, 'repos', r.name)));
@@ -195,7 +163,7 @@ async function main(env) {
   console.log(claudeSignIn());
   console.log(env.GITHUB_APP_ID ? await gitHubApp(env) : gitHub(env));
   for (const line of repos(env, home)) console.log(line);
-  try { for (const line of skills(env, run)) console.log(line); } catch (e) { console.log('Skills: could not check the plugins: ' + said(e)); }
+  try { for (const line of skills(env)) console.log(line); } catch (e) { console.log('Skills: could not check the plugins: ' + said(e)); }
 }
 
 if (import.meta.main) main(process.env).catch((e) => console.log('Setup: ' + said(e)));

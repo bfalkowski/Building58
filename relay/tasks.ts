@@ -29,11 +29,15 @@
 // fails or times out puts one item on Needs you with the last lines of its output (kind setup), and the brief stays unsaved until
 // Bring back delivers it. Bring back is refused with setting_up while setup runs. A relay that stops during setup records a failure.
 // A repo with no such file gets what it got before: the brief goes in at once.
+// Before clean (Clean up) or discard (start over) removes the checkout of a task whose setup ran, the repo's cleanup command runs in it
+// with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
 // bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts). abandon takes a task that never
 // finished starting back: it stops its worker and removes its checkout and branch.
+// Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
+// commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -56,6 +60,7 @@ import { keepLines } from './clean.ts';
 import * as worktrees from './worktrees.ts';
 import * as mergeDriver from './merge-driver.ts';
 import * as leftovers from './leftovers.ts';
+import * as wip from './wip-snapshots.ts';
 import { git, mending, batchSsh } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
 import * as skillsModule from './skills.ts';
@@ -68,6 +73,7 @@ import * as checkoutsModule from './checkouts.ts';
 import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as sharedModules from './shared-modules.ts';
+import * as startCheck from './start-check.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
 const STATES = ['building', 'in_review', 'queued', 'changes_requested', 'waiting_on_you', 'done'];
@@ -116,7 +122,7 @@ async function linkModules(top, folder, start?) {
   if (!fs.existsSync(main) || fs.existsSync(own) || isLink(own)) return false;
   if (start && !(await sharedModules.matches(top, start))) return false;
   if (!(await git(folder, ['check-ignore', '-q', MODULES]).then(() => true, () => false))) return false;
-  try { fs.symlinkSync(path.relative(folder, main), own); return true; } catch (e) { return false; }
+  try { fs.symlinkSync(path.relative(folder, fs.realpathSync(main)), own); return true; } catch (e) { return false; }
 }
 async function writeStubEnv(top, folder) {
   if (!(await git(folder, ['check-ignore', '-q', stubEnv.NAME]).then(() => true, () => false))) return null;
@@ -283,6 +289,8 @@ async function createTask(channel, body, ctx) {
   } catch (e) {
     return [400, { ok: false, error: 'bad_repo', message: e.code === 'ENOENT' ? 'There is no folder ' + from + '.' : 'Need a git repo on a branch: ' + e.message }];
   }
+  const ready = await startCheck.gate(channel, top);
+  if (!ready.ok) return [409, { ok: false, error: 'start_check', message: ready.idle }];
   const unusable = baseProblem(base);
   if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
   const wantSet = body.skillSet === undefined ? null : String(body.skillSet);
@@ -291,13 +299,13 @@ async function createTask(channel, body, ctx) {
   }
   const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id;
   const worktree = path.join(worktrees.dirFor(top), name), branch = 'task/' + name;
-  let checked;
+  let checked, modulesProblem = null;
   try {
     checked = await checkRemote(top, base);
     await serial(top, () => git(top, ['worktree', 'add', '-b', branch, worktree, checked.start]));
     await sharedModules.follow(top, base, checked.start);
-    await sharedModules.ensure(top);
-    await linkModules(top, worktree, checked.start);
+    modulesProblem = await sharedModules.ensure(top);
+    await serial(top + '#modules', () => linkModules(top, worktree, checked.start));
     mergeDriver.ensure(top);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
@@ -314,6 +322,7 @@ async function createTask(channel, body, ctx) {
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
   else if (baseNote) record(task, { type: 'note', note: baseNote });
   if (envProblem) record(task, { type: 'note', note: 'The checkout has no stub ' + stubEnv.NAME + ': ' + envProblem });
+  if (modulesProblem) record(task, { type: 'note', note: 'The shared packages are missing, so node_modules is not linked: ' + modulesProblem });
   const sink: Sink[] = [], made = briefing(task, sink);
   const started = startWorker(channel, task, ctx, body, made.rules);
   if (started.status < 400) receipt.add(started.body.sessionId, receiptParts(task, sink));
@@ -332,6 +341,11 @@ async function createTask(channel, body, ctx) {
   if (declared.found) setUpThenBrief(channel, task, top, started.body.id);
   else deliver(channel, task, started.body.id, made);
   return [201, { ok: true, task: view(channel, task) }];
+}
+async function cleanUpFirst(task) {
+  if (!task.setup || task.setup.state === 'running' || !fs.existsSync(task.worktree) || !fs.existsSync(task.repo)) return;
+  const result = await repoSetup.cleanUp(task.repo, task.worktree);
+  if (result.ran && !result.ok) console.error('Clean-up of ' + task.worktree + ' ' + (result.timedOut ? 'timed out' : 'failed') + ', and the checkout is removed all the same: ' + keepLines(result.output || '', 2000));
 }
 const dropCheckout = (top, worktree, branch) => serial(top, () => git(top, ['worktree', 'remove', '--force', worktree])).then(() => git(top, ['branch', '-D', branch]));
 async function abandon(channel, task) {
@@ -414,6 +428,7 @@ async function discard(channel, task) {
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
+  await cleanUpFirst(task);
   if (fs.existsSync(task.repo)) await serial(task.repo, () => git(task.repo, ['worktree', 'remove', '--force', task.worktree])).then(() => git(task.repo, ['branch', '-D', task.branch])).catch((e) => console.error('Could not remove ' + task.worktree + ': ' + e.message));
   return [200, { ok: true, removed: task.id }];
 }
@@ -486,6 +501,8 @@ async function clean(channel, task, body) {
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
     await leftovers.stopIn(task.worktree);
+    await wip.snapshot(task.repo, task.worktree, task.id).catch((e) => console.error('Could not take the last snapshot of task ' + task.id + ': ' + e.message));
+    await cleanUpFirst(task);
     try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }
@@ -493,7 +510,9 @@ async function clean(channel, task, body) {
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
-  return [200, { ok: true, removed: task.id, branch: task.branch }];
+  const last = await wip.lastOf(task.repo, task.id).catch(() => null);
+  const snapshot = last && { ...last, keptUntil: wip.keep(task.repo, task.id) };
+  return [200, { ok: true, removed: task.id, branch: task.branch, snapshot }];
 }
 const AFTER_BUILDING = ['in_review', 'waiting_on_you'];
 function pipelineOf(task) {

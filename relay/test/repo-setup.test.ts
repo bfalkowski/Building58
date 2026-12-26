@@ -163,3 +163,36 @@ test('setUp', async (t) => {
     assert.match(r.output, /not JSON/);
   });
 });
+
+test('cleanUp and shown', async (t) => {
+  const { dir, top, folder } = pair();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  await t.test('no file, no cleanup or a problem runs nothing, and shows what is there', async () => {
+    assert.deepStrictEqual(await setup.cleanUp(top, folder), { ran: false });
+    assert.strictEqual(setup.shown(top), null, 'no file shows none');
+    put(top, setup.FILE, JSON.stringify({ setup: 'true' }));
+    assert.deepStrictEqual(await setup.cleanUp(top, folder), { ran: false });
+    put(top, setup.FILE, '{');
+    assert.deepStrictEqual(await setup.cleanUp(top, folder), { ran: false });
+    assert.strictEqual(setup.shown(top), '{', 'a broken file is shown as it is');
+  });
+  await t.test('runs in the checkout, reports a failure and a time out, and never throws', async () => {
+    put(top, setup.FILE, JSON.stringify({ cleanup: 'pwd; echo bye >&2' }));
+    const ok = await setup.cleanUp(top, folder);
+    assert.strictEqual(ok.ran && ok.ok, true);
+    assert.strictEqual(fs.realpathSync(ok.output.split('\n')[0]), fs.realpathSync(folder));
+    assert.match(ok.output, /bye/);
+    put(top, setup.FILE, JSON.stringify({ cleanup: 'echo no; exit 4' }));
+    const bad = await setup.cleanUp(top, folder);
+    assert.deepStrictEqual([bad.ran, bad.ok, bad.timedOut], [true, false, false]);
+    put(top, setup.FILE, JSON.stringify({ cleanup: 'sleep 30' }));
+    const slow = await setup.cleanUp(top, folder, { timeoutMs: 300 });
+    assert.deepStrictEqual([slow.ran, slow.ok, slow.timedOut], [true, false, true]);
+    const gone = await setup.cleanUp(top, path.join(dir, 'no-such-folder'));
+    assert.deepStrictEqual([gone.ran, gone.ok], [true, false], 'a folder that is gone is a failure, not a throw');
+  });
+  await t.test('shown gives the file\'s text without control characters', () => {
+    put(top, setup.FILE, '{\n  "cleanup": "make down\u0007"\n}');
+    assert.strictEqual(setup.shown(top), '{\n  "cleanup": "make down"\n}');
+  });
+});

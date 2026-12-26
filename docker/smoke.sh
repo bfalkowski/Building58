@@ -17,6 +17,7 @@ docker run -d --name "$NAME" \
   -e PORT="$PORT" \
   -e RELAY_KEY="$KEY" \
   -e CLAUDE_CODE_VERSION="$VERSION" \
+  -e ROOM_PLUGINS="$(sed -n 's/^ROOM_PLUGINS=//p' "$HERE/.env.example" | tail -1)" \
   -e CLAUDE_CMD=/home/node/building58/relay/test/fake-claude.sh \
   "$IMAGE" >/dev/null
 status=0

@@ -189,3 +189,30 @@ test('a workflow commit on the task\'s -workflow branch that GitHub lacks keeps 
   const [plain] = listOf({ seats: [], tasks: [{ id: 'k1', ticket: '1414', title: 'Controls', state: 'in_review', pr: PR, prOpen: false, prMerged: true, owner: null, workflowPush: null }] });
   assert.strictEqual(plain.kind, 'merged');
 });
+
+test('a task whose base is not main lists only its own commits when the branch is not on GitHub', async () => {
+  const origin = path.join(home, 'origin-base.git'), dev = path.join(home, 'dev-base');
+  sh(home, 'init', '-q', '--bare', origin);
+  sh(home, 'clone', '-q', origin, dev);
+  sh(dev, 'checkout', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(dev, 'a.txt'), 'a\n');
+  sh(dev, 'add', '.'); sh(dev, 'commit', '-qm', 'on main');
+  sh(dev, 'push', '-q', 'origin', 'main');
+  sh(dev, 'checkout', '-q', '-b', 'release');
+  fs.writeFileSync(path.join(dev, 'b.txt'), 'b\n');
+  sh(dev, 'add', '.'); sh(dev, 'commit', '-qm', 'on release only');
+  sh(dev, 'push', '-q', 'origin', 'release');
+  sh(dev, 'checkout', '-q', '-b', 'task/y');
+  fs.mkdirSync(path.join(dev, '.github', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(dev, '.github', 'workflows', 'exhibit.yml'), 'name: exhibit\non: push\n');
+  sh(dev, 'add', '.'); sh(dev, 'commit', '-qm', 'Task workflow change');
+  const terminal = { id: 'bbbbbbbbbbbb', sessionId: 'sess-2', cwd: dev };
+  const item = await wp.open('office', { task: { id: 'k2', ticket: '915', pr: PR, title: 'Base', base: 'release' }, terminal });
+  assert.deepStrictEqual(item.commits.map((c) => c.subject), ['Task workflow change']);
+  assert.strictEqual(item.base, 'release');
+  assert.deepStrictEqual(item.files.map((f) => f.file), ['.github/workflows/exhibit.yml']);
+  wp.drop('office', 'k2');
+  const main = await wp.open('office', { task: { id: 'k3', ticket: '916', pr: PR, title: 'No base' }, terminal });
+  assert.deepStrictEqual(main.commits.map((c) => c.subject), ['Task workflow change', 'on release only'], 'without a base the range starts at main');
+  wp.drop('office', 'k3');
+});
