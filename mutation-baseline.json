@@ -123,6 +123,10 @@
     "made": 219,
     "caught": 158
   },
+  "relay/quiet-room-plan.ts": {
+    "made": 87,
+    "caught": 87
+  },
   "relay/ready-plan.ts": {
     "made": 96,
     "caught": 57

@@ -501,6 +501,7 @@ server.listen(PORT, HOST, async () => {
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
+    office.quietRoom.begin();
     office.awake.begin({ log });
     hooksOpen = true;
     try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
