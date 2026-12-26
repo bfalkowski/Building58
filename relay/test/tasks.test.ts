@@ -79,7 +79,9 @@ test('tasks', async (t) => {
     assert.strictEqual(r.body.error, 'in_use');
     assert.ok(fs.existsSync(task.worktree));
     await stopAndWait(other.id);
-    assert.strictEqual((await call('POST', '/tasks/' + task.id + '/clean', {})).status, 200);
+    const cleaned = await call('POST', '/tasks/' + task.id + '/clean', {});
+    assert.strictEqual(cleaned.status, 200);
+    assert.strictEqual(cleaned.body.snapshot, null, 'a checkout with no changes has no snapshot to name');
   });
   await t.test('Clean up names ignored files and deletes them only after a yes that covers them', async () => {
     const exclude = path.join(repo, '.git', 'info', 'exclude');
@@ -112,7 +114,12 @@ test('tasks', async (t) => {
     await call('POST', '/tasks/' + one.id + '/move', { to: 'done' });
     assert.strictEqual((await call('POST', '/tasks/' + one.id + '/clean', {})).body.error, 'dirty');
     fs.rmSync(path.join(one.worktree, 'new.txt'));
-    assert.strictEqual((await call('POST', '/tasks/' + one.id + '/clean', { ignored: ['.env'] })).status, 200);
+    const done = await call('POST', '/tasks/' + one.id + '/clean', { ignored: ['.env'] });
+    assert.strictEqual(done.status, 200);
+    assert.strictEqual(done.body.snapshot.ref, 'refs/office/wip/' + one.id, 'Clean up names where the last snapshot is');
+    assert.match(done.body.snapshot.keptUntil, /^\d{4}-\d\d-\d\dT/);
+    assert.strictEqual(git(repo, 'show', done.body.snapshot.ref + ':new.txt').toString(), 'wip\n', 'the file the Dev had not committed is in the snapshot');
+    assert.strictEqual(git(repo, 'rev-parse', done.body.snapshot.ref).toString().trim(), done.body.snapshot.commit);
   });
   await t.test('stopping a worker before its brief does not end the relay', async () => {
     const quick = (await call('POST', '/tasks', { title: 'Stopped early', brief: 'Do this.', repo })).body.task;
