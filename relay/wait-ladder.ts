@@ -1,0 +1,49 @@
+// The ladder of every wait on a session (ticket 1942, epic 1931, Ladder 4). Work that waits on the PM, the Lead, the
+// manager or a reviewer has an owner, a reason and a limit, and when the limit passes it moves one step up, never
+// waits in silence:
+//   wait            inside the limit: nothing runs, the session may still answer.
+//   ask-session     the limit passed: ask a fresh session once (askedAt is then set by the caller).
+//   relay-default   the fresh session had its time (ASK_MS) and did not answer: the relay does its safe default.
+//   person          there is no safe default, or it ran: one push message to the person, then a reminder every REMIND_MS.
+//   done            the wait was answered, so no step runs.
+// WAITS is the table: id, who is waited on, why, the limit (a function of the room's limits, so a setting moves it),
+// whether a fresh session is asked, and the safe default, or null when only the person can decide.
+// stepOf is a pure function: it reads the facts it is handed and a time, no clock and no reads, so a test moves time
+// by hand (relay/test/fake-clock.ts). Rows with no wiring yet are listed, not run: relay/pm-check.ts, relay/proposal-wait.ts,
+// relay/round-gate.ts, relay/lead-stuck.ts and relay/reviews.ts keep their own waits until each is moved onto this table.
+// See relay/test/wait-ladder.test.ts.
+const MIN = 60 * 1000;
+const ASK_MS = 10 * MIN;
+const REMIND_MS = 60 * MIN;
+
+const WAITS = [
+  { id: 'pm-check', on: 'pm', why: 'the PM checks a ticket before it starts', limit: (l) => l.pmCheckMs, ask: false, fallback: 'start-without-check' },
+  { id: 'proposal', on: 'pm', why: 'the PM decides a proposal a Dev filed', limit: (l) => l.proposalMs, ask: true, fallback: 'file-in-triage' },
+  { id: 'round-gate', on: 'lead-or-pm', why: 'the Lead or the PM decides a finding from round 3', limit: (l) => l.gateMs, ask: true, fallback: 'follow-up-if-not-blocking' },
+  { id: 'lead-stuck', on: 'lead', why: 'the Lead acts on a stuck item', limit: (l) => l.leadMs, ask: true, fallback: null },
+  { id: 'review', on: 'reviewer', why: 'a reviewer posts the review of a PR', limit: (l) => l.reviewMs, ask: false, fallback: 'start-new-reviewer' },
+  { id: 'manager-sign', on: 'manager', why: 'the manager acts on a sign it raised', limit: (l) => l.managerMs, ask: true, fallback: null },
+];
+
+const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 30 * MIN, managerMs: 60 * MIN };
+const rowOf = (id) => WAITS.find((w) => w.id === id) || null;
+
+function stepOf(wait, f, limits: Partial<typeof LIMITS> = LIMITS) {
+  const row = typeof wait === 'string' ? rowOf(wait) : wait;
+  if (!row) return { step: 'none', why: 'no such wait' };
+  if (f.answered) return { step: 'done' };
+  const now = f.now, since = f.since, limit = row.limit(Object.assign({}, LIMITS, limits));
+  if (now - since < limit) return { step: 'wait', dueAt: since + limit };
+  if (row.ask && !f.askedAt) return { step: 'ask-session', on: row.on, once: true };
+  const askBase = row.ask ? f.askedAt : since + limit;
+  if (row.fallback && !f.defaultAt && now - askBase >= (row.ask ? ASK_MS : 0)) return { step: 'relay-default', action: row.fallback };
+  if (row.fallback && !f.defaultAt) return { step: 'wait', dueAt: askBase + ASK_MS };
+  const from = f.defaultAt || askBase;
+  if (!row.fallback && row.ask && now - askBase < ASK_MS) return { step: 'wait', dueAt: askBase + ASK_MS };
+  const pushedAt = f.pushedAt || 0;
+  if (!pushedAt) return { step: 'person', push: true, since: from };
+  if (now - (f.remindedAt || pushedAt) >= REMIND_MS) return { step: 'person', push: false, remind: true, since: from };
+  return { step: 'wait', dueAt: (f.remindedAt || pushedAt) + REMIND_MS };
+}
+
+export { WAITS, LIMITS, ASK_MS, REMIND_MS, rowOf, stepOf };
