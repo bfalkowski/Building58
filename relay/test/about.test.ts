@@ -56,6 +56,12 @@ const live = (over?) => Object.assign({
   safety: { trustLevel: 5, trustName: 'Autopilot', paused: true, ticketsAtOnce: 1, wipLimit: 1, mergesADay: 30 }
 }, over);
 
+test('build.behind carries the relay\'s line while it is behind main, and is null when it is not', () => {
+  const line = { merges: 2, since: 1, says: 'behind by 2 merges since 1970-01-01 00:00 UTC' };
+  assert.deepStrictEqual(collect(fakeIo(), live({ behind: line })).build.behind, line);
+  assert.strictEqual(collect(fakeIo(), live()).build.behind, null);
+});
+
 test('each group is filled from the container\'s git, image, cgroup and /proc', () => {
   const a = collect(fakeIo(), live());
   assert.deepStrictEqual(a.build.relay, { dir: '/relay', commit: 'aaaaaaaaaaaa', date: '2026-12-08T22:00:00-05:00', tag: 'v0.7.1', branch: 'main' });
@@ -125,6 +131,7 @@ test('GET /about: the person reads it, a session token gets 401, another site ge
   for (const k of ['build', 'runtime', 'where', 'identity', 'uptime', 'safety', 'warnings']) assert.ok(k in r.body, 'the answer has ' + k);
   assert.ok(r.body.build.relay && r.body.build.relay.commit, 'the relay\'s commit: ' + JSON.stringify(r.body.build));
   assert.strictEqual(typeof r.body.safety.paused, 'boolean');
+  assert.strictEqual(r.body.build.behind, null, 'a room that is up to date has no line');
   assert.ok(!SECRET.test(JSON.stringify(r.body)));
   assert.ok(!JSON.stringify(r.body).includes('test-key-for-the-relay-tests'), 'the relay key is not in it');
   assert.strictEqual((await R.call('POST', '/about')).status, 405);

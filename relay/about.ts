@@ -6,7 +6,8 @@
 //
 //   build     the relay folder's commit, tag and branch; the image's own copy of the code (/opt/building58 in
 //             the container) with its commit and tag; package.json's version, and whether it disagrees with
-//             the tag; update: waiting or running while an Update is under way, else null
+//             the tag; update: waiting or running while an Update is under way, else null; behind: { merges, since, says }
+//             ("behind by N merges since T") while the relay runs code behind main (relay/relay-behind.ts lineOf), else null
 //   runtime   Bun and Node, Claude Code against its tested range, each plugin installed against its pin
 //   where     container or computer, the host (ROOM_HOST in .env names it, since a container cannot see
 //             its host; on a computer, its own name), the processor, the container's memory and CPU limits, the repos
@@ -34,6 +35,7 @@ import * as trustBrakeModule from './trust-brake.ts';
 import * as trustBrakePlanModule from './trust-brake-plan.ts';
 import * as rollbackModule from './rollback.ts';
 import * as updateModule from './update.ts';
+import * as relayBehindModule from './relay-behind.ts';
 import * as claudeVersionModule from './claude-version.ts';
 import * as containerSetupModule from './container-setup.ts';
 import * as pauseModule from './pause.ts';
@@ -44,6 +46,7 @@ export type Live = {
   relayDir?: string;
   claude?: Claude | null;
   update?: string | null;
+  behind?: { merges: number; since: number; says: string } | null;
   repos?: Repo[];
   rollback?: boolean;
   goodCommit?: string | null;
@@ -158,7 +161,8 @@ function collect(io: Io, live: Live) {
       image: image ? { commit: image.commit, tag: image.tag, date: image.date } : null,
       packageVersion: pkg,
       versionMismatch: !!(pkg && tagVersion && pkg !== tagVersion),
-      update: live.update || null
+      update: live.update || null,
+      behind: live.behind || null
     },
     runtime: {
       bun: io.versions.bun || null,
@@ -197,6 +201,7 @@ function liveViews(channel: string): Live {
     relayDir: rollback.DIR(),
     claude: claudeVersionModule.current(),
     update: update.waiting() ? 'waiting' : update.updating() ? 'running' : null,
+    behind: relayBehindModule.lineOf(),
     repos: containerSetupModule.repoList(process.env.ROOM_REPOS).ok,
     rollback: rollback.ON(),
     goodCommit: rollback.ON() ? rollback.read().commit : null,

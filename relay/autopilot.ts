@@ -651,7 +651,17 @@ function readyNow(channel, task, rec, f) {
   rec.readyTold = f.ready; save();
   note(channel, (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr) + ': ' + f.why);
 }
-const exhibitOf = (task, pr) => (config.get('autopilotExhibit') && pr.state === 'OPEN' ? exhibit.read(task.pr, task.repo, pr.headRefOid) : Promise.resolve(undefined));
+async function exhibitOf(task, pr, channel?, rec?) {
+  if (!config.get('autopilotExhibit') || pr.state !== 'OPEN') return undefined;
+  const got = await exhibit.read(task.pr, task.repo, pr.headRefOid);
+  if (!channel || !rec) return got;
+  const { exhibit: counted, fresh } = plan.inconclusiveNights(rec, got, today());
+  if (!fresh) return counted;
+  const run = runOf(channel, task);
+  if (run) runs.exhibitWait(run);
+  save();
+  return counted;
+}
 function noCheck(channel, task, rec, pr) {
   const who = (task.ticket || 'Task ' + task.id) + ', PR ' + number(task.pr);
   return noCheckRun.run(plan.noCheckStep({ pr, rec, now: Date.now() }), rec, noCheckRun.deps({
@@ -724,7 +734,7 @@ async function lookAt(channel, task) {
   const v = latest(rec);
   let d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   if (d.act === 'merge' || d.act === 'update') {
-    const ex = await exhibitOf(task, pr);
+    const ex = await exhibitOf(task, pr, channel, rec);
     if (ex !== undefined) d = mergeTest(channel, task, rec, (x, gone) => plan.forPr(pr, files, x, roundsOf(rec), MAX_ROUNDS(), gone, ex, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)), pr.headRefOid, dev);
   }
   if (d.cond === 'ci-pending' && rec.updatedHead === pr.headRefOid) d = { ...d, why: 'Waiting for CI on the update with ' + plan.baseOf(task) + '.' };
@@ -785,7 +795,7 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (task.reviews && task.reviews.pending) return no('review-news', 'New review news came in as it was about to merge, so its Dev hears it first.', { act: 'wait' });
   const again = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch((e) => ({ failed: e.message }));
   if (again.failed) return no('gh-unreadable', 'Ready to merge, but gh could not read the PR again just before: ' + again.failed, { act: 'wait' });
-  const lastEx = await exhibitOf(task, again);
+  const lastEx = await exhibitOf(task, again, channel, rec);
   const updating = updateTurn(channel, task);
   if (updating) return no('update-turn', 'PR ' + number(updating) + ' is updating with ' + plan.baseOf(task) + ' first, so ' + plan.baseOf(task) + ' holds still for each of them and this PR merges after it.', { act: 'wait' });
   const last = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, again, files, x, gone, lastEx, channel, task, rec), again.headRefOid);
@@ -863,7 +873,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   if (c.day !== today()) { c.day = today(); c.merged = 0; save(); }
   trackApi(channel, rec, files);
   if (!(await prComments.checkNow(channel, task))) return refuse('comments-unread', 'its comments could not be read, so try again in a moment.');
-  const ex = await exhibitOf(task, pr);
+  const ex = await exhibitOf(task, pr, channel, rec);
   const first = mergeTest(channel, task, rec, (x, gone) => decideFor(byPerson, pr, files, x, gone, ex, channel, task, rec), pr.headRefOid);
   if (first.act !== 'merge') return refuse(first.cond || 'not-ready', first.act === 'bring-back' && first.cond === 'merge-hold' ? 'There is review news its Dev was never told, and its session has ended. Bring the Dev back to tell it, then ask again.' : first.why);
   const checked = await lastChecks(channel, task, rec, pr, files, byPerson);
