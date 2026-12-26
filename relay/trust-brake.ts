@@ -3,6 +3,9 @@
 // after task to the person) lowers the trust level by one. It never raises it, lowers at most twice in 24 hours, and
 // does what pressing Set level does on the page: it changes switches and nothing else. Work under way stays where it
 // is, and it reverts no PR, reopens or rejects no ticket and stops no session.
+// stepDown is the same step for the rollback signals (relay/rollback-signals.ts, switch rollbackSignals): a merge the Lead or Autopilot
+// made that is reverted on main, red on main, reopened, or named by a new bug ticket. It shares the two a day with the manager.
+// The signals, and the rungs that name them, are listed in relay/rollback-signals-plan.ts.
 import { oneLine } from './clean.ts';
 import * as plan from './trust-brake-plan.ts';
 import * as config from './config.ts';
@@ -34,24 +37,36 @@ function turn(channel, k, on, lead): number {
 
 function lowered(list, now) { return list.filter((x) => now - Date.parse(x.at) < DAY); }
 
-function lower(channel, finding, list, now) {
-  if (!config.get('managerLowersTrust') || !(STALLS.has(finding.kind) || finding.kind === 'judged')) return null;
+function stepDown(channel, list, now) {
   if (lowered(list, now).length >= PER_DAY) return { limit: true };
   const { switches, lead } = switchesOf(channel), step = plan.step(switches, !!lead);
-  if (!step) return null;
+  if (!step) return { none: true, level: plan.levelOf(switches, !!lead) };
   const done: any[] = [], missed: any[] = [];
   for (const k of step.offs) { if (turn(channel, k, false, lead) < 300) done.push('turned off ' + SAYS[k]); else missed.push(SAYS[k]); }
   for (const k of step.ons) { if (turn(channel, k, true, lead) < 300) done.push('turned on ' + SAYS[k]); else missed.push(SAYS[k]); }
-  const got = levelNow(channel), at = new Date(now).toISOString();
+  const got = levelNow(channel);
   const where = got === null ? 'The switches now match no level' : 'The room is at level ' + got + ', ' + plan.NAMES[got];
+  return { step, done, missed, got, where, at: new Date(now).toISOString() };
+}
+
+function keep(list, entry) {
+  list.push(entry);
+  list.splice(0, list.length - KEPT);
+}
+
+function lower(channel, finding, list, now) {
+  if (!config.get('managerLowersTrust') || !(STALLS.has(finding.kind) || finding.kind === 'judged')) return null;
+  const out = stepDown(channel, list, now);
+  if (out.limit) return { limit: true };
+  if (out.none) return null;
+  const { step, done, missed, got, where, at } = out;
   const entry = {
     at, key: finding.key, from: step.from, to: got, saw: oneLine(finding.reason, 300),
     said: oneLine('The manager saw: ' + finding.reason + ' He lowered the trust level from ' + step.from + ', ' + plan.NAMES[step.from] + ': ' + done.join(', ') + '. ' + where + '.' + (missed.length ? ' He could not change ' + missed.join(', ') + '.' : '') + ' Raising it again is yours.', 600),
     say: oneLine((got === null ? 'Lowered the trust level a step.' : 'Lowered the trust level to ' + got + ', ' + plan.NAMES[got] + '.') + ' ' + finding.say, 140)
   };
-  list.push(entry);
-  list.splice(0, list.length - KEPT);
+  keep(list, entry);
   return { entry };
 }
 
-export { lower, lowered, levelNow, STALLS, PER_DAY };
+export { lower, stepDown, keep, lowered, levelNow, STALLS, PER_DAY };

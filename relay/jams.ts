@@ -2,13 +2,15 @@
 // as a PR with no first review or a task left in review after its PR merged. POST /jams writes one, GET /jams
 // lists them, and Stalls by kind on the Metrics page counts them next to the stalls the room detected
 // (relay/metrics-plan.ts). The relay writes one itself for each push the push hold refuses (relay/autopilot.ts),
+// each with the worker that did it (relay/worker-alive-plan.ts), which the Metrics page counts in Jams the relay fixed,
 // and one for each conflict hand-over of Autopilot, by 'autopilot': those are listed but not counted.
-// Only the person's key writes or reads over HTTP: a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
+// Only the person's key writes or reads over HTTP (and sets a kind's status with POST /jams/kinds, which relay/token-routes.ts keeps from every token but the manager's read): a session's token gets 403, except the manager's, which may read, and the Lead's, which may write
 // a jam while Let the Lead unstick the board is on, always by: Lead, and the shared failure channels write one
 // each by: room (relay/failures.ts). A Lead jam says whether the Lead fixed it, passed it to the person or saw it
 // and never acted (outcome), which the Metrics page's Lead section counts (relay/metrics-plan.ts). They are kept
 // 90 days in RELAY_JAMS_FILE (jams.json in the state folder). Text goes through oneLine, and a jam holds only
-// a kind from KINDS, ids, times and one line about the fix.
+// a kind from KINDS, ids, times and one line about the fix. A jam of a kind marked fixed (relay/jam-kinds.ts) is
+// kept with cameBack: true, whoever writes it: the fix did not hold.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { oneLine } from './clean.ts';
@@ -18,6 +20,8 @@ import { rangeOf, RANGES, JAM_KINDS as KINDS } from './metrics-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as leadStuckModule from './lead-stuck.ts';
+import { WORKERS } from './worker-alive-plan.ts';
+import * as jamKinds from './jam-kinds.ts';
 
 const KEEP_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,7 +29,7 @@ const MAX_JAMS = 5000;
 const ID = /^[\w.:/#-]{1,300}$/;
 const FILE = state.file('jams.json', 'RELAY_JAMS_FILE');
 
-const store = files.load(FILE, {}, files.isRecord);
+const store = files.load(FILE, {}, files.isRecordOfLists);
 const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
@@ -44,6 +48,7 @@ function make(body, now): any {
   if (!by || by.length > 40) return bad('by is 1 to 40 characters.');
   const outcome = b.outcome === undefined ? 'fixed' : b.outcome;
   if (!['fixed', 'passed', 'seen'].includes(outcome)) return bad('outcome is fixed, passed or seen.');
+  if (b.worker !== undefined && !Object.hasOwn(WORKERS, b.worker)) return bad('worker is one of ' + Object.keys(WORKERS).join(', ') + '.');
   if (b.blocked !== undefined && !(Number.isInteger(b.blocked) && b.blocked >= 0 && b.blocked <= 1000)) return bad('blocked is a count of PRs, 0 to 1000.');
   for (const k of ['ticket', 'pr']) if (b[k] !== undefined && !(typeof b[k] === 'string' && ID.test(b[k]))) return bad(k + ' is an id or an address with no spaces.');
   let since = null;
@@ -52,28 +57,45 @@ function make(body, now): any {
     if (!Number.isFinite(at) || at > now || at < now - KEEP_DAYS * DAY) return bad('since is an ISO time, not in the future and not over ' + KEEP_DAYS + ' days ago.');
     since = new Date(at).toISOString();
   }
-  return { jam: Object.assign({ at: new Date(now).toISOString(), kind: b.kind, ticket: b.ticket || null, pr: b.pr || null, since, fix, by }, outcome !== 'fixed' ? { outcome } : {}, b.blocked !== undefined ? { blocked: b.blocked } : {}) };
+  return { jam: Object.assign({ at: new Date(now).toISOString(), kind: b.kind, ticket: b.ticket || null, pr: b.pr || null, since, fix, by }, outcome !== 'fixed' ? { outcome } : {}, b.blocked !== undefined ? { blocked: b.blocked } : {}, b.worker !== undefined ? { worker: b.worker } : {}) };
 }
 function prune(list, now) {
   const from = now - KEEP_DAYS * DAY;
   return list.filter((j) => Date.parse(j.at) >= from).slice(-MAX_JAMS);
 }
+const flagged = (channel, jam) => (jamKinds.statusOf(channel, jam.kind) === 'fixed' ? Object.assign({}, jam, { cameBack: true }) : jam);
 function record(channel, body) {
   const now = Date.now();
   let made = make(body, now);
   if (made.error) made = make({ kind: body.kind, fix: body.fix, by: body.by }, now);
   if (made.error) return null;
-  store[channel] = prune((store[channel] || []).concat(made.jam), now);
+  const jam = flagged(channel, made.jam);
+  store[channel] = prune((store[channel] || []).concat(jam), now);
   save();
-  return made.jam;
+  return jam;
 }
 hooks.promptAnswered((channel, t, known) => {
-  record(channel, { kind: 'news-behind-menu', fix: oneLine('Closed Claude Code\'s own prompt "' + known.label + '" with "' + known.answer + '", so the news held behind its menu can go in.', 200), by: 'the relay' });
+  record(channel, { kind: 'news-behind-menu', fix: oneLine('Closed Claude Code\'s own prompt "' + known.label + '" with "' + known.answer + '", so the news held behind its menu can go in.', 200), by: 'the relay', worker: 'prompt' });
 });
 const listOf = (channel) => prune(store[channel] || [], Date.now());
 const sinceRange = (range, now) => now - RANGES[range].days * DAY;
 
+async function handleKinds(req, res, channel, ctx) {
+  const deny = localOnly(req, ctx.port);
+  if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+  if (req.method === 'POST') {
+    const made = jamKinds.set(channel, await ctx.readJson(req));
+    if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
+    ctx.send(res, 201, { ok: true, kind: made });
+    return true;
+  }
+  if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Jam kinds answers GET and POST only.'); return true; }
+  ctx.send(res, 200, { ok: true, statuses: jamKinds.STATUSES, kinds: jamKinds.list(channel) });
+  return true;
+}
+
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/jams/kinds') return handleKinds(req, res, channel, ctx);
   if (rest !== '/jams') return false;
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -91,10 +113,11 @@ async function handle(req, res, channel, rest, ctx) {
     }
     const made = make(body, now);
     if (made.error) { ctx.problem(res, 400, 'bad_param', made.error); return true; }
-    store[channel] = prune((store[channel] || []).concat(made.jam), now);
+    const jam = flagged(channel, made.jam);
+    store[channel] = prune((store[channel] || []).concat(jam), now);
     save();
-    if (leadWrites) leadStuckModule.acted(channel, made.jam);
-    ctx.send(res, 201, { ok: true, jam: made.jam });
+    if (leadWrites) leadStuckModule.acted(channel, jam);
+    ctx.send(res, 201, { ok: true, jam });
     return true;
   }
   if (req.method !== 'GET') { ctx.problem(res, 404, 'not_found', 'Jams answers GET and POST only.'); return true; }

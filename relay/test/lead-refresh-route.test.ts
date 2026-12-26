@@ -1,8 +1,11 @@
 // Refresh the Lead, run by the relay: POST /terminals/lead { refresh: true }. Each step is typed with the
 // relay's safe typing, and only once the Lead's turn has ended, as its hooks say.
+// When a refresh is due is decided in relay/lead-refresh.ts (autoDue) and tested in lead-refresh.test.ts.
+import fs from 'fs';
+import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo, sleep, until } from './helpers.ts';
+import { relay, makeRepo, sleep, until, sessionToken } from './helpers.ts';
 
 const BRIEF = 'GOT[You are the Lead of this room.', NOTES = 'GOT[Your conversation is about to be cleared', CLEAR = 'GOT[/clear]', READ = 'GOT[You were just cleared';
 const count = (text, what) => text.split(what).length - 1;
@@ -197,5 +200,88 @@ test('Refresh the Lead types a brief the Lead still owes, and says why when it c
     assert.strictEqual(l.refresh, null, 'no refresh runs');
     assert.ok(!(await R.screen(a.id)).includes(NOTES), 'no notes prompt');
     assert.strictEqual(count(await R.screen(a.id), BRIEF), 1, 'typed once');
+  });
+});
+
+test('the relay refreshes an idle Lead past the setting', async (t) => {
+  const R = await relay();
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const repo = makeRepo(R.home);
+  const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  const hook = (event, sid) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
+  const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
+  await R.call('POST', '/terminals/lead', { terminal: a.id });
+  await until(async () => (await R.screen(a.id)).includes(BRIEF), 'the brief');
+  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId); await sleep(3200);
+  const token = await until(() => { try { return sessionToken(a.sessionId); } catch (e) { return null; } }, 'the Lead\'s token');
+  const reading = (percent) => fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': token }, body: JSON.stringify({ session_id: a.sessionId, percent, size: 200000 }) });
+
+  await t.test('past the setting but in a turn, nothing happens', async () => {
+    await hook('UserPromptSubmit', a.sessionId);
+    assert.strictEqual((await reading(55)).status, 200);
+    await sleep(500);
+    assert.strictEqual((await lead()).refresh, null);
+    assert.ok(!(await R.screen(a.id)).includes(NOTES));
+  });
+  await t.test('when the turn ends, the idle Lead is refreshed: its notes first', async () => {
+    await sleep(1600);
+    await hook('Stop', a.sessionId);
+    await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
+    assert.strictEqual((await lead()).refresh, 'notes');
+    await until(() => /Refresh the Lead: it is idle with 55% of its context used, past 40%/.test(R.output()), 'the relay to say why');
+  });
+});
+
+test('the relay refreshes an idle PM: notes, /clear, then the standing brief again, and the refresh ends with that turn', async (t) => {
+  const R = await relay({ RELAY_PM_SEAT: '1' });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
+  const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
+  const room = 'http://127.0.0.1:' + R.port + '/channels/' + CHANNEL;
+  const KEY = { Authorization: 'Bearer test-key-for-the-relay-tests', 'Content-Type': 'application/json' };
+  const post = (p, body, headers?) => fetch(room + p, { method: 'POST', headers: headers || KEY, body: JSON.stringify(body || {}) });
+  const PM_BRIEF = 'GOT[You are the product manager for this repo, and the room keeps you at your desk', PM_NOTES = 'GOT[Your conversation is about to be cleared to keep it small. First rewrite your PM notes';
+  const list = async () => (await (await fetch(room + '/terminals', { headers: KEY })).json()).terminals.filter((x) => x.running && x.role === 'pm' && x.standing);
+  const pm = await until(async () => (await list())[0], 'the PM');
+  const me = async () => (await list())[0];
+  const screen = async () => {
+    const r = await fetch(room + '/terminals/' + pm.id + '/stream', { headers: KEY, signal: AbortSignal.timeout(300) });
+    let text = '';
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); } } catch (e) { /* cut off on purpose */ }
+    return [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
+  };
+  let sid = pm.sessionId;
+  const hook = (event, s, more?) => post('/commands', { action: 'hook', wait: false, event: { hook_event_name: event, session_id: s.slice(0, 12), ...more } });
+  await until(async () => (await screen()).includes(PM_BRIEF), 'the PM brief');
+  await hook('UserPromptSubmit', sid); await hook('Stop', sid); await sleep(3200);
+  const token = await until(() => { try { return sessionToken(pm.sessionId); } catch (e) { return null; } }, 'the PM token');
+  const reading = (percent) => post('/terminals/context', { session_id: sid, percent, size: 200000 }, { 'X-Office-Token': token, 'Content-Type': 'application/json' });
+
+  await t.test('in a turn, nothing happens; when it ends, the PM is asked for its notes', async () => {
+    await hook('UserPromptSubmit', sid);
+    assert.strictEqual((await reading(55)).status, 200);
+    await sleep(500);
+    assert.strictEqual((await me()).refresh, null);
+    assert.ok(!(await screen()).includes(PM_NOTES));
+    await sleep(1600);
+    await hook('Stop', sid);
+    await until(async () => (await screen()).includes(PM_NOTES), 'the PM notes prompt');
+    assert.strictEqual((await me()).refresh, 'notes');
+  });
+  await t.test('after the notes turn, /clear; after /clear, the brief is owed at once and typed again', async () => {
+    await hook('UserPromptSubmit', sid); await sleep(300); await hook('Stop', sid);
+    await until(async () => (await screen()).includes('GOT[/clear]'), '/clear');
+    sid = '11111111-2222-4333-8444-555555555555';
+    await hook('SessionStart', sid, { source: 'clear', full_session_id: sid, terminal: pm.id });
+    await until(async () => ((await screen()).split(PM_BRIEF).length - 1) === 2, 'the brief again');
+    assert.strictEqual((await me()).refresh, 'clear', 'the refresh runs on until the brief\'s turn ends');
+  });
+  await t.test('the refresh ends when the brief\'s turn does, and the PM stays the PM', async () => {
+    await sleep(3200);
+    await hook('UserPromptSubmit', sid); await sleep(300); await hook('Stop', sid);
+    await until(async () => { const x = await me(); return x.refresh === null && x.refreshNote; }, 'the refresh to end');
+    const x = await me();
+    assert.match(x.refreshNote.text, /The PM is fresh/); assert.ok(x.refreshNote.ok);
+    assert.ok(x.standing);
   });
 });

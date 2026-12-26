@@ -7,6 +7,9 @@
 // stopping the relay for good still ends the sessions, and the next start brings them back with
 // claude --resume (relay/sessions.ts).
 //
+// A session that cannot start, such as one whose command line is too long (E2BIG), gets its error as output
+// and an exit, and every other session keeps running.
+//
 // It loads once and runs until you stop the relay, so a change here or in pty-bridge.py needs a stop
 // and start by hand. Keep it small: it knows nothing of the room, only processes and bytes.
 //
@@ -51,7 +54,12 @@ function serve(socket) {
   function start(m) {
     if (sessions.has(m.id)) return;
     const run = sessionUser.launch(['python3', BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), m.env);
-    const child = spawn(run.cmd[0], run.cmd.slice(1), { cwd: m.cwd, env: run.env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
+    let child;
+    try { child = spawn(run.cmd[0], run.cmd.slice(1), { cwd: m.cwd, env: run.env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] }); } catch (err) {
+      send({ op: 'out', id: m.id, data: Buffer.from('\r\nCould not start the terminal: ' + err.message + '\r\n').toString('base64') });
+      send({ op: 'exit', id: m.id, code: 1 });
+      return;
+    }
     const s = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, child, out: [], outSize: 0, exited: false, code: null };
     sessions.set(m.id, s);
     const out = (buf) => {

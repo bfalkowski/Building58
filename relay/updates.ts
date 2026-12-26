@@ -80,13 +80,17 @@ async function note(dir, info) {
   }
 }
 function failuresOf(entry) {
-  const incidents = incidentsModule;
-  if (entry.result === 'rolled_back' && entry.to) incidents.reportAll({ kind: 'rollback', id: entry.to, commit: entry.to, pr: entry.prs[0] && String(entry.prs[0].pr), since: entry.startedAt });
-  if (entry.result !== 'done') return;
-  for (const p of entry.prs) {
-    if (!p.revert) continue;
-    const broke = typeof p.revert === 'number' ? store.updates.flatMap((u) => u.prs).find((x) => x.pr === p.revert) : null;
-    incidents.reportAll({ kind: 'revert', id: String(p.pr), revert: String(p.pr), commit: broke && broke.sha, pr: typeof p.revert === 'number' ? String(p.revert) : null, since: broke && broke.mergedAt });
+  try {
+    const incidents = incidentsModule;
+    if (entry.result === 'rolled_back' && entry.to) incidents.reportAll({ kind: 'rollback', id: entry.to, commit: entry.to, pr: prOf(entry.to), since: entry.startedAt });
+    if (entry.result !== 'done') return;
+    for (const p of entry.prs) {
+      if (!p.revert) continue;
+      const broke = typeof p.revert === 'number' ? store.updates.flatMap((u) => u.prs).find((x) => x.pr === p.revert) : null;
+      incidents.reportAll({ kind: 'revert', id: String(p.pr), revert: String(p.pr), commit: broke && broke.sha, pr: typeof p.revert === 'number' ? String(p.revert) : null, since: broke && broke.mergedAt });
+    }
+  } catch (e) {
+    console.error('Could not raise an incident from the Update: ' + e.message);
   }
 }
 function noteMain(repo, branch, now) {

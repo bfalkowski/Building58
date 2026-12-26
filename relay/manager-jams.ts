@@ -16,11 +16,12 @@ import * as tickets from './tickets.ts';
 import * as chat from './chat.ts';
 import * as jams from './jams.ts';
 import * as delivery from './delivery.ts';
+import * as wake from './manager-wake.ts';
 
 const FILE = state.file('manager-jams.json', 'RELAY_MANAGER_JAMS_FILE');
 const ownsFile = claim(FILE);
 let store: Record<string, any> = {};
-if (ownsFile) store = files.load(FILE, {}, files.isRecord);
+if (ownsFile) store = files.load(FILE, {}, files.isRecordOfRecords);
 function save() {
   if (!ownsFile) return;
   try {
@@ -78,7 +79,7 @@ async function review(channel, now, log) {
       c.dailyAt = now;
       const kinds = Object.entries<any>(list.filter((j) => now - Date.parse(j.at) < 7 * plan.DAY).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
       const text = dailyText(kinds, Object.values<any>(c.causes));
-      delivery.promptOnce(channel, manager.id, oneLine(text, 1000), (problem) => { if (problem) log('The daily jam review was not told to the manager: ' + problem); });
+      delivery.promptOnce(channel, manager.id, oneLine(text, 1000), (problem) => { if (problem) log('The daily jam review was not told to the manager: ' + problem); else wake.touch(channel, Date.now()); });
     }
   }
   save();

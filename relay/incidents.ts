@@ -18,14 +18,13 @@ const SHOWN_DAYS = 3;
 const DAY = 24 * 60 * 60 * 1000;
 const FILE = state.file('incidents.json', 'RELAY_INCIDENTS_FILE');
 const ownsFile = claim(FILE);
-let store = files.load(FILE, {}, files.isRecord);
-if (!store || typeof store !== 'object' || Array.isArray(store)) store = {};
+const store = files.load(FILE, {}, files.isRecordOfLists);
 
 function save() {
   if (!ownsFile) return;
   try { files.save(FILE, store, { compact: true }); } catch (e) { console.error('Could not save the incidents to ' + FILE + ': ' + e.message); }
 }
-const of = (channel) => (Array.isArray(store[channel]) ? store[channel] : (store[channel] = []));
+const of = (channel) => store[channel] || (store[channel] = []);
 
 function report(channel, found) {
   if (!channel || !plan.KINDS.includes(found.kind)) return null;

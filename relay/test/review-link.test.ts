@@ -141,6 +141,28 @@ test('a posted review stays linked to its verdict, whatever comes after it', asy
     await said('is on the PR, though its post was not seen, so its verdict counts: ' + PR + '#issuecomment-701');
     await stop(r);
   });
+
+  await t.test('1525: the App is refused gh api user, and the review still counts, found by the login gh is signed in as', async () => {
+    await push();
+    fs.rmSync(path.join(ghDir, 'merged.log'), { force: true });
+    const r = await reviewer();
+    await verdict(r);
+    const at = '2099-01-01T00:00:00Z';
+    const mine = '## Review of 99296df..' + head.slice(0, 7) + '\n\nI read the diff and ran the tests.\n**Verdict: merge.**';
+    writeAnswers(ghDir, JSON.stringify({
+      prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
+      failApi: { user: 'Resource not accessible by integration (HTTP 403)' },
+      api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [
+        { id: 10, html_url: PR + '#issuecomment-801', user: { login: 'someone-else' }, created_at: at, body: mine },
+        { id: 11, html_url: PR + '#issuecomment-802', user: { login: 'office-bot' }, created_at: at, body: mine }
+      ] }
+    }));
+    await mergedHead();
+    await said('is on the PR, though its post was not seen, so its verdict counts: ' + PR + '#issuecomment-802');
+    assert.doesNotMatch(R.output(), /Could not look on/, 'the look did not fail');
+    assert.doesNotMatch(R.output(), /counts: \S+#issuecomment-801/, 'a comment by another login is not the review');
+    await stop(r);
+  });
 });
 
 const WORDS = '\n\nI read the diff and ran the tests.\n**Verdict: merge.**';

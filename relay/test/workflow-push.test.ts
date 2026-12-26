@@ -154,6 +154,42 @@ test('the hook and the relay match the same refusal text', () => {
   assert.strictEqual(wp.refusedIn('remote: Permission denied'), false);
 });
 
+function offBranch(r) {
+  sh(r.dev, 'checkout', '-q', '-b', 'task/x-workflow');
+  sh(r.dev, 'checkout', '-q', 'task/x');
+  sh(r.dev, 'reset', '-q', '--hard', 'HEAD~1');
+  return sh(r.dev, 'rev-parse', 'task/x-workflow');
+}
+const mergedTask = (r) => ({ id: 'k1', ticket: '1414', pr: PR, title: 'Controls', state: 'in_review', branch: 'task/x', worktree: r.dev });
+
+test('a workflow commit on the task\'s -workflow branch that GitHub lacks keeps the task open after its PR merges, and a task with none does not', async () => {
+  const r = rig();
+  const commit = offBranch(r);
+  assert.strictEqual(sh(r.dev, 'rev-parse', '--abbrev-ref', 'HEAD'), 'task/x', 'the Dev is back on the task branch');
+  assert.strictEqual(wp.waits('office', 'k1'), false);
+  await wp.sweep('office', [mergedTask(r)]);
+  assert.strictEqual(wp.waits('office', 'k1'), true, 'markDone in relay/autopilot.ts leaves the task open while this holds');
+  const item = wp.of('office', 'k1');
+  assert.strictEqual(item.branch, 'task/x-workflow');
+  assert.strictEqual(item.commit, commit);
+  assert.strictEqual(item.files[0].file, '.github/workflows/exhibit.yml');
+  assert.strictEqual(item.command, 'git -C ' + r.dev + ' push origin task/x-workflow');
+  assert.strictEqual(item.terminal, null);
+  const [it] = listOf({ seats: [], tasks: [{ id: 'k1', ticket: '1414', title: 'Controls', state: 'in_review', pr: PR, prOpen: false, prMerged: true, owner: null, workflowPush: item }] });
+  assert.strictEqual(it.kind, 'workflow-push', 'a merged PR does not turn it into Move its task to Done');
+  assert.match(it.line, /task and its ticket stay open/);
+  sh(r.dev, 'push', '-q', 'origin', 'task/x-workflow');
+  await wp.check('office');
+  assert.strictEqual(wp.waits('office', 'k1'), false, 'it clears when GitHub has the commit');
+
+  const none = rig();
+  sh(none.dev, 'push', '-q', 'origin', 'task/x');
+  await wp.sweep('office', [mergedTask(none)]);
+  assert.strictEqual(wp.waits('office', 'k1'), false, 'control: no workflow commit off GitHub, the task closes as today');
+  const [plain] = listOf({ seats: [], tasks: [{ id: 'k1', ticket: '1414', title: 'Controls', state: 'in_review', pr: PR, prOpen: false, prMerged: true, owner: null, workflowPush: null }] });
+  assert.strictEqual(plain.kind, 'merged');
+});
+
 test('a task whose base is not main lists only its own commits when the branch is not on GitHub', async () => {
   const origin = path.join(home, 'origin-base.git'), dev = path.join(home, 'dev-base');
   sh(home, 'init', '-q', '--bare', origin);

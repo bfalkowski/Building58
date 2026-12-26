@@ -64,6 +64,991 @@
       "count": 2
     }
   },
+  "relay/test/approve-ready.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/ask-standing-pm.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-conflict-back.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-desks.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/autopilot-dev-gone.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-fix-back.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-fix-told-back.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/autopilot-limit.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-news-back.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/autopilot-pass.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/autopilot-review-first.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-stall-back.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot-stuck.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/autopilot.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 20
+    },
+    "local/no-wall-clock": {
+      "count": 11
+    }
+  },
+  "relay/test/board-first-load.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/board-push.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/body-limit.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/browser-budget.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/autopilot-ready.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/browser/board.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/browser/budget.js": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/desks.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/floor-layout.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/freeze.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/front-office.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/lead-stop-ask.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/browser/manager-note.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/browser/metrics.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/needs-you.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/page.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/room-pause.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/browser/session-title.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/browser/sessions.test.ts": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/browser/trust-level.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/cf-access.test.ts": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/chat-delete-closed.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/chat.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/checkouts.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/container-rollback.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/container/smoke.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/coo-stall-stuck.test.ts": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/coo.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/delivery-redraw.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/delivery-typed-at.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/desk.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/exhibit-nightly-plan.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/failing-store.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/failures.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/fake-github.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/first-brief.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 6
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/first-prompt-retry.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/flake-rerun.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 9
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/floor.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 3
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/follow-up-restart.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/gh-door.test.ts": {
+    "local/no-wall-clock": {
+      "count": 9
+    }
+  },
+  "relay/test/github-pass.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/handover-clears-wiring.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/helpers.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/helpers.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/hook-pr-repo.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/hook-queue.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 6
+    },
+    "local/no-wall-clock": {
+      "count": 7
+    }
+  },
+  "relay/test/huddle.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 19
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/improving-plan.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/incidents.test.ts": {
+    "local/no-wall-clock": {
+      "count": 7
+    }
+  },
+  "relay/test/jams.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/job-relay.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/keep-awake.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 8
+    }
+  },
+  "relay/test/known-prompts.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/lead-at-start.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/lead-board.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/lead-brief-typing.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/lead-brief.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 13
+    }
+  },
+  "relay/test/lead-commands.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/lead-guard.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 3
+    }
+  },
+  "relay/test/lead-refresh-route.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 31
+    }
+  },
+  "relay/test/lead-start.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 7
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/lead-stop.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/lead-tired.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    },
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/lead.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 6
+    }
+  },
+  "relay/test/level-5-lead.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/lint-rules.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/liveness-relay.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/lockfile.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/main-ci-unused.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/main-ci.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/main-merge-wiring.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/main-moves.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/manager-seat-backoff.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/memory-store.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/merge-hold-poll.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/merge-route.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/merge-time-check.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/metrics-tick.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/metrics.test.ts": {
+    "local/no-wall-clock": {
+      "count": 6
+    }
+  },
+  "relay/test/needs-alert.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/needs-you-agree.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/needs-you.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/no-self-review-wiring.test.ts": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/one-world-relay.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/orphan-guard.js": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/pause-gate.test.ts": {
+    "local/no-wall-clock": {
+      "count": 6
+    }
+  },
+  "relay/test/pause.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/pipeline.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 3
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/pm-check-keeps.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/pm-seat-backoff.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/pm-trust.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/pr-comments.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    },
+    "local/no-wall-clock": {
+      "count": 13
+    }
+  },
+  "relay/test/pr-merged-outside.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/pr-url-forms.test.ts": {
+    "local/no-wall-clock": {
+      "count": 5
+    }
+  },
+  "relay/test/pr-watch.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 19
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/ready.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/replaced-marks.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/restart-continue.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/restart-idle.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/restart.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 45
+    }
+  },
+  "relay/test/restore-wip.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/review-body-answer.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/review-desk-order.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/review-desk.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 3
+    }
+  },
+  "relay/test/review-empty.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/review-gaps.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/review-link.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/review-typing.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    },
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/rollback-alert-unset.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/rollback-ticket-plan.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/rollback-ticket.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/rollback.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 3
+    },
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/room-health.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/room-uptime.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/round-gate-wiring.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/run.js": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/seat-folder.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/self-review.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/session-channel.test.ts": {
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/session-host.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/session-prs.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/session-title.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/sessions-save-burst.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/sign-in-failure.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 6
+    }
+  },
+  "relay/test/sign-in-hook.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/sign-in-usage-limit.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/skill-steps.test.ts": {
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/skills-steps.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/slots.js": {
+    "local/no-fixed-wait": {
+      "count": 2
+    },
+    "local/no-wall-clock": {
+      "count": 8
+    }
+  },
+  "relay/test/slow-fake-github.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/slow-store.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/stuck-job-relay.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/subagents.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/tasks.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/terminal-stream.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "relay/test/test-cleanup.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 3
+    }
+  },
+  "relay/test/test-slots.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    },
+    "local/no-wall-clock": {
+      "count": 6
+    }
+  },
+  "relay/test/ticket-built-from.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/ticket-edit.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/ticket-history.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "relay/test/ticket-stores.test.ts": {
+    "local/no-wall-clock": {
+      "count": 6
+    }
+  },
+  "relay/test/told-hold.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/told-stuck-relay.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/told-stuck.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 5
+    },
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/trace-modes.test.ts": {
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/triage-retro-slash.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/update-first-prompt.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/update-forced.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    },
+    "local/no-wall-clock": {
+      "count": 8
+    }
+  },
+  "relay/test/update-hold.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 8
+    },
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/update-lead-refresh.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "relay/test/update-steps.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 4
+    }
+  },
+  "relay/test/update-task-brief.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "relay/test/update-typecheck.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 1
+    },
+    "local/no-wall-clock": {
+      "count": 2
+    }
+  },
+  "relay/test/updates.test.ts": {
+    "local/no-fixed-wait": {
+      "count": 2
+    },
+    "local/no-wall-clock": {
+      "count": 5
+    }
+  },
+  "relay/test/usage-limit-cursor-move.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/usage-limit-terminal.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/usage-limit-turn-end.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
+  "relay/test/wait.test.ts": {
+    "local/no-wall-clock": {
+      "count": 1
+    }
+  },
   "relay/ticket-stores/github.ts": {
     "local/no-comments": {
       "count": 1

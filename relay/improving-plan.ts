@@ -3,7 +3,13 @@
 // minutes, the review rounds, the fix-now findings, the jams fixed by hand and the times main went red.
 // relay/metrics.ts saves the rows in RELAY_IMPROVING_FILE, and they are never pruned, so the history
 // outlives the 90 days the run records and the findings are kept, and a restart. A day older than the
-// last two is frozen: a later record does not change it. A week is 7 days of rows. view() compares this week,
+// last two is frozen: a later record does not change it, so a day recorded before the build and review minutes
+// and the self-review counts existed has none of them. A week is 7 days of rows. The review phase is the time waiting
+// for a review plus the time in review, the build time is the time building, and a PR with no self-review is a Dev
+// PR whose session ran no code-review before gh pr create, or whose task was handed over as no-self-review. A fix-now
+// finding on a ticket whose Dev did run the self-review is one it missed. TARGETS holds three goals: review rounds per
+// PR at 1.3 or fewer (from 2.1), the first-try share over 60% (from about 34%) and the review minutes at or under the
+// build minutes. Each measure with a target carries a Moves line a ticket can copy. view() compares this week,
 // the week before and the first week recorded, which stays the baseline. Only counts, minutes and labels go in a row.
 import * as plan from './metrics-plan.ts';
 import * as findings from './findings-plan.ts';
@@ -16,7 +22,7 @@ const iso = (at) => new Date(at).toISOString();
 const dayOf = (at) => iso(at).slice(0, 10);
 const startOf = (day) => Date.parse(day + 'T00:00:00.000Z');
 const round1 = (n) => Math.round(n * 10) / 10;
-const COUNTS = ['merged', 'jamsByHand', 'mainRed'];
+const COUNTS = ['merged', 'jamsByHand', 'mainRed', 'selfReviewMisses'];
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 const MEASURES = [
@@ -26,8 +32,16 @@ const MEASURES = [
   { key: 'fixNowPerPr', name: 'Fix-now findings per PR', better: 'down', unit: '' },
   { key: 'firstTryShare', name: 'Merged on the first try', better: 'up', unit: '%' },
   { key: 'jamsByHand', name: 'Jams fixed by hand', better: 'down', unit: '' },
-  { key: 'mainRed', name: 'Times main went red', better: 'down', unit: '' }
+  { key: 'mainRed', name: 'Times main went red', better: 'down', unit: '' },
+  { key: 'buildMinutes', name: 'Median minutes building per PR', better: 'down', unit: ' minutes' },
+  { key: 'reviewMinutes', name: 'Median minutes in review per PR', better: 'down', unit: ' minutes' },
+  { key: 'selfReviewMisses', name: 'PRs with no self-review', better: 'down', unit: '' }
 ];
+const TARGETS = {
+  roundsPerPr: { goal: 1.3, kind: 'atMost', text: 'Target: 1.3 or fewer, from 2.1.' },
+  firstTryShare: { goal: 60, kind: 'over', text: 'Target: over 60%, from about 34%.' },
+  reviewMinutes: { vs: 'buildMinutes', kind: 'atMostOther', text: 'Target: at or under the median minutes building.' }
+};
 
 function blank(): Record<string, any> { return { days: {} }; }
 function shape(store) {
@@ -40,7 +54,7 @@ function shape(store) {
   return out;
 }
 
-const emptyRow = () => ({ merged: 0, minutes: [], prs: 0, rounds: 0, firstTry: 0, fixNow: 0, jams: 0, reds: 0, labels: {} });
+const emptyRow = () => ({ merged: 0, minutes: [], prs: 0, rounds: 0, firstTry: 0, fixNow: 0, jams: 0, reds: 0, labels: {}, build: [], review: [], selfPrs: 0, selfMissed: 0 });
 const isEmpty = (r) => !(r.merged || r.fixNow || r.jams || r.reds);
 
 function rowsOf(input, fromDay, toDay) {
@@ -51,13 +65,22 @@ function rowsOf(input, fromDay, toDay) {
     const r = row(x.at);
     if (!r) continue;
     r.merged++; r.minutes.push(x.minutes);
+    r.build.push(round1((x.parts.building || 0) / 60000)); r.review.push(round1(((x.parts.waiting_review || 0) + (x.parts.in_review || 0)) / 60000));
     if (x.hasPr) { r.prs++; r.rounds += x.rounds; if (x.rounds === 1) r.firstTry++; }
+  }
+  const handed = plan.handedOf(input.runs), reviewed = new Set<string>();
+  for (const x of input.skills || []) {
+    if (!(x.role === 'dev' && x.steps && x.steps.pr && Number.isFinite(x.at) && x.at >= from)) continue;
+    const r = row(x.at);
+    if (!r) continue;
+    r.selfPrs++;
+    if (plan.missedSelfReview(x, handed)) r.selfMissed++; else if (x.ticket) reviewed.add(String(x.ticket));
   }
   for (const f of input.findings || []) {
     const r = Number.isFinite(f.at) && f.at >= from ? row(f.at) : null;
     if (!r || !findings.NAMES.includes(f.label)) continue;
-    const l = r.labels[f.label] || (r.labels[f.label] = { fixNow: 0, falseAlarms: 0 });
-    if (f.weight === 'fix-now') { r.fixNow++; l.fixNow++; }
+    const l = r.labels[f.label] || (r.labels[f.label] = { fixNow: 0, falseAlarms: 0, missed: 0 });
+    if (f.weight === 'fix-now') { r.fixNow++; l.fixNow++; if (f.ticket != null && reviewed.has(String(f.ticket))) l.missed++; }
     if (f.state === 'false-alarm') l.falseAlarms++;
   }
   for (const j of input.jams || []) {
@@ -99,8 +122,8 @@ function weekOf(rows) {
   const prs = sum(rows, 'prs'), per = (n) => (prs ? round1(n / prs) : null);
   const labels: Record<string, any> = {};
   for (const r of rows) for (const [name, l] of Object.entries<any>(r.labels || {})) {
-    const t = labels[name] || (labels[name] = { fixNow: 0, falseAlarms: 0 });
-    t.fixNow += Number(l.fixNow) || 0; t.falseAlarms += Number(l.falseAlarms) || 0;
+    const t = labels[name] || (labels[name] = { fixNow: 0, falseAlarms: 0, missed: 0 });
+    t.fixNow += Number(l.fixNow) || 0; t.falseAlarms += Number(l.falseAlarms) || 0; t.missed += Number(l.missed) || 0;
   }
   return {
     days: rows.length, prs, labels,
@@ -110,7 +133,10 @@ function weekOf(rows) {
     fixNowPerPr: per(sum(rows, 'fixNow')),
     firstTryShare: prs ? Math.round((sum(rows, 'firstTry') / prs) * 100) : null,
     jamsByHand: sum(rows, 'jams'),
-    mainRed: sum(rows, 'reds')
+    mainRed: sum(rows, 'reds'),
+    buildMinutes: medianOf(rows.flatMap((r) => r.build || [])),
+    reviewMinutes: medianOf(rows.flatMap((r) => r.review || [])),
+    selfReviewMisses: sum(rows, 'selfMissed')
   };
 }
 
@@ -127,6 +153,13 @@ function lineOf(m, last, now, verdict) {
   return m.name + ': ' + text(m, last) + ' a week ago, ' + text(m, now) + ' now, ' + (verdict === 'same' ? 'no change' : verdict) + '.';
 }
 
+function targetOf(m, now, windows) {
+  const t = TARGETS[m.key];
+  if (!t) return null;
+  const goal = t.kind === 'atMostOther' ? get(windows.thisWeek, t.vs) : t.goal;
+  const met = now === null || goal === null ? null : t.kind === 'over' ? now > goal : now <= goal;
+  return { text: t.text, goal, met, moves: 'Moves: ' + m.name };
+}
 function noteOf(m, firstDays, lastDays, nowDays) {
   const out = [];
   if (firstDays && firstDays < WEEK) out.push('The first week recorded has only ' + firstDays + ' days kept.');
@@ -134,6 +167,7 @@ function noteOf(m, firstDays, lastDays, nowDays) {
   return out.join(' ');
 }
 
+const get = (w, k) => (w && w[k] !== undefined && (w.days >= WEEK || !COUNTS.includes(k)) ? w[k] : null);
 function view(store, channel, now) {
   const rows = store.days[channel] || {}, keys = Object.keys(rows).sort();
   const today = dayOf(now);
@@ -144,19 +178,18 @@ function view(store, channel, now) {
     lastWeek: weekOf(span(dayOf(now - WEEK * DAY), WEEK)),
     firstWeek: firstDay ? weekOf(keys.slice(0, WEEK).map((k) => rows[k])) : null
   };
-  const get = (w, k) => (w && w[k] !== undefined && (w.days >= WEEK || !COUNTS.includes(k)) ? w[k] : null);
   const daysOf = (w) => (w ? w.days : 0);
   const measures = MEASURES.map((m) => {
     const last = get(windows.lastWeek, m.key), cur = get(windows.thisWeek, m.key), first = get(windows.firstWeek, m.key);
     const days = [daysOf(windows.firstWeek), daysOf(windows.lastWeek), daysOf(windows.thisWeek)];
     const verdict = verdictOf(m, last, cur), sinceFirst = verdictOf(m, first, cur);
-    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), note: noteOf(m, days[0], days[1], days[2]), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict) };
+    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), note: noteOf(m, days[0], days[1], days[2]), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict), target: targetOf(m, cur, windows) };
   });
   const names = findings.NAMES, label = (w, n, k) => (w && w.labels[n] ? w.labels[n][k] : 0);
   const per = (w, n) => (w && w.prs ? round1(label(w, n, 'fixNow') / w.prs) : null);
-  const labels = names.map((n) => ({ label: n, fixNowPerPr: per(windows.thisWeek, n), lastFixNowPerPr: per(windows.lastWeek, n), falseAlarms: label(windows.thisWeek, n, 'falseAlarms'), lastFalseAlarms: label(windows.lastWeek, n, 'falseAlarms') }))
-    .filter((l) => l.fixNowPerPr || l.lastFixNowPerPr || l.falseAlarms || l.lastFalseAlarms);
+  const labels = names.map((n) => ({ label: n, fixNowPerPr: per(windows.thisWeek, n), lastFixNowPerPr: per(windows.lastWeek, n), falseAlarms: label(windows.thisWeek, n, 'falseAlarms'), lastFalseAlarms: label(windows.lastWeek, n, 'falseAlarms'), missedBySelfReview: label(windows.thisWeek, n, 'missed'), lastMissedBySelfReview: label(windows.lastWeek, n, 'missed') }))
+    .filter((l) => l.fixNowPerPr || l.lastFixNowPerPr || l.falseAlarms || l.lastFalseAlarms || l.missedBySelfReview || l.lastMissedBySelfReview);
   return { available: keys.length > 0, since: firstDay, daysKept: keys.length, weeks: { thisWeek: windows.thisWeek && { days: windows.thisWeek.days }, lastWeek: windows.lastWeek && { days: windows.lastWeek.days }, firstWeek: windows.firstWeek && { days: windows.firstWeek.days } }, measures, labels };
 }
 
-export { MEASURES, blank, shape, record, view, weekOf, rowsOf, LIVE_DAYS };
+export { MEASURES, TARGETS, blank, shape, record, view, weekOf, rowsOf, LIVE_DAYS };
