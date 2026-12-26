@@ -29,6 +29,8 @@
 // fails or times out puts one item on Needs you with the last lines of its output (kind setup), and the brief stays unsaved until
 // Bring back delivers it. Bring back is refused with setting_up while setup runs. A relay that stops during setup records a failure.
 // A repo with no such file gets what it got before: the brief goes in at once.
+// Before clean (Clean up) or discard (start over) removes the checkout of a task whose setup ran, the repo's cleanup command runs in it
+// with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
@@ -333,6 +335,11 @@ async function createTask(channel, body, ctx) {
   else deliver(channel, task, started.body.id, made);
   return [201, { ok: true, task: view(channel, task) }];
 }
+async function cleanUpFirst(task) {
+  if (!task.setup || task.setup.state === 'running' || !fs.existsSync(task.worktree) || !fs.existsSync(task.repo)) return;
+  const result = await repoSetup.cleanUp(task.repo, task.worktree);
+  if (result.ran && !result.ok) console.error('Clean-up of ' + task.worktree + ' ' + (result.timedOut ? 'timed out' : 'failed') + ', and the checkout is removed all the same: ' + keepLines(result.output || '', 2000));
+}
 const dropCheckout = (top, worktree, branch) => serial(top, () => git(top, ['worktree', 'remove', '--force', worktree])).then(() => git(top, ['branch', '-D', branch]));
 async function abandon(channel, task) {
   const t = terminal.find(channel, task.owner && task.owner.terminal);
@@ -414,6 +421,7 @@ async function discard(channel, task) {
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
   store[channel] = tasksOf(channel).filter((t) => t !== task); save();
   delivery.drop(channel, BRIEF_KEY(task));
+  await cleanUpFirst(task);
   if (fs.existsSync(task.repo)) await serial(task.repo, () => git(task.repo, ['worktree', 'remove', '--force', task.worktree])).then(() => git(task.repo, ['branch', '-D', task.branch])).catch((e) => console.error('Could not remove ' + task.worktree + ': ' + e.message));
   return [200, { ok: true, removed: task.id }];
 }
@@ -486,6 +494,7 @@ async function clean(channel, task, body) {
   if (late) return late;
   if (fs.existsSync(task.worktree)) {
     await leftovers.stopIn(task.worktree);
+    await cleanUpFirst(task);
     try { await serial(task.repo, () => git(task.repo, ['worktree', 'remove', task.worktree])); } catch (e) {
       return [409, { ok: false, error: 'dirty', message: 'Git kept the checkout: ' + e.message }];
     }

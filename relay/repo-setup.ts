@@ -1,6 +1,6 @@
 // A repo's own setup for each new Dev checkout. The repo says what in room-setup.json, a file at the top of the repo:
 //   { "setup": "bun install", "cleanup": "docker compose down", "copy": ["config/local.json"] }
-// setup is a command, cleanup is a command (part 2 of ticket 1371 runs it; this file only reads it), and copy is a list of
+// setup is a command, cleanup is a command, and copy is a list of
 // files to copy from the main checkout into the new checkout. Each is optional. A repo with no such file is set up as before:
 // node_modules linked and a stub .env (relay/tasks.ts).
 //
@@ -10,6 +10,12 @@
 // sees the relay's keys, and it is ended at the limit, RELAY_SETUP_TIMEOUT_MS or 10 minutes, with its process group. The
 // brief is not delivered until setup has passed. A setup that fails or times out gives one item on Needs you with the last
 // lines of its output (relay/needs-you-plan.ts, kind setup).
+//
+// Clean-up (relay/tasks.ts, clean and discard): before the room removes the checkout of a task whose setup ran, the file is read
+// again from the main checkout and cleanup runs with sh -c in the checkout, with the same user, environment, process group and
+// limit as setup (RELAY_SETUP_TIMEOUT_MS, 10 minutes). A clean-up that fails or times out is written to the relay's log with the
+// last lines of its output, and the checkout is removed all the same. A task whose setup never ran (a repo the person did not add)
+// runs no clean-up.
 //
 // The file is read from the main checkout, never from a Dev's branch, so a Dev cannot change what runs for the next one.
 // It is read only from a regular file, not a link, of at most 16 KB. The commands run only for a repo the person added:
@@ -29,6 +35,10 @@
 //   trusted(top, { lead, approved }) -> whether the commands of the repo at top may run for this start
 //   read(top) -> { found: false } | { found: true, setup, cleanup, copy, problem }
 //   copyFiles(top, folder, list) -> { copied: [path], refused: [{ path, why }] }
+//   shown(top) -> null (no such file) | the file's own text for Settings, "About this room", through keepLines, at most 16 KB;
+//                 a link or a file that is not plain shows a line saying so
+//   cleanUp(top, folder, { timeoutMs }) -> { ran: false } | { ran: true, ok, timedOut, output }: cleanup runs the way setup does (run), in
+//                 the checkout just before the room removes it, and never throws; a repo with no file, a file with a problem or no cleanup runs nothing
 //   run(command, folder, { timeoutMs }) -> { ok, timedOut, output }, the command's stderr goes to its stdout, so the lines keep the order it wrote them (two pipes read apart lost it, T-1855), output is the last lines, cleaned, a line the secret check flags left out
 //   setUp(top, folder, { timeoutMs }) -> { ran: false } | { ran: true, ok, timedOut, output, copied, refused }
 import fs from 'fs';
@@ -147,6 +157,15 @@ function run(command, folder, options?) {
   });
 }
 
+function shown(top) {
+  const file = path.join(top, FILE);
+  let st;
+  try { st = fs.lstatSync(file); } catch (e) { return null; }
+  if (!st.isFile()) return FILE + ' is not a plain file.';
+  if (st.size > MAX_FILE) return FILE + ' is longer than ' + MAX_FILE + ' bytes.';
+  try { return keepLines(fs.readFileSync(file, 'utf8'), MAX_FILE); } catch (e) { return null; }
+}
+
 const trusted = (top, by?) => !!top && (setupFiles.ownRepo(top) || !(by && by.lead) || !!(by && by.approved));
 
 async function setUp(top, folder, options?) {
@@ -159,4 +178,13 @@ async function setUp(top, folder, options?) {
   return Object.assign({ ran: true, copied, refused }, result);
 }
 
-export { FILE, trusted, read, copyFiles, run, setUp };
+async function cleanUp(top, folder, options?): Promise<{ ran: boolean; ok?: boolean; timedOut?: boolean; output?: string }> {
+  try {
+    const file = read(top);
+    if (!file.found || file.problem || !file.cleanup) return { ran: false };
+    const result = await run(file.cleanup, folder, options);
+    return Object.assign({ ran: true }, result);
+  } catch (e) { return { ran: true, ok: false, timedOut: false, output: keepLines(e.message, MAX_OUTPUT) }; }
+}
+
+export { FILE, trusted, read, shown, copyFiles, run, setUp, cleanUp };
