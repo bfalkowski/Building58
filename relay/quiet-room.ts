@@ -1,0 +1,82 @@
+// The quiet-room watchdog: the room must not stay quiet for hours until the person asks. Each minute, for each channel where
+// Autopilot is on and the room is not paused, relay/quiet-room-plan.ts judges whether it is quiet: work is left (an approved Ready
+// ticket Autopilot may start, or an open task with a PR), and for quietRoomMinutes (Settings, default 30, 0 turns it off) no session
+// was in a turn and no PR merged. The plan holds the rule and its tests (relay/test/quiet-room-plan.test.ts).
+//   First pass of a quiet period: the relay runs the mechanic (relay/mechanic.ts), the fixes it already knows.
+//   Second pass, still quiet: Needs you shows one item (kind quiet-room) with the time, Autopilot's idle line and what waits,
+//   a jam is logged by 'the relay', kind other, "quiet-room: " and the reason, and one push goes through relay/alert.ts
+//   (RELAY_ALERT_URL, the one push channel: an ntfy topic works; with it unset nothing is sent), and one more every 2 hours.
+//   Work that moves again ends the period and the item goes. With no approved work and no open PR, Needs you shows
+//   "Autopilot has nothing it may start" and nothing is pushed.
+// The merge limit of the day, a pause and Autopilot off are not quiet. The periods are kept in memory: a restart starts a new one.
+// The push holds Autopilot's idle line and the ids of tickets and PRs, never a key.
+import * as tasks from './tasks.ts';
+import * as tickets from './tickets.ts';
+import * as terminal from './terminal.ts';
+import * as pause from './pause.ts';
+import * as config from './config.ts';
+import * as alert from './alert.ts';
+import * as jams from './jams.ts';
+import * as autopilot from './autopilot.ts';
+import * as mechanic from './mechanic.ts';
+import * as autopilotPlan from './autopilot-plan.ts';
+import { livenessOf } from './liveness.ts';
+import { mergedAtOf } from './merged-at.ts';
+import { oneLine } from './clean.ts';
+import { planOf, sent, retry } from './quiet-room-plan.ts';
+
+const EVERY_MS = Number(process.env.RELAY_QUIET_ROOM_TICK_MS) > 0 ? Number(process.env.RELAY_QUIET_ROOM_TICK_MS) : 60 * 1000;
+const BOOT = Date.now();
+const BY = 'the relay';
+const kept: Record<string, any> = {};
+const shown: Record<string, any> = {};
+
+function activeAtOf(channel, now) {
+  let at = BOOT;
+  for (const t of terminal.everyone()) {
+    if (t.channel !== channel) continue;
+    const busy = ['working', 'job', 'quiet'].includes(livenessOf(t, now).state);
+    at = Math.max(at, busy ? now : Number(t.lastActAt) || 0);
+  }
+  return at;
+}
+
+async function factsOf(channel, now) {
+  const view = autopilot.view(channel);
+  const list = tasks.list(channel);
+  const prs = list.filter((t) => t.pr && t.state !== 'done' && !tasks.prMerged(channel, t)).map((t) => ({ ticket: t.ticket || null, pr: t.pr }));
+  const looks = view.on && !pause.isPaused();
+  const next = looks ? autopilotPlan.nextTicket(await tickets.listAll(channel), (id) => !!tasks.ofTicket(channel, id), view.only) : null;
+  return {
+    now, on: view.on, paused: pause.isPaused(), limitReached: view.maxMerges > 0 && view.mergedToday >= view.maxMerges,
+    ready: next ? [next.id] : [], prs, idle: view.idle,
+    activeAt: activeAtOf(channel, now), mergedAt: Math.max(0, ...list.map((t) => Date.parse(mergedAtOf(t)) || 0)),
+    quietMs: Number(config.get('quietRoomMinutes')) * 60000, canPush: alert.configured(),
+  };
+}
+
+let sweeping = false;
+async function sweep(now = Date.now(), push = (line) => alert.sendRetry(line), channels = () => tasks.channels(), look = factsOf, fix = () => mechanic.tick()) {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    for (const channel of channels()) {
+      const facts = await look(channel, now);
+      const plan = planOf({ ...facts, track: kept[channel] || null });
+      if (plan.track) kept[channel] = plan.track; else delete kept[channel];
+      if (plan.item) shown[channel] = plan.item; else delete shown[channel];
+      if (plan.tryFix) await fix();
+      if (plan.jam) jams.record(channel, { kind: 'other', by: BY, since: new Date(plan.jam.since).toISOString(), fix: plan.jam.fix });
+      if (plan.push) {
+        const ok = await push((plan.push.n > 1 ? 'Still quiet: ' : '') + oneLine(plan.push.line, 280));
+        kept[channel] = (ok ? sent : retry)(kept[channel], now);
+      }
+    }
+  } catch (e) { console.error('Quiet room: ' + e.message); } finally { sweeping = false; }
+}
+
+const needsOf = (channel) => (shown[channel] ? [shown[channel]] : []);
+
+function begin() { setInterval(() => sweep(), EVERY_MS).unref(); }
+
+export { begin, sweep, needsOf, EVERY_MS };

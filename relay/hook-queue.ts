@@ -3,7 +3,9 @@
 // relay takes the whole file when it starts, and again once a hook reaches it while the file is
 // there (relay/server.ts). Each line says which relay it was for (to), and holds a hash of the
 // token or key it would have sent (auth), never the secret itself, so the relay applies only what it
-// would have taken from the hook.
+// would have taken from the hook. The relay also watches the folder (watch), so a hook that timed out while
+// the relay was busy is applied at once, not when some other session's hook next arrives. A session at its
+// idle prompt sends none, so without the watch a lost Stop could keep it at working for hours.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -42,4 +44,12 @@ function take(dir, now?) {
 }
 const waiting = (dir) => fs.existsSync(file(dir));
 
-export { append, take, waiting, hash, file, MAX_AGE_MS };
+function watch(dir, onQueued) {
+  let w = null;
+  const check = (name) => { if ((!name || name === NAME) && waiting(dir)) onQueued(); };
+  try { w = fs.watch(dir, (kind, name) => check(name)); w.on('error', () => {}); } catch (e) { w = null; }
+  check(NAME);
+  return () => { if (w) w.close(); };
+}
+
+export { append, take, waiting, watch, hash, file, MAX_AGE_MS };

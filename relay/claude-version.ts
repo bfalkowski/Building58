@@ -6,6 +6,7 @@
 //
 //   current() -> { version, oldest, newest, ok } once read, or null
 //   compare(a, b) -> -1, 0 or 1 for two versions like 2.1.330
+//   once() -> a promise of current() that waits for the first read, so a session started just after the relay can still name its version
 //
 // It reads `$CLAUDE_CMD --version` when first asked, and again each hour, since a Claude Code on a computer
 // updates itself while the room runs.
@@ -28,17 +29,18 @@ function verdict(version) {
   return { version: v, oldest: TESTED.oldest, newest: TESTED.newest, ok: compare(v, TESTED.oldest) >= 0 && compare(v, TESTED.newest) <= 0 };
 }
 
-let last = null, reading = false, timer = null;
+let last = null, reading = false, timer = null, settle = null;
+const first = new Promise<void>((resolve) => { settle = resolve; });
 function read() {
   if (reading) return;
   reading = true;
   let out = '';
   let child;
-  try { child = spawn(CLAUDE, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { reading = false; return; }
+  try { child = spawn(CLAUDE, ['--version'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { reading = false; settle(); return; }
   const stop = setTimeout(() => child.kill('SIGKILL'), 10000);
   child.stdout.on('data', (d) => { out += d; if (out.length > 1000) child.kill('SIGKILL'); });
-  child.on('error', () => { clearTimeout(stop); reading = false; });
-  child.on('close', () => { clearTimeout(stop); reading = false; const v = verdict(out.trim()); if (v) last = v; });
+  child.on('error', () => { clearTimeout(stop); reading = false; settle(); });
+  child.on('close', () => { clearTimeout(stop); reading = false; const v = verdict(out.trim()); if (v) last = v; settle(); });
 }
 
 function current() {
@@ -46,4 +48,6 @@ function current() {
   return last;
 }
 
-export { current, compare, verdict, TESTED };
+const once = () => { current(); return first.then(() => last); };
+
+export { current, once, compare, verdict, TESTED };

@@ -8,6 +8,8 @@
 //   needsLine(red)   what Needs you says once the red outlived its rerun
 //   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
 //   approval(test, url)   the note a ticket gets when the red-main rule approves it
+//   rerunStale(rec, now)   whether a rerun run still shows red 30 minutes on, which counts as red again
+//   unbuiltLine(rec, ticket, now, wait)   the Needs you item when the fix ticket has had no task for 15 minutes (rec.idleSince), else null
 //   mergeGate(red, fixing, rollup)   the line a PR with a merge verdict waits under while its base is red, or null when it may merge
 //
 // red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
@@ -36,6 +38,9 @@ const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red
 
 function filing(red, passed) {
   const names = ((red.tests && red.tests.names) || []).slice(0, MAX_TESTS);
+  if (!names.length && !((red.tests && red.tests.files) || []).length) {
+    return { title: 'Main is red on ' + testOf(red) + ': the relay could not read which test failed', text: ['Main went red and the relay could not read which test failed from the log, so it matched no ticket.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main'), '', 'Read the log of the run, find the failing test and fix it. Autopilot starts no other ticket on this branch until main is green.'].join('\n'), priority: 'high', kind: 'bug' };
+  }
   const lines = ['Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
   if (names.length) lines.push('Failing tests:', ...names.map((n) => '- ' + oneLine(n, 200)));
   lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts no other ticket on this branch until main is green.');
@@ -56,6 +61,13 @@ function passedSince(rollup, at) {
   const checks = pipeline.newestRuns(rollup);
   return Number.isFinite(from) && checks.length > 0 && pipeline.stateOf(rollup) === 'green' && checks.every((c) => Date.parse(c.startedAt) >= from);
 }
+const UNBUILT_MS = 15 * 60000;
+function unbuiltLine(red, ticket, now, wait = UNBUILT_MS) {
+  if (!Number.isFinite(red.idleSince) || now - red.idleSince < wait) return null;
+  return { url: red.url, line: 'Main is red on ' + testOf(red) + ' and ' + ticket + ' is the fix, but no task has built it for ' + Math.floor((now - red.idleSince) / 60000) + ' minutes. ' + red.url };
+}
+const RERUN_STALE_MS = 30 * 60000;
+const rerunStale = (rec, now) => Number.isFinite(rec.rerunAt) && now - rec.rerunAt >= RERUN_STALE_MS;
 const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
 
-export { mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };
+export { unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };

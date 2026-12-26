@@ -5,7 +5,14 @@
 // whichever ticket Autopilot looks at, and a ticket with an answer is never checked again. Each later ask says
 // to wait, until the PM answers with ticket.ts advise (relay/tickets.ts calls answered), or until
 // pmCheckMinutes pass, or the PM goes. The check never blocks the room: with no PM, no answer in time, or
-// PM trust at Off, the answer is go, and the line in `said` tells why.
+// PM trust at Off, the answer is go, and the line in `said` tells why. A check is also charged to its ticket: the
+// PM transcript's token totals are read when the check is asked and when it is answered, and the difference goes
+// to relay/metrics.ts noteCheck as a `pm-check` row. A check that times out or whose PM goes is not charged.
+// Before the PM is asked, the relay checks two things itself (relay/pm-check-code.ts reads, relay/pm-check-plan.ts decides): is the
+// ticket done on main, and is it a duplicate. A clear answer comes back as { hold }, which Autopilot carries out through
+// relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
+// the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
+import * as hooks from './hooks.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
@@ -13,8 +20,13 @@ import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import * as trust from './pm-trust.ts';
 import * as prs from './pm-check-prs.ts';
+import * as code from './pm-check-code.ts';
+import * as codePlan from './pm-check-plan.ts';
 import * as skills from './skills.ts';
 import * as autopilotModule from './autopilot.ts';
+import * as seatSteps from './seat-steps.ts';
+import * as metrics from './metrics.ts';
+import * as metricsPlan from './metrics-plan.ts';
 import { oneLine } from './clean.ts';
 import path from 'path';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
@@ -26,6 +38,9 @@ const chains = new Map<any, any>();
 const preferred = new Map<any, any>();
 const redirected = new Map<any, any>();
 const held = new Map<any, any>();
+const codeFacts = new Map<any, any>();
+const codeSkipped = new Set<any>();
+const CODE_LIMIT_MS = 60 * 1000;
 const keyOf = (channel, id) => channel + '/' + id;
 const deliveryKey = (id) => 'pm-check ' + id;
 const limitMs = () => config.get('pmCheckMinutes') * 60 * 1000;
@@ -35,18 +50,45 @@ function seat(channel) {
   const rank = (t) => (t.standing ? 1 : 0);
   return terminal.all(channel).filter((t) => t.role === 'pm' && !t.exited && !t.stopped).sort((a, b) => rank(b) - rank(a) || String(b.startedAt).localeCompare(String(a.startedAt)))[0] || null;
 }
+const sink = { note: (...args: any[]) => (metrics.noteCheck as any)(...args) };
+function onCheckSpend(fn) { sink.note = fn || ((...args: any[]) => (metrics.noteCheck as any)(...args)); }
+const tally = { note: (who: string) => (metrics.noteCheckBy as any)(who) };
+function onTally(fn) { tally.note = fn || ((who: string) => (metrics.noteCheckBy as any)(who)); }
+function totals(pm) {
+  const file = pm && pm.sessionId && seatSteps.fileOf(pm.cwd, pm.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  if (!file) return null;
+  const got = seatSteps.read(file, { steps: false });
+  return got.found ? { session: pm.sessionId, cwd: pm.cwd, tokens: got.tokens, models: got.byModel } : null;
+}
+function charge(id, base) {
+  const now = totals({ sessionId: base.session, cwd: base.cwd });
+  if (!now) return;
+  const span = metricsPlan.spanOf(base, now);
+  sink.note(id, base.session + ':check:' + id, Date.now(), span.tokens, span.models);
+}
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));
   delivery.drop(channel, deliveryKey(id));
   if (preferred.get(channel) === id) preferred.delete(channel);
 };
-type Answer = { go?: boolean; first?: any; said?: any; wait?: string };
+type Answer = { go?: boolean; first?: any; said?: any; wait?: string; hold?: any };
 const GO = (said?): Answer => ({ go: true, said: said || null });
 
 const MAX_HISTORY = 12;
 function historyLine(channel, ticket) {
   const list = history.view(channel, ticket, null).history.slice(-MAX_HISTORY);
   return list.map((e) => oneLine((e.at || '').slice(0, 10) + ' ' + e.stage + (e.by ? ' by ' + e.by : '') + (e.to ? ' to ' + e.to : '') + (e.answer ? ' ' + e.answer : '') + (e.why ? ' (' + e.why + ')' : ''), 160)).join('; ') || null;
+}
+
+function codeCheck(channel, ticket, all, rung): Answer | null {
+  const key = keyOf(channel, ticket.id);
+  code.look(ticket);
+  const got = code.facts(ticket, Date.now(), CODE_LIMIT_MS);
+  if (!got) return { wait: 'Checking ' + ticket.id + ' against main, the merged pull requests and the Board before the PM sees it.' };
+  const decision = codePlan.plan({ ticket, rung: codeSkipped.has(key) ? 0 : rung, merged: got.merged, log: got.log, tickets: all, now: Date.now() });
+  if (decision.do === 'hold') return { hold: decision };
+  codeFacts.set(key, decision.facts);
+  return null;
 }
 
 function consult(channel, ticket, all): Answer {
@@ -67,6 +109,10 @@ function consult(channel, ticket, all): Answer {
       return decide(channel, id, saved, rung, all);
     }
   }
+  if (!p) {
+    const checked = codeCheck(channel, ticket, all, rung);
+    if (checked) return checked;
+  }
   const pm = seat(channel);
   if (p && p.answer) {
     give(channel, id);
@@ -77,9 +123,10 @@ function consult(channel, ticket, all): Answer {
     return GO('No PM is running, so nobody checked ' + id + ' before it started.');
   }
   if (!p) {
-    p = { askedAt: Date.now(), answer: null };
+    p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.slash('pm', skills.TRIAGE), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket) })), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null })), expiresAt: p.askedAt + limitMs() });
+    tally.note('pm');
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
@@ -109,6 +156,7 @@ function decide(channel, id, answer, rung, all): Answer {
 const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
 function answered(channel, id, answer, did) {
   const p = asked.get(keyOf(channel, id));
+  if (p && p.base) { charge(id, p.base); p.base = null; }
   if (did === 'advised') {
     const kept = p || { askedAt: Date.now(), answer: null };
     kept.answer = answer;
@@ -121,10 +169,14 @@ function answered(channel, id, answer, did) {
   const said = 'The PM says ' + id + ' is ' + WORDS[answer.answer] + (answer.of ? ' (' + answer.of + ')' : '') + ': ' + answer.why + ' ' + (did === 'proposed' ? 'It does not start. A proposal waits for the person.' : 'The relay carried it out.');
   (held.get(channel) || held.set(channel, []).get(channel)).push(said);
 }
+const heldByCode = (channel, id) => { codeFacts.delete(keyOf(channel, id)); codeSkipped.delete(keyOf(channel, id)); tally.note('code'); };
+const holdFailed = (channel, id) => { codeSkipped.add(keyOf(channel, id)); };
 const takeHeld = (channel) => { const said = held.get(channel) || []; held.delete(channel); return said; };
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
-const forget = () => { asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
+const forget = () => { codeFacts.clear(); codeSkipped.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
 
-export { consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
+
+export { onCheckSpend, onTally, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

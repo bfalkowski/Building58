@@ -16,7 +16,7 @@ function repo(name, files) {
   for (const [f, text] of Object.entries<any>(files)) fs.writeFileSync(path.join(dir, f), text);
   return dir;
 }
-const briefOf = (worktree) => tasks.briefing({ title: 'T', worktree, branch: 'task/t', base: 'main', ticket: '1' });
+const briefOf = (worktree) => tasks.briefing({ title: 'T', worktree, branch: 'task/t', base: 'main', ticket: '1' }).rules;
 
 test('a repo with no package.json gets no lint line and no timeout advice', () => {
   const text = briefOf(repo('none', {}));
@@ -78,4 +78,11 @@ test('the brief has the Dev split mixed work first, push the workflow branch onc
   assert.ok(at('run git push once so the room') > at('started from origin/main'));
   assert.ok(at('Then check out task/t again') > at('run git push once so the room'));
   assert.ok(at('Then stop: say the commit is ready, which branch holds it') > at('Then check out task/t again'));
+});
+
+test('the brief of a worktree whose node_modules is a link says not to install, and an unlinked one does not', () => {
+  const linked = repo('linked', { 'package.json': '{}' });
+  fs.symlinkSync(home, path.join(linked, 'node_modules'), 'dir');
+  assert.match(briefOf(linked), /do not run npm ci or bun install while it is a link/);
+  assert.ok(!/do not run npm ci or bun install/.test(briefOf(repo('unlinked', { 'package.json': '{}' }))));
 });

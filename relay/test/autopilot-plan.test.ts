@@ -15,7 +15,7 @@ const act = (p, v, rounds, max, files?) => forPr(p, files === undefined ? FILES 
 
 test('a reviewed, green, clean PR merges', () => {
   assert.strictEqual(act(pr(), merge, 1, 2), 'merge');
-  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'merge', 'main does not require an up to date branch, so no merge of main is needed');
+  assert.strictEqual(act(pr({ mergeStateStatus: 'BEHIND' }), merge, 1, 2), 'update', 'GitHub reports BEHIND only when main requires an up to date branch');
 });
 test('it waits for a review, for the post, and for CI', () => {
   assert.strictEqual(act(pr(), null, 0, 2), 'wait');
@@ -209,6 +209,15 @@ test('a turn that ends with no new merge of main counts as a failed ask, and the
   const other = planOf.conflictStep({ ...asked, mergedMain: false, mainMerges: 3 });
   assert.strictEqual(other.merges, 0, 'a push that is not a merge of main breaks the run of merges');
 });
+test('a task handed over for a reason is not handed over again at the same PR head and the same main (1432)', () => {
+  const last = { reason: 'conflict-dropped', head: 'aaa', main: 'm1' };
+  assert.strictEqual(planOf.handedAgain(last, { ...last }), true);
+  assert.strictEqual(planOf.handedAgain(last, { ...last, head: 'bbb' }), false, 'a new PR head is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, main: 'm2' }), false, 'a new main is new information');
+  assert.strictEqual(planOf.handedAgain(last, { ...last, reason: 'ci-red' }), false, 'another reason is a new hand-over');
+  assert.strictEqual(planOf.handedAgain(null, last), false, 'the first hand-over always happens');
+  assert.strictEqual(planOf.handedAgain({ ...last, main: null }, { ...last, main: null }), false, 'without main sha nothing is known to be the same');
+});
 test('after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)', () => {
   assert.strictEqual(planOf.conflictStep({ ...asked, mainMerges: 2 }).act, 'ask');
   const last = planOf.conflictStep({ ...asked, mainMerges: 3 });
@@ -248,6 +257,31 @@ test('level 6: with Exhibit read, a merge also needs meets_policy at the head', 
     assert.deepStrictEqual([d.act, d.reason], ['person', 'exhibit']);
   }
   assert.strictEqual(forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2, false, null).why, 'Waiting for CI.', 'CI is asked first');
+});
+
+test('level 6: inconclusive waits for the next night, then goes to the person; needs_person goes at once', () => {
+  const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
+  const short = HEAD.slice(0, 7);
+  const { waitsForExhibit, inconclusiveNights } = require('../autopilot-plan.ts');
+  const first = at({ verdict: 'inconclusive', commit: short, nights: 1 });
+  assert.deepStrictEqual([first.act, first.cond], ['wait', 'exhibit']);
+  assert.match(first.why, /next nightly run/);
+  assert.strictEqual(waitsForExhibit(first.why), true);
+  const second = at({ verdict: 'inconclusive', commit: short, nights: 2 });
+  assert.deepStrictEqual([second.act, second.reason], ['person', 'exhibit']);
+  assert.strictEqual(waitsForExhibit(second.why), false);
+  assert.strictEqual(at({ verdict: 'inconclusive', commit: short }).act, 'person', 'no count means no safe wait');
+  assert.strictEqual(at({ verdict: 'needs_person', commit: short, nights: 1 }).act, 'person');
+  const rec: any = {};
+  const day1 = inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25');
+  assert.deepStrictEqual([day1.exhibit.nights, day1.fresh], [1, true]);
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25').exhibit.nights, 1, 'the same day counts once');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-26').exhibit.nights, 2);
+  const timed: any = {};
+  const run = (ranAt, day) => inconclusiveNights(timed, { verdict: 'inconclusive', commit: short, ranAt }, day).exhibit.nights;
+  assert.deepStrictEqual([run('t1', 'd1'), run('t1', 'd2'), run('t2', 'd3')], [1, 1, 2], 'the same stored run read on two days is one night');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: 'bbbbbbb' }, '2026-12-27').exhibit.nights, 1, 'a new head starts over');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'needs_person', commit: short }, '2026-12-28').exhibit.nights, undefined);
 });
 
 test('level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one', () => {
@@ -398,4 +432,58 @@ test('an empty or short PR description stops a merge, and a person can still mer
     assert.match(r.why, /description is empty/);
     assert.strictEqual(plan.forReviewed(pr({ body }), merge, 1, 2, false).act, 'merge');
   }
+});
+test('a low ticket approved over 14 days ago waits for a fresh yes (T-1737)', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const ready = (id, priority, days, extra?) => Object.assign({ id, status: 'ready', repo: '/r', createdBy: 'you', approvedBy: 'you', priority, createdAt: ago(60), approvedAt: ago(days) }, extra);
+  const none = () => false;
+  const start = (t) => nextTicket([t], none, null, undefined, NOW);
+  assert.strictEqual(start(ready('T-1', 'low', 15)), null, 'refuse: 15 days old');
+  assert.strictEqual(start(ready('T-2', 'low', 13))?.id, 'T-2', 'allow: 13 days old');
+  assert.strictEqual(start(ready('T-3', 'high', 30))?.id, 'T-3', 'control: high is not affected');
+  assert.strictEqual(start(ready('T-4', 'normal', 30))?.id, 'T-4', 'control: normal is not affected');
+  assert.strictEqual(start(ready('T-5', 'low', 15, { approvedAt: undefined, createdAt: ago(20) })), null, 'no approval date: the filing date counts');
+  assert.strictEqual(start(ready('T-6', 'low', 15, { approvedAt: ago(0) }))?.id, 'T-6', 'a fresh approval lets it start');
+  assert.match(heldBack(ready('T-1', 'low', 15), [], NOW), /approval is old/);
+  assert.strictEqual(heldBack(ready('T-2', 'low', 13), [], NOW), null);
+});
+
+test('news for a Dev that is not running brings it back from any wait, and never from a hand-over (ticket 1736)', () => {
+  const pending = pr({ statusCheckRollup: [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: null }] });
+  const waits = forPr(pending, FILES, merge, 1, 3, true);
+  assert.strictEqual(waits.act, 'wait', 'CI is still running');
+  const back = plan.newsBack(waits, { devGone: true, news: true });
+  assert.strictEqual(back.act, 'bring-back');
+  assert.strictEqual(back.for, 'news');
+  assert.strictEqual(back.cond, waits.cond);
+  assert.strictEqual(plan.newsBack(waits, { devGone: false, news: true }), waits, 'a running Dev hears it itself');
+  assert.strictEqual(plan.newsBack(waits, { devGone: true, news: false }), waits, 'no news, nothing to tell');
+  const atLimit = forPr(pr(), FILES, { kind: 'fix', commit: HEAD, posted: true }, 3, 3, true, undefined, null);
+  assert.strictEqual(atLimit.act, 'person', 'the round limit is a decision for the person');
+  assert.strictEqual(plan.newsBack(atLimit, { devGone: true, news: true }), atLimit);
+  const locked = forPr(pr(), ['CLAUDE.md'], merge, 1, 3, true);
+  assert.strictEqual(plan.newsBack(locked, { devGone: true, news: true }), locked, 'a protected file stays with the person');
+  const body = { act: 'wait', cond: 'body-empty', why: 'x' };
+  assert.strictEqual(plan.newsBack(body, { devGone: true, news: true }), body, 'the empty description is told to a Dev by tellEmptyBody');
+});
+
+test('waitFrom reads the hand-over reason and time from the PR record, else from the run entry, else nothing', () => {
+  const rec = { handedOverAt: '2026-12-21T10:00:00.000Z' };
+  assert.deepStrictEqual(plan.waitFrom(rec, 'rounds', { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'rounds', at: Date.parse(rec.handedOverAt) });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'stalled', at: Date.parse('2026-12-21T09:00:00.000Z') });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { blocked: { reason: 'silent', at: '2026-12-21T08:00:00.000Z' } }), { reason: 'silent', at: Date.parse('2026-12-21T08:00:00.000Z') });
+  assert.strictEqual(plan.waitFrom(rec, null, { handed: { at: '2026-12-21T09:00:00.000Z' } }), null);
+  assert.strictEqual(plan.waitFrom(undefined, null, null), null);
+});
+
+test('a merge verdict on a task at changes_requested moves it to in_review; a fix verdict and a protected file do not', () => {
+  const cr = { state: 'changes_requested' };
+  const step = (v, files?) => forPr(pr(), files === undefined ? FILES : files, v, 1, 2);
+  assert.strictEqual(plan.movesToReview(cr, step(merge)), true);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ mergeStateStatus: 'BEHIND' }), FILES, merge, 1, 2)), true);
+  assert.strictEqual(plan.movesToReview(cr, step({ ...merge, kind: 'fix' })), false);
+  assert.strictEqual(plan.movesToReview(cr, step(merge, ['CLAUDE.md'])), false);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2)), false);
+  assert.strictEqual(plan.movesToReview({ state: 'in_review' }, step(merge)), false);
 });

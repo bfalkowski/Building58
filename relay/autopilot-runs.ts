@@ -1,7 +1,8 @@
 // Autopilot's run records (relay/autopilot.ts keeps them in RELAY_AUTOPILOT_FILE). One record for each
 // ticket Autopilot starts: when it started, when its Dev got the brief, when its PR opened, each posted
 // verdict, when it merged or went to the person, and its outcome. A record holds only ids, times,
-// verdicts and reason words from REASONS, never a key, a prompt or a ticket's words. Plain functions with
+// verdicts and reason words from REASONS, and for a blocked run the kind of stop (relay/stop-reason.ts), never a key, a prompt or a ticket's words. Plain functions with
+// exhibitWaits counts the nights Autopilot waited on an inconclusive Exhibit verdict (exhibitWait). Plain functions with
 // no side effects, so the tests load them without a relay.
 
 const KEEP_DAYS = 90;
@@ -23,6 +24,9 @@ const MANUAL = {
   'ci-red': 'CI failed on the reviewed commit',
   exhibit: 'Exhibit\'s evidence did not pass',
   'merge-failed': 'gh pr merge failed',
+  'update-workflow': 'main\'s new commits change a workflow file, which the App may not push, so a person updates the PR',
+  'update-failed': 'gh could not update the PR with main',
+  'update-stuck': 'the update of the PR with main never changed its head',
   'work-left-out': 'its Dev left work out of the PR',
   'no-self-review': 'its Dev ran no code-review on its own diff within 30 minutes',
   'news-untold': 'its Dev never heard the latest review',
@@ -33,14 +37,15 @@ const MANUAL = {
   'merged-by-person': 'a person merged it'
 };
 const REASONS = Object.assign({}, BLOCKED, MANUAL);
-const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'blocked', 'fixAfter', 'moves'];
+const FIELDS = ['task', 'ticket', 'kind', 'pr', 'startedAt', 'briefedAt', 'prAt', 'verdicts', 'mergedAt', 'mergedBy', 'handed', 'selfSkipped', 'blocked', 'fixAfter', 'moves', 'exhibitWaits'];
 
 import { oneLine } from './clean.ts';
+import { isKind } from './stop-reason.ts';
 const iso = (at) => new Date(at).toISOString();
 const id = (x) => (typeof x === 'string' && /^[\w.:/#-]{1,200}$/.test(x) ? x : null);
 
 function start({ task, ticket, kind, at }) {
-  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, blocked: null, fixAfter: null, moves: null };
+  return { task: id(task), ticket: id(ticket), kind: id(kind), pr: null, startedAt: iso(at), briefedAt: null, prAt: null, verdicts: [], mergedAt: null, mergedBy: null, handed: null, selfSkipped: null, blocked: null, fixAfter: null, moves: null, exhibitWaits: 0 };
 }
 function once(run, field, value) {
   if (run[field] !== null && run[field] !== undefined) return false;
@@ -76,16 +81,21 @@ function verdict(run, v) {
   run.verdicts.push({ kind: v.kind, commit, at });
   return true;
 }
+function exhibitWait(run) {
+  run.exhibitWaits = (run.exhibitWaits || 0) + 1;
+  return true;
+}
 function mergedBy(run, at, by) {
   const a = once(run, 'mergedAt', iso(at));
   return once(run, 'mergedBy', by === 'Autopilot' ? 'Autopilot' : 'person') || a;
 }
-function block(run, reason, at) {
-  return BLOCKED[reason] ? once(run, 'blocked', { reason, at: iso(at) }) : false;
+function block(run, reason, at, stop?) {
+  return BLOCKED[reason] ? once(run, 'blocked', isKind(stop) ? { reason, at: iso(at), stop } : { reason, at: iso(at) }) : false;
 }
-function hand(run, reason, at) {
-  if (BLOCKED[reason]) return block(run, reason, at);
-  return MANUAL[reason] ? once(run, 'handed', { reason, at: iso(at) }) : false;
+function hand(run, reason, at, stop?) {
+  if (BLOCKED[reason]) return block(run, reason, at, stop);
+  const missed = reason === 'no-self-review' && once(run, 'selfSkipped', iso(at));
+  return (MANUAL[reason] ? once(run, 'handed', { reason, at: iso(at) }) : false) || missed;
 }
 function fixAfter(run, ticket, at) {
   if (!run.mergedAt || Date.parse(at) < Date.parse(run.mergedAt)) return false;
@@ -136,4 +146,4 @@ function prune(store: Record<string, any>, now) {
 
 const viewOf = (run) => { const { moves, ...rest } = run; return Object.assign(rest, { outcome: outcomeOf(run) }); };
 
-export { start, fromTask, keepMoves, verdict, mergedBy as merged, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };
+export { start, fromTask, keepMoves, verdict, exhibitWait, mergedBy as merged, names, hand, block, fixAfter, outcomeOf, dayOf, prune, viewOf, minutes, KEEP_DAYS, OUTCOMES, REASONS, BLOCKED, MANUAL, FIELDS };

@@ -1,5 +1,6 @@
 // What one desk on the Floor says: its ticket and the ticket's column, its PR with the CI and review
-// state, a Dev's status icon, what it is doing now, the next step and who owns it, and whether it is safe to stop.
+// state, a Dev's status icon, what it is doing now, the next step and who owns it, whether it is safe to stop, and
+// for a Dev the lines its task adds and removes and the files it shares with another open task (relay/overlap.ts).
 // relay/floor.ts gathers what the relay already knows (tasks, the pipeline it polls, reviews,
 // Autopilot) and hands it here, so drawing a desk asks GitHub nothing. Plain, so the tests can run
 // it on its own.
@@ -122,6 +123,7 @@ function deskOf(d) {
     status: role === 'Dev' && task ? statusOf(d, task, pr, ci, p) : null,
     next: null,
     stop: { safe, reason: safe ? verdict.reason : null },
+    changes: role === 'Dev' && d.changes ? d.changes : null,
   };
   const step = (text, owner) => { desk.next = { text, owner }; return desk; };
   if (t.state === 'waiting') return step('Waiting on you: ' + (t.message || 'it asked you something'), 'you');

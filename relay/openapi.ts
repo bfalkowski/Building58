@@ -22,6 +22,7 @@ const PARAMS = {
   page: { pattern: '^\\d+$', description: 'The page\'s id, from the stream.' },
   'commands/id': { pattern: '^[0-9a-f-]{36}$', description: 'The command\'s id, from the reply to a command sent with wait: false.' },
   'tickets/id': { pattern: '^[\\w-]{1,64}$', description: 'The ticket\'s id, such as T-5.' },
+  'proposals/id': { pattern: '^[\\w-]{1,64}$', description: 'The proposal\'s id, such as P3.' },
   'lessons/id': { pattern: '^[\\w-]{1,64}$', description: 'The lesson\'s id, such as L-3.' },
   'rules/id': { pattern: '^[\\w-]{1,64}$', description: 'The standing rule\'s id, such as R-1a2b3c.' },
   'tasks/id': { pattern: '^[0-9a-f]{6}$', description: 'The task\'s id.' },
@@ -52,6 +53,7 @@ const TAGS = {
   'old-relays': ['Old relays', 'Other relays that still run on this room\'s state folder, and stopping one.'],
   'pr-watch': ['PR watch', 'The PR watch, and each task with an open PR that it looks at.'],
   pause: ['Pause', 'Pausing and resuming all Claude work in the room.'],
+  shadow: ['Shadow', 'Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts.'],
   about: ['About', 'What the running room is: its code, image, runtime, limits and safety switches.'],
   ready: ['Ready to merge', 'Marking a PR ready to merge.'],
   reviews: ['Reviews', 'The automatic reviews of PRs.'],
@@ -59,6 +61,7 @@ const TAGS = {
   settings: ['Settings', 'The settings on the room page.'],
   tasks: ['Tasks', 'The work a session does on its own branch, from the start to the merge.'],
   terminals: ['Sessions', 'The Claude Code sessions the relay runs: start, list, watch, type into, resize and stop them, and which one is the Lead.'],
+  proposals: ['Proposals', 'What sessions propose to file as tickets, and the PM\'s decision on each: file it, add it to a ticket, or drop it.'],
   tickets: ['Tickets', 'The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them.'],
   update: ['Update', 'Updating the relay\'s own folder, and rolling a bad update back.']
 };

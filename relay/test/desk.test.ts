@@ -279,3 +279,14 @@ test('a PM says Waiting on you only while the relay holds it as idle with nothin
   assert.deepStrictEqual(deskOf(base).next, { text: 'The PM sorts tickets when you talk them through with it', owner: 'PM' });
   assert.deepStrictEqual(deskOf({ ...base, pmIdle: true }).next, { text: 'Waiting on you: the PM is idle and no ticket waits in Triage or Ready. Talk to it or stop it', owner: 'you' });
 });
+
+test('a Dev desk carries the lines and the shared files of its task, and a reviewer desk does not', () => {
+  const k = task({ state: 'building' });
+  const changes = { added: 12, removed: 3, files: 2, overlaps: [{ ticket: 'T-5', files: ['a.ts'], later: true }] };
+  const dev = deskOf({ t: idle({ task: k.id }), role: 'Dev', work: work(k), task: k, verdict: notSafe('it is working'), changes, now });
+  assert.deepStrictEqual(dev.changes, changes);
+  const none = deskOf({ t: idle({ task: k.id }), role: 'Dev', work: work(k), task: k, verdict: notSafe('it is working'), now });
+  assert.strictEqual(none.changes, null);
+  const rev = deskOf({ t: idle({ reviewOf: PR }), role: 'reviewer', work: {}, task: k, verdict: notSafe('x'), changes, now });
+  assert.strictEqual(rev.changes, null);
+});

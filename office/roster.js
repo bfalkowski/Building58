@@ -2,8 +2,8 @@
 // Keep `height` between 0.8 and 1.1: outside that range a seated person's hands miss the keyboard.
 //
 // The relay picks the desk each Claude Code session sits at (relay/seats.ts): the first free person,
-// leaving `lead` for the session that is the Lead, and keeps them until it ends. There are nine
-// desks, so nine sessions at a time. A desk is a look. The name a session shows comes from `names`:
+// leaving `lead` for the session that is the Lead, and keeps them until it ends. There are as many
+// desks as the room's ROOM_DESKS sets (nine by default), so that many sessions at a time. A desk is a look. The name a session shows comes from `names`:
 // the least recently used name of the desk's `kind`, so it fits the look. Keep every name one word,
 // so @mentions find it, and apart from the desks' own names. A desk's own name shows only while no
 // session of the relay's sits there, and the Lead at the Lead's desk is always called by that desk's

@@ -40,7 +40,7 @@ async function office(t) {
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
   const comments = [{ id: 102, html_url: NEWS, body: 'Please also rename the helper.', created_at: new Date().toISOString(), user: { login: 'someone' }, author_association: 'COLLABORATOR' }];
-  const answer = (list) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
+  const answer = (list, rollup = GREEN) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': list } }));
   answer(comments);
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
   await say(dev, 'Stop');
@@ -48,19 +48,19 @@ async function office(t) {
   await R.call('POST', '/terminals/' + dev.id + '/stop', {});
   await until(async () => !(await terminals()).some((y) => y.id === dev.id), 'the Dev to stop');
   const review = { id: 101, html_url: PR + '#issuecomment-101', body: '## Review of ' + head + '\nVerdict: merge.', created_at: new Date().toISOString(), user: { login: 'reviewer' } };
-  return { ticket: ticket.id, R, repo, dev, r, say, task, ap, terminals, ghDir, answer: () => answer([review].concat(comments)) };
+  return { ticket: ticket.id, R, repo, dev, r, say, task, ap, terminals, ghDir, answer: (rollup?) => answer([review].concat(comments), rollup) };
 }
 async function told(o, back) {
   const dev = (await o.terminals()).find((y) => y.id === back.worker.terminal);
   await o.say(dev, 'Stop');
   await until(async () => (await o.task()).history.some((h) => h.type === 'review' && /^Told the Dev about \d+ new comments?/.test(h.note || '')), 'the news told on resume');
 }
-async function mergeVerdict(o) {
+async function mergeVerdict(o, rollup?) {
   const token = { 'X-Office-Token': await until(() => { try { return sessionToken(o.r.sessionId); } catch (e) { return null; } }, 'its token') };
   assert.strictEqual((await o.R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
   await o.say(o.r, 'UserPromptSubmit');
   await o.say(o.r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
-  o.answer();
+  o.answer(rollup);
   await o.say(o.r, 'Stop');
 }
 
@@ -108,4 +108,23 @@ test('a new untold comment at the same head brings the Dev back again', async (t
   edit((a) => { a.prs[PR].mergeStateStatus = 'CLEAN'; a.api['repos/acme/widgets/issues/7/comments'].push(again); });
   const second = await until(async () => { const y = await o.task(); return y.history.filter((h) => h.type === 'resumed' && h.by === 'Autopilot').length >= 2 && y; }, 'a second bring-back for the new comment');
   assert.notStrictEqual(second.state, 'waiting_on_you', 'nothing went to the person');
+});
+
+test('review news and a Dev stopped to free a desk, while CI still runs: the task stays with Autopilot, waits for a desk, and the Dev comes back (ticket 1736)', async (t) => {
+  const o = await office(t);
+  await o.R.call('POST', '/autopilot', { on: false });
+  await mergeVerdict(o, [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: null }]);
+  await until(async () => !(await o.terminals()).some((y) => y.id === o.r.id), 'the reviewer to end');
+  for (let i = 0; i < 12 && (await o.R.call('POST', '/terminals', { cwd: o.repo })).status < 400; i++);
+  assert.ok((await o.R.call('POST', '/terminals', { cwd: o.repo })).status >= 400, 'every desk is taken');
+  await o.R.call('POST', '/autopilot', { on: true, only: o.ticket });
+  await until(async () => (await o.ap()).prs.some((p) => /All \d+ worker desks are taken/.test(p.why || '')), 'the wait for a desk');
+  const waiting = await o.task();
+  assert.notStrictEqual(waiting.state, 'waiting_on_you', 'not handed over');
+  assert.ok(!waiting.history.some((h) => h.type === 'resumed'), 'no Dev yet');
+  const free = (await o.terminals()).find((y) => !y.task && !y.role && !y.lead);
+  await o.R.call('POST', '/terminals/' + free.id + '/stop', {});
+  const back = await until(async () => { const y = await o.task(); return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back on the freed desk, with CI still running');
+  await told(o, back);
+  assert.notStrictEqual((await o.task()).state, 'waiting_on_you');
 });

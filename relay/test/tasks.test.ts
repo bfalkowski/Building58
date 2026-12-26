@@ -23,20 +23,19 @@ test('tasks', async (t) => {
     const out = await until(async () => { const s = await screen(task.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the brief');
     assert.match(out, /build this now: Add a radio\. Keep it small\./);
     assert.doesNotMatch(out, /PR title/, 'a task with no ticket has no number to put in the title');
-    // Typed raw, Claude Code reads a long brief about 1024 bytes at a time and keeps only the last piece.
-    assert.match(out, /PASTED GOT\[Your task is to build this now/, 'the brief goes in as one paste');
+    assert.match(out, /GOT\[Your task is to build this now: Add a radio\. Keep it small\.\]/, 'only the ticket is typed (ticket 1367)');
     assert.match(out, /ticket\.ts create "Title" --body - <<'EOF'/, 'it files other work with the body on stdin (T-49)');
     assert.doesNotMatch(out, /--body "/, 'never in double quotes');
     // T-239: a change to CLAUDE.md or the constitution makes the whole PR wait on the person, so it goes elsewhere.
     assert.match(out, /leave CLAUDE\.md and docs\/constitution\.md out of this pull request/, 'the code PR stays free of the two files');
-    assert.match(out, /create "CLAUDE\.md and constitution updates"/, 'the wording goes to the grouped ticket');
-    assert.match(out, /ticket\.ts list first\. If a ticket in Triage or Ready has a title that starts with "CLAUDE\.md and constitution updates", that open ticket gathers these changes and you cannot edit it, so run bun \S+ticket\.ts post with its id/, 'it posts on any open grouped ticket\'s own channel, a dated one or another Dev\'s too');
-    assert.match(out, /If none is open, run bun \S+ticket\.ts create "CLAUDE\.md and constitution updates"/, 'it files one only if none is open');
-    assert.match(out, /starts with @Lead and names your branch and the PR/, 'it mentions the Lead, so a running Lead is told');
+    assert.match(out, /note "Constitution catch-up" --body - <<'EOF'/, 'the wording is a note on the one standing ticket (ticket 1633)');
+    assert.match(out, /If it says no ticket is titled that, run bun \S+ticket\.ts create "Constitution catch-up"/, 'it files the standing ticket only when none exists');
+    assert.doesNotMatch(out, /constitution updates/i, 'no ticket for each PR');
     assert.match(out, /cannot ship without the wording/, 'unless the code cannot ship without it');
-    // Review of T-239: Already filed also answers for a started or rejected ticket, which nobody can edit.
-    assert.match(out, /If it says \(started\) or \(rejected\), file the change as its own ticket titled "CLAUDE\.md and constitution updates for /, 'a started or rejected wording ticket gets a ticket of its own');
-    assert.match(out, /If that post is refused because the ticket closed, file the change as its own ticket then\./, 'a refused post on a closed grouped ticket falls back to its own ticket');
+    assert.match(out, /note "Follow-ups" --body - <<'EOF'/, 'a review follow-up is a note on the standing follow-ups ticket (ticket 1633)');
+    assert.doesNotMatch(out, /ticket titled "Follow-ups of PR/, 'no ticket for each PR');
+    assert.match(out, /A hand check, where a person runs the real check once, is a note on the one standing ticket "Hand checks", never a ticket a Dev could start: bun \S+ticket\.ts note "Hand checks" --body - <<'EOF'/, 'a hand check is a note on the list (ticket 1646)');
+    assert.match(out, /Polish \(a space, a long line, a wording nit\) is fixed in this PR or dropped, not filed/, 'polish is not filed (ticket 1646)');
     // T-296: a change to the room page or the routes is checked in a running room, with the repo's verify skill.
     assert.match(out, /use the verify skill \(\.claude\/skills\/verify\/SKILL\.md\)/, 'the brief names the verify skill');
     assert.match(fs.readFileSync(path.join(ROOT, '.claude', 'skills', 'verify', 'SKILL.md'), 'utf8'), /^---\nname: verify\n/, 'the skill the brief names is in this repo');
@@ -54,10 +53,15 @@ test('tasks', async (t) => {
     const out = await until(async () => { const s = await screen(long.worker.terminal, 1500); return /GOT\[[^\]\r\n]*Rule 519 of the long brief\.[^\]\r\n]*\]/.test(s) && s; }, 'the long brief');
     const got = out.match(/PASTED GOT\[([^\]\r\n]*)\]/)[1];
     assert.ok(got.includes(filler), 'the ticket text arrives whole');
-    assert.ok(Buffer.byteLength(got) > 20000, 'a brief of 20000 bytes arrives: ' + Buffer.byteLength(got) + ' bytes');
+    assert.ok(Buffer.byteLength(got) > 14000, 'a ticket of 14000 bytes arrives: ' + Buffer.byteLength(got) + ' bytes');
     assert.match(got, /^Your task is to build this now: Long brief\./);
-    assert.match(got, /Rule 519 of the long brief\..*gh pr checks --watch/, 'the steps after the ticket text arrive');
+    assert.doesNotMatch(got, /gh pr checks --watch/, 'the rules are in the flag, not typed (ticket 1367)');
     await stopAndWait(long.worker.terminal);
+  });
+  await t.test('a new task sets the openapi merge driver in its repo (ticket 1146)', async () => {
+    const made = (await call('POST', '/tasks', { title: 'Driver set', repo: plain })).body.task;
+    assert.strictEqual(execFileSync('git', ['-C', plain, 'config', '--get', 'merge.openapi.driver'], { encoding: 'utf8' }).trim(), 'true');
+    await stopAndWait(made.worker.terminal);
   });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
     const other = (await call('POST', '/tasks', { title: 'No skill here', repo: plain })).body.task;

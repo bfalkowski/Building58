@@ -99,7 +99,7 @@ test('github: blockers are issue dependencies, and the rest is hidden in the bod
   const a = await s.create('p', { ...f, blockedBy: [] });
   const b = await s.create('p', { ...f, title: 'B', blockedBy: [a.id] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, [s.state().issues[0].id]);
-  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","approvedText":\{"title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"\} -->$/);
+  assert.match(s.state().issues[1].body, /^Do it\.\n\n<!-- office \{"repo":"\/r","base":"main","createdBy":"you","approvedAt":"[0-9T:.Z-]+","approvedText":\{"title":"[0-9a-f]{32}","body":"[0-9a-f]{32}"\},"sig":"[0-9a-f]{32}"\} -->$/);
   assert.strictEqual(b.body, 'Do it.');
   await s.update('p', b.id, { blockedBy: [] });
   assert.deepStrictEqual(s.state().issues[1].blockedBy, []);
@@ -465,7 +465,7 @@ test('github: only an issue with comments costs a request to read them, and a wr
   const a = await s.create('p', { ...f, title: 'A' });
   await s.create('p', { ...f, title: 'B' });
   await s.addNote('p', a.id, { by: 'Dev', text: 'one' });
-  const reads = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /GET \S+\/comments/.test(l)).length;
+  const reads = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /^api -i .*\/comments/.test(l)).length;
   const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, keyFile: path.join(s.dir, 'key') });
   const before = reads();
   assert.deepStrictEqual((await fresh.list('p')).map((t) => (t.notes || []).length), [1, 0]);
@@ -630,7 +630,7 @@ test('github: zero-width and direction-changing characters in an issue are taken
 function slowGh() {
   const d = fs.mkdtempSync(path.join(dir, 'slow-'));
   const gh = path.join(d, 'gh.js');
-  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("[[]]"); } }, 20);\n', { mode: 0o755 });
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nconst fs = require("fs"), path = require("path");\nconst d = ' + JSON.stringify(d) + ';\nfs.appendFileSync(path.join(d, "started"), "1");\nprocess.on("SIGTERM", () => { fs.writeFileSync(path.join(d, "killed"), "1"); process.exit(143); });\nconst t = setInterval(() => { if (fs.existsSync(path.join(d, "go"))) { clearInterval(t); console.log("HTTP/2.0 200 OK\\n\\n[]"); } }, 20);\n', { mode: 0o755 });
   const s = github.open({ repo: 'p=o/r', gh, cacheMs: 60000, folder: '/home/repo', keyFile: path.join(d, 'key') });
   const has = (name) => fs.existsSync(path.join(d, name));
   return { s, has, release: () => fs.writeFileSync(path.join(d, 'go'), '1'), started: () => until(() => has('started'), 'the gh stub to start') };
@@ -676,4 +676,25 @@ test('RELAY_TICKET_STORE naming a store by its old .js name loads the .ts file; 
   fs.writeFileSync(own, 'module.exports = {};');
   assert.strictEqual(storeFile(own), own, 'a store of your own, as .js, is loaded as it is');
   assert.strictEqual(storeFile(path.join(dir, 'none.js')), path.join(dir, 'none.js'), 'a path that is not there stays, so the error names it');
+});
+test('local: approvedAt is stamped on approval, kept on a resend, cleared on un-approval (T-1737)', async () => {
+  const store = local.open({ file: file() });
+  const t = await store.create('p', { title: 'A', status: 'triage', approvedBy: 'none' });
+  assert.strictEqual(t.approvedAt, undefined, 'refuse: not approved yet');
+  const first = await store.update('p', t.id, { approvedBy: 'you' });
+  assert.ok(Date.parse(first.approvedAt), 'allow: approval stamps a date');
+  await store.update('p', t.id, { approvedBy: 'you', approvedAt: '2020-01-01T00:00:00.000Z' });
+  assert.strictEqual((await store.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
+  assert.strictEqual((await store.update('p', t.id, { approvedBy: 'none' })).approvedAt, null);
+});
+test('github: approvedAt is stamped on approval, kept on a resend, cleared on un-approval (T-1737)', async () => {
+  const s = onGithub();
+  const f = { title: 'A', body: 'Do it.', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [], approvedBy: 'none' };
+  const t = await s.create('p', f);
+  assert.strictEqual(t.approvedAt, undefined, 'refuse: not approved yet');
+  const first = await s.update('p', t.id, { approvedBy: 'you' });
+  assert.ok(Date.parse(first.approvedAt), 'allow: approval stamps a date');
+  await s.update('p', t.id, { approvedBy: 'you', approvedAt: '2020-01-01T00:00:00.000Z' });
+  assert.strictEqual((await s.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
+  assert.notStrictEqual((await s.update('p', t.id, { approvedBy: 'none' })).approvedAt, '2020-01-01T00:00:00.000Z', 'un-approval clears it');
 });
