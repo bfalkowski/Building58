@@ -221,6 +221,9 @@ interface PageIds {
   "set-levels-title": HTMLElementTagNameMap['h3'];
   "set-metrics-look": HTMLElementTagNameMap['select'];
   "set-navpad": HTMLElementTagNameMap['input'];
+  "set-ntfy-said": HTMLElementTagNameMap['span'];
+  "set-ntfy-test": HTMLElementTagNameMap['button'];
+  "set-ntfy-title": HTMLElementTagNameMap['h3'];
   "set-panel-about": HTMLElementTagNameMap['div'];
   "set-panel-advanced": HTMLElementTagNameMap['div'];
   "set-panel-autopilot": HTMLElementTagNameMap['div'];
