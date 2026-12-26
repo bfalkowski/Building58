@@ -2884,7 +2884,7 @@
           "Pause"
         ],
         "summary": "Get pause",
-        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 401.\n\nTokens: the relay key only.",
+        "description": "Whether the room is paused (see Pause): paused, since, until (null until the person resumes), why (person, usage-limit or sign-in), now and the reason in words. Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
         "operationId": "getPause",
         "x-tokens": [],
         "responses": {
@@ -2920,9 +2920,11 @@
           "Pause"
         ],
         "summary": "Pause room",
-        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. Only the person.\n\nTokens: the relay key only.",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, and a jam \"pause: manager: why\". Any other session's token gets 403.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "pauseRoom",
-        "x-tokens": [],
+        "x-tokens": [
+          "the manager"
+        ],
         "responses": {
           "2XX": {
             "description": "Done.",
@@ -3313,7 +3315,7 @@
           "Pause"
         ],
         "summary": "Resume room",
-        "description": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person.\n\nTokens: the relay key only.",
+        "description": "Resume the room. The messages that waited go in, once each, in the order they were saved. Answers 409 not_paused when it is not paused. Only the person: every session's token, the manager's too, gets 403.\n\nTokens: the relay key only.",
         "operationId": "resumeRoom",
         "x-tokens": [],
         "responses": {
