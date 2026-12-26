@@ -2,9 +2,10 @@
 // checkout is removed or its session breaks it, and the room had no copy. Every 5 minutes (EVERY_MS) the room
 // takes a snapshot of each open task's checkout and keeps it as refs/office/wip/<task id> in the task's repo.
 //
-// A snapshot is a commit made by git stash create on a temporary copy of the checkout's index, in a folder of
-// its own. It does not touch the branch, the real index or any file, and it moves no ref but its own. The
-// temporary index first gets git add -A, so a new file that git does not ignore is in the snapshot too, which
+// A snapshot is a commit made by git stash create on a temporary index, in a folder of its own, that starts from
+// HEAD (not a copy of the real index, whose stat cache can miss an edit of the same size made in the same clock
+// tick as the last write of the index). It does not touch the branch, the real index or any file, and it moves
+// no ref but its own. The temporary index first gets git add -A, so a new file that git does not ignore is in the snapshot too, which
 // git stash create alone leaves out. A file git ignores is not in it. What was staged and what was not is not
 // kept apart: restore it with git stash apply <ref>, or git cherry-pick -n <ref> for the files alone.
 // A checkout is skipped, and tried again at the next timer, when
@@ -47,9 +48,8 @@ async function snapshot(repo, folder, id) {
     if (fs.existsSync(path.join(gitDir, 'index.lock'))) return { made: false, why: 'locked' };
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'office-wip-'));
     try {
-      const real = path.join(gitDir, 'index'), index = path.join(tmp, 'index');
-      if (fs.existsSync(real)) fs.copyFileSync(real, index);
-      const env = { ...process.env, GIT_INDEX_FILE: index };
+      const env = { ...process.env, GIT_INDEX_FILE: path.join(tmp, 'index') };
+      await git(folder, ['read-tree', 'HEAD'], { env });
       await git(folder, ['add', '-A'], { env });
       const commit = await git(folder, ['stash', 'create', 'office wip ' + id], { env });
       if (!commit) return { made: false, why: 'clean' };
