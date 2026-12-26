@@ -170,7 +170,17 @@ const SCHEMAS = {
     blocked: N({ description: 'Optional: how many PRs a shared failure channel blocked.' }),
     worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS), description: 'Optional: the relay worker that fixed it, for a jam by the relay.' })
   }, ['kind', 'fix'], { examples: [{ kind: 'no-first-review', ticket: 'T-5', since: '2026-11-24T10:00:00.000Z', fix: 'Pressed Get a review.', by: 'you' }] }),
-  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N(), worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS) }) }, ['at', 'kind', 'fix', 'by']),
+  Jam: obj({ at: S(), kind: S(), ticket: orNull(S()), pr: orNull(S()), since: orNull(S()), fix: S(), by: S(), outcome: S({ enum: ['fixed', 'passed', 'seen'] }), blocked: N(), worker: S({ enum: Object.keys(workerAlivePlanModule.WORKERS) }), cameBack: B }, ['at', 'kind', 'fix', 'by']),
+  NewJamKind: obj({
+    kind: S({ enum: Object.keys(metricsPlanModule.JAM_KINDS) }),
+    status: S({ enum: ['fixed', 'fixed-not-live', 'handled', 'by-design', 'open'] }),
+    ticket: S({ maxLength: 300, description: 'Optional: the ticket that fixed it.' }),
+    pr: S({ maxLength: 300, description: 'Optional: the PR that fixed it.' }),
+    commit: S({ maxLength: 64, description: 'The commit the fix needs to be live. Required for fixed-not-live.' })
+  }, ['kind', 'status'], { examples: [{ kind: 'no-first-review', status: 'fixed-not-live', pr: 'https://github.com/o/r/pull/5', commit: 'abc1234' }] }),
+  JamKind: obj({ kind: S(), status: S({ enum: ['fixed', 'fixed-not-live', 'handled', 'by-design', 'open'] }), ticket: orNull(S()), pr: orNull(S()), commit: orNull(S()), at: orNull(S()) }, ['kind', 'status']),
+  JamKindOne: okWith({ kind: ref('JamKind') }, ['kind']),
+  JamKindList: okWith({ statuses: list(S()), kinds: list(obj({ kind: S(), label: S(), status: S(), ticket: orNull(S()), pr: orNull(S()), commit: orNull(S()), at: orNull(S()) }, ['kind', 'label', 'status'])) }, ['statuses', 'kinds']),
   JamOne: okWith({ jam: ref('Jam') }, ['jam']),
   JamList: okWith({ range: S({ enum: ['1d', '7d', '30d'] }), keptDays: N(), kinds: { type: 'object' }, jams: list(ref('Jam')) }, ['range', 'jams']),
   NewLesson: obj({
@@ -290,6 +300,7 @@ const REQUESTS = {
   'POST /shadow': 'ShadowSwitch',
   'POST /reviews/start': 'StartReview',
   'POST /jams': 'NewJam',
+  'POST /jams/kinds': 'NewJamKind',
   'POST /lessons': 'NewLesson',
   'PATCH /lessons/{id}': 'LessonChange'
 };
@@ -314,6 +325,8 @@ const RESPONSES = {
   'POST /shadow': 'Shadow',
   'POST /jams': 'JamOne',
   'GET /jams': 'JamList',
+  'POST /jams/kinds': 'JamKindOne',
+  'GET /jams/kinds': 'JamKindList',
   'GET /lessons': 'LessonList',
   'POST /lessons': 'LessonOne',
   'PATCH /lessons/{id}': 'LessonOne',

@@ -11,9 +11,10 @@
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
-// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing },
+// A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
+// noFirstHook says it has sent no hook since it started, for 5 minutes (relay/first-hook.ts),
 // spoke says a turn of it has begun, fresh says it started under a minute ago with no turn yet, and continuing
 // says the relay still has a continue prompt for it after a restart cut its turn short (relay/sessions.ts).
 // A task is one started ticket: { id, copies, ticket, title, state, pr, prOpen, prMerged, prClosed, owner, note, reviewRuns, pipelineWaits,
@@ -41,6 +42,7 @@
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
+// lateProposals is [{ id, pr, line }], the proposals of a PR that the PM left undecided past the limit (relay/proposal-wait.ts).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
 // One rule for each kind. A session gives at most one item, and so does a task. A task whose Dev already has an
@@ -80,6 +82,8 @@
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
 //   worker-broken a kind of jam that a person fixed by hand in the last 7 days while the relay worker that covers it fixed none:
 //                "this worker may be broken" (relay/worker-alive-plan.ts)
+//   proposal-late a Dev's proposal that names a PR waited past the limit with no decision of the PM (relay/proposal-wait.ts)
+//   came-back    a jam of a kind marked fixed (relay/jam-kinds.ts): the fix did not hold, for 3 days or until dismissed
 //   undone       a person undid an action of the relay, Autopilot or the Lead within 24 hours of it (a task it moved and the person moved back, a ticket
 //                it rejected or closed as a duplicate and the person brought back, a Dev it restarted and the person stopped): the action and who
 //                undid it, for 3 days or until dismissed (relay/undone-plan.ts)
@@ -123,7 +127,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -148,6 +152,7 @@ function seatItem(s, t) {
     return item('question', 'Answer the question on the screen of ' + who + (text || choices.length ? ': ' + [text, choices.length ? 'Choices: ' + choices.join(' | ') : ''].filter(Boolean).join(' ') : '.'));
   }
   if (s.live === 'stuck' && s.cause === 'told') return item('stuck', 'Open the session of ' + who + ': the relay told it something and it did not start' + (s.stuckWhy ? ', ' + oneLine(s.stuckWhy, 160) : '') + '.');
+  if (s.noFirstHook) return item('stuck', 'Open the session of ' + who + ': a session is stuck before its first turn. It has sent no hook since it started. This line clears at its first hook.');
   const job = (s.stuckJobs || [])[0];
   if (job) return item('stuck-job', 'End the stuck job of ' + who + ': ' + oneLine(job.command, 120) + ', quiet for ' + Math.max(0, Math.floor(Number(job.minutes) || 0)) + ' min, with no CPU and no new output. Press End it. The session runs on.', { endJob: job.pid });
   if (s.role === 'PM' && s.live === 'idle' && s.pmIdle) return item('prompt', 'Talk to ' + who + ' or stop it: the PM is idle and no ticket waits in Triage or Ready.');
@@ -304,6 +309,12 @@ function listOf(input) {
   }
   for (const n of (input && input.brokenWorkers) || []) {
     if (n && n.id && n.line) items.push({ kind: 'worker-broken', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.cameBack) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'came-back', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.lateProposals) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'proposal-late', who: 'the PM', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });

@@ -95,3 +95,11 @@ test('an update GitHub refuses for a conflict is told to the Dev as a conflict, 
   assert.strictEqual(x.merged(), '');
   assert.notStrictEqual((await x.R.call('GET', '/tasks')).body.tasks[0].state, 'waiting_on_you');
 });
+
+test('an update that never changes the head is handed to the person after a count of looks, and the turn is freed', async (t) => {
+  const x = await room(t);
+  const task = await until(async () => { const l = (await x.R.call('GET', '/tasks')).body.tasks[0]; return l.state === 'waiting_on_you' && l; }, 'the hand-over', 60000);
+  assert.match(JSON.stringify(task.history), /did not change in 20 looks/);
+  assert.strictEqual(x.put().trim().split('\n').length, 1, 'asked once');
+  assert.strictEqual(x.merged(), '');
+});
