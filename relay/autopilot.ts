@@ -59,6 +59,10 @@
 //      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
+//   1c. A Dev that stopped idle with no PR is first read for why (relay/stop-reason.ts). A retryable kind (overloaded, server error, network) gets one typed
+//      "continue", and another only after it took a turn and stopped on the error again, up to RETRY_CEILING tries for each ticket; after that the nudge and the hand-over
+//      go as before. A kind that poisons the transcript (context full, invalid request) ends the session, and the Dev comes back as a fresh session with the brief,
+//      never --resume (resumeDev sets briefed false, so tasks.resume starts over). Other kinds, and the sign-in pause (relay/pause.ts), go as before.
 //   1d. While main requires up-to-date branches (GitHub then reports a PR behind main as BEHIND; with the rule off it is CLEAN, and the App cannot read the branch protection, so BEHIND is the sign),
 //      a reviewed, green PR that is BEHIND is updated, not merged: updateWithMain calls the update-branch API on the reviewed head (a merge of main, never a rebase, and GitHub refuses if the head moved).
 //      Its line says "Updating with main", then "Waiting for CI on the update with main". When the head changes and the new commit is a merge whose first parent is the old head, the old verdict
@@ -199,6 +203,28 @@ function stopOf(t) {
   if (!t) return undefined;
   const file = seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
   return stopReason.classify({ output: t.tail, transcript: stopReason.transcriptText(file), exited: !!t.exited, exitCode: t.exitCode }) || undefined;
+}
+const CONTINUE_KEY = (task) => 'autopilot-continue ' + task.id;
+const triesOf = (c, task) => (c.continued || {})[task.ticket || 'task ' + task.id] || 0;
+function continueDev(channel, task, dev, stop) {
+  const c = chOf(channel), key = task.ticket || 'task ' + task.id, n = triesOf(c, task) + 1;
+  (c.continued || (c.continued = {}))[key] = n; (c.stoppedBy || (c.stoppedBy = {}))[task.id] = stop; (c.continuedAt || (c.continuedAt = {}))[task.id] = Date.now(); save();
+  delivery.save(channel, { key: CONTINUE_KEY(task), terminal: dev.id, sessionId: dev.sessionId, text: 'continue', expiresAt: Date.now() + STALL_MS() });
+  note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev stopped because ' + stopReason.labelOf(stop) + ', so Autopilot typed continue (try ' + n + ' of ' + stopReason.RETRY_CEILING + ').');
+}
+function poisoned(task) {
+  if (!task.owner || !task.owner.sessionId) return false;
+  const file = seatSteps.fileOf(task.worktree, task.owner.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  return stopReason.needsFresh(stopReason.classify({ transcript: stopReason.transcriptText(file) }));
+}
+function resumeDev(channel, task, by) {
+  const c = chOf(channel), refused = c.freshFor && c.freshFor[task.id];
+  if (task.briefed !== false && (refused || poisoned(task))) {
+    if (refused) { delete c.freshFor[task.id]; save(); }
+    task.briefed = false; tasks.save();
+    note(channel, (task.ticket || 'Task ' + task.id) + ': the API refused its Dev\'s transcript, so Autopilot starts a new session with the brief, not a resume.');
+  }
+  return tasks.resume(channel, task, {}, ctx, by);
 }
 function handRun(channel, task, reason, stop?) {
   const run = runOf(channel, task);
@@ -977,7 +1003,7 @@ function restarted(channel, task, rec, reason) {
 }
 function restartStalled(channel, task, rec, reason) {
   if (devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act !== 'bring-back') return false;
-  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  const [status, out] = resumeDev(channel, task, BY);
   if (status < 400) { restarted(channel, task, rec, reason); note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev was gone and nothing moved, so Autopilot brought it back.'); return true; }
   if (!WAITS_FOR_ROOM.includes(out.error)) return false;
   task.bringBack = Object.assign(task.bringBack || { at: Date.now() }, { why: out.message, error: out.error }); tasks.save();
@@ -997,7 +1023,7 @@ const NEWS_BACKS = 3;
 function bringBackHanded(channel, task) {
   const rec = task.pr && chOf(channel).prs[task.pr];
   if (!rec || task.state !== 'waiting_on_you' || handedReasonFor(channel, task) !== 'news-untold') return [409, { ok: false, error: 'not_handed', message: 'This task was not handed over for review news its Dev never heard.' }];
-  const out = tasks.resume(channel, task, {}, ctx, RELAY);
+  const out = resumeDev(channel, task, RELAY);
   if (out[0] >= 400) return out;
   giveBack(channel, task, rec, 'its Dev was brought back for the review news it was never told');
   return [200, { ok: true }];
@@ -1014,7 +1040,7 @@ async function bringBack(channel, task, rec, d, commit, pr) {
   if (again && !mineTask(task)) { giveUp(channel, task, rec, 'Its Dev was brought back once for ' + what + ' at ' + commit.slice(0, 7) + ', and is not running again.' + step, 'dev-gone', commit); return; }
   if (again && devGone.step({ pr: true, commits: null, dirty: null, restarts: rec.devRestarts || [] }).act === 'hand-over') { giveUp(channel, task, rec, devGone.handOverWhy(rec.devRestarts, again) + step, 'dev-gone', commit); return; }
   if (d.for === 'conflict' && await askToMergeMain(channel, task, rec, pr, terminal.find(channel, task.owner && task.owner.terminal))) return;
-  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  const [status, out] = resumeDev(channel, task, BY);
   if (status < 400) {
     rec.broughtBack = key;
     if (d.for === 'news') rec.newsBacks = { head: commit, n: perHead + 1 };
@@ -1276,6 +1302,10 @@ function stalled(channel) {
     if (!stuck) { stuckSince.delete(key); continue; }
     if (!stuckSince.has(key)) { stuckSince.set(key, Date.now()); continue; }
     if (Date.now() - stuckSince.get(key) < STALL_MS()) continue;
+    const stop = stopOf(dev), todo = stopReason.act(stop, triesOf(chOf(channel), task));
+    if (todo === 'continue' && dev && !dev.exited && livenessOf(dev, Date.now()).state === 'idle' && (dev.turnAt || 0) >= ((chOf(channel).continuedAt || {})[task.id] || 0)) { continueDev(channel, task, dev, stop); stuckSince.set(key, Date.now()); continue; }
+    if (todo === 'fresh' && dev && !dev.exited && !dev.stopped) { (chOf(channel).freshFor || (chOf(channel).freshFor = {}))[task.id] = true; save(); terminal.stop(dev); note(channel, (task.ticket || 'Task ' + task.id) + ': its Dev stopped because ' + stopReason.labelOf(stop) + ', so Autopilot ended the session and starts a new one with the brief.'); stuckSince.set(key, Date.now()); continue; }
+    const stopNow = stop || (dev && (dev.turnAt || 0) < ((chOf(channel).continuedAt || {})[task.id] || 0) ? (chOf(channel).stoppedBy || {})[task.id] : undefined);
     const onMain = nudge.claimsMain(task, dev);
     if (!onMain && nudge.first(channel, chOf(channel), task, dev, STALL_MS(), save)) { stuckSince.set(key, Date.now()); note(channel, (task.ticket || 'Task ' + task.id) + ': Autopilot nudged its Dev, which stopped without a PR.'); continue; }
     stuckSince.delete(key);
@@ -1284,8 +1314,8 @@ function stalled(channel) {
     const c = chOf(channel);
     (c.stuck || (c.stuck = {}))[task.id] = { stall: true, onMain, forReview: !!task.pr && why.includes('(' + plan.WAITS_FOR_REVIEW + ')'), sessionId: dev ? dev.sessionId : null, from: task.state, pr: task.pr || null, at: new Date().toISOString() };
     if (rec && task.pr && !dev && restartStalled(channel, task, rec, 'Its Dev was gone and ' + why.charAt(0).toLowerCase() + why.slice(1))) continue;
-    if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopOf(dev));
-    else { handRun(channel, task, 'stalled', stopOf(dev)); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+    if (rec) handOver(channel, task, rec, rec.devRestarts && rec.devRestarts.length && task.pr && !dev ? devGone.handOverWhy(rec.devRestarts, why) : why, 'stalled', undefined, undefined, stopNow);
+    else { handRun(channel, task, 'stalled', stopNow); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
   }
 }
 const stuckSince = new Map();
@@ -1327,7 +1357,7 @@ function reviveDev(channel, task, dev) {
     return true;
   };
   if ((revived[task.id] || 0) >= MAX_REVIVES) return give('Its Dev ended ' + MAX_REVIVES + ' times with no PR after Autopilot brought it back, so its slot is free. Press Bring back on its task, or move its card.');
-  const [status, out] = tasks.resume(channel, task, {}, ctx, BY);
+  const [status, out] = resumeDev(channel, task, BY);
   if (status < 400) {
     revived[task.id] = (revived[task.id] || 0) + 1; save();
     const w = task.owner && terminal.find(channel, task.owner.terminal);

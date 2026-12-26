@@ -78,3 +78,28 @@ test('Metrics counts each kind of stop among blocked runs', () => {
     { kind: 'quota', label: stop.KINDS.quota.label, retry: false, count: 1 }
   ]);
 });
+
+test('a reply that says fatal error or killed is not a crash, but the same words in an API error entry still name the kind', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'stop-')), 's.jsonl');
+  const reply = { type: 'assistant', message: { content: [{ type: 'text', text: 'The build hit a fatal error and I got a 529 overloaded_error in the log' }] } };
+  fs.writeFileSync(file, JSON.stringify(reply) + '\n');
+  assert.strictEqual(stop.classify({ output: 'ok', transcript: stop.transcriptText(file) }), null);
+  fs.appendFileSync(file, JSON.stringify({ type: 'assistant', isApiErrorMessage: true, message: { content: [{ type: 'text', text: 'API Error: 529 overloaded_error' }] } }) + '\n');
+  assert.strictEqual(stop.classify({ transcript: stop.transcriptText(file) }), 'overloaded');
+});
+
+test('only the last lines of the screen are read', () => {
+  const old = 'FATAL ERROR: heap\n' + Array.from({ length: 10 }, (_, i) => 'line ' + i).join('\n');
+  assert.strictEqual(stop.classify({ output: old }), null);
+  assert.strictEqual(stop.classify({ output: old + '\nAPI Error: Connection error. (ECONNRESET)' }), 'network');
+});
+
+test('act: a retryable kind continues until the ceiling, a poisoned transcript goes fresh, the rest do nothing', () => {
+  for (const kind of RETRY) {
+    for (let n = 0; n < stop.RETRY_CEILING; n++) assert.strictEqual(stop.act(kind, n), 'continue', kind + n);
+    assert.strictEqual(stop.act(kind, stop.RETRY_CEILING), 'none', kind + ' at the ceiling');
+  }
+  for (const kind of FRESH) assert.strictEqual(stop.act(kind, stop.RETRY_CEILING), 'fresh', kind);
+  for (const kind of ['auth', 'quota', 'crash', 'empty']) assert.strictEqual(stop.act(kind, 0), 'none', kind);
+  assert.strictEqual(stop.act(undefined, 0), 'none');
+});
