@@ -78,7 +78,7 @@ test('each group is filled from the container\'s git, image, cgroup and /proc', 
   assert.strictEqual(collect(fakeIo({ env: { ROOM_HOST: 'b58-room-1 (Hetzner)' } }), live()).where.host, 'b58-room-1 (Hetzner)');
   assert.strictEqual(a.where.memoryGb, 12);
   assert.strictEqual(a.where.cpus, 6);
-  assert.deepStrictEqual(a.where.repos, [{ name: 'bfalkowski/Building58', dir: '/home/node/repos/Building58' }]);
+  assert.deepStrictEqual(a.where.repos, [{ name: 'bfalkowski/Building58', dir: '/home/node/repos/Building58', setupFile: null }]);
   assert.deepStrictEqual(a.identity, { github: { login: 'room-app[bot]', kind: 'app' }, claude: 'oauth' });
   assert.strictEqual(a.uptime.container, new Date((1800000000 + 120) * 1000).toISOString());
   assert.strictEqual(a.uptime.sessionHost, new Date((1800000000 + 125) * 1000).toISOString());
@@ -140,4 +140,13 @@ test('GET /about: the person reads it, a session token gets 401, another site ge
   assert.strictEqual((await R.call('GET', '/about', null, { 'X-Office-Token': token })).status, 401);
   const other = await fetch(R.base + '/about', { headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403);
+});
+
+test('where.repos carries each repo\'s setup file text, and null for a repo with no file', () => {
+  const files = { '/home/node/repos/Building58': '{"cleanup":"docker compose down"}' };
+  const a = collect(fakeIo(), live({
+    repos: [{ full: 'o/Building58', name: 'Building58' }, { full: 'o/Plain', name: 'Plain' }],
+    setupFile: (dir) => (dir in files ? files[dir] : null)
+  }));
+  assert.deepStrictEqual(a.where.repos.map((r) => [r.name, r.setupFile]), [['o/Building58', '{"cleanup":"docker compose down"}'], ['o/Plain', null]]);
 });
