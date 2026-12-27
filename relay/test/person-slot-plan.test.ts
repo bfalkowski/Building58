@@ -7,6 +7,7 @@ import { fakeClock } from './fake-clock.ts';
 import * as slotPlan from '../person-slot-plan.ts';
 
 const MIN = 60000, LIMIT = 20 * MIN;
+const FAR = 8.64e15;
 const A = 'https://github.com/o/r/pull/1910', B = 'https://github.com/o/r/pull/1911';
 
 test('with the slot open the room merges nothing else, and it merges again after the limit', () => {
@@ -78,4 +79,20 @@ test('the room\'s own wiring: lastChecks asks slotHoldFor, which refuses another
   clock.advance(LIMIT);
   assert.strictEqual(autopilot.slotHoldFor(ch, B, false, clock.now()), null, 'merges again after the limit');
   assert.strictEqual(autopilot.slotHoldFor('no-slot-here', B, false, now), null);
+});
+
+test('lastChecks refuses another PR with person-slot while a slot is open, and not the slot\'s PR, the person or a PR after the limit', async () => {
+  const autopilot = await import('../autopilot.ts');
+  const ch = 'slot-lastchecks';
+  const task = (pr) => ({ id: 't-' + pr, pr, repo: '/nowhere', base: 'main' });
+  const pr = { headRefOid: 'a'.repeat(40), statusCheckRollup: [] };
+  const ask = (t, byPerson) => autopilot.lastChecks(ch, t, { verdicts: [] }, pr, [], byPerson);
+  autopilot.takeSlot(ch, A, FAR);
+  const refused = await ask(task(B), false);
+  assert.strictEqual(refused.condition, 'person-slot');
+  assert.strictEqual(refused.act, 'wait');
+  assert.notStrictEqual((await ask(task(A), false) || {}).condition, 'person-slot');
+  assert.notStrictEqual((await ask(task(B), true) || {}).condition, 'person-slot');
+  autopilot.takeSlot(ch, A, 0);
+  assert.notStrictEqual((await ask(task(B), false) || {}).condition, 'person-slot', 'allowed after the limit');
 });

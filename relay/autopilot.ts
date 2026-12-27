@@ -695,11 +695,12 @@ async function slotFor(channel, task, rec, pr, f, dev) {
     note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why + ' The room merges nothing else for up to ' + Math.round(slotMs() / 60000) + ' minutes.');
   }
   if (!['open', 'keep'].includes(s.act)) { if (c.updating === task.pr) { c.updating = null; save(); } return false; }
-  if (c.slot.ready !== s.ready) { c.slot.ready = s.ready; save(); }
+  markSlotReady(channel, s.ready);
   if (!s.update) return false;
   await updateWithMain(channel, task, rec, pr, dev);
   return true;
 }
+function markSlotReady(channel, ready) { const slot = chOf(channel).slot; if (slot && slot.ready !== ready) { slot.ready = ready; save(); } }
 function takeSlot(channel, pr, now) { chOf(channel).slot = { pr, since: now, ready: false }; save(); }
 const slotHoldFor = (channel, pr, byPerson, now = Date.now()) => (byPerson ? null : slotPlan.holdOf({ slot: chOf(channel).slot || null, me: pr, now, limitMs: slotMs() }));
 function slotReady(channel, pr, now = Date.now()) {
@@ -1787,4 +1788,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
