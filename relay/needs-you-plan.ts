@@ -64,7 +64,7 @@
 //   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.ts): the session,
 //                the command and the reason
 //   desks        reviews wait for a desk, and the relay may stop none of the sessions that hold them all
-//   main         the latest push run of CI on main failed, so Autopilot starts no new ticket on that branch
+//   main         the latest push run of CI on main failed, so Autopilot merges only the fix into that branch
 //   oom          the system killed a program for lack of memory in the last day, from the room sample: one line with the last time
 //                or, when none was killed, memory held by programs at 85% of the limit or more for 5 minutes (relay/health-plan.ts).
 //                One item either way, with the top process groups by memory (input.memory, from relay/room-health.ts).
@@ -239,7 +239,7 @@ function desksItem(d) {
 
 function redMain(m) {
   const r = m.run || {}, branch = oneLine(m.branch, 80) || 'main', sha = oneLine(r.sha, 64).slice(0, 7), url = oneLine(r.url, 300);
-  return branch + ' of ' + (oneLine(m.name, 80) || 'the repo') + ': ' + (oneLine(r.workflow, 80) || 'CI') + (sha ? ' at ' + sha : '') + ' ended in ' + (oneLine(r.conclusion, 40).replace(/_/g, ' ') || 'failure') + '. Autopilot starts no new ticket on ' + branch + ' there until a push run on ' + branch + ' passes.' + (url ? ' ' + url : '');
+  return branch + ' of ' + (oneLine(m.name, 80) || 'the repo') + ': ' + (oneLine(r.workflow, 80) || 'CI') + (sha ? ' at ' + sha : '') + ' ended in ' + (oneLine(r.conclusion, 40).replace(/_/g, ' ') || 'failure') + '. Autopilot merges only the fix into ' + branch + ' there until a push run on ' + branch + ' passes.' + (url ? ' ' + url : '');
 }
 
 function writeLine(w) {
