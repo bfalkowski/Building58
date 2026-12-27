@@ -5,7 +5,7 @@
 // Anything the programs print is cleaned of the password and the connection string before it is logged or kept.
 // A dump is written to <name>.partial and renamed when pg_dump ends well, so a failed or killed dump leaves no half file under the name of a
 // dump, and the dumps already there stay: the old dumps are pruned only after a good one. A dump older than 14 days (by its name) is removed.
-// <folder>/last-backup.json holds the last try: { at, ok, file, bytes, error }, where file and error are null when they do not apply. It is read by last().
+// <folder>/last-backup.json (always a file, written by the files store, whatever store the room uses) holds the last try: { at, ok, file, bytes, error }, where file and error are null when they do not apply. It is read by last().
 // The relay (relay/worker.ts) calls begin(): it dumps at start when the last good dump is more than 24 hours old (or none), then checks each hour.
 // Restore: restore(file) loads a dump into the database the connection string names, which must be empty: pg_restore runs in one transaction and
 // stops at the first error, so a database that holds tables changes nothing. Steps for a person are in docs/postgres.md. As a command:
@@ -17,6 +17,7 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { oneLine } from './clean.ts';
 import { dir as stateDir } from './state.ts';
+import { files } from './store.ts';
 
 const KEEP_DAYS = 14;
 const DAY = 24 * 3600 * 1000;
@@ -79,12 +80,10 @@ function prune(dir: string, now: Date, days = KEEP_DAYS): string[] {
 }
 
 function last(dir?: string): Last | null {
-  try { return JSON.parse(fs.readFileSync(path.join(folder(dir), STATUS), 'utf8')); } catch { return null; }
+  return files().load(path.join(folder(dir), STATUS), null);
 }
 function record(dir: string, entry: Last) {
-  const tmp = path.join(dir, STATUS + '.tmp');
-  fs.writeFileSync(tmp, JSON.stringify(entry) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, path.join(dir, STATUS));
+  files().save(path.join(dir, STATUS), entry);
 }
 
 async function dump(options: { url: string; dir?: string; now?: Date; runner?: Runner }): Promise<Last> {
