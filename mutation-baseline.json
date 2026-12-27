@@ -123,6 +123,10 @@
     "made": 33,
     "caught": 33
   },
+  "relay/pr-open-plan.ts": {
+    "made": 50,
+    "caught": 50
+  },
   "relay/pr-watch-plan.ts": {
     "made": 219,
     "caught": 158

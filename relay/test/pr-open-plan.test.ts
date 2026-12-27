@@ -33,3 +33,16 @@ test('it opens nothing for a PR, a Dev at work, an unpushed branch, no commits a
 });
 
 test('the body file has one known name', () => assert.strictEqual(BODY_FILE, '.pr-body.md'));
+
+test('an idle Dev gets exactly one minute before the relay opens its PR', () => {
+  assert.strictEqual(planOf(base({ idleMs: 59999 })).act, null);
+  assert.strictEqual(planOf(base({ idleMs: 60000 })).act, 'open');
+});
+
+test('a task with no numbered ticket gets no Ticket line, and a title with no ticket prefix', () => {
+  const none = planOf(base({ ticket: null, bodyFile: 'Words.' }));
+  assert.strictEqual(none.body, 'Words.');
+  assert.strictEqual(none.title, 'Jam: x');
+  assert.strictEqual(planOf(base({ ticket: 'T-1', bodyFile: 'Words.' })).body, 'Words.');
+  assert.strictEqual(planOf(base({ ticket: '2017', bodyFile: 'Words.' })).body, 'Words.\n\nTicket: #2017');
+});
