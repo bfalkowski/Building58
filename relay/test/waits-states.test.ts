@@ -144,3 +144,22 @@ test('the walk: every task state, every hand-over reason and every kind of row h
   for (const c of Object.keys(waits.WAITS)) assert.ok(waits.WAITS[c][1] >= 1 && waits.WAITS[c][1] <= 4, c);
   for (const row of waits.list()) complete(row);
 });
+
+test('every ticket hold the code can produce has a row with an owner and a look again time, and a ticket that no longer holds has none', () => {
+  const holds = {
+    'pm-check-held': { id: 'H1', status: 'triage', proposal: { action: 'close', ids: [], why: 'On main.', by: 'relay' } },
+    'proposal-open': { id: 'H2', status: 'ready', proposal: { action: 'merge', ids: ['H1'], why: 'Same work.', by: 'PM' } },
+    'marked-hold': { id: 'H3', status: 'ready', mark: 'hold' }
+  };
+  assert.deepStrictEqual(Object.keys(holds).sort(), ['marked-hold', 'pm-check-held', 'proposal-open'], 'a new hold code needs a fixture here');
+  for (const [codeOf, ticket] of Object.entries(holds)) {
+    assert.strictEqual(waits.ticketHold(ticket).code, codeOf);
+    const row = waits.syncTicket(CH, ticket);
+    complete(row);
+    assert.deepStrictEqual([row.code, row.owner, row.state, row.item], [codeOf, 'you', 'held', { kind: 'ticket', id: ticket.id }]);
+    const ended = Object.assign({}, ticket, { proposal: null, mark: null });
+    assert.strictEqual(waits.syncTicket(CH, ended), null, codeOf + ' ended');
+    assert.strictEqual(waits.getItem(CH, 'ticket', ticket.id), null);
+  }
+  assert.strictEqual(waits.ticketHold({ id: 'H4', status: 'started', mark: 'hold' }), null, 'a mark on a ticket that started holds nothing');
+});
