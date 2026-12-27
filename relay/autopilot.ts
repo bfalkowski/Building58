@@ -668,7 +668,7 @@ async function follow(channel, task) {
   if (!got) return;
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
-  if (got.pr.state !== 'OPEN') return;
+  if (got.pr.state !== 'OPEN') { endStaleSlot(channel, task.pr); return; }
   const locked = plan.lockedOf(got.files, ownRepo(task));
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   await settleUpdate(channel, task, rec, got.pr);
@@ -691,7 +691,7 @@ async function slotFor(channel, task, rec, pr, f, dev) {
   const s = slotPlan.stepOf({ slot: c.slot || null, me: task.pr, now, limitMs: slotMs(), used: !!rec.slotUsed, act: f.d.act });
   if (s.act === 'end') { c.slot = null; save(); note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why); }
   if (s.act === 'open') {
-    c.slot = { pr: task.pr, since: now, ready: false }; rec.slotUsed = true; save();
+    takeSlot(channel, task.pr, now); rec.slotUsed = true;
     note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why + ' The room merges nothing else for up to ' + Math.round(slotMs() / 60000) + ' minutes.');
   }
   if (!['open', 'keep'].includes(s.act)) { if (c.updating === task.pr) { c.updating = null; save(); } return false; }
@@ -700,14 +700,16 @@ async function slotFor(channel, task, rec, pr, f, dev) {
   await updateWithMain(channel, task, rec, pr, dev);
   return true;
 }
-function slotReady(channel, pr) {
+function takeSlot(channel, pr, now) { chOf(channel).slot = { pr, since: now, ready: false }; save(); }
+const slotHoldFor = (channel, pr, byPerson, now = Date.now()) => (byPerson ? null : slotPlan.holdOf({ slot: chOf(channel).slot || null, me: pr, now, limitMs: slotMs() }));
+function slotReady(channel, pr, now = Date.now()) {
   const slot = store[channel] && store[channel].slot;
-  return !!slot && slot.pr === pr && slot.ready && slotPlan.openOf({ slot, now: Date.now(), limitMs: slotMs() });
+  return !!slot && slot.pr === pr && slot.ready && slotPlan.openOf({ slot, now, limitMs: slotMs() });
 }
-function endStaleSlot(channel) {
+function endStaleSlot(channel, closed?) {
   const c = chOf(channel);
-  if (!c.slot) return;
-  const open = tasks.list(channel).some((t) => t.pr === c.slot.pr && t.state !== 'done');
+  if (!c.slot || (closed && c.slot.pr !== closed)) return;
+  const open = !closed && tasks.list(channel).some((t) => t.pr === c.slot.pr && t.state !== 'done');
   if (open && slotPlan.openOf({ slot: c.slot, now: Date.now(), limitMs: slotMs() })) return;
   if (c.updating === c.slot.pr) c.updating = null;
   c.slot = null; save();
@@ -870,7 +872,7 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (order.act === 'wait') return no('api-version-turn', order.why, { act: 'wait' });
   if (order.act === 'ask-main') return no('api-version-turn', 'Its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.', { act: 'wait', askMain: true });
   if (c.merged >= MAX_MERGES_A_DAY()) return no('merges-a-day', 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit. Merge it yourself, or wait for tomorrow.');
-  const slotHold = byPerson ? null : slotPlan.holdOf({ slot: c.slot || null, me: task.pr, now: Date.now(), limitMs: slotMs() });
+  const slotHold = slotHoldFor(channel, task.pr, byPerson);
   if (slotHold) return no('person-slot', slotHold.why, { act: 'wait' });
   if (!(await prComments.checkNow(channel, task))) return no('comments-unread', 'Ready to merge, but its comments could not be read, so it waits for the next look.');
   if (rec.handedOver && !byPerson) return no('handed-over', 'Autopilot handed it to the person: ' + rec.handedOver, { quiet: true });
@@ -1785,4 +1787,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { slotReady, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

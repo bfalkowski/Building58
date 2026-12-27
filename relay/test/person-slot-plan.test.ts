@@ -66,3 +66,16 @@ test('the words of each step name the PR and the slot', () => {
   assert.strictEqual(slotPlan.openOf({ slot: { pr: A, since: clock.now(), ready: false }, now: clock.now(), limitMs: LIMIT }), true);
   assert.strictEqual(slotPlan.openOf({ slot: null, now: clock.now(), limitMs: LIMIT }), false);
 });
+
+test('the room\'s own wiring: lastChecks asks slotHoldFor, which refuses another PR, not the slot\'s PR, not the person, and lets go after the limit', async () => {
+  const autopilot = await import('../autopilot.ts');
+  const clock = fakeClock(), now = clock.now(), ch = 'slot-wiring';
+  autopilot.takeSlot(ch, A, now);
+  assert.match(autopilot.slotHoldFor(ch, B, false, now).why, /PR #1910 holds the slot/);
+  assert.strictEqual(autopilot.slotHoldFor(ch, A, false, now), null);
+  assert.strictEqual(autopilot.slotHoldFor(ch, B, true, now), null, 'the person\'s own merge is never asked');
+  assert.strictEqual(autopilot.slotReady(ch, A, now), false, 'not ready until the PR is green and up to date');
+  clock.advance(LIMIT);
+  assert.strictEqual(autopilot.slotHoldFor(ch, B, false, clock.now()), null, 'merges again after the limit');
+  assert.strictEqual(autopilot.slotHoldFor('no-slot-here', B, false, now), null);
+});
