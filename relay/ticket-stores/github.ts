@@ -47,6 +47,10 @@
 //   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
 //              when the write turns an open issue into a closed one, so the issue page links the PR. A write to an issue
 //              that is already closed posts nothing, so a second close does not post twice. A failed post is logged, and the close stands.
+//   one write at a time  update() for one issue waits for the update before it, then reads the issue again; if the issue
+//              already has the title, body, labels and state the write would send, it sends no PATCH (so two closes
+//              of one issue send one, and GitHub's 422 for the second never comes). Updates to different issues run together.
+//              A GitHub error keeps its message, with its resource, field and code, in the log line.
 //   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
@@ -190,7 +194,7 @@ function open(options) {
     let body;
     try { body = JSON.parse(out); } catch (e) { return ''; }
     const list = body && Array.isArray(body.errors) ? body.errors : [];
-    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], 40) : '')).filter(Boolean).join(' ') : ''));
+    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code', 'message'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], k === 'message' ? 200 : 40) : '')).filter(Boolean).join(' ') : ''));
     const said = parts.filter(Boolean).join('; ');
     return said ? ' (' + said + ')' : '';
   }
@@ -493,6 +497,7 @@ function open(options) {
     };
   }
   const warned = new Set();
+  const lines = new Map();
   const failed = new Map();
   const failsOf = (project) => { if (!failed.has(project)) failed.set(project, new Map()); return failed.get(project); };
   const whatOf = (changes, n) => (changes.status === 'done' || changes.status === 'rejected' ? 'close' : changes.status ? 'move' : 'update') + ' issue #' + n;
@@ -613,9 +618,21 @@ function open(options) {
     async update(project, id, changes, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
-      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote));
+      const key = repo + ' #' + id, behind = lines.get(key) || Promise.resolve();
+      const mine = behind.then(() => written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote)));
+      const tail = mine.then(() => {}, () => {});
+      lines.set(key, tail);
+      tail.then(() => { if (lines.get(key) === tail) lines.delete(key); });
+      return mine;
     }
   };
+  function sameIssue(issue, patch) {
+    const norm = (v) => (v === null || v === undefined ? '' : v);
+    const closed = patch.state === 'closed';
+    return issue.title === patch.title && norm(issue.body) === norm(patch.body) && issue.state === patch.state
+      && (!closed || issue.state_reason === patch.state_reason)
+      && JSON.stringify(labelNames(issue).map((l) => l.toLowerCase()).sort()) === JSON.stringify(patch.labels.map((l) => l.toLowerCase()).sort());
+  }
 
   async function write(project, repo, id, changes, person, closeNote?) {
     let issue;
@@ -639,8 +656,7 @@ function open(options) {
     const extra = 'blockedBy' in rest ? await setBlockers(repo, issue.number, now, want) : want.filter((b) => !now.includes(Number(b)));
     const patch = shape(ticket, labelNames(issue), extra, issue.number);
     if (foreign) patch.body = (ticket.body ? ticket.body + '\n\n' : '') + foreign;
-    await ensureLabels(repo, ourLabels(patch));
-    const after = await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch);
+    const after = sameIssue(issue, patch) ? issue : await ensureLabels(repo, ourLabels(patch)).then(() => api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch));
     cacheOf(project).unread.delete(String(issue.number));
     if (closeNote && issue.state !== 'closed' && after.state === 'closed') {
       try { await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: noHidden(oneLine(closeNote, 800)).replace(MENTION, '@\u200b') }); } catch (e) { console.error('Ticket store (github): issue #' + issue.number + ' closed, but the comment that names its PR was not posted: ' + e.message); }
