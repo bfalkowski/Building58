@@ -39,7 +39,7 @@
 // Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
 // commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
 // setState(channel, task, to, by, note, session, waited) writes the task's row in the work table (relay/waits.ts) when the task goes to Waiting on you,
-// with waited = { code, why } from the hand-over (code moved when none is given), and drops it when the task leaves, so no task waits without a row.
+// with waited = { code, why } from the hand-over (code moved when none is given), and drops it when the task leaves, so no task waits without a row. removeTask drops the row of every task taken out of the store (abandon, discard, clean).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -102,6 +102,11 @@ function save() {
 waits.reconcile(store);
 const tasksOf = (channel) => store[channel] || (store[channel] = []);
 const now = () => new Date().toISOString();
+function removeTask(channel, task) {
+  waits.drop(channel, task);
+  store[channel] = tasksOf(channel).filter((t) => t !== task);
+  save();
+}
 function record(task, entry) {
   task.history.push(Object.assign({ at: now() }, entry));
   if (task.history.length > MAX_HISTORY) task.history.splice(0, task.history.length - MAX_HISTORY);
@@ -356,7 +361,7 @@ async function abandon(channel, task) {
   const t = terminal.find(channel, task.owner && task.owner.terminal);
   if (t) terminal.stop(t);
   await dropCheckout(task.repo, task.worktree, task.branch);
-  waits.drop(channel, task); store[channel] = tasksOf(channel).filter((x) => x !== task); save();
+  removeTask(channel, task);
   delivery.drop(channel, BRIEF_KEY(task));
 }
 async function setUpThenBrief(channel, task, top, terminalId) {
@@ -430,7 +435,7 @@ async function discard(channel, task) {
   if (terminal.find(channel, task.owner && task.owner.terminal) || terminal.runningIn(task.worktree)) return [409, { ok: false, error: 'running', message: 'A session still runs in this task.' }];
   try { await hooks.taskUndo.fn(channel, task); } catch (e) { return [502, { ok: false, error: 'store', message: 'The ticket could not go back to Ready, so the task stays: ' + e.message }]; }
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
-  store[channel] = tasksOf(channel).filter((t) => t !== task); save();
+  removeTask(channel, task);
   delivery.drop(channel, BRIEF_KEY(task));
   await cleanUpFirst(task);
   if (fs.existsSync(task.repo)) await serial(task.repo, () => git(task.repo, ['worktree', 'remove', '--force', task.worktree])).then(() => git(task.repo, ['branch', '-D', task.branch])).catch((e) => console.error('Could not remove ' + task.worktree + ': ' + e.message));
@@ -514,7 +519,7 @@ async function clean(channel, task, body) {
     }
   }
   for (const fn of removers) { try { fn(channel, task); } catch (e) { console.error('Could not keep a removed task\'s moves: ' + e.message); } }
-  store[channel] = tasksOf(channel).filter((t) => t !== task); save();
+  removeTask(channel, task);
   delivery.drop(channel, BRIEF_KEY(task));
   const last = await wip.lastOf(task.repo, task.id).catch(() => null);
   const snapshot = last && { ...last, keptUntil: wip.keep(task.repo, task.id) };
@@ -708,4 +713,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { abandon, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
+export { abandon, clean, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
