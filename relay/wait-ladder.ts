@@ -9,11 +9,14 @@
 // WAITS is the table: id, who is waited on, why, the limit (a function of the room's limits, so a setting moves it),
 // whether a fresh session is asked, and the safe default, or null when only the person can decide.
 // stepOf is a pure function: it reads the facts it is handed and a time, no clock and no reads, so a test moves time
-// by hand (relay/test/fake-clock.ts). Rows with no wiring yet are listed, not run: relay/pm-check.ts, relay/proposal-wait.ts,
+// by hand (relay/test/fake-clock.ts). ASK_MS can be set with RELAY_ASK_LIMIT_MS. The proposal row runs: sweepProposals in
+// relay/tickets.ts calls stepOf on each tick of Autopilot. The other rows are listed, not run: relay/pm-check.ts,
 // relay/round-gate.ts, relay/lead-stuck.ts and relay/reviews.ts keep their own waits until each is moved onto this table.
+// The PM check and the review skip the ask on purpose: the PM check already ends at its own limit with no PM, and a review
+// that never posts is replaced by a new reviewer, so asking the same seat again adds a wait.
 // See relay/test/wait-ladder.test.ts.
 const MIN = 60 * 1000;
-const ASK_MS = 10 * MIN;
+const ASK_MS = Number(process.env.RELAY_ASK_LIMIT_MS) > 0 ? Number(process.env.RELAY_ASK_LIMIT_MS) : 10 * MIN;
 const REMIND_MS = 60 * MIN;
 
 const WAITS = [

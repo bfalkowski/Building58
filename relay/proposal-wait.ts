@@ -4,6 +4,7 @@
 // proposal and its PR, when it has one, until the PM decides it. lateOf is the rule, from plain lists; needsOf reads relay/proposals.ts.
 // The wake for the PM is in relay/tickets.ts addProposal: each proposal is announced to the PM, not only
 // the first one that waits. A restart loses nothing: the proposals file keeps each proposal and its time.
+// After the limit and the fresh session's time (relay/wait-ladder.ts) the relay files the proposal in Triage itself: sweepProposals in relay/tickets.ts, run by Autopilot's tick (relay/test/proposal-sweep.test.ts).
 // See relay/test/proposal-wait.test.ts.
 import * as proposals from './proposals.ts';
 import * as tasks from './tasks.ts';
