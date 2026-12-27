@@ -71,7 +71,9 @@ test('leaving Waiting on you drops the row, and a move into building writes none
   assert.strictEqual(waits.get(CH, t), null, 'building does not wait, no row');
   tasks.setState(CH, t, 'waiting_on_you', 'Autopilot', 'x', undefined, { code: 'ci-red', why: 'CI failed.' });
   assert.ok(waits.get(CH, t));
-  tasks.setState(CH, t, 'building', 'Autopilot', 'back');
+  tasks.setState(CH, t, 'in_review', 'Autopilot', 'back');
+  assert.strictEqual(waits.get(CH, t).code, 'review', 'review is a state that waits, so it has its own row');
+  tasks.setState(CH, t, 'building', 'Autopilot', 'again');
   assert.strictEqual(waits.get(CH, t), null);
   assert.strictEqual(onDisk()[CH + ' task leave'], undefined);
 });
