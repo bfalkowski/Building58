@@ -45,6 +45,7 @@ import * as reviews from './reviews.ts';
 import * as workflowPushModule from './workflow-push.ts';
 import * as icloudCopiesModule from './icloud-copies.ts';
 import * as mainRedModule from './main-red.ts';
+import * as mainRevertModule from './main-revert.ts';
 import * as relayBehindModule from './relay-behind.ts';
 import { mergesSince } from './merged-at.ts';
 import * as ticketsModule from './tickets.ts';
@@ -73,6 +74,11 @@ const UNDELIVERED = Number(process.env.RELAY_UNDELIVERED_MS) > 0 ? Number(proces
 const NOT_STUCK = new Set(['working', 'waiting', 'ended']);
 const OFFICERS = ['pm', 'manager', 'coo', 'security', 'reviewer'];
 const roleOf = (t, task) => (t.lead ? 'Lead' : t.role === 'reviewer' ? 'reviewer' : OFFICERS.includes(t.role) ? t.role : task ? 'Dev' : 'session');
+
+function mainFixesOf(channel) {
+  const reverts = mainRevertModule.needsOf(channel);
+  return [...reverts, ...mainRedModule.needsOf(channel).filter((f) => !reverts.some((r) => r.url === f.url))];
+}
 
 function pushItems() {
   const line = alertModule.problem();
@@ -149,7 +155,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), githubLimit: ghLimit.limitOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), push: pushItems(), startCheck: startCheckModule.needsOf(channel), noPrHold: autopilot.noPrHoldItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainFixesOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), githubLimit: ghLimit.limitOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), push: pushItems(), startCheck: startCheckModule.needsOf(channel), noPrHold: autopilot.noPrHoldItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;

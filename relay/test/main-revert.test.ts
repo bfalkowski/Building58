@@ -45,13 +45,13 @@ async function room(t, settings?, env?) {
   await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const created = () => { const f = path.join(ghDir, 'created.log'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n---\n').filter(Boolean) : []; };
-  const asked = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
+  const asked = () => !fs.existsSync(path.join(ghDir, 'calls.log')) ? 0 : fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
   const tickets = async () => (await R.call('GET', '/tickets')).body.tickets;
   return { R, answer, repo, origin, sha, failed, created, asked, tickets, ghDir };
 }
 
 test('main red past the wait with no fix: one revert PR and one Re-land ticket, and a second check opens no second', async (t) => {
-  const { answer, origin, sha, failed, created, asked, tickets } = await room(t, { revertRedMain: true });
+  const { R, answer, origin, sha, failed, created, asked, tickets } = await room(t, { revertRedMain: true });
   const relanding = await until(async () => (await tickets()).find((x) => x.title === 'Re-land 1256: Add the lobby cards'), 'the Re-land ticket');
   assert.deepStrictEqual([relanding.priority, relanding.kind], ['high', 'bug']);
   for (const s of [TEST, RUN(42), 'pull/101', '#7']) assert.ok(relanding.body.includes(s), s);
@@ -65,6 +65,10 @@ test('main red past the wait with no fix: one revert PR and one Re-land ticket, 
   assert.strictEqual(sh(origin, 'ls-tree', '--name-only', 'revert-7-42').includes('bad.txt'), false, 'the branch undoes the merge');
   assert.strictEqual(sh(origin, 'rev-parse', 'main'), sha, 'main is not touched');
   assert.strictEqual((await tickets()).filter((x) => x.title.startsWith('Re-land')).length, 1);
+
+  const items = (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'main-fix');
+  assert.strictEqual(items.length, 1, 'Needs you says so once');
+  assert.ok(/the relay opened .*a revert of PR #7/.test(items[0].line), items[0].line);
 
   const before = asked();
   answer({ runs: [failed(43, '2026-11-20T12:00:00Z'), failed(42, '2026-11-20T11:00:00Z'), run()] });

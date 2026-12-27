@@ -487,3 +487,9 @@ test('a merge verdict on a task at changes_requested moves it to in_review; a fi
   assert.strictEqual(plan.movesToReview(cr, forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2)), false);
   assert.strictEqual(plan.movesToReview({ state: 'in_review' }, step(merge)), false);
 });
+
+test('a PR that deletes a test file is not handed to the person for that alone (1893)', () => {
+  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/x.js', 'relay/test/figures.test.ts']), 'merge');
+  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/test/browser/page.test.ts']), 'merge');
+  assert.strictEqual(act(pr(), merge, 1, 2, ['CLAUDE.md', 'relay/test/figures.test.ts']), 'person', 'the protected files still go to the person');
+});
