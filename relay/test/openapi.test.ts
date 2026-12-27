@@ -157,6 +157,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('PATCH /lessons/{id}', await R.call('PATCH', '/lessons/' + lesson.id, { tier: 'rule', check: made.ticket.id }));
   fit('GET /lessons', await R.call('GET', '/lessons'));
   fit('GET /shadow', await R.call('GET', '/shadow'));
+  fit('GET /waits', await R.call('GET', '/waits'));
   fit('POST /shadow', await R.call('POST', '/shadow', { rung: 5, on: true }));
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));

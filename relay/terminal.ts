@@ -872,7 +872,7 @@ function typeForRefresh(t, text, then) {
   t.refresh.typing = true;
   const run = t.refresh.run, mine = () => !!t.refresh && t.refresh.run === run;
   const timer = setInterval(() => {
-    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); return; }
+    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); else settled('refresh:' + t.id + ':stale'); return; }
     if (notSafeToType(t)) return;
     clearInterval(timer);
     typeIfSafe(t, text, () => mine() && refreshable(t), (problem) => {
@@ -888,6 +888,7 @@ function advanceRefresh(t) {
   const out = leadRefresh.step(t.refresh, refreshView(t), Date.now());
   if (out.act === 'fail') { endRefresh(t, out.reason, false); return; }
   t.refresh = Object.assign(out.next, { typing: false });
+  if (out.act === 'wait') settled('refresh:' + t.id + ':wait');
   if (out.act === 'clear') typeForRefresh(t, '/clear', () => {});
   else if (out.act === 'read' && isPmSeat(t)) endRefresh(t, 'The PM is fresh. Its brief sent it to read its notes.', true);
   else if (out.act === 'read') typeForRefresh(t, leadRefresh.READ_PROMPT, () => endRefresh(t, 'The Lead is fresh. It is reading its notes back now.', true));

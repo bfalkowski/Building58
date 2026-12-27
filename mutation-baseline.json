@@ -39,6 +39,10 @@
     "made": 59,
     "caught": 36
   },
+  "relay/gates-plan.ts": {
+    "made": 62,
+    "caught": 60
+  },
   "relay/health-plan.ts": {
     "made": 166,
     "caught": 113
@@ -122,6 +126,10 @@
   "relay/pm-sort-plan.ts": {
     "made": 33,
     "caught": 33
+  },
+  "relay/pr-open-plan.ts": {
+    "made": 50,
+    "caught": 50
   },
   "relay/pr-watch-plan.ts": {
     "made": 219,

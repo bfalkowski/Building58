@@ -8,12 +8,14 @@
 //   needsLine(red)   what Needs you says once the red outlived its rerun
 //   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
 //   approval(test, url)   the note a ticket gets when the red-main rule approves it
-//   rerunStale(rec, now)   whether a rerun run still shows red 30 minutes on, which counts as red again
+//   rerunStale(rec, now)   whether a rerun run still shows red 15 minutes on, which counts as red again
 //   unbuiltLine(rec, ticket, now, wait)   the Needs you item when the fix ticket has had no task for 15 minutes (rec.idleSince), else null
 //   mergeGate(red, fixing, rollup)   the line a PR with a merge verdict waits under while its base is red, or null when it may merge
 //
 // red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
-// test or the file of one, or a note of it does, whatever its kind. A red whose log names no test is fixed by the ticket that holds the run's address,
+// test or the file of one, or a note of it does, but only when its kind is flaky or bug (or it is labelled flaky): an older ticket of
+// another kind (tests, say) that only names the test file is not the fix, so the relay files its own. A ticket that holds the run's address fixes it
+// whatever its kind. startsFirst(open, limit, fix): a fix ticket starts even when the tickets at once limit is full. A red whose log names no test is fixed by the ticket that holds the run's address,
 // which is the ticket the relay files for it.
 // While a base is red, Autopilot merges into it only a PR whose ticket fixes the red, or a PR whose checks all started after the red run
 // started and all passed (a flaky red, which that PR did not meet). Any other PR with a merge verdict waits. A person's own merge is not held.
@@ -31,7 +33,10 @@ function runOf(url) {
 
 const namesOf = (red) => [...((red.tests && red.tests.names) || []), ...((red.tests && red.tests.files) || []), red.url].filter(Boolean);
 const noted = (t, n) => (t.notes || []).some((x) => String((x && x.text) || '').includes(n));
-const fixes = (t, red) => flake.OPEN.includes(t.status) && namesOf(red).some((n) => flake.says(t, n) || noted(t, n));
+const NAMING_KINDS = ['flaky', 'bug'];
+const names = (t, n) => flake.says(t, n) || noted(t, n);
+const fixes = (t, red) => flake.OPEN.includes(t.status) && ((red.url && names(t, red.url)) || ((flake.flaky(t) || NAMING_KINDS.includes(t.kind)) && namesOf(red).some((n) => names(t, n))));
+const startsFirst = (open, limit, fix) => !!fix || open < limit;
 const fixOf = (tickets, red) => (tickets || []).find((t) => fixes(t, red)) || null;
 
 const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);
@@ -43,7 +48,7 @@ function filing(red, passed) {
   }
   const lines = ['Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
   if (names.length) lines.push('Failing tests:', ...names.map((n) => '- ' + oneLine(n, 200)));
-  lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts no other ticket on this branch until main is green.');
+  lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts this ticket first, and merges only the fix into this branch until main is green.');
   return { title: 'Main is red on ' + testOf(red), text: lines.join('\n'), priority: 'high', kind: passed ? 'flaky' : 'bug' };
 }
 
@@ -66,8 +71,8 @@ function unbuiltLine(red, ticket, now, wait = UNBUILT_MS) {
   if (!Number.isFinite(red.idleSince) || now - red.idleSince < wait) return null;
   return { url: red.url, line: 'Main is red on ' + testOf(red) + ' and ' + ticket + ' is the fix, but no task has built it for ' + Math.floor((now - red.idleSince) / 60000) + ' minutes. ' + red.url };
 }
-const RERUN_STALE_MS = 30 * 60000;
+const RERUN_STALE_MS = 15 * 60000;
 const rerunStale = (rec, now) => Number.isFinite(rec.rerunAt) && now - rec.rerunAt >= RERUN_STALE_MS;
 const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
 
-export { unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };
+export { startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };

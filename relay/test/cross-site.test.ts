@@ -13,6 +13,7 @@ const openapi = require('../../docs/openapi.json');
 
 const ROUTES: Record<string, any[]> = {
   about: ['GET', '/about'],
+  'waits-route': ['GET', '/waits'],
   autopilot: ['POST', '/autopilot', { on: false }],
   chat: ['POST', '/chat', { text: 'hi' }],
   checkouts: ['POST', '/checkouts/abcdef/clean', {}],

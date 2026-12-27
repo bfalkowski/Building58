@@ -107,6 +107,7 @@ interface PageIds {
   "holiday": HTMLElementTagNameMap['select'];
   "hud-busy": HTMLElementTagNameMap['div'];
   "hud-company": HTMLElementTagNameMap['div'];
+  "hud-more": HTMLElementTagNameMap['div'];
   "huddle-ask": HTMLElementTagNameMap['button'];
   "huddle-bar": HTMLElementTagNameMap['div'];
   "huddle-close": HTMLElementTagNameMap['button'];
@@ -292,6 +293,12 @@ interface PageIds {
   "up-next-meta": HTMLElementTagNameMap['span'];
   "up-next-more": HTMLElementTagNameMap['p'];
   "up-next-title": HTMLElementTagNameMap['span'];
+  "waits": HTMLElementTagNameMap['section'];
+  "waits-count": HTMLElementTagNameMap['span'];
+  "waits-empty": HTMLElementTagNameMap['p'];
+  "waits-rows": HTMLElementTagNameMap['tbody'];
+  "waits-table": HTMLElementTagNameMap['table'];
+  "waits-title": HTMLElementTagNameMap['span'];
   "workers": HTMLElementTagNameMap['section'];
   "workers-meta": HTMLElementTagNameMap['span'];
   "workers-title": HTMLElementTagNameMap['h2'];

@@ -16,11 +16,11 @@
 // and any other kind forgets it, so work that moves again ends the period and the item goes.
 //   First pass of a period: tryFix is true, so the caller runs the fixes the relay already knows (the mechanic's rows) for the idle reason.
 //   Second pass, still quiet: item is the one Needs you item, the jam is logged once (kind other, "quiet-room: " and the reason),
-//   and push is the one message. Another push comes 2 hours after the last one that went out (sent), and 5 minutes after one the
+//   and push is the one message. Another push comes 6 hours after the last one that went out (sent), and 5 minutes after one the
 //   webhook did not take (retry). The kind 'nothing' gives only its item, and no push and no jam.
 import { oneLine } from './clean.ts';
 
-const PUSH_EVERY_MS = 2 * 60 * 60 * 1000;
+const PUSH_EVERY_MS = 6 * 60 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
 const PASSES = 2;
 
@@ -51,7 +51,7 @@ function planOf(i) {
   const track = { ...was, passes: was.passes + 1 };
   if (track.passes < PASSES) return { kind: 'quiet', track, tryFix: true, item: null, push: null, jam: null };
   const line = lineOf(since, i.idle, ready, prs);
-  const push = i.canPush && i.now >= track.nextPushAt ? { line, n: track.pushes + 1 } : null;
+  const push = i.canPush && i.now >= track.nextPushAt ? { line, n: track.pushes + 1, ticket: (prs[0] && prs[0].ticket) || ready[0] || null } : null;
   const jam = track.jammed ? null : { fix: oneLine('quiet-room: ' + (oneLine(i.idle, 150) || 'no reason given'), 200), since };
   track.jammed = true;
   return { kind: 'quiet', track, tryFix: false, item: { id: 'quiet-room|' + since, kind: 'quiet-room', line }, push, jam };

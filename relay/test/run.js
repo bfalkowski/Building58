@@ -17,6 +17,7 @@
 // unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
 // says so in its output, and its time limit does not run while it waits, and starts over when it takes
 // the slot, so a busy room never fails a file for its wait.
+// With TEST_CLOCK_SHIFT_DAYS set, the real clock of each file reads that many days ahead (relay/test/clock-shift.js, ticket 2027).
 // Each file runs as bun test <file>, one file to a process, so the file's own process is the child here.
 // A runner of many files waits for every process that holds its child's output, so a file that left one running
 // in a group of its own (as the session host is) never ended, and its time limit stopped only the
@@ -80,7 +81,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });

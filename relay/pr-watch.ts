@@ -16,6 +16,8 @@
 //   3. Each PR has one line: who it waits on, and for how long. The Floor, the Board and ticket.ts floor show it.
 //      A PR that waits on anyone but the person for prWatchWaitMinutes (60) waits on the person, and the chat
 //      board says so once.
+// Before it reads the PRs, each look opens the PR of a task that has none when its Dev's turn has ended with the branch pushed and commits
+// ahead of its base (relay/pr-open.ts, ticket 2017): auto mode can refuse a Dev's gh pr create, and the pushed work would wait for a person.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
@@ -37,6 +39,8 @@ import * as chat from './chat.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as stuck from './stuck.ts';
+import { openFor } from './pr-open.ts';
+import { TRIES } from './pr-open-plan.ts';
 
 const FILE = state.file('pr-watch.json', 'RELAY_PR_WATCH_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
@@ -73,8 +77,29 @@ async function tick() {
   if (looking || !ctx || !ON() || gh.paused()) return;
   looking = true;
   try {
-    for (const channel of tasks.channels()) await look(channel);
+    for (const channel of tasks.channels()) { await openMissing(channel); await look(channel); }
   } catch (e) { log(e.message); } finally { looking = false; }
+}
+const OPENS = ['building', 'changes_requested', 'waiting_on_you'];
+async function openMissing(channel) {
+  const c = chOf(channel);
+  for (const task of tasks.list(channel)) {
+    if (task.pr || !OPENS.includes(task.state) || !task.worktree || !task.branch) continue;
+    try {
+      const now = Date.now(), dev = terminal.find(channel, task.owner && task.owner.terminal), lv = livenessOf(dev, now);
+      const tries = (c.opens || {})[task.id];
+      const out = await openFor(task, lv.state, lv.since == null ? 0 : now - lv.since, !!task.devStopped, tries);
+      if (!out.head || out.why) continue;
+      (c.opens || (c.opens = {}))[task.id] = { head: out.head, n: out.error ? (tries && tries.head === out.head ? tries.n : 0) + 1 : TRIES };
+      save();
+      if (out.error) { log('Could not open the PR of ' + task.branch + ': ' + out.error); continue; }
+      if (!out.url) continue;
+      tasks.attach(channel, task, out.url);
+      const said = (task.ticket ? task.ticket + ': ' : '') + 'its Dev ended with the branch pushed and no PR, so the relay opened ' + out.url + ' from ' + (out.from === 'file' ? 'the Dev\'s body file' : 'the commit messages') + '.';
+      chat.announce(channel, said, task.ticket);
+      log(said);
+    } catch (e) { log('Could not open the PR of ' + task.branch + ': ' + e.message); }
+  }
 }
 const openTasks = (channel) => tasks.list(channel).filter((t) => t.state !== 'done' && PR_URL.test(t.pr || ''));
 async function look(channel) {
