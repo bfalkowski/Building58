@@ -24,6 +24,7 @@
 //   pm-never-answers      a Dev's proposal waits for the PM for good and holds the review of its PR (relay/proposal-wait.ts)
 //   relay-restarts        the relay stops in the middle of a step and is back 3 minutes later; what it keeps in files survives
 //   push-refused          the push webhook refuses for 10 minutes: a refused push is not counted and goes again after the wait
+//   main-red-one-test     main goes red on one test, stuck-message.test.ts, that no open ticket names (the way back is the revert at 60 minutes, relay/main-revert.ts)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
 // Ready empty with Triage full (1925) and the refused push (1927) are fixed, so the run passes them. A blocked Dev and a PM that
 // never answers are not: Needs you shows them below the push line, and fault-gaps.json lists them with their tickets.
@@ -38,7 +39,7 @@ import * as proposalWait from '../proposal-wait.ts';
 import { severityOf } from '../needs-you-plan.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -104,10 +105,10 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const open = tasks.filter((k) => k.open);
     if (kind === 'dev-ends-no-pr') { const k = open.find((x) => x.devAlive && !x.pr); if (!k) return false; k.devAlive = false; return true; }
     if (kind === 'filter-excludes-all') { room.only = ['focus']; return true; }
-    if (kind === 'main-red-unknown') {
+    if (kind === 'main-red-unknown' || kind === 'main-red-one-test') {
       if (room.red) return false;
       room.runs++;
-      room.red = { tests: { names: ['relay/test/unknown-' + room.runs + '.test.ts > breaks on main'], files: [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), fix: null, idleSince: null };
+      room.red = { tests: { names: [kind === 'main-red-one-test' ? 'relay/test/stuck-message.test.ts > one test fails on main' : 'relay/test/unknown-' + room.runs + '.test.ts > breaks on main'], files: kind === 'main-red-one-test' ? ['relay/test/stuck-message.test.ts'] : [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), fix: null, idleSince: null };
       touchWaiters();
       return true;
     }
