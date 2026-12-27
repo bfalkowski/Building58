@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync, execFile } from 'child_process';
-import { gateOf, GATE_MINUTES } from '../round-gate.ts';
+import { gateOf, findingsOf, GATE_MINUTES } from '../round-gate.ts';
 import { sameOwnChanges, noteMerge, roundsLine } from '../main-merge.ts';
 
 const F = [{ id: 'a', tag: 'technical' }, { id: 'b', tag: 'functional' }];
@@ -60,4 +60,16 @@ test('own changes are the same after a merge of main, and differ after a real ch
     assert.strictEqual(await sameOwnChanges(git, reviewed, sh('rev-parse', 'HEAD'), 'origin/main'), false);
     assert.strictEqual(await sameOwnChanges(git, 'nope', merged, 'origin/main'), false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a blocking finding on a removed test goes back to the Dev in rounds 1 and 2 and to the Lead at round 3 (1893)', () => {
+  const body = '- [test-weak] blocking, technical: relay/test/figures.test.ts is deleted and its 9 tests check nothing else\nVerdict: fix';
+  const found = findingsOf(body);
+  assert.deepStrictEqual(found.map((f) => [f.tag, f.blocking]), [['technical', true]]);
+  for (const round of [1, 2]) {
+    const g = gateOf({ round, findings: found, answers: {}, askedAt: 0, now: 99 * 60000 });
+    assert.deepStrictEqual([g.gated, g.mergeReady], [false, false], 'round ' + round + ': the verdict stays fix and the Dev answers');
+  }
+  const r3 = gateOf({ round: 3, findings: found, answers: {}, askedAt: 0, now: 99 * 60000 });
+  assert.deepStrictEqual([r3.open, r3.mergeReady], [[{ id: 'f1', to: 'lead' }], false], 'blocking stays open for the Lead, even after 10 minutes');
 });

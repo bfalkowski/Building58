@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawnSync, execFileSync } from 'child_process';
-import { repeatsFor, classify, changedPaths, controlNone, judge, report, check, runShifted } from '../test-controls.ts';
+import { repeatsFor, classify, changedPaths, testsIn, lostTests, testsRemoved, controlNone, judge, report, check, runShifted } from '../test-controls.ts';
 
 const P = { ok: true, failedRun: 0, error: '' };
 const F = { ok: false, failedRun: 1, error: 'boom' };
@@ -178,4 +178,69 @@ test('a test with a fixed fake clock that lets the code read the real clock is c
     assert.strictEqual(got[bad].ok, false);
     assert.strictEqual(got[good].ok, true);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+const LINE = 'tests removed: it checked the old merge rule, which is gone';
+const T = (...names) => names.map((n) => "test('" + n + "', () => {});\n").join('');
+
+test('testsIn reads titles and the skip, todo and only marks, and lostTests lists what went or was newly marked', () => {
+  const text = T('a', 'b') + "test.skip('c', () => {});\ntest('d', { skip: !nice }, () => {});\ntest('e', (t) => { t.skip('no origin'); });\nit.todo('f');\ntest(`g ${1}`, () => {});\n";
+  assert.deepStrictEqual(testsIn(text).map((t) => [t.name, t.state]), [['a', ''], ['b', ''], ['c', 'skipped'], ['d', 'skipped'], ['e', 'skipped'], ['f', 'todo'], ['g ${1}', '']]);
+  assert.deepStrictEqual(testsIn(T('a') + "test.only('b', () => {});\n").map((t) => t.state), ['left out by only', '']);
+  assert.deepStrictEqual(lostTests(testsIn(T('a', 'b')), testsIn(T('a'))), ['b (gone)']);
+  assert.deepStrictEqual(lostTests(testsIn(T('a')), testsIn(T('a', 'b'))), []);
+  assert.deepStrictEqual(lostTests(testsIn(T('a')), testsIn("test.skip('a', () => {});\n")), ['a (skipped)']);
+  assert.deepStrictEqual(lostTests(testsIn("test('d', { skip: !nice }, () => {});\n"), testsIn("test('d', { skip: !nice }, () => {});\n")), [], 'a skip that was there before is not listed');
+  assert.deepStrictEqual(lostTests(testsIn(T('a')), testsIn(T('a2'))), ['a (gone)'], 'a reworded title is listed');
+  assert.strictEqual(testsRemoved('x\nTests removed: a, because b\n'), 'a, because b');
+  assert.strictEqual(testsRemoved('control: none, because a rename'), '');
+  assert.strictEqual(testsRemoved('tests removed:'), '');
+});
+
+test('on a real repo: a deleted file, a deleted test and a new skip are refused with no line and allowed with it', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'controls-removed-'));
+  try {
+    const { repo, base } = repoWith(home);
+    const sh = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' }).trim();
+    const seed = (files: Record<string, string>) => {
+      sh('checkout', '-q', '-B', 'seed', base);
+      for (const [name, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true }); fs.writeFileSync(path.join(repo, name), text); }
+      sh('add', '.'); sh('commit', '-qm', 'seed');
+      return sh('rev-parse', 'HEAD');
+    };
+    const after = (from, fn) => { sh('checkout', '-q', '-B', 'pr', from); fn(); sh('add', '-A'); sh('commit', '-qm', 'pr'); return sh('rev-parse', 'HEAD'); };
+    const unit = 'relay/test/old.test.ts', browser = 'relay/test/browser/old.test.ts', both = 'relay/test/both.test.ts';
+    const seeded = seed({ [unit]: '// expects:old\n' + T('one', 'two'), [browser]: '// expects:old\n' + T('page'), [both]: '// expects:old\n' + T('keep', 'drop', 'skipme') });
+    const cases = {
+      'a deleted unit test file': after(seeded, () => fs.rmSync(path.join(repo, unit))),
+      'a deleted browser test file': after(seeded, () => fs.rmSync(path.join(repo, browser))),
+      'one test deleted from a file that gains a new test': after(seeded, () => { fs.writeFileSync(path.join(repo, 'src.txt'), 'new\n'); fs.writeFileSync(path.join(repo, both), '// expects:new\n' + T('keep', 'skipme', 'added')); }),
+      'a new skip in a file that gains a new test': after(seeded, () => { fs.writeFileSync(path.join(repo, 'src.txt'), 'new\n'); fs.writeFileSync(path.join(repo, both), '// expects:new\n' + T('keep', 'drop', 'added') + "test.skip('skipme', () => {});\n"); })
+    };
+    for (const [name, head] of Object.entries(cases)) {
+      const refused = await check({ base: seeded, head, body: '', install: false, root: repo });
+      assert.strictEqual(refused.ok, false, name + ' is refused');
+      assert.ok(refused.removed.length > 0, name + ' is listed');
+      assert.match(report(refused), /FAIL: the pull request removes or skips tests/);
+      const none = await check({ base: seeded, head, body: 'control: none, because a refactor', install: false, root: repo });
+      assert.strictEqual(none.ok, false, name + ': control: none does not stand in for the line');
+      const allowed = await check({ base: seeded, head, body: 'control: none, because a refactor\n' + LINE, install: false, root: repo });
+      assert.strictEqual(allowed.ok, true, name + ' is allowed with the line');
+      assert.match(report(allowed), /Let through: tests removed: it checked the old merge rule/);
+    }
+    const moved = after(seeded, () => { fs.rmSync(path.join(repo, unit)); fs.writeFileSync(path.join(repo, both), '// expects:old\n' + T('keep', 'drop', 'skipme', 'one', 'two')); });
+    const got = await check({ base: seeded, head: moved, body: 'control: none, because the tests only moved', install: false, root: repo });
+    assert.deepStrictEqual(got.removed, [], 'tests that moved to another file under the same title are not listed');
+    assert.strictEqual(got.ok, true);
+    const renamed = after(seeded, () => sh('mv', unit, 'relay/test/renamed.test.ts'));
+    const rn = await check({ base: seeded, head: renamed, body: 'control: none, because a rename', install: false, root: repo });
+    assert.deepStrictEqual(rn.removed, []);
+    assert.strictEqual(rn.ok, true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a title inside a string, and a call that does not start a line, are not read as a test (1893)', () => {
+  const text = T('real') + 'const sample = "test.only(\'fake\', () => {});\\n";\nfoo(test(\'inline\', () => {}));\n  it(\'indented\', () => {});\n';
+  assert.deepStrictEqual(testsIn(text).map((t) => [t.name, t.state]), [['real', ''], ['indented', '']]);
+  assert.deepStrictEqual(testsIn(fs.readFileSync(import.meta.filename, 'utf8')).filter((t) => t.state), [], 'this file holds no skip or only mark of its own');
 });
