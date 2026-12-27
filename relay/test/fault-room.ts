@@ -37,6 +37,7 @@ import * as alert from '../needs-alert-plan.ts';
 import * as autoApprove from '../auto-approve.ts';
 import * as proposalWait from '../proposal-wait.ts';
 import { severityOf } from '../needs-you-plan.ts';
+import * as swarmPlan from '../swarm-plan.ts';
 import { fakeClock } from './fake-clock.ts';
 
 const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test'];
@@ -48,8 +49,8 @@ const RESTART_MIN = 3;
 const REFUSED_MIN = 10;
 const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible };
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, swarm: { due: Function, losers: Function } | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, swarm: swarmPlan };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -60,6 +61,7 @@ const before1909: Rules = {
 };
 
 const before1925: Rules = { ...realRules, approve: null };
+const before2044: Rules = { ...realRules, swarm: null };
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -81,7 +83,7 @@ function scheduleOf(seed, kinds, minutes) {
 
 const green = (at) => [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: new Date(at).toISOString(), completedAt: new Date(at).toISOString() }];
 
-function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3 }: { seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
+function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3, stallFix = false }: { stallFix?: boolean, seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
   const clock = fakeClock(Date.parse('2026-12-25T00:00:00Z'));
   const rng = rngOf(seed);
   const schedule = faults ? [...faults] : scheduleOf(seed, kinds, minutes);
@@ -160,7 +162,16 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const next = fixing || rules.nextTicket(board, hasTask, only, undefined, now);
     if (!next) return;
     next.status = 'started';
-    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false, blocked: false, proposal: null, behind: 0, updates: 0 });
+    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: false, work: stallFix && fixing ? Infinity : 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false, blocked: false, proposal: null, behind: 0, updates: 0 });
+  }
+
+  function swarm(now) {
+    const red = room.red;
+    if (!rules.swarm || !red || !red.fix) return;
+    const group = tasks.filter((k) => k.ticket === red.fix);
+    const first = group.find((k) => !k.swarm);
+    if (!first || !first.open) return;
+    for (let i = 0; i < rules.swarm.due({ now, startedAt: first.startedAt, have: group.length }); i++) tasks.push({ ...first, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: true, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, waitsMain: false, updates: 0 });
   }
 
   function watchdog() {
@@ -181,6 +192,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const needs: any[] = [];
     for (const k of tasks.filter((x) => x.open && x.blocked)) needs.push({ id: 'blocked:' + k.ticket, severity: severityOf('question'), line: 'Answer the Dev of ' + k.ticket + ': it is blocked and waits on you.', credit: 'task:' + k.ticket });
     for (const k of tasks.filter((x) => x.open && x.pr)) {
+      if (!k.open) continue;
       if (!k.verdict && !k.proposal && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
       if (!k.verdict) continue;
       const step = rules.forPr(k.pr, k.pr.files, k.verdict, 1, 3, false, undefined, undefined, 'main', false);
@@ -201,7 +213,10 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (gate) { k.waitsMain = true; continue; }
       const fixed = fixes(ticket);
       k.open = false; ticket.status = 'done';
-      if (fixed) { room.red = null; }
+      if (fixed) {
+        room.red = null;
+        if (rules.swarm) for (const o of rules.swarm.losers(tasks.map((x, i) => ({ id: String(i), state: x.open ? 'building' : 'done', merged: x === k })).filter((x) => tasks[Number(x.id)].ticket === k.ticket))) { tasks[Number(o.id)].open = false; tasks[Number(o.id)].closedBySwarm = true; }
+      }
       if (fixed) touchWaiters();
     }
     for (const k of tasks.filter((x) => x.open && x.proposal)) {
@@ -255,6 +270,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     watchRed(now);
     watchdog();
     start(now);
+    swarm(now);
     if (now < room.downUntil) { check(now); continue; }
     const needs = work(now);
     track_(now);
@@ -275,5 +291,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, FAULTS, LIMIT_MIN };
 export type { Rules };
