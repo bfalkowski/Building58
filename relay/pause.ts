@@ -155,7 +155,7 @@ function fromUsageLimit(channel, at, who) {
 function fromSignIn(channel, who) {
   if (saved.signIn || Date.now() - saved.resumedAt < STALE_FOR) return false;
   saved.signIn = { at: Date.now(), who: oneLine(who || 'a session', 60) };
-  alert.send('Claude rejected the room\'s sign-in, so the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.', undefined, { title: 'Building58 paused', priority: 4, tags: ['stop_sign'] });
+  alert.send(alert.pushOf({ why: 'sign-in' }).body, undefined, { title: alert.pushOf({ why: 'sign-in' }).title, priority: 4, tags: ['stop_sign'] });
   if (!saved.on) return pause({ why: 'sign-in', by: saved.signIn.who }, channel).status === 200;
   if (saved.on.why === 'usage-limit') {
     saved.on.why = 'sign-in'; saved.on.until = null;

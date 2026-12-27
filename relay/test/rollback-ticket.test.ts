@@ -75,7 +75,8 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.strictEqual(hooked.length, 1);
     const a = JSON.parse(hooked[0]);
     assert.strictEqual(a.room, 'Building58');
-    assert.match(a.what, new RegExp(broken));
+    assert.match(a.what, new RegExp(': Open the room: Update went back to [0-9a-f]{7} after ' + broken.slice(0, 7) + ' failed[.]$'));
+    assert.match(a.what, /^T-1 Update rolled back/);
     assert.match(a.link, /^http:\/\/localhost:/);
     assert.doesNotMatch(hooked[0], /a1B2a1B2|test-key|sk-/);
   });

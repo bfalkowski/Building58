@@ -27,7 +27,7 @@ function webhook(failFirst = 0) {
 }
 const WAIT = 15 * 60000, T0 = 1800000000000;
 const high = { id: 'main|run1', cause: 'red', kind: 'main', severity: 'high', line: 'Look at the failed CI run on main' };
-const push = (hook) => (line) => alert.sendRetry(line, { ...process.env, RELAY_ALERT_URL: hook.url }, [0, 0]);
+const push = (hook) => (line, title) => alert.sendRetry(line, { ...process.env, RELAY_ALERT_URL: hook.url }, [0, 0], { title });
 const sweep = (hook, at, items) => needsAlert.sweep(T0 + at, push(hook), () => ['c', 'd'], (channel) => (channel === 'c' ? items : items));
 
 test('a high item left alone, in two channels, pushes twice, with the room and the line, and never a third time', async (t) => {
@@ -35,8 +35,8 @@ test('a high item left alone, in two channels, pushes twice, with the room and t
   t.after(hook.close);
   for (const at of [0, WAIT - 1, WAIT, WAIT + 1, 2 * WAIT, 3 * WAIT, 9 * WAIT]) await sweep(hook, at, [high]);
   assert.strictEqual(hook.got.length, 2);
-  assert.match(hook.got[0].text, /^Room N: Needs you: Look at the failed CI run on main/);
-  assert.match(hook.got[1].what, /^Still on Needs you: Look at the failed CI run on main/);
+  assert.match(hook.got[0].text, /^Room N: main is red: Open the room and look at Needs you\./);
+  assert.match(hook.got[1].what, /^main is red: Still waiting: open the room/);
   assert.ok(!JSON.stringify(hook.got).includes('secret-topic'), 'the webhook address is in a push');
   assert.ok(!fs.readFileSync(process.env.RELAY_NEEDS_ALERT_FILE, 'utf8').includes('secret-topic'), 'the webhook address is on disk');
 });

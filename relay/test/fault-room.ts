@@ -10,7 +10,7 @@
 // every open task and every approved Ready ticket must, within LIMIT_MIN minutes, move (a turn, a PR, a review, a merge,
 // a start) or have one push sent to the person that names it. A Ready ticket the person's only filter leaves out is not
 // an item, since the person chose it, except the fix ticket of a red main, which the filter must not hold (1909).
-// A task that waits on a red main moves when the main moves. The push comes from Needs you after needsAlertMinutes (15).
+// A task that waits on a red main moves when the main moves. The push comes from Needs you after needsAlertMinutes (set to 15 by the room).
 // gapsCheck(broken, listed) says which broken kinds the known-gaps file (fault-gaps.json, kind to ticket) does not list, and which listed kinds no longer break.
 // A new Ready ticket arrives every 25 minutes.
 // A fault is injected on its minute, or at the first minute after it that has a target. Fault kinds (FAULTS):

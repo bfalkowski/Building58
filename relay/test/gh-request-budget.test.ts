@@ -98,7 +98,7 @@ test('one push for each limit window, and the Needs you item is there until the 
   await door.exec(['pr', 'merge', PR, '--merge']);
   await until(() => pushes.length > 0, 'the push to arrive');
   assert.strictEqual(pushes.length, 1, 'one push for the window');
-  assert.match(pushes[0].what, /request limit is used up.*until \d\d:\d\dZ/);
+  assert.match(pushes[0].what, /^GitHub limit hit: Nothing to do: the relay starts again by itself at \d\d:\d\dZ\.$/);
   const item = (limit) => plan.listOf({ githubLimit: limit }).filter((i) => i.kind === 'github-limit');
   assert.strictEqual(item(door.limitOf()).length, 1);
   assert.match(item(door.limitOf())[0].line, new RegExp(new Date(reset).toISOString().slice(0, 16).replace('T', ' ')));
