@@ -14,6 +14,10 @@
 // fails the file. When the pull request fixes a flaky test (its title, after an optional "<number>:", starts with
 // "Flaky", or PR_KIND is "flaky"), each file repeats FLAKY_REPEATS (10) times. The report names the file, the run
 // that failed and the last lines of its error. The old code runs once, as before.
+// Shifted clock (ticket 2027): a file that passes on the head also runs once more with the system clock 2 days ahead
+// (TEST_CLOCK_SHIFT_DAYS, relay/test/clock-shift.js). A file that passes on the real clock and fails there fails the check, and
+// control: none does not excuse it. It is the test that fixes its own clock to a date while the code under test reads the real one
+// (on 2026-12-27 such a test turned main red at 10:01 UTC, hours after it merged).
 // Each file runs as `bun relay/test/run.js <file>` in a process of its own, so it gets the empty HOME and the
 // room-free environment of the suite. The old code is a git worktree of the merge base in a temp folder, with
 // its own bun install (--no-install leaves that out, for the tests of this file), removed at the end.
@@ -32,6 +36,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const PARALLEL = 4;
 const REPEATS = 5;
 const FLAKY_REPEATS = 10;
+const SHIFT_DAYS = 2;
 
 function repeatsFor(title, kind) {
   const flaky = /^\s*(\d+\s*:\s*)?flaky\b/i.test(oneLine(title, 300)) || /^\s*flaky\s*$/i.test(oneLine(kind, 40));
@@ -61,13 +66,14 @@ function controlNone(body) {
   return '';
 }
 
-function judge({ unit, browser, head, base, reason, repeats = 1 }) {
+function judge({ unit, browser, head, base, reason, repeats = 1, shifted = {} as Record<string, { ok: boolean }> }) {
   const rows = unit.map((file) => {
     const h = head[file];
     if (!h || !h.ok) {
       const run = h && h.failedRun ? ' Run ' + h.failedRun + ' of ' + repeats + ' failed' + (h.error ? ': ' + h.error : '.') : '';
       return { file, ok: false, note: 'fails on the pull request\'s code. A test file that changed must pass there (positive control).' + run };
     }
+    if (shifted[file] && !shifted[file].ok) return { file, ok: false, note: 'passes on the real clock and fails with the clock ' + SHIFT_DAYS + ' days ahead (' + SHIFT_DAYS + ' days on the system clock of the run). A test that fixes its own clock to a date and still lets the code read the real clock does this. Give the code the same clock, and no date in the test. control: none does not excuse it.' };
     if (!base[file]) return { file, ok: true, note: 'passes on the pull request\'s code' + (repeats > 1 ? ' ' + repeats + ' of ' + repeats + ' times' : '') + ' and fails on the old code.' };
     if (reason) return { file, ok: true, note: 'passes on the old code too. Let through: control: none, because ' + reason };
     return { file, ok: false, note: 'passes on the old code too, so it does not show the change does anything (negative control). Add a test that fails on the old code, or put a line "control: none, because <reason>" in the pull request body.' };
@@ -87,9 +93,9 @@ function report({ rows, browser, ok }) {
   return lines.join('\n') + '\n';
 }
 
-function runOnce(root, file) {
+function runOnce(root, file, extraEnv = {}) {
   return new Promise<{ ok: boolean; error: string }>((resolve) => {
-    const child = spawn(process.execPath, [path.join('relay', 'test', 'run.js'), file], { cwd: root, env: { ...process.env, TEST_SLOTS: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join('relay', 'test', 'run.js'), file], { cwd: root, env: { ...process.env, TEST_SLOTS: '0', ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
@@ -98,9 +104,9 @@ function runOnce(root, file) {
   });
 }
 
-async function runFile(root, file, repeats) {
+async function runFile(root, file, repeats, extraEnv = {}) {
   for (let run = 1; run <= repeats; run++) {
-    const got = await runOnce(root, file);
+    const got = await runOnce(root, file, extraEnv);
     if (!got.ok) {
       process.stderr.write('\n--- ' + file + ' in ' + root + ' failed, run ' + run + ' of ' + repeats + ':\n' + got.error + '\n');
       return { ok: false, failedRun: run, error: oneLine(got.error.split('\n').filter((l) => l.trim()).slice(-3).join(' | '), 300) };
@@ -109,11 +115,15 @@ async function runFile(root, file, repeats) {
   return { ok: true, failedRun: 0, error: '' };
 }
 
-async function runAll(root, files, repeats) {
+async function runAll(root, files, repeats, extraEnv = {}) {
   const result: Record<string, { ok: boolean; failedRun: number; error: string }> = {}, queue = files.slice();
-  const worker = async () => { for (let f = queue.shift(); f; f = queue.shift()) result[f] = await runFile(root, f, repeats); };
+  const worker = async () => { for (let f = queue.shift(); f; f = queue.shift()) result[f] = await runFile(root, f, repeats, extraEnv); };
   await Promise.all(Array.from({ length: Math.min(PARALLEL, files.length) }, worker));
   return result;
+}
+
+function runShifted(root, files) {
+  return runAll(root, files, 1, { TEST_CLOCK_SHIFT_DAYS: String(SHIFT_DAYS) });
 }
 
 const git = (args, cwd?) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -125,6 +135,7 @@ async function check({ base, head, body, install, root, title = '', kind = '' })
   if (!unit.length) return judge({ unit, browser, head: {}, base: {}, reason: '' });
   const repeats = repeatsFor(title, kind);
   const headResult = await runAll(root, unit, repeats);
+  const shifted = await runShifted(root, unit.filter((f) => headResult[f].ok));
   const oldRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'test-controls-'));
   try {
     git(['worktree', 'add', '--detach', '-q', oldRoot, mergeBase], root);
@@ -135,7 +146,7 @@ async function check({ base, head, body, install, root, title = '', kind = '' })
     if (install) execFileSync(process.execPath, ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd: oldRoot, stdio: 'inherit' });
     const baseRuns = await runAll(oldRoot, unit, 1);
     const baseResult = Object.fromEntries(Object.entries(baseRuns).map(([f, r]) => [f, r.ok]));
-    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body), repeats });
+    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body), repeats, shifted });
   } finally {
     try { git(['worktree', 'remove', '--force', oldRoot], root); } catch { fs.rmSync(oldRoot, { recursive: true, force: true }); }
   }
@@ -156,4 +167,4 @@ async function main(argv) {
 }
 
 if (import.meta.main) await main(process.argv.slice(2));
-export { repeatsFor, classify, changedPaths, controlNone, judge, report, check };
+export { repeatsFor, classify, changedPaths, controlNone, judge, report, check, runShifted };
