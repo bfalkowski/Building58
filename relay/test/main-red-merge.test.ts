@@ -49,7 +49,12 @@ test('Autopilot looks at PRs in the Board order of their tickets, the ones owed 
 
 async function room(t, body, env?) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-red-merge-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_GH_FRESH_MS: '0', ...env });
+  const gh = path.join(ghDir, 'gh'), gate = path.join(ghDir, 'run-list.gate'), holdRunList = path.join(ghDir, 'hold-run-list');
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nimport fs from \'fs\';\nimport { execFileSync } from \'child_process\';\nconst a = process.argv.slice(2);\n' +
+    'if (a[0] === \'run\' && a[1] === \'list\' && fs.existsSync(' + JSON.stringify(holdRunList) + ')) fs.appendFileSync(' + JSON.stringify(path.join(ghDir, 'calls.log')) + ', a.join(\' \') + \'\\n\');\n' +
+    'while (a[0] === \'run\' && a[1] === \'list\' && fs.existsSync(' + JSON.stringify(holdRunList) + ') && !fs.existsSync(' + JSON.stringify(gate) + ') && fs.existsSync(' + JSON.stringify(ghDir) + ')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);\n' +
+    'try { execFileSync(' + JSON.stringify(path.join(import.meta.dirname, 'fake-gh.ts')) + ', a, { stdio: \'inherit\' }); } catch (e) { process.exit(e.status || 1); }\n', { mode: 0o755 });
+  const R = await relay({ GH_CMD: gh, FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_GH_FRESH_MS: '0', ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -81,7 +86,7 @@ async function room(t, body, env?) {
   await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await say(r, 'Stop');
   await say(dev, 'Stop');
-  return { R, answer, ap, log, RED_RUN, GREEN_RUN };
+  return { R, answer, ap, log, RED_RUN, GREEN_RUN, holdRunList, gate };
 }
 
 test('main red: a merge verdict on an unrelated PR waits, then merges when main is green', async (t) => {
@@ -117,6 +122,26 @@ test('main red: a PR that waits only on the red main is not handed over as stall
   await until(() => looks() >= before + MANY_LOOKS, 'many looks at the PR, each one a chance to hand it over');
   assert.notStrictEqual(await stateOf(R), 'waiting_on_you');
   assert.ok((await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'it still waits for main');
+});
+
+test('main red: a PR waiting on the red main keeps its waiting line while a look asks GitHub about main', async (t) => {
+  const { ap, log, holdRunList, gate } = await room(t, {});
+  await until(async () => (await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'the waiting line');
+  t.after(() => { if (fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate, ''); });
+  fs.writeFileSync(holdRunList, '');
+  const calls = () => log('calls.log').split('\n');
+  const heldAt = () => calls().findIndex((l, i) => /^run list/.test(l) && i >= before);
+  const before = calls().length;
+  await until(() => heldAt() >= 0, 'a look at main held at GitHub');
+  const isFiles = (l) => /pulls\/7\/files/.test(l);
+  const lookIsHeld = () => {
+    const at = heldAt(), all = calls();
+    if (all.slice(at).some(isFiles)) return true;
+    const view = all.slice(0, at).map((l, i) => (/^pr view/.test(l) ? i : -1)).filter((i) => i >= 0).pop();
+    return view !== undefined && all.slice(view, at).some(isFiles);
+  };
+  await until(lookIsHeld, 'a look at the PR that waits for main');
+  for (let i = 0; i < 3; i++) assert.match((await ap()).prs[0].why, /^Waiting: main is red/, 'the line holds while the look waits for GitHub');
 });
 
 test('main red: a PR that waits on something else for the stall time is still handed over', async (t) => {
