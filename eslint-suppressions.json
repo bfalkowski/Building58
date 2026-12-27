@@ -478,7 +478,7 @@
   },
   "relay/test/lead-refresh-route.test.ts": {
     "local/no-fixed-wait": {
-      "count": 31
+      "count": 25
     }
   },
   "relay/test/lead-start.test.ts": {
