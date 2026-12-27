@@ -9,6 +9,10 @@
 #board-cols > section { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 #board-cols > section > .btn { align-self: start; padding: 4px 8px; font-size: 12px; }
 #board-cols h3 { margin: 0; font: 500 12px/1.3 var(--mono); color: var(--pane-dim); }
+#board-cols .fold-caret { all: unset; cursor: pointer; display: block; width: 100%; }
+#board-cols .fold-caret:focus-visible { outline: 2px solid var(--pane-strong); }
+#board-cols .fold-caret::before { content: '\25BE\00a0'; }
+#board-cols .fold-caret[aria-expanded="false"]::before { content: '\25B8\00a0'; }
 #board-cols ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 #board-cols li { padding: 6px 8px; border-radius: 4px; background: var(--pane-tint); border-left: 3px solid var(--idle); display: grid; gap: 4px; min-width: 0; }
 #board-cols li[data-priority="high"] { border-left-color: var(--err); }
