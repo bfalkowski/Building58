@@ -34,7 +34,8 @@
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
-// bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts). abandon takes a task that never
+// bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts), or one Dev of a swarm on a red main
+// (task.swarm = { n, of }, set only by the relay, relay/swarm.ts: its brief says that others work on the same red). abandon takes a task that never
 // finished starting back: it stops its worker and removes its checkout and branch.
 // Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
 // commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
@@ -216,7 +217,7 @@ function lessonsOf(task, sink?) {
 type Sink = { kind: string; name: string; text: string; how: string };
 function briefing(task, sink?: Sink[]) {
   const kept = (name: string, text: string, how = 'flag') => { if (sink && text) sink.push({ kind: 'brief', name, text, how }); return text; };
-  const brief = kept('ticket', task.brief ? ' ' + task.brief : '', 'typed');
+  const brief = kept('ticket', task.brief ? ' ' + task.brief : '', 'typed') + kept('swarm', task.swarm ? swarmPlan.line(task.swarm.n, task.swarm.of) : '');
   const skills = skillsModule;
   if (!task.skillSet) task.skillSet = skills.setName(task.worktree);
   const fix = skills.FIX_KINDS.includes(task.kind) ? skills.slash('dev', skills.TDD, { repo: task.worktree, set: task.skillSet, always: true, any: true }) : null;
@@ -262,6 +263,7 @@ function baseProblem(base) {
 
 const creating = new Map();
 import * as prOpen from './pr-open-plan.ts';
+import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
@@ -329,7 +331,7 @@ async function createTask(channel, body, ctx) {
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
@@ -665,7 +667,7 @@ async function handle(req, res, channel, rest, ctx) {
   let out;
   if (!id && req.method === 'GET') {
     out = [200, { ok: true, states: STATES, tasks: tasksOf(channel).map((t) => (ctx.agent ? { id: t.id, state: t.state, title: t.title, branch: t.branch, pr: t.pr } : view(channel, t))) }];
-  } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined }), ctx);
+  } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined, swarm: undefined }), ctx);
   else if (id) {
     const task = tasksOf(channel).find((t) => t.id === id);
     if (!task) { ctx.problem(res, 404, 'no_task', 'No such task on this channel.'); return true; }
@@ -685,6 +687,7 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
+function allOfTicket(channel, ticket) { return tasksOf(channel).filter((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); }
 function ofTicket(channel, ticket) { const t = tasksOf(channel).find((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); return t ? view(channel, t) : null; }
 async function mainCheckout(from) {
   const [gitDir, common] = (await git(from, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])).split('\n');
@@ -720,4 +723,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { attach, abandon, clean, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
+export { attach, abandon, clean, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, allOfTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };

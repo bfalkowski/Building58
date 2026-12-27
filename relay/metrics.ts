@@ -223,6 +223,9 @@ function topFindings(days, n) {
 function noteLeftovers(count) {
   if (plan.noteLeftovers(store, count, Date.now())) save();
 }
+function noteQuiet(channel, since, from, now, work) {
+  if (plan.noteQuiet(store, channel, since, from, now, work)) save();
+}
 function noteRefused(limit) {
   if (plan.noteRefused(store, limit, Date.now())) save();
 }
@@ -247,7 +250,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -296,4 +299,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

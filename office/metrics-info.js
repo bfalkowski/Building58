@@ -102,6 +102,12 @@
       good: 'Close to 0 hours. A short stall now and then is normal.',
       bad: 'Open Stalls by kind. The top bar is the bug to fix next: file a ticket for it, or use the fix the jam log names.'
     },
+    'tile:Quiet minutes': {
+      measures: 'Minutes the room was quiet while work was available.',
+      counted: 'From the quiet periods the relay keeps in its store (relay/quiet-room.ts), from the first quiet minute, only while an approved ticket or an open PR waited.',
+      good: '0 is the target.',
+      bad: 'Open Needs you and the Zero target card to see which day it was.'
+    },
     'tile:Jams fixed by hand': {
       measures: 'How many jams a person had to fix by hand.',
       counted: 'From the jam log in the state folder: each entry in the range of a known jam kind, not a pause note, and not written by Autopilot, the Lead, the room or the relay.',
@@ -289,6 +295,12 @@
       counted: 'Each time the relay answers a ticket create with a refusal for a full Triage or for too many tickets on one PR (relay/tickets.ts), the relay adds one to that limit, on the day it happened.',
       good: 'None in the range, which is the usual case.',
       bad: 'Each one is a finding no session could file. Clear Triage, or merge the PR with too many tickets, and ask the session to file the finding again.'
+    },
+    'card:zero': {
+      measures: 'The two numbers the room is held to, each with a target of 0: minutes the room was quiet while work was available, and jams fixed by hand.',
+      counted: 'Quiet minutes come from the quiet-room watch (relay/quiet-room.ts): each period is kept in the metrics store, counted from its first quiet minute, and only when an approved ticket or an open PR was waiting. A period with no approved work counts 0. Jams fixed by hand are the jam log\'s jams not signed by Autopilot, the Lead, the room or the relay. Times are UTC.',
+      good: 'Both at 0 every day.',
+      bad: 'Quiet minutes mean work waited while nothing moved: open Needs you. A jam fixed by hand is a failure the room has no rule for: the manager files a ticket for its kind.'
     },
     'card:leftovers': {
       measures: 'How many processes a test run left running in the checkout of a done task.',

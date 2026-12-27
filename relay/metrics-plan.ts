@@ -69,12 +69,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], github: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -97,6 +97,7 @@ function prune(store, now) {
   store.filed = keep(store.filed, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
   store.github = keep(store.github, (x) => x.at);
+  store.quiet = keep(store.quiet, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
 }
@@ -321,6 +322,35 @@ function githubOf(list, from) {
   const hours = (list || []).filter((x) => x.at + HOUR > from).sort((a, b) => a.at - b.at).map((x) => { const row = { hour: iso(x.at) }; for (const k of GITHUB_SORTS) row[k] = Math.max(0, Number(x[k]) || 0); return row; });
   const counts = Object.fromEntries(GITHUB_SORTS.map((k) => [k, hours.reduce((a, h) => a + h[k], 0)]));
   return { total: GITHUB_SORTS.reduce((a, k) => a + counts[k], 0), sorts: { list: 'List', comments: 'Comments', read: 'Read', write: 'Write', merge: 'Merge' }, counts, busiest: hours.reduce((m, h) => Math.max(m, GITHUB_SORTS.reduce((a, k) => a + h[k], 0)), 0), hours };
+}
+const MINUTE = 60 * 1000;
+function noteQuiet(store, channel, since, from, now, work) {
+  const key = idOf(channel);
+  if (!key || ![since, from, now].every(Number.isFinite) || now < from) return false;
+  const open = store.quiet.find((x) => x.channel === key && x.since === since && x.work === !!work);
+  if (open) {
+    if (open.at === now) return false;
+    open.at = now;
+    return true;
+  }
+  store.quiet.push({ at: now, channel: key, since, from, work: !!work });
+  return true;
+}
+function quietOf(list, from, now) {
+  const mine = (list || []).filter((x) => x.work && x.at > from);
+  const minutes = (day) => {
+    const lo = Date.parse(day), hi = lo + DAY;
+    return Math.floor(mine.reduce((a, x) => a + Math.max(0, Math.min(x.at, hi, now) - Math.max(x.from, lo, from)), 0) / MINUTE);
+  };
+  const days = perDay(from, now, (day) => ({ day, minutes: minutes(day) }));
+  return { target: 0, total: days.reduce((a, d) => a + d.minutes, 0), days };
+}
+function handDays(jams, from, now) {
+  return perDay(from, now, (day) => ({ day, count: (jams || []).filter((j) => ms(j.at) >= from && byHand(j) && dayOf(ms(j.at)) === day).length }));
+}
+function zeroOf(input, from, now) {
+  const quiet = quietOf(input.quiet, from, now), hand = handDays(input.jams, from, now);
+  return { target: 0, quietMinutes: quiet.total, jamsFixedByHand: hand.reduce((a, d) => a + d.count, 0), days: quiet.days.map((d, i) => ({ day: d.day, quietMinutes: d.minutes, jamsFixedByHand: hand[i].count })) };
 }
 const WAKE_ROLES = ['lead', 'pm'];
 const WAKE_COUNTS = ['turns', 'steps', 'input', 'cacheRead', 'cacheWrite', 'output'];
@@ -686,6 +716,7 @@ function build(input) {
       merged: items.length, medianMinutes: median(items.map((x) => x.minutes)), waitingOnYouHours: hours(waits.reduce((a, w) => a + w.millis, 0)),
       stalledHours: round1(stalls.reduce((a, s) => a + s.hours, 0)),
       jamsFixedByHand: (input.jams || []).filter((j) => ms(j.at) >= from && byHand(j)).length,
+      quietMinutes: quietOf(input.quiet, from, now).total,
       noHelpShare: withRun.length ? round1((withRun.filter((x) => runsOf.outcomeOf(x.run) === 'success').length / withRun.length) * 100) : null,
       noPersonShare: withRun.length ? round1((noPerson.length / withRun.length) * 100) : null
     },
@@ -708,6 +739,7 @@ function build(input) {
     newTickets: newTicketsOf(input.filed, from, now, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
     github: githubOf(input.github, from),
+    zero: zeroOf(input, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
@@ -744,6 +776,7 @@ function csv(data) {
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
   for (const h of data.github.hours) for (const k of Object.keys(data.github.sorts)) add('github_requests', h.hour, '', k, h[k]);
+  for (const d of data.zero.days) { add('zero_target', d.day, '', 'quiet_minutes', d.quietMinutes); add('zero_target', d.day, '', 'jams_fixed_by_hand', d.jamsFixedByHand); }
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
@@ -798,4 +831,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

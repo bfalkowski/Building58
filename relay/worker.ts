@@ -502,6 +502,7 @@ server.listen(PORT, HOST, async () => {
     office.networkRerun.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
+    office.swarm.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();

@@ -12,6 +12,7 @@
 //
 // kind is 'off' (Autopilot is off or paused, the merge limit is reached, or the rule is off), 'busy' (something moved inside quietMs),
 // 'nothing' (quiet, and there is no approved work and no open PR: Autopilot has nothing it may start) or 'quiet'.
+// period is { since, from, work } for a quiet room (the metrics keep it, 'from' is its first quiet minute, work is false for 'nothing'), else null.
 // A quiet period is what has gone quiet since one last-moved time. It is kept in track as { since, passes, pushes, nextPushAt, jammed },
 // and any other kind forgets it, so work that moves again ends the period and the item goes.
 //   First pass of a period: tryFix is true, so the caller runs the fixes the relay already knows (the mechanic's rows) for the idle reason.
@@ -39,22 +40,23 @@ function lineOf(since, idle, ready, prs) {
 }
 
 function planOf(i) {
-  const none = { track: null, tryFix: false, item: null, push: null, jam: null };
+  const none = { track: null, tryFix: false, item: null, push: null, jam: null, period: null };
   if (!(i.quietMs > 0) || !i.on || i.paused || i.limitReached) return { kind: 'off', ...none };
   const since = Math.max(i.activeAt || 0, i.mergedAt || 0);
   if (i.now - since < i.quietMs) return { kind: 'busy', ...none };
   const ready = i.ready || [], prs = i.prs || [];
   if (!ready.length && !prs.length) {
-    return { kind: 'nothing', ...none, item: { id: 'nothing-to-start', kind: 'nothing-to-start', line: 'Autopilot has nothing it may start: no approved ticket in Ready and no open task with a PR, and nothing has moved since ' + when(since) + '. Approve a ticket, or ask the PM to.' } };
+    return { kind: 'nothing', ...none, period: { since, from: since + i.quietMs, work: false }, item: { id: 'nothing-to-start', kind: 'nothing-to-start', line: 'Autopilot has nothing it may start: no approved ticket in Ready and no open task with a PR, and nothing has moved since ' + when(since) + '. Approve a ticket, or ask the PM to.' } };
   }
   const was = i.track && i.track.since === since ? i.track : { since, passes: 0, pushes: 0, nextPushAt: 0, jammed: false };
   const track = { ...was, passes: was.passes + 1 };
-  if (track.passes < PASSES) return { kind: 'quiet', track, tryFix: true, item: null, push: null, jam: null };
+  const period = { since, from: since + i.quietMs, work: true };
+  if (track.passes < PASSES) return { kind: 'quiet', track, tryFix: true, item: null, push: null, jam: null, period };
   const line = lineOf(since, i.idle, ready, prs);
   const push = i.canPush && i.now >= track.nextPushAt ? { line, n: track.pushes + 1, ticket: (prs[0] && prs[0].ticket) || ready[0] || null } : null;
   const jam = track.jammed ? null : { fix: oneLine('quiet-room: ' + (oneLine(i.idle, 150) || 'no reason given'), 200), since };
   track.jammed = true;
-  return { kind: 'quiet', track, tryFix: false, item: { id: 'quiet-room|' + since, kind: 'quiet-room', line }, push, jam };
+  return { kind: 'quiet', track, tryFix: false, item: { id: 'quiet-room|' + since, kind: 'quiet-room', line }, push, jam, period };
 }
 
 const sent = (track, now) => ({ ...track, pushes: track.pushes + 1, nextPushAt: now + PUSH_EVERY_MS });
