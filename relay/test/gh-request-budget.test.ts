@@ -49,13 +49,18 @@ test('under 20 percent only writes and the reserve read go out, and a refused re
   assert.strictEqual(calls().length, before, 'no read went out');
   await door.exec(['pr', 'comment', PR, '--body-file', '-']);
   await door.exec(['api', 'repos/o/r/issues/7/labels', '-X', 'POST', '-f', 'a=b']);
+  await door.exec(['api', 'graphql', '-f', 'query=mutation { addStar(input: {}) { clientMutationId } }']);
+  assert.strictEqual(calls().length - before, 3, 'a GraphQL mutation went out');
+  const gql = await door.exec(['api', 'graphql', '-f', 'query=query { viewer { login } }']);
+  assert.match(gql.stderr, /only writes/, 'a GraphQL read is refused');
+  assert.strictEqual(calls().length - before, 3, 'no GraphQL read went out');
   await door.exec(['pr', 'merge', PR, '--merge']);
-  assert.strictEqual(calls().length - before, 3, 'a comment, a label post and a merge went out');
+  assert.strictEqual(calls().length - before, 4, 'a comment, a label post, a mutation and a merge went out');
   await door.exec(['pr', 'view', PR, '--json', 'state'], { reserve: true });
-  assert.strictEqual(calls().length - before, 4, 'the reserve read went out');
+  assert.strictEqual(calls().length - before, 5, 'the reserve read went out');
   set(1500);
   await door.exec(['pr', 'view', PR, '--json', 'state']);
-  assert.strictEqual(calls().length - before, 5, 'at 30 percent a read goes out');
+  assert.strictEqual(calls().length - before, 6, 'at 30 percent a read goes out');
 });
 
 test('at 0 no request goes out until the reset, one goes out after it, and nothing retries', async () => {

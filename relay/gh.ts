@@ -61,7 +61,7 @@ function dropAfterWrite(args) {
 }
 const WRITE_VERBS = ['merge', 'close', 'reopen', 'comment', 'edit', 'ready', 'review', 'create', 'delete', 'lock', 'unlock', 'rerun', 'cancel', 'run', 'set', 'add', 'remove'];
 const isWrite = (args) => (args[0] === 'api'
-  ? args.some((a, i) => (/^(-X|--method)$/i.test(a) && !/^get$/i.test(args[i + 1] || '')) || (i > 0 && /^(--input|-f|-F|--field|--raw-field)$/.test(a)))
+  ? (args[1] === 'graphql' ? args.some((a) => /^(query|q)=\s*mutation\b/.test(a)) : args.some((a, i) => (/^(-X|--method)$/i.test(a) && !/^get$/i.test(args[i + 1] || '')) || (i > 0 && /^(--input|-f|-F|--field|--raw-field)$/.test(a))))
   : WRITE_VERBS.includes(args[1]));
 const hhmm = (at) => new Date(at).toISOString().slice(11, 16) + 'Z';
 function stopped(args, reserve) {
