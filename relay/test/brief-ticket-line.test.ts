@@ -20,3 +20,10 @@ test('a ticket with no number, or no ticket, gets no Ticket line', () => {
   assert.doesNotMatch(tasks.briefing({ ...base, ticket: 'T-1' }).rules, /Ticket: #/);
   assert.doesNotMatch(tasks.briefing({ ...base, ticket: null }).rules, /Ticket: #/);
 });
+
+test('the brief tells the Dev to write the PR body to .pr-body.md with the Write tool before gh pr create', () => {
+  const text = tasks.briefing({ ...base, ticket: '2017' }).rules;
+  assert.match(text, /Before you run gh pr create, write the PR body to \.pr-body\.md in your checkout with the Write tool/);
+  assert.match(text, /--body-file \.pr-body\.md/);
+  assert.match(text, /opens the PR from that file/);
+});
