@@ -20,7 +20,7 @@ const run = (o?) => Object.assign({ databaseId: 1, workflowName: 'CI', status: '
 const FAILED = run({ databaseId: 42, conclusion: 'failure', url: RUN, headSha: 'b'.repeat(40), createdAt: '2026-11-20T11:00:00Z' });
 const LOG = '✖ ' + TEST + ' (30001.2ms)\n    at relay/test/browser/coffee.test.js:40:3\n';
 const red = { tests: { names: [TEST], files: ['coffee.test.js'] }, url: RUN, workflow: 'CI', at: '2026-11-20T11:00:00Z', branch: 'main' };
-const ready = (id, extra?) => Object.assign({ id, status: 'ready', repo: '/r', createdBy: 'you', title: 'Ticket ' + id, body: '' }, extra);
+const ready = (id, extra?) => Object.assign({ id, status: 'ready', kind: 'bug', repo: '/r', createdBy: 'you', title: 'Ticket ' + id, body: '' }, extra);
 
 test('a ticket fixes the red when it names a failing test, its file or the run, and is open', () => {
   assert.strictEqual(plan.fixes(ready('1167', { kind: 'flaky', body: 'The test "' + TEST + '" fails.' }), red), true);
@@ -67,7 +67,7 @@ test('a PR that waits only on a red main is not stalled, a PR that waits on anot
   assert.strictEqual(autopilot.stalls(Object.assign({ waitsOnMain: autopilot.waitsOnRedMain('Waiting for a review') }, idle)), true);
 });
 
-test('a rerun that still shows red 30 minutes on counts as red again, and a fix that no task builds for 15 minutes is on Needs you', () => {
+test('a rerun that still shows red 15 minutes on counts as red again, and a fix that no task builds for 15 minutes is on Needs you', () => {
   const at = Date.parse('2026-11-20T12:00:00Z');
   assert.strictEqual(plan.rerunStale({ rerunAt: at }, at + plan.RERUN_STALE_MS), true);
   assert.strictEqual(plan.rerunStale({ rerunAt: at }, at + plan.RERUN_STALE_MS - 1), false);
@@ -181,27 +181,41 @@ test('a red whose failing test no ticket names is rerun once, fails again, and t
 });
 
 test('a fix ticket that no task builds shows on Needs you after the wait, and the item goes when a task starts', async (t) => {
-  const { R, answer, ticket, taskTickets } = await room(t, { RELAY_MAIN_RED_UNBUILT_MS: '1500', RELAY_WIP_LIMIT: '8' });
+  const { R, answer, ticket, taskTickets } = await room(t, { RELAY_MAIN_RED_UNBUILT_MS: '1500', RELAY_AUTOPILOT_AT_ONCE: '8', RELAY_WIP_LIMIT: '1' });
   const busy = await ticket({ title: 'Busy work' });
   answer({ runs: [run()] });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
-  await until(async () => (await taskTickets()).includes(busy.id), 'the first task, which fills the one slot');
+  await until(async () => (await taskTickets()).includes(busy.id), 'the first task, which fills the one WIP slot');
   const fix = await ticket({ title: 'Fix coffee', body: 'Run: ' + RUN });
   answer({ runs: [FAILED, run()], logs: { 42: LOG } });
   const item = async () => (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'main-fix');
   const line = await until(async () => (await item()) && (await item()).line, 'the unbuilt item');
   assert.ok(line.includes(fix.id) && line.includes('no task has built it'), line);
   assert.deepStrictEqual(await taskTickets(), [busy.id], 'no task builds the fix');
-  assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotAtOnce: 2 } })).status, 200);
+  assert.strictEqual((await R.call('POST', '/settings', { values: { wipLimit: 2 } })).status, 200);
   await until(async () => (await taskTickets()).includes(fix.id), 'the fix to start');
   await until(async () => !(await item()), 'the item to go');
+});
+
+test('a fix ticket starts first while Tickets at once is full', async (t) => {
+  const { R, answer, ticket, taskTickets, ap } = await room(t, { RELAY_AUTOPILOT_AT_ONCE: '1', RELAY_WIP_LIMIT: '8' });
+  const busy = await ticket({ title: 'Busy work' });
+  answer({ runs: [run()] });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(async () => (await taskTickets()).includes(busy.id), 'the first task, which fills the one slot');
+  const other = await ticket({ title: 'Other work' });
+  await until(async () => /^Tickets at once is full/.test((await ap()).idle || ''), 'the full line');
+  const fix = await ticket({ title: 'Fix coffee', body: 'Run: ' + RUN });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  await until(async () => (await taskTickets()).includes(fix.id), 'the fix to start');
+  assert.ok(!(await taskTickets()).includes(other.id), 'only the fix goes past the limit');
 });
 
 test('the fix ticket without a focus label starts while only holds the others back', async (t) => {
   const { R, answer, ticket, taskTickets } = await room(t);
   const labelled = await ticket({ title: 'Focus work', labels: ['focus'] });
   const other = await ticket({ title: 'Other work' });
-  const fix = await ticket({ title: 'Fix coffee', body: 'The test "' + TEST + '" times out.' });
+  const fix = await ticket({ title: 'Fix coffee', body: 'The test "' + TEST + '" times out.', kind: 'bug' });
   answer({ runs: [FAILED, run()], logs: { 42: LOG } });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true, only: ['focus'] })).status, 200);
   await until(async () => (await taskTickets()).includes(fix.id), 'the fix to start');

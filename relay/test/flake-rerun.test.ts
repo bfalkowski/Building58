@@ -254,7 +254,7 @@ test('a log that names many files and no test is read as unreadable, so a ticket
   assert.deepStrictEqual(plan.readable(many), { names: [], files: [] });
   assert.deepStrictEqual(plan.readable({ names: [], files: ['a.test.ts'] }), { names: [], files: ['a.test.ts'] }, 'one failing file stays');
   assert.deepStrictEqual(plan.readable(Object.assign({}, many, { names: [NAME] })).names, [NAME], 'a read name stays');
-  const owner = { id: '1017', status: 'ready', title: 'A check', body: 'f5.test.ts' };
+  const owner = { id: '1017', status: 'ready', kind: 'bug', title: 'A check', body: 'f5.test.ts' };
   const red = { tests: plan.readable(many), url: 'https://github.com/acme/widgets/actions/runs/50648783308', workflow: 'CI', branch: 'main' };
   assert.strictEqual(mainRed.fixOf([owner], red), null);
   assert.match(mainRed.filing(red, false).text, /runs\/50648783308/);
