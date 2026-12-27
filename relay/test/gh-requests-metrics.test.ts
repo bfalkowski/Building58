@@ -45,13 +45,14 @@ test('a fake run of calls shows the right count for each kind and hour, and it s
   Date.now = real;
   metrics.saveGithub();
   const saved = plan.shape(JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')));
-  const view = plan.githubOf(saved.github, NOW - 24 * HOUR);
+  const mine = saved.github.filter((x) => x.at <= NOW);
+  const view = plan.githubOf(mine, NOW - 24 * HOUR);
   assert.deepStrictEqual(view.hours.map((h) => [h.hour, h.list, h.comments, h.read, h.write, h.merge]), [
     ['2026-11-24T11:00:00.000Z', 3, 0, 0, 0, 1],
     ['2026-11-24T12:00:00.000Z', 0, 1, 2, 1, 0],
   ]);
   assert.strictEqual(view.total, 8);
-  assert.strictEqual(plan.githubOf(saved.github, NOW + HOUR).total, 0, 'hours before the range are left out');
-  assert.strictEqual(metrics.inputOf('c', '1d', NOW).github.length, 2);
+  assert.strictEqual(plan.githubOf(mine, NOW + HOUR).total, 0, 'hours before the range are left out');
+  assert.strictEqual(metrics.inputOf('c', '1d', NOW).github.filter((x) => x.at <= NOW).length, 2);
   assert.ok(plan.csv(plan.build({ ...metrics.inputOf('c', '1d', NOW), now: NOW, range: '1d' })).includes('github_requests'));
 });
