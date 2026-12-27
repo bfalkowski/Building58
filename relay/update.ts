@@ -4,7 +4,9 @@
 // a restart still breaks (whoIsBusy), then fast-forwards and restarts the relay at once. Until then the
 // folder stays as it was, so the old relay never serves new pages, the global hooks never run new code
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
-// in the session host, and the new relay takes each one back (relay/sessions.ts).
+// in the session host, and the new relay takes each one back (relay/sessions.ts). When the session host's own code
+// changed, the supervisor hands the sessions to a new host at that restart, and the words it ends with say so, or ask
+// for a stop and start when the handoff failed (relay/loaded-once.ts, RELAY_HOST_HANDOFF).
 // When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
 // An Update that waits has a row in the work table (relay/waits.ts, kind update, channel *, look again at the time it restarts anyway), written when it starts to wait and dropped when it restarts, is called off or ends. The job lives in memory, so a restart drops the row at start.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
@@ -46,7 +48,7 @@ import { noFirstHook } from './first-hook.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
 import { RESTART } from './supervisor.ts';
-import { onceWords, onceIn } from './loaded-once.ts';
+import { onceWords as onceWordsFor, onceIn } from './loaded-once.ts';
 import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
 import * as rollback from './rollback.ts';
@@ -71,6 +73,8 @@ import * as hostLink from './host-link.ts';
 import * as rollbackTicketModule from './rollback-ticket.ts';
 import * as incidentsModule from './incidents.ts';
 import crypto from 'crypto';
+
+const onceWords = (files) => onceWordsFor(files, process.env.RELAY_HOST_HANDOFF);
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));

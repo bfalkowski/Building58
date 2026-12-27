@@ -28,3 +28,17 @@ test('a relay start file keeps its own words, and both kinds together give both'
   assert.match(both, /stop and start it once to use the new code\. relay\/container-setup\.ts changed too/);
   assert.strictEqual(update.onceWords([]), '');
 });
+
+test('a change to the session host asks for a stop and start only when the supervisor cannot hand the sessions over, or the handoff failed', () => {
+  const files = ['relay/session-host.ts'];
+  const asks = /stop and start it once/;
+  assert.match(update.onceWords(files), asks, 'an older supervisor says nothing, and Update asks as before');
+  assert.match(update.onceWords(files, 'failed'), asks, 'a failed handoff asks');
+  assert.doesNotMatch(update.onceWords(files, 'capable'), asks);
+  assert.match(update.onceWords(files, 'capable'), /hands the sessions to a new host when the relay restarts, so none ends\./);
+  assert.doesNotMatch(update.onceWords(files, 'ok'), asks);
+  assert.match(update.onceWords(files, 'ok'), /handed its sessions to a new host, so none ended\./);
+  const both = update.onceWords(['relay/supervisor.ts', 'relay/session-host.ts'], 'ok');
+  assert.match(both, /relay\/supervisor\.ts changed too\. It runs until you stop the relay yourself, so stop and start it once/, 'the supervisor still needs it');
+  assert.doesNotMatch(both, /session-host\.ts changed too\. It runs/);
+});
