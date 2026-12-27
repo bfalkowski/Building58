@@ -48,7 +48,7 @@ test('nine failing sessions send one alert with the name, the reason, the time a
   assert.strictEqual(a.method, 'POST');
   assert.strictEqual(a.url, '/topic');
   assert.strictEqual(b.room, 'Room C');
-  assert.match(b.what, /Run claude setup-token/);
+  assert.strictEqual(b.what, 'sign-in rejected, paused: Run claude setup-token, put it in .env, restart, resume.');
   assert.ok(Date.parse(b.at) >= before - 1000 && Date.parse(b.at) <= Date.now());
   assert.strictEqual(b.link, 'http://localhost:41017');
   assert.match(b.text, /Room C.*sign-in.*localhost:41017/);
