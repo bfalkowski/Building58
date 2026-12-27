@@ -7,7 +7,8 @@
 //                          readAll(). The host is the node process running session-host.ts with the socket the supervisor
 //                          named, and with none named (a relay that started its own host), the one that is parent's child.
 //                          memoryKb and peakKb are its VmRSS and VmHWM, cpuMs its user and system time, openFiles the
-//                          entries in its fd folder, held the pty-bridge processes under it that live, and zombies its
+//                          entries in its fd folder, held the pty-holder.py processes that name a socket in its folder and live (a host that took sessions over
+//                          from another has none as children), and zombies its
 //                          children that ended and were never collected.
 // The kernel counts time in ticks of 10 ms in /proc (USER_HZ is 100 on every Linux).
 import fs from 'fs';
@@ -34,7 +35,7 @@ function hostOf(dir, procs, socket, parent?) {
   const mine = (p) => (socket ? p.args.includes(socket) : p.ppid === parent);
   const host = (procs || []).find((p) => p.state !== 'Z' && p.args.some((a) => /^session-host\.[jt]s$/.test(path.basename(a))) && mine(p));
   if (!host) return null;
-  const stat = statOf(dir, host.pid), kids = procs.filter((p) => p.ppid === host.pid);
+  const stat = statOf(dir, host.pid), kids = procs.filter((p) => p.ppid === host.pid), socketArg = host.args.find((a) => /\.sock$/.test(a)) || '', folder = path.dirname(socketArg);
   let openFiles = null;
   try { openFiles = fs.readdirSync(dir + '/' + host.pid + '/fd').length; } catch (e) { openFiles = null; }
   return {
@@ -44,7 +45,7 @@ function hostOf(dir, procs, socket, parent?) {
     peakKb: host.hwmKb,
     cpuMs: stat ? stat.cpuMs : null,
     openFiles,
-    held: kids.filter((p) => p.state !== 'Z' && p.args.some((a) => path.basename(a) === 'pty-bridge.py')).length,
+    held: (procs || []).filter((p) => p.state !== 'Z' && p.args.some((a) => path.basename(a) === 'pty-holder.py') && p.args.some((a) => path.dirname(a) === folder)).length,
     zombies: kids.filter((p) => p.state === 'Z').length,
   };
 }
