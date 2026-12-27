@@ -1,7 +1,7 @@
 // When a high item on Needs you is left alone, the relay pushes it, twice, and then stops. A plain function with no
 // side effects, so the tests run it without a relay. relay/needs-alert.ts keeps the state and sends.
 //
-//   planOf({ items, track, now, waitMs, leased }) -> { track, send: [{ key, line, n }] }
+//   planOf({ items, track, now, waitMs, leased }) -> { track, send: [{ key, line, n, kind, ticket, pr }] }
 //   items   what Needs you shows now: { id, kind, severity, line }. A dismissed item is not in it, so
 //           dismissing is the acknowledgement. An item that leaves the list is forgotten, so one that comes back
 //           starts again. The same id in two channels is one item.

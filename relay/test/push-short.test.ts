@@ -22,6 +22,7 @@ const needsPlan = require('../needs-alert-plan.ts');
 const quiet = require('../quiet-room.ts');
 const config = require('../config.ts');
 const rollback = require('../rollback-ticket.ts');
+const gh = require('../gh.ts');
 
 const TOPIC = 'private-topic-name'; // secret-check: allow
 function fake() {
@@ -84,7 +85,7 @@ test('each kind of push has a title of 50 and a body of 120 at most, the title i
   }
 });
 
-test('a longer title or body is cut at a word with no error, and a webhook is cut the same', async (t) => {
+test('a longer title or body is cut at a word with no error, on ntfy and on a webhook', async (t) => {
   const hook = await fake();
   t.after(hook.close);
   const env = { NTFY_URL: hook.url, NTFY_TOPIC: TOPIC };
@@ -94,6 +95,14 @@ test('a longer title or body is cut at a word with no error, and a webhook is cu
   const m = hook.got[0];
   fits(m);
   assert.ok(/word$/.test(m.message) && /long$/.test(m.title), 'cut at a word');
+  const wh = await fake();
+  t.after(wh.close);
+  assert.strictEqual(await alert.send('word '.repeat(60), { RELAY_ALERT_URL: wh.url + '/hook' }, { title: 'long '.repeat(30) }), true);
+  const w = wh.got[0];
+  assert.ok(w.what.length <= 50 - 5 + 2 + 120, 'webhook text too long: ' + w.what.length);
+  assert.ok(w.what.startsWith('long long') && !w.what.includes('B58'), 'the room is added once, by the body');
+  const g = gh.limitPush(T0);
+  fits({ title: 'B58: ' + g.title, message: g.body });
   assert.strictEqual(alert.clamp('one two three', 7), 'one two');
   assert.strictEqual(alert.clamp('short', 7), 'short');
   assert.strictEqual(alert.clamp('abcdefghij', 4), 'abcd');

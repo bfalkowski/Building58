@@ -124,7 +124,7 @@ async function attempt(what, env, opts) {
   const c = channelOf(env);
   if (!c) return false;
   const m = messageOf(what, env, opts);
-  if (c.kind === 'webhook') return deliver(c.url, body((oneLine((opts || {}).title, 200) ? oneLine(opts.title, 200) + ': ' : '') + m.text, Date.now(), env));
+  if (c.kind === 'webhook') return deliver(c.url, body(m.title.slice(roomOf(env).length + 2) + ': ' + m.text, Date.now(), env));
   const headers: Record<string, string> = {};
   if (c.token) headers.Authorization = 'Bearer ' + c.token;
   const o = opts || {};
