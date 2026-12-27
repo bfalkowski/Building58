@@ -8699,13 +8699,17 @@
               },
               "jamsFixedByHand": {
                 "type": "number"
+              },
+              "quietMinutes": {
+                "type": "number"
               }
             },
             "required": [
               "merged",
               "waitingOnYouHours",
               "stalledHours",
-              "jamsFixedByHand"
+              "jamsFixedByHand",
+              "quietMinutes"
             ],
             "additionalProperties": true
           },
@@ -10931,6 +10935,50 @@
             ],
             "additionalProperties": true
           },
+          "zero": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "number"
+              },
+              "quietMinutes": {
+                "type": "number"
+              },
+              "jamsFixedByHand": {
+                "type": "number"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "quietMinutes": {
+                      "type": "number"
+                    },
+                    "jamsFixedByHand": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "quietMinutes",
+                    "jamsFixedByHand"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "target",
+              "quietMinutes",
+              "jamsFixedByHand",
+              "days"
+            ],
+            "additionalProperties": true
+          },
           "traces": {
             "type": "object",
             "properties": {
@@ -11773,6 +11821,7 @@
           "refused",
           "newTickets",
           "leftovers",
+          "zero",
           "traces",
           "pm",
           "health",
