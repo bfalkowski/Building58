@@ -3,7 +3,7 @@
 //
 // The relay picks the desk each Claude Code session sits at (relay/seats.ts): the first free person,
 // leaving `lead` for the session that is the Lead, and keeps them until it ends. There are as many
-// desks as the room's ROOM_DESKS sets (nine by default), so that many sessions at a time. A desk is a look. The name a session shows comes from `names`:
+// desks as the room's ROOM_DESKS sets (nine by default), so that many sessions at a time. The 3D room draws only the people here, so with ROOM_DESKS over the number of people the extra sessions get no figure: the page shows a line under the room's name that counts them (OfficeSeats.noDesk in office/seats.js), and the Floor lists them. A desk is a look. The name a session shows comes from `names`:
 // the least recently used name of the desk's `kind`, so it fits the look. Keep every name one word,
 // so @mentions find it, and apart from the desks' own names. A desk's own name shows only while no
 // session of the relay's sits there, and the Lead at the Lead's desk is always called by that desk's

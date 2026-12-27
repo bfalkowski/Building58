@@ -2228,6 +2228,8 @@ window.createOfficeRoom = function (host) {
     const live = new Set(), mine = [];
     relaySeats.clear();
     for (const t of list) if (t && t.id && t.seat && byId[t.seat]) relaySeats.set(String(t.id), String(t.seat));
+    const more = document.getElementById('hud-more');
+    if (more) { const n = window.OfficeSeats.noDesk(list, new Set(Object.keys(byId))); more.textContent = n.text; more.hidden = !n.count; }
     for (const t of list) {
       if (!t || !t.id || !t.sessionId) continue;
       live.add(String(t.id));
