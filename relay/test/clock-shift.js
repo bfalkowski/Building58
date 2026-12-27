@@ -8,6 +8,7 @@ if (process.env.TEST_CLOCK_SHIFT_DAYS && Number.isFinite(days) && days !== 0) {
   const RealDate = Date;
   const real = RealDate.now.bind(RealDate);
   const handler = {
+    apply: (target) => new target(real() + shift).toString(),
     construct: (target, args) => (args.length ? Reflect.construct(target, args) : new target(real() + shift)),
     get: (target, key) => (key === 'now' ? () => real() + shift : Reflect.get(target, key)),
   };
