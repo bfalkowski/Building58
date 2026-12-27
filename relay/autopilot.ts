@@ -53,6 +53,7 @@
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
 //      "Waiting: main is red (<test>), only its fix merges". PRs are looked at in Board order of their tickets, so when main is green the waiting ones merge in that
 //      order, each on its own checks as always. A person's own merge is not held.
+//      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
@@ -792,7 +793,8 @@ async function lookAt(channel, task) {
   }
   if (d.act === 'person' && d.cond === 'review-not-on-head' && await headMoved(task, pr)) { rec.act = 'wait'; rec.why = 'The PR\'s head moved while Autopilot looked, so it looks again.'; save(); return; }
   d = plan.newsBack(d, { devGone: !dev || dev.exited, news: !!(task.reviews && task.reviews.pending) });
-  rec.why = d.why; rec.act = d.act;
+  rec.act = d.act;
+  if (d.act !== 'merge') rec.why = d.why;
   if (task.needsDev && d.act !== 'bring-back') { delete task.needsDev; tasks.save(); }
   if (task.bringBack && !(d.act === 'bring-back' && ['fix', 'news'].includes(d.for))) { delete task.bringBack; tasks.save(); }
   if (d.act === 'wait') rec.why = reviews.deskLine(channel, task.pr) || rec.why;
@@ -800,6 +802,7 @@ async function lookAt(channel, task) {
   if (d.act === 'done') markDone(channel, task);
   else if (d.act === 'merge') {
     const r = await lastChecks(channel, task, rec, pr, files, false);
+    if (!r || !r.why || r.quiet) rec.why = workflowPush.reasonFor(channel, task.id, d.why);
     if (r) {
       if (r.askMain) askApiMain(channel, task, rec, pr);
       if (r.why && !r.quiet) rec.why = r.why;
