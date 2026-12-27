@@ -9,18 +9,21 @@
 //           item is not part of it: the words of some items change as they stay (the memory programs of an oom line).
 //   leased  true while the room page is open and focused (relay/needs-alert.ts): nothing is sent, and each wait
 //           starts again from now, since the person is looking at the list.
+//   Besides high items, a question of a Dev's task (a Dev waiting on the person) and a proposal-late line are pushed too, on the same waits;
+//   a question with no task (a trust or menu prompt of another seat) is not.
 //   A new high item is due waitMs after it first shows. A push that goes out makes the next due waitMs later. After
 //   the second push the item is never sent again, while it stays on the list.
 //   A push the webhook did not take, after its retries, leaves sent where it was and tries again waitMs later:
 //   retry(track, key, now, waitMs) is what the caller applies to the track when send gave false.
 //   sent(track, key, now, waitMs) is what it applies when send gave true.
 const MAX_PUSHES = 2;
+const pushed = (i) => i.severity === 'high' || i.kind === 'proposal-late' || (i.kind === 'question' && !!i.task);
 
 function planOf({ items, track, now, waitMs, leased }) {
   const next = {}, send = [];
   if (!(waitMs > 0)) return { track: next, send };
   for (const i of items || []) {
-    if (!i || i.severity !== 'high' || !i.id) continue;
+    if (!i || !pushed(i) || !i.id) continue;
     const key = i.id, was = track && track[key];
     if (next[key]) continue;
     const t = was ? { ...was } : { due: now + waitMs, sent: 0 };
