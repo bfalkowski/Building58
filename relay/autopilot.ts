@@ -60,7 +60,7 @@
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
 //      ticket's base branch failed (relay/main-ci.ts), it still starts tickets, so a red main never stops the room (ticket 2027): only merges are held (1c). The open
 //      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run) starts first even when it
-//      is not first in order, with the idle line "Main is red; starting N, which fixes it". When one of them already has a task, or none is open, the next ticket in order starts. When every desk is taken, it
+//      is not first in order, with the idle line "Main is red; starting N, which fixes it", and outside the limit on Tickets at once (mainRedPlan.startsFirst): a full limit does not hold it. When one of them already has a task, or none is open, the next ticket in order starts. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
 //   1c. A Dev that stopped idle with no PR is first read for why (relay/stop-reason.ts). A retryable kind (overloaded, server error, network) gets one typed
@@ -1158,6 +1158,15 @@ function pullMain(channel) {
   update.run(ctx).then(([status, out]) => { if (status >= 400 || out.restart === false) note(channel, (status >= 400 ? 'Could not pull main into the relay\'s folder: ' : '') + out.message); })
     .catch((e) => note(channel, 'Could not pull main into the relay\'s folder: ' + e.message));
 }
+async function redFixOf(channel, only) {
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  for (const main of mainCi.redOf(channel)) {
+    const rec = await mainRed.look(channel, Object.assign({ state: 'red' }, main));
+    const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, only, (t) => mainRedPlan.fixes(t, rec));
+    if (fix) return { fix, rec };
+  }
+  return null;
+}
 const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
   const c = chOf(channel);
@@ -1181,7 +1190,8 @@ async function maybeStart(channel) {
   if (/^Held: /.test(c.idle || '')) { c.idle = null; save(); }
   if (noPrHold.holdsStarts(c.noPrHold)) { c.idle = noPrHold.idleOf(c.noPrHold.hold); return; }
   const openTasks = tasks.list(channel).filter((t) => open(channel, t));
-  if (openTasks.length >= AT_ONCE()) {
+  const redFix = await redFixOf(channel, c.only);
+  if (!mainRedPlan.startsFirst(openTasks.length, AT_ONCE(), redFix)) {
     const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
     const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits for the person or is done frees one.';
     if (c.idle !== why) { c.idle = why; note(channel, why); }
@@ -1193,17 +1203,20 @@ async function maybeStart(channel) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
-    if (asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
+    let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
+    if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
     const started = await startCheck.gate(channel, next.repo);
     if (!started.ok) { c.idle = started.idle; return; }
-    const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
-    if (main && main.state === 'red') {
-      const rec = await mainRed.look(channel, main);
-      const hasTask = (t) => !!tasks.ofTicket(channel, t);
-      const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
-      if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
+    if (redFix) c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
+    else {
+      const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+      if (main && main.state === 'red') {
+        const rec = await mainRed.look(channel, main);
+        const hasTask = (t) => !!tasks.ofTicket(channel, t);
+        const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
+        if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
+      }
     }
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = loadOf(channel);

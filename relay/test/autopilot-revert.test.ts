@@ -47,7 +47,8 @@ async function room(t) {
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
   const opened = async () => {
-    await until(() => fs.existsSync(path.join(ghDir, 'created.log')), 'the revert PR');
+    await until(() => fs.existsSync(path.join(ghDir, 'created.log')), 'the revert PR')
+      .catch((e) => { throw new Error(e.message + '. The relay said:\n' + R.output()); });
     const head = sh(origin, 'rev-parse', 'revert-7-42');
     sh(origin, 'update-ref', 'refs/pull/101/head', head);
     return head;
