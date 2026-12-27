@@ -83,7 +83,7 @@ pageTest('with data, each of the 12 charts draws, with a legend where it has mor
   }
   for (const id of ['merged', 'per-ticket', 'waits', 'desks', 'pm']) assert.ok(await p.page.locator('#chart-' + id + ' .legend span').count() >= 2, id + ' has a legend');
   const tiles = await p.page.locator('#tiles .tile .k').allTextContents();
-  assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Jams fixed by hand', 'Clean first try', 'Merged with no person', 'Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval']);
+  assert.deepStrictEqual(tiles, ['Merged', 'Median time per ticket', 'Waiting on you', 'Stalled', 'Quiet minutes', 'Jams fixed by hand', 'Clean first try', 'Merged with no person', 'Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval']);
   assert.strictEqual(await p.page.locator('#tiles .tile .v').first().innerText(), '2');
   assert.deepStrictEqual(p.errors, []);
 });
@@ -293,7 +293,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -350,7 +350,7 @@ pageTest('Settings has the same choice, and the Metrics page follows it', () => 
 pageTest('the Lobby shows the station board, eight dials each with a number, a zone word and flip letters, and the Go to bar', () => full, async (p) => {
   await lobby(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
-  assert.deepStrictEqual(await p.page.locator('.board-tile .k').allTextContents(), ['Merged', 'Median time to merge', 'Jams fixed by hand', 'Tokens per merged ticket']);
+  assert.deepStrictEqual(await p.page.locator('.board-tile .k').allTextContents(), ['Merged', 'Median time to merge', 'Quiet minutes', 'Jams fixed by hand', 'Tokens per merged ticket']);
   assert.strictEqual(await p.page.locator('.board-tile .fl-row').first().getAttribute('data-text'), '2');
   const dials = p.page.locator('#floor-lobby .dial');
   assert.deepStrictEqual(await dials.locator('h3').allTextContents(), ['Merges today', 'Deploys a day', 'Review pressure', 'Change failure', 'Desks working', 'Lead time', 'Restore', 'No help']);
@@ -399,7 +399,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
-  assert.deepStrictEqual(floors['floor-1'], ['improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts']);
