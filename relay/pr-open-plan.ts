@@ -5,7 +5,7 @@
 //
 //   planOf({ pr, stopped, dev, idleMs, pushed, ahead, bodyFile, commits, ticket, title, tried })
 //     dev       the Dev's liveness state: only idle and gone open a PR
-//     idleMs    how long it has been idle: an idle Dev may be about to run its own gh pr create, so it gets MIN_IDLE_MS first
+//     idleMs    how long it has been idle: an idle Dev may be about to run its own gh pr create, so it gets MIN_IDLE_MS (60 s, or RELAY_PR_OPEN_IDLE_MS for a test) first
 //     stopped   the person stopped the task: nothing opens
 //     bodyFile  the text of BODY_FILE in the Dev's checkout, or ''
 //     commits   the commit messages of the branch, used when the file is empty
@@ -16,7 +16,7 @@ import { keepLines, oneLine } from './clean.ts';
 
 const BODY_FILE = '.pr-body.md';
 const BODY_CUT = 20000;
-const MIN_IDLE_MS = 60000;
+const MIN_IDLE_MS = process.env.RELAY_PR_OPEN_IDLE_MS ? Number(process.env.RELAY_PR_OPEN_IDLE_MS) || 0 : 60000;
 const TRIES = 3;
 const nothing = (why: string) => ({ act: null as 'open' | null, why, from: '', title: '', body: '' });
 

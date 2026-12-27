@@ -388,6 +388,20 @@ test('a linked PR with no review record gets its first review while a check runs
   await reviewerOf(o);
 });
 
+test('the watch opens the PR of a task whose idle Dev pushed its branch and made none, and links it', async (t) => {
+  const o = await office(t, { RELAY_PR_OPEN_IDLE_MS: '0' });
+  const created = () => { const f = path.join(o.ghDir, 'created.log'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n---\n').filter(Boolean) : []; };
+  o.commit(false);
+  fs.writeFileSync(path.join(o.wt, '.pr-body.md'), 'Written with the Write tool.\n');
+  await o.R.call('POST', '/settings', { values: { prWatch: true } });
+  sh(o.wt, 'push', '-q', o.origin, 'HEAD:refs/heads/' + o.task.branch);
+  sh(o.wt, 'update-ref', 'refs/remotes/origin/' + o.task.branch, 'HEAD');
+  await until(() => created().length === 1, 'the relay to open the PR');
+  assert.ok(created()[0].includes('Written with the Write tool.') && created()[0].includes('--title ' + o.ticket.id + ': Make a.txt say hello'));
+  await until(async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.pr === 'https://github.com/acme/widgets/pull/101', 'the task to hold the PR link');
+  assert.strictEqual(created().length, 1, 'the linked task gets no second PR');
+});
+
 async function fixReviewed(o, end = 'Stop') {
   const R = o.R;
   await linkedUnreviewed(o);
