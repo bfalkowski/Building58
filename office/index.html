@@ -72,6 +72,7 @@
   .hud { position: absolute; pointer-events: none; font: 12.5px/1.5 var(--mono); color: var(--hud); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
   .hud-tl { top: 12px; left: 14px; }
   .hud-tl .big { font-size: 15px; color: #ffffff; }
+  #hud-more { color: #f0c25e; }
   .world-still { display: block; width: 100%; height: 100%; object-fit: cover; }
   .world-still[hidden] { display: none; }
   .frozen-label { position: absolute; right: 12px; top: 12px; z-index: 5; max-width: 60%; padding: 4px 9px; border-radius: 10px; background: rgba(12, 14, 18, 0.62); color: #f0c25e; font: 12.5px/1.4 var(--mono); pointer-events: none; }
@@ -642,7 +643,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
     <div class="stage" id="stage">
       <canvas id="world" aria-label="A loft with developers at desks."></canvas>
       <div id="tags" aria-hidden="true"></div>
-      <div class="hud hud-tl"><div class="big" id="hud-company">Building58</div><div id="hud-busy">Starting</div></div>
+      <div class="hud hud-tl"><div class="big" id="hud-company">Building58</div><div id="hud-busy">Starting</div><div id="hud-more" role="status" hidden></div></div>
       <img class="world-still" id="world-still" alt="The room as it looked when the 3D view froze." hidden>
       <div class="frozen-label" id="world-frozen" role="status" hidden>3D view frozen. The room and its sessions keep working. To see the room again, open Settings, then Room, and choose Live.</div>
       <div class="fallback" id="fallback" hidden><p>This view needs WebGL and three.js. The floor board on the right still works.</p></div>
