@@ -20,6 +20,7 @@ import * as tasks from './tasks.ts';
 import * as alert from './alert.ts';
 import * as needsYou from './needs-you.ts';
 import * as waits from './waits.ts';
+import * as autopilot from './autopilot.ts';
 import { gatesOf, planOf, sent, failed, digestOf } from './gates-plan.ts';
 
 const FILE = state.file('gates.json', 'RELAY_GATES_FILE');
@@ -50,7 +51,7 @@ async function sweep(now = Date.now(), push = (what, opts) => alert.sendRetry(wh
   if (sweeping) return;
   sweeping = true;
   try {
-    const gates = channels().flatMap((channel) => gatesOf(itemsOf(channel, now), channel));
+    const gates = channels().flatMap((channel) => gatesOf(itemsOf(channel, now), channel, new Set(itemsOf(channel, now).map((i) => i.pr).filter((pr) => pr && autopilot.slotReady(channel, pr)))));
     const collectMs = Number(config.get('gateCollectMinutes')) * 60000, remindMs = Number(config.get('gateRemindHours')) * 3600000;
     const before = JSON.stringify(store);
     const plan = planOf({ gates, state: store, now, collectMs, remindMs });

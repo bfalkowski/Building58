@@ -23,6 +23,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      The slot (relay/person-slot-plan.ts, ticket 1937): such a PR with a merge verdict at its head and green CI takes the channel's one slot (c.slot, once
+//      for each PR: rec.slotUsed). Behind main, follow updates it (updateWithMain), and while the slot is open lastChecks refuses every merge of another PR
+//      (condition person-slot) and the person's merge of any PR is never asked. The slot ends when its PR is no longer open, or Slot for a merge by you
+//      (personSlotMinutes, 20) passes, and the merges go on. slotReady says the PR is green and up to date, and the gates digest (relay/gates.ts) pushes it.
 //      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
 //      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
@@ -163,6 +167,7 @@ import * as ghDoor from './gh.ts';
 import * as mergeQueue from './merge-queue.ts';
 import * as stuckLog from './stuck.ts';
 import * as config from './config.ts';
+import * as slotPlan from './person-slot-plan.ts';
 import * as exhibit from './exhibit.ts';
 import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
@@ -601,6 +606,7 @@ async function look(channel) {
   if (/^Paused /.test(c.idle || '')) { c.idle = null; save(); }
   if (update.restarting()) return;
   movedAgain(channel);
+  endStaleSlot(channel);
   holdPushes(channel);
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
@@ -665,15 +671,46 @@ async function follow(channel, task) {
   if (got.pr.state !== 'OPEN') return;
   const locked = plan.lockedOf(got.files, ownRepo(task));
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
+  await settleUpdate(channel, task, rec, got.pr);
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
+  if (plan.updateSettled({ from: rec.updateFrom, head: got.pr.headRefOid, status: got.pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
+  releaseUpdateTurn(channel, task, f.d);
   if (f.why !== rec.handedOver) {
     rec.handedOver = f.why; save();
     if (f.main && f.why !== rec.notedWhy) { rec.notedWhy = f.why; save(); tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save(); }
   }
   readyNow(channel, task, rec, f);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (await slotFor(channel, task, rec, got.pr, f, dev)) return;
   if (f.d.act === 'conflict') await askToMergeMain(channel, task, rec, got.pr, dev);
   else if (f.d.act === 'bring-back' && ['fix', 'conflict'].includes(f.d.for)) await bringBack(channel, task, rec, f.d, f.d.for === 'fix' ? latest(rec).commit : got.pr.headRefOid, got.pr);
+}
+const slotMs = () => Number(config.get('personSlotMinutes')) * 60000;
+async function slotFor(channel, task, rec, pr, f, dev) {
+  const c = chOf(channel), now = Date.now();
+  const s = slotPlan.stepOf({ slot: c.slot || null, me: task.pr, now, limitMs: slotMs(), used: !!rec.slotUsed, act: f.d.act });
+  if (s.act === 'end') { c.slot = null; save(); note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why); }
+  if (s.act === 'open') {
+    c.slot = { pr: task.pr, since: now, ready: false }; rec.slotUsed = true; save();
+    note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why + ' The room merges nothing else for up to ' + Math.round(slotMs() / 60000) + ' minutes.');
+  }
+  if (!['open', 'keep'].includes(s.act)) { if (c.updating === task.pr) { c.updating = null; save(); } return false; }
+  if (c.slot.ready !== s.ready) { c.slot.ready = s.ready; save(); }
+  if (!s.update) return false;
+  await updateWithMain(channel, task, rec, pr, dev);
+  return true;
+}
+function slotReady(channel, pr) {
+  const slot = store[channel] && store[channel].slot;
+  return !!slot && slot.pr === pr && slot.ready && slotPlan.openOf({ slot, now: Date.now(), limitMs: slotMs() });
+}
+function endStaleSlot(channel) {
+  const c = chOf(channel);
+  if (!c.slot) return;
+  const open = tasks.list(channel).some((t) => t.pr === c.slot.pr && t.state !== 'done');
+  if (open && slotPlan.openOf({ slot: c.slot, now: Date.now(), limitMs: slotMs() })) return;
+  if (c.updating === c.slot.pr) c.updating = null;
+  c.slot = null; save();
 }
 function giveBackUnlocked(channel, task, rec) {
   rec.ready = null;
@@ -833,6 +870,8 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (order.act === 'wait') return no('api-version-turn', order.why, { act: 'wait' });
   if (order.act === 'ask-main') return no('api-version-turn', 'Its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.', { act: 'wait', askMain: true });
   if (c.merged >= MAX_MERGES_A_DAY()) return no('merges-a-day', 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit. Merge it yourself, or wait for tomorrow.');
+  const slotHold = byPerson ? null : slotPlan.holdOf({ slot: c.slot || null, me: task.pr, now: Date.now(), limitMs: slotMs() });
+  if (slotHold) return no('person-slot', slotHold.why, { act: 'wait' });
   if (!(await prComments.checkNow(channel, task))) return no('comments-unread', 'Ready to merge, but its comments could not be read, so it waits for the next look.');
   if (rec.handedOver && !byPerson) return no('handed-over', 'Autopilot handed it to the person: ' + rec.handedOver, { quiet: true });
   if (task.reviews && task.reviews.pending) return no('review-news', 'New review news came in as it was about to merge, so its Dev hears it first.', { act: 'wait' });
@@ -1746,4 +1785,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { slotReady, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
