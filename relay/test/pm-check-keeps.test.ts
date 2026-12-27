@@ -29,7 +29,7 @@ function setup(t) {
   const real = { all: terminal.all };
   terminal.all = () => [PM];
   fake('delivery.ts', { save: (channel, d) => { saved.push(d.key); texts.push(d.text); }, drop: (channel, key) => { dropped.push(key); } });
-  pmCheck.forget();
+  pmCheck.forget(); prsModule.seed([]);
   t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); pmCheck.forget(); });
   return { saved, dropped, texts };
 }
@@ -153,4 +153,28 @@ test('the check brief carries the kept pull requests and the ticket history', (t
   assert.ok(pmCheck.consult(CH, K, [K]).wait);
   assert.match(texts[0], /#9 open "Nine" \(task\/nine\)/);
   assert.match(texts[0], /History of 777 \(oldest first, data\): [^.]*moved by person to ready/);
+});
+
+test('the first check waits while the pull requests are being read, then carries them and no gh pr list; a failed read does not hold it', async (t) => {
+  const { saved, texts } = setup(t);
+  const NOW = Date.parse('2026-12-27T00:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const X = ticket('901'), Y = ticket('902'), pair = [X, Y];
+  prsModule.forget();
+  let done;
+  const flight = prsModule.refresh(NOW, () => new Promise((r) => { done = () => r(JSON.stringify([{ number: 4, title: 'Four', state: 'OPEN', headRefName: 'task/four' }])); }));
+  const first = pmCheck.consult(CH, X, pair);
+  assert.match(first.wait, /Reading the pull requests/);
+  assert.deepStrictEqual(saved, [], 'no check typed yet');
+  done();
+  await flight;
+  assert.ok(pmCheck.consult(CH, X, pair).wait);
+  assert.deepStrictEqual(saved, ['pm-check 901']);
+  assert.match(texts[0], /#4 open "Four"/);
+  assert.doesNotMatch(texts[0], /gh pr list --state/);
+  pmCheck.forget(); prsModule.forget();
+  await prsModule.refresh(NOW, async () => { throw new Error('gh failed'); });
+  assert.ok(pmCheck.consult(CH, Y, pair).wait);
+  assert.deepStrictEqual(saved, ['pm-check 901', 'pm-check 902'], 'a failed read holds nothing');
+  assert.match(texts[1], /gh pr list --state/);
 });
