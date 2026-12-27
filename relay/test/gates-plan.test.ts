@@ -121,3 +121,9 @@ test('slot: a gate that is not a merge is never ready, one that left and came ba
   assert.strictEqual(slotStep(blocked, true, T0 + MIN).send, null, 'a failed digest is not sent again before its wait');
   assert.ok(slotStep(blocked, true, T0 + 5 * MIN).send);
 });
+
+test('slot: a gate without a link or a PR gets an empty link and no PR', () => {
+  const g = plan.gatesOf([{ id: 'merge 1', kind: 'merge', line: 'x' } as any], 'c')[0];
+  assert.deepStrictEqual(g.link, {});
+  assert.strictEqual(g.pr, null);
+});
