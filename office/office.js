@@ -1049,6 +1049,16 @@ window.createOfficeRoom = function (host) {
       if (L.clip) block(spine, metal(L.clip, 0.3), [0, 0.33, 0.118], [0.05, 0.006, 0.004]);
       if (L.square) block(spine, std(L.square, { roughness: 0.6 }), [0.095, 0.36, 0.107], [0.04, 0.022, 0.01]);
     }
+    const santa = L.top === 'santa', white = std('#f6f4ee', { roughness: 0.95 }), glove = std(0x17120f, { roughness: 0.6 });
+    if (santa) {
+      ball(spine, shirt, [0, 0.14, 0.02], 1, [0.205, 0.22, 0.14]);
+      ball(spine, white, [0, 0.14, 0.02], 1, [0.04, 0.23, 0.152]);
+      ball(spine, white, [0, 0.46, 0.03], 1, [0.115, 0.034, 0.09]);
+      cyl(spine, white, [0, -0.01, 0.015], 0.2, 0.05).scale.z = 0.15;
+      cyl(spine, std(0x17120f, { roughness: 0.5 }), [0, 0.1, 0.02], 0.207, 0.07).scale.z = 0.152;
+      block(spine, metal('#e3b83d', 0.25), [0, 0.1, 0.176], [0.07, 0.07, 0.016]);
+      block(spine, std(0x17120f, { roughness: 0.5 }), [0, 0.1, 0.186], [0.04, 0.04, 0.008]);
+    }
     cyl(neck, skin, [0, 0.04, 0], 0.045, 0.1);
     ball(head, skin, [0, 0, 0.005], 0.105, [0.92, 1.05, 0.98]);
     ball(head, skin, [0, -0.06, 0.03], 0.075, [1, 0.7, 0.95]);
@@ -1080,13 +1090,20 @@ window.createOfficeRoom = function (host) {
     }
     if (L.extra === 'glasses') { const gm = std(0x111111, { roughness: 0.3 }); for (const s of [-1, 1]) { const r = mesh(new THREE.TorusGeometry(0.026, 0.004, 6, 18), gm, head); r.position.set(0.038 * s, 0.012, 0.102); } block(head, gm, [0, 0.014, 0.106], [0.024, 0.005, 0.005]); }
     if (L.extra === 'beard') ball(head, hair, [0, -0.07, 0.035], 0.085, [1, 0.65, 0.9]);
+    if (L.extra === 'santabeard') {
+      ball(head, hair, [0, -0.085, 0.045], 0.1, [1.02, 0.95, 0.78]);
+      ball(head, hair, [0, -0.16, 0.07], 0.07, [0.9, 1, 0.6]);
+      for (const s of [-1, 1]) { ball(head, hair, [0.032 * s, -0.03, 0.098], 0.03, [1.3, 0.55, 0.7]); block(head, hair, [0.038 * s, 0.04, 0.096], [0.05, 0.014, 0.012]); }
+    }
+    if (L.santaHat) FIGURES.pointedHat(KIT, head, { color: L.santaHat, trim: '#f6f4ee', y: 0.07, base: 0.108, top: 0.05, h: 0.14, h2: 0.13, lean: -0.15, curl: 0.9, bell: false });
     if (L.extra === 'headphones') { const hm = std(0x1a1a1a, { roughness: 0.4 }); mesh(new THREE.TorusGeometry(0.118, 0.012, 8, 24, Math.PI), hm, head).position.y = 0.01; for (const s of [-1, 1]) ball(head, std(L.mug || '#e3b26a', { roughness: 0.4 }), [0.112 * s, 0.0, 0.0], 0.04, [0.55, 1, 1]); }
     for (const side of ['L', 'R']) {
       const { sh, el } = arms[side], hand = hands[side];
       rod(sh, shirt, [0, 0.02, 0], [0, -RIG.upperArm, 0], 0.05);
       ball(el, shirt, [0, 0, 0], 0.048);
-      rod(el, L.top === 'hoodie' || L.top === 'suit' ? shirt : skin, [0, 0, 0], [0, -0.24, 0], 0.041);
-      ball(hand, skin, [0, 0, 0], 0.044, [0.85, 1.1, 0.7]);
+      rod(el, L.top === 'hoodie' || L.top === 'suit' || santa ? shirt : skin, [0, 0, 0], [0, -0.24, 0], 0.041);
+      if (santa) cyl(el, white, [0, -0.235, 0], 0.05, 0.045);
+      ball(hand, santa ? glove : skin, [0, 0, 0], 0.044, [0.85, 1.1, 0.7]);
     }
     for (const side of ['L', 'R']) {
       const { hip, knee } = legs[side];
@@ -1094,13 +1111,15 @@ window.createOfficeRoom = function (host) {
       ball(knee, pants, [0, 0, 0], 0.062);
       rod(knee, pants, [0, 0, 0], [0, -0.42, 0], 0.057);
       block(knee, shoe, [0, -0.455, 0.045], [0.1, 0.07, 0.25]);
+      if (santa) { rod(knee, shoe, [0, -0.3, 0], [0, -0.45, 0], 0.07); cyl(knee, white, [0, -0.3, 0], 0.075, 0.04); }
     }
     root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return { root, pelvis, spine, neck, head, arms, hands, legs, hatTop: L.hat ? 0.215 : null };
+    return { root, pelvis, spine, neck, head, arms, hands, legs, hatTop: L.hat ? 0.215 : L.santaHat ? 0.24 : null, kind: santa ? 'santa' : 'person' };
   }
   function buildFigure(def) {
-    const robot = FIGURES.deskFigure(ROSTER, EDITION, def);
-    return robot ? FIGURES.robot(KIT, robot) : buildPerson(def.look);
+    const made = FIGURES.deskFigure(ROSTER, EDITION, def);
+    if (!made) return buildPerson(def.look);
+    return made.figure === 'elf' ? FIGURES.elf(KIT, made) : FIGURES.robot(KIT, made);
   }
   function sitStill(def, x, z, yaw, turn) {
     const f = buildFigure(def), p = typePoseFor(def.look.height);
@@ -1978,7 +1997,7 @@ window.createOfficeRoom = function (host) {
     const rect = canvas.getBoundingClientRect(), W = rect.width, H = rect.height, now = performance.now(), shown = [];
     for (const w of people) {
       const T = tagFor[w.id];
-      w.fig.head.getWorldPosition(proj); proj.y += 0.3; proj.project(camera);
+      w.fig.head.getWorldPosition(proj); proj.y += 0.3 + (w.fig.tagLift || 0); proj.project(camera);
       const vis = floorOfWorker(w) === floorNow() && w.fig.root.visible && proj.z < 1 && proj.x > -1.1 && proj.x < 1.1 && proj.y > -1.1 && proj.y < 1.1;
       const sx = (proj.x * 0.5 + 0.5) * W, sy = (-proj.y * 0.5 + 0.5) * H;
       const state = w.waiting ? 'wait' : w.task ? 'work' : 'idle';
@@ -2346,10 +2365,10 @@ window.createOfficeRoom = function (host) {
   function snapshot() {
     return {
       world: 'office', edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
-      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(), huddle: huddleState(),
+      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, manager: { figure: boss.fig.kind }, party: partyState(), huddle: huddleState(),
       waitingOnYou: people.filter((p) => p.waiting).map((p) => ({ who: p.id, name: p.name, message: p.waiting.message })),
       workers: people.map((w) => ({
-        id: w.id, name: w.name, role: w.role, color: w.color, lead: w.lead, floater: w.floater, skills: w.skills, present: w.present,
+        id: w.id, name: w.name, role: w.role, color: w.color, figure: { kind: w.fig.kind, color: w.fig.color || null }, lead: w.lead, floater: w.floater, skills: w.skills, present: w.present,
         session: w.sessionId && sessions.get(w.sessionId) ? (({ id, project, title, customTitle, terminal, work }) => ({ id, project, title, customTitle: customTitle || null, terminal, work: work || null }))(sessions.get(w.sessionId)) : null,
         status: w.waiting ? 'waiting' : w.task ? 'working' : 'idle', doing: w.waiting ? 'Needs your OK: ' + w.waiting.message : w.doing,
         task: w.task ? { label: w.task.label, skill: w.task.skill || null, session: w.task.session || null, seconds: Math.round((Date.now() - w.task.startedAt) / 1000), last: (w.task.lines[w.task.lines.length - 1] || {}).text || '' } : null,
@@ -2392,10 +2411,23 @@ window.createOfficeRoom = function (host) {
   ];
   const SILLS = [[-6.92, 0.905, -3.0], [-6.92, 0.905, 0.0], [-6.92, 0.905, 3.0]];
   const COUNTER = [[5.0, 0.93, -4.5], [5.55, 0.93, -4.52], [6.05, 0.93, -4.5]];
-  const CORNER = { bike: [-5.55, -4.45], board: [-3.5, -4.5] };
+  const CORNER = { bike: [-5.55, -4.45], board: [-3.5, -4.5], far: [-5.3, 4.35] };
+  const backFrame = (x0, x1, y0, y1, z, off) => [[[x0 - off, y0, z], [x0 - off, y1 + off, z]], [[x0 - off, y1 + off, z], [x1 + off, y1 + off, z]], [[x1 + off, y1 + off, z], [x1 + off, y0, z]]]
+    .map(([a, b]) => ({ a, b, sag: 0.02, yaw: 0 }));
+  const sideFrame = (z0, z1, y0, y1, x, off) => [[[x, y0 - off, z0 - off], [x, y1 + off, z0 - off]], [[x, y1 + off, z0 - off], [x, y1 + off, z1 + off]], [[x, y1 + off, z1 + off], [x, y0 - off, z1 + off]], [[x, y0 - off, z1 + off], [x, y0 - off, z0 - off]]]
+    .map(([a, b]) => ({ a, b, sag: 0.02, yaw: Math.PI / 2 }));
+  const FRAME_RUNS = [].concat(
+    backFrame(-2.6, 0.7, 0.88, 2.55, -4.93, 0.12),
+    backFrame(-4.05, -3.05, 0.1, 2.2, -4.93, 0.1),
+    ...[[-4.1, -1.9], [-1.1, 1.1], [1.9, 4.1]].map(([z0, z1]) => sideFrame(z0, z1, 0.9, 3.9, -6.93, 0.08))
+  );
+  const BENCH_RUNS = [-2.4, 0.6].flatMap((cz) => [-1, 1].map((e) => ({ a: [-3.8, 0.725, cz + e * 0.41], b: [2.6, 0.725, cz + e * 0.41], sag: 0, yaw: 0, free: true, small: true, wave: 0.05, waves: 15 })));
   const FACE = Math.atan2(HOME.x, HOME.z);
   const glow = (hex) => new THREE.MeshBasicMaterial({ color: C(hex), toneMapped: false });
-  const along = (run, k) => { const [a, b] = [run.a, run.b]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - run.sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]; };
+  const along = (run, k) => {
+    const [a, b] = [run.a, run.b], w = run.wave ? run.wave * Math.sin(k * run.waves * Math.PI * 2) : 0, v = run.wave ? run.wave * Math.cos(k * run.waves * Math.PI * 2) : 0;
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - run.sag * 4 * k * (1 - k) + w, a[2] + (b[2] - a[2]) * k + v];
+  };
   const runLength = (run) => Math.hypot(run.b[0] - run.a[0], run.b[2] - run.a[2]);
   const dummy = new THREE.Object3D();
   function many(parent, geo, mat, at) {
@@ -2412,7 +2444,7 @@ window.createOfficeRoom = function (host) {
     const by = colors.map(() => []); let n = 0;
     for (const run of runs || DECOR_RUNS) {
       const count = Math.floor(runLength(run) / gap);
-      for (let i = 1; i < count; i++) { const p = along(run, i / count); if (!run.yaw && overClock(p[0])) continue; by[n % colors.length].push(fn(p, run, n)); n++; }
+      for (let i = 1; i < count; i++) { const p = along(run, i / count); if (!run.yaw && !run.free && overClock(p[0])) continue; by[n % colors.length].push(fn(p, run, n)); n++; }
     }
     return by;
   }
@@ -2569,33 +2601,40 @@ window.createOfficeRoom = function (host) {
       leafColors.forEach((c, k) => many(g, leafGeo, std(c, { roughness: 0.8, side: THREE.DoubleSide }), at.filter((_, i) => i % leafColors.length === k)));
     },
     christmas(g) {
-      const [tx, tz] = CORNER.bike, tree = groupAt(g, [tx, 0, tz], FACE);
-      cyl(tree, std(0x5a3a22), [0, 0.12, 0], 0.07, 0.24); cyl(tree, std(0x8c2f2f, { roughness: 0.6 }), [0, 0.08, 0], 0.2, 0.16, 0.22);
-      const needles = std(0x1f5a32, { roughness: 0.8 });
-      const tiers = [[0.3, 0.62, 0.8], [0.75, 0.5, 0.65], [1.15, 0.38, 0.55], [1.5, 0.25, 0.45]];
-      tiers.forEach(([y, r, h]) => { const c = mesh(new THREE.ConeGeometry(r, h, 14), needles, tree); c.position.y = y + h / 2; });
-      const outside = (y) => Math.max(0, ...tiers.map(([y0, r, h]) => (y >= y0 && y <= y0 + h ? r * (1 - (y - y0) / h) : 0)));
-      const bulbColors = [0xff4a4a, 0xffd34a, 0x4ac2ff, 0x7dff6a], lit = bulbColors.map((c) => glow(c)), bulbAt = bulbColors.map(() => []);
-      for (let i = 0; i < 44; i++) { const k = i / 44, y = 0.36 + k * 1.55, rr = outside(y) + 0.015, a = k * Math.PI * 9; bulbAt[i % 4].push([[Math.sin(a) * rr, y, Math.cos(a) * rr], null, 1]); }
-      const bulb = new THREE.SphereGeometry(0.028, 8, 6), wallBulb = new THREE.SphereGeometry(0.045, 8, 6);
-      lit.forEach((m, k) => many(tree, bulb, m, bulbAt[k]));
+      const bulbColors = [0xff4a4a, 0xffd34a, 0x4ac2ff, 0x7dff6a], bulb = new THREE.SphereGeometry(0.028, 8, 6), wallBulb = new THREE.SphereGeometry(0.045, 8, 6);
       const star = new THREE.Shape();
       for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.05 : 0.12; if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r); else star.moveTo(0, r); }
       const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.025, bevelEnabled: false }); starGeo.translate(0, 0, -0.0125);
-      const starMesh = mesh(starGeo, glow(0xffe27a), tree, false); starMesh.position.y = 2.07;
-      [{ dx: 0.62, dz: 0.2, size: [0.3, 0.22, 0.3], col: 0xc8102e, rib: 0xf2d16b }, { dx: 0.3, dz: 0.55, size: [0.24, 0.3, 0.24], col: 0x2e7d4f, rib: 0xffffff }, { dx: -0.15, dz: 0.62, size: [0.36, 0.16, 0.26], col: 0x2f5fb3, rib: 0xe8c45a }]
-        .forEach(({ dx, dz, size, col, rib }) => present(g, [tx + dx, tz + dz], size, col, rib));
+      const needles = std(0x1f5a32, { roughness: 0.8 }), tiers = [[0.3, 0.62, 0.8], [0.75, 0.5, 0.65], [1.15, 0.38, 0.55], [1.5, 0.25, 0.45]];
+      const outside = (y) => Math.max(0, ...tiers.map(([y0, r, h]) => (y >= y0 && y <= y0 + h ? r * (1 - (y - y0) / h) : 0)));
+      const trees = [];
+      function tree(at, s, gifts) {
+        const [tx, tz] = at, t = groupAt(g, [tx, 0, tz], FACE, s), lit = bulbColors.map((c) => glow(c)), bulbAt = bulbColors.map(() => []);
+        cyl(t, std(0x5a3a22), [0, 0.12, 0], 0.07, 0.24); cyl(t, std(0x8c2f2f, { roughness: 0.6 }), [0, 0.08, 0], 0.2, 0.16, 0.22);
+        tiers.forEach(([y, r, h]) => { const c = mesh(new THREE.ConeGeometry(r, h, 14), needles, t); c.position.y = y + h / 2; });
+        for (let i = 0; i < 44; i++) { const k = i / 44, y = 0.36 + k * 1.55, rr = outside(y) + 0.015, a = k * Math.PI * 9; bulbAt[i % 4].push([[Math.sin(a) * rr, y, Math.cos(a) * rr], null, 1]); }
+        lit.forEach((m, k) => many(t, bulb, m, bulbAt[k]));
+        const top = mesh(starGeo, glow(0xffe27a), t, false); top.position.y = 2.07;
+        gifts.forEach(({ dx, dz, size, col, rib }) => present(g, [tx + dx * s, tz + dz * s], size, col, rib));
+        blockFloor(tx + 0.1 * s, tz + 0.1 * s, 0.75 * s);
+        trees.push({ lit, top });
+      }
+      tree(CORNER.bike, 1, [{ dx: 0.62, dz: 0.2, size: [0.3, 0.22, 0.3], col: 0xc8102e, rib: 0xf2d16b }, { dx: 0.3, dz: 0.55, size: [0.24, 0.3, 0.24], col: 0x2e7d4f, rib: 0xffffff }, { dx: -0.15, dz: 0.62, size: [0.36, 0.16, 0.26], col: 0x2f5fb3, rib: 0xe8c45a }]);
+      tree(CORNER.far, 0.9, [{ dx: 0.6, dz: -0.35, size: [0.28, 0.2, 0.28], col: 0x2e7d4f, rib: 0xe8c45a }, { dx: 0.28, dz: -0.6, size: [0.22, 0.28, 0.22], col: 0xc8102e, rib: 0xffffff }]);
       present(g, CORNER.board, [0.32, 0.24, 0.28], 0xc8102e, 0xf2d16b); present(g, [CORNER.board[0] + 0.36, CORNER.board[1] + 0.08], [0.22, 0.3, 0.22], 0x2f5fb3, 0xffffff);
-      blockFloor(tx + 0.1, tz + 0.1, 0.75); blockFloor(CORNER.board[0] + 0.15, CORNER.board[1], 0.3);
-      wallLine(g, 0x1d2b1d, 0.006);
+      blockFloor(CORNER.board[0] + 0.15, CORNER.board[1], 0.3);
+      const strung = DECOR_RUNS.concat(FRAME_RUNS, BENCH_RUNS);
+      wallLine(g, 0x1d2b1d, 0.006, strung);
       const wallLit = bulbColors.map((c) => glow(c));
-      alongWalls(0.24, bulbColors, (p) => [[p[0], p[1] - 0.04, p[2]], null, 1]).forEach((at, k) => many(g, wallBulb, wallLit[k], at));
+      alongWalls(0.24, bulbColors, (p, run) => [[p[0], p[1] - 0.04 * (run.small ? 0.4 : 1), p[2]], null, run.small ? 0.55 : 1], strung).forEach((at, k) => many(g, wallBulb, wallLit[k], at));
       const on = bulbColors.map((c) => C(c)), dim = on.map((c) => c.clone().multiplyScalar(0.35));
       decor.anims.push((t) => {
         const step = Math.floor(t * 1.6);
-        lit.forEach((m, k) => m.color.copy((step + k) % 4 === 0 ? dim[k] : on[k]));
+        for (const { lit, top } of trees) {
+          lit.forEach((m, k) => m.color.copy((step + k) % 4 === 0 ? dim[k] : on[k]));
+          top.material.color.setScalar(0.9 + Math.sin(t * 2) * 0.1);
+        }
         wallLit.forEach((m, k) => m.color.copy((step + k) % 2 ? dim[k] : on[k]));
-        starMesh.material.color.setScalar(0.9 + Math.sin(t * 2) * 0.1);
       });
     }
   };
@@ -2639,7 +2678,7 @@ window.createOfficeRoom = function (host) {
     for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(7 + i * 12 + (j % 2) * 6, 6 + j * 10, 1.6, 0, Math.PI * 2); x.fill(); }
     return new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.7, side: THREE.DoubleSide });
   }
-  function decorNow() { return HOL ? HOL.shown(new Date(), decorOn, decorPreview) : null; }
+  function decorNow() { return HOL ? HOL.shown(new Date(), decorOn, decorPreview, FIGURES.decorations(ROSTER, EDITION)) : null; }
   function applyDecor() {
     if (!live) return decorState();
     const h = decorNow();

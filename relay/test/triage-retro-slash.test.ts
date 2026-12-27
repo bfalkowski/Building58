@@ -46,7 +46,7 @@ async function typed(t) {
   fake('delivery.ts', { save: (channel, d) => { out[d.key] = d.text; }, drop: () => {}, promptOnce: (channel, id, text) => { out['retro'] = text; } });
   tickets.listAll = async () => [ticket];
   t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); tickets.listAll = real.list; pmCheck.forget(); });
-  pmCheck.forget();
+  pmCheck.forget(); require('../pm-check-prs.ts').seed([]);
   assert.deepStrictEqual(await pmSort.ask(CH), { done: true, sent: true });
   assert.ok(pmCheck.consult(CH, ticket, [ticket]).wait);
   assert.strictEqual((await retro.start(CH, Date.now() + 1e9 * ++runs, 'a test', {})).started, true);

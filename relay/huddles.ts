@@ -42,7 +42,7 @@ function run(cmd, args, cwd, timeout): Promise<any> {
   });
 }
 async function gitState(cwd) {
-  const r = await run('git', ['status', '--porcelain', '--branch'], cwd, GIT_LIMIT);
+  const r = await run('git', ['--no-optional-locks', 'status', '--porcelain', '--branch'], cwd, GIT_LIMIT);
   if (r.err) return null;
   const [head, ...files] = r.stdout.split('\n').filter(Boolean);
   const [branch, upstream] = head.replace(/^## (No commits yet on )?/, '').split(' [')[0].split('...');

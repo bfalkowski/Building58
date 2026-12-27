@@ -4,7 +4,7 @@
 // browser's time zone and sent as a full ISO time with its offset (the next matching moment when there is no
 // date), and the banner and the button's title show times in the browser's zone, not the relay's. The relay keeps the state, so a reload shows
 // the same button, and the page looks again every LOOK_EVERY, so a pause that ends by itself shows too.
-// It also wires Send a test notification in Settings (relay/ntfy.ts).
+// It also wires Send a test notification in Settings (relay/alert.ts), and shows which push setting is in use.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -74,13 +74,20 @@
   }
   btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') send('/resume', {}); else pause({}); });
   nowBtn.addEventListener('click', () => pause({ now: true }));
-  const testBtn =$('set-ntfy-test'), said = $('set-ntfy-said');
+  const testBtn =$('set-ntfy-test'), said = $('set-ntfy-said'), using = $('set-ntfy-using');
+  async function showChannel() {
+    const r = await api('/pause/test-notification');
+    if (!using || !r || !r.ok) return;
+    using.textContent = !r.set ? 'No push channel is set.' : 'In use: ' + r.name + ' (host ' + r.host + (r.onEgress ? '' : ', not on the egress list') + ').' + (r.ignored ? ' ' + r.ignored + ' is also set and is not used.' : '');
+  }
   if (testBtn) testBtn.addEventListener('click', async () => {
     testBtn.disabled = true; said.textContent = 'Sending...';
     const r = await api('/pause/test-notification', {});
     testBtn.disabled = false;
     said.textContent = r && r.message ? r.message : 'The relay did not answer.';
+    showChannel();
   });
+  showChannel();
   look();
   window.pollEvery(look, LOOK_EVERY);
 })();

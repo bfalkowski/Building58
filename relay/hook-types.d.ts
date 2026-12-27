@@ -18,7 +18,7 @@ type WorkOf = (channel: string, t: Session) => Work;
 type WorkAdd = (channel: string, t: Session, work: Work) => Work;
 type UpdateHold = { updating: () => boolean; restarting: () => boolean; holding: () => boolean };
 type OnPause = (p: any, fresh: boolean) => void;
-type OnResume = (p: any, heldMs: number) => void;
+type OnResume = (p: any, heldMs: number, by?: string) => void;
 type OnTask = (channel: string, task: Task) => void;
 type TaskClean = (channel: string, task: Task) => unknown;
 type OnRoomMerged = (channel: string, task: Task, by: string) => void;

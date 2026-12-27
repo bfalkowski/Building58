@@ -9,6 +9,11 @@
 // A start with own.rules (a Dev's rules, relay/tasks.ts) passes them as --append-system-prompt, on a resume too, so a
 // compaction does not drop them (ticket 1367, relay/test/rules-in-flag.test.ts).
 //
+// A session taken back as working is checked first (turnEndedWhileAway, relay/turn-ended.ts): if its transcript's last turn
+// ended, or its screen shows its idle prompt, the Stop hook was lost in the restart and it is idle (ticket 1968,
+// relay/test/restart-lost-stop.test.ts). A Notification of type idle_prompt makes a working session idle too, and
+// leaves a waiting one (a question) as it is.
+//
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be
 // localhost or 127.0.0.1 (not a tunnel's name), and a browser request must come from the
@@ -43,6 +48,8 @@ import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as hook from './office-hook.ts';
+import * as seatSteps from './seat-steps.ts';
+import * as turnEnded from './turn-ended.ts';
 import { heldCommit } from './on-main.ts';
 import * as leadTired from './lead-tired.ts';
 import { briefHeld } from './brief-plan.ts';
@@ -82,7 +89,7 @@ const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
 import * as config from './config.ts';
 const wipLimit = () => config.get('wipLimit');
-const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
+const TAIL = 16 * 1024, SETTLED = Number(process.env.RELAY_SCREEN_QUIET_MS) >= 1 ? Number(process.env.RELAY_SCREEN_QUIET_MS) : 1500, AFTER_TRUST = 400;
 import { claim } from './lockfile.ts';
 import * as seatBoundary from './seat-boundary.ts';
 import * as websocket from './websocket.ts';
@@ -477,6 +484,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     t.io = got.io;
     if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); readRows(t); }
     t.lastOutAt = Date.now();
+    if (t.state === 'working' && turnEndedWhileAway(t)) { t.state = 'idle'; t.message = null; t.toolAt = null; t.stuck = null; }
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
     const role = skills.roleOf(body, own, lead);
@@ -585,7 +593,11 @@ function flushOut(t) {
   const data = Buffer.concat(t.pendingOut).toString('base64'); t.pendingOut = [];
   for (const v of t.viewers) sse(v, 'out', data);
 }
-function markIdle(t) { t.state = 'idle'; t.message = null; t.lastActAt = Date.now(); }
+function turnEndedWhileAway(t) {
+  const file = seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  return turnEnded.endedOf(file, String(t.shown || '').replace(/\s+/g, ''));
+}
+function markIdle(t) { t.state = 'idle'; t.message = null; t.lastActAt = Date.now(); saveSessions(); }
 function screenOf(t) { return t.tail.replace(ANSI, '').replace(/\s+/g, ''); }
 function onTrustQuestion(screen) {
   const asked = screen.toLowerCase().lastIndexOf('trust');
@@ -682,6 +694,7 @@ function typeIfSafe(t, text, wanted, done, brief?) {
     if (second) { if (!t.exited && !t.stopped) t.io.write(CLEAR_PROMPT); done(second); return; }
     t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); forgetMenu(t);
     done(null);
+    settled('sent:' + t.id);
   }, TYPE_SETTLE);
 }
 
@@ -778,6 +791,7 @@ function noteHook(channel, ev) {
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
+  else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
   else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
@@ -852,6 +866,7 @@ function endRefresh(t, text, ok) {
   t.refresh = null;
   t.refreshNote = { text, ok, at: new Date().toISOString() };
   console.log('Refresh the ' + leadRefresh.who(refreshView(t)) + ': ' + text);
+  settled('refresh:' + t.id + ':end');
 }
 function typeForRefresh(t, text, then) {
   t.refresh.typing = true;

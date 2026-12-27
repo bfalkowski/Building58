@@ -74,3 +74,16 @@ test('the block names the ticket, cleaned and fenced, and the commit', async () 
   assert.ok(block.includes('Your checkout is at commit ' + HEAD));
   assert.strictEqual(block.split('TICKET TEXT>>>').length - 1, 1);
 });
+
+test('the whole prompt, ticket block in, stays within the prompt limit: a long ticket is cut, a short one is not', async () => {
+  const { MAX_PROMPT } = await import('../terminal.ts');
+  tasks.list = () => taskWith({ pr: PR });
+  const prompt = 'Review it. ' + 'x'.repeat(MAX_PROMPT - 3200);
+  store(filed(FIRST, { body: 'y'.repeat(3000) }));
+  const long = await checkouts.promptFor('c', PR, HEAD, null, prompt, '/nowhere', '');
+  assert.ok(long.length <= MAX_PROMPT, 'length ' + long.length);
+  assert.match(long, /The ticket this PR is for is T-9/);
+  store(filed(FIRST, { body: 'Short.' }));
+  const short = await checkouts.promptFor('c', PR, HEAD, null, 'Review it.', '/nowhere', '');
+  assert.ok(short.length <= MAX_PROMPT && short.includes('Short.'));
+});

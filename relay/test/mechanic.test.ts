@@ -1,6 +1,7 @@
 // The relay mechanic through a real relay, with a fake gh (relay/mechanic.ts): on by default, and while the person turns the switch off it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
 // kept in mechanic.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
+// The mechanic's own SETTLED tick:mechanic line (relay/settled.ts) is what each test waits on, so none polls the fake gh's looks. The relay is a child process, so a fake clock cannot reach its timer; RELAY_PR_WATCH_SECONDS=1 only sets how soon the next tick comes. A negative case waits for two ticks that end after the change, the second so that no tick that began before it counts.
 // Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
 // the mechanic misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
@@ -29,7 +30,8 @@ async function office(t) {
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/main');
   o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) }, api: {} }));
-  o.looks = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view /.test(l)).length;
+  o.looked = async (R = o.R) => { await R.settled('tick:mechanic', { fresh: true }); await R.settled('tick:mechanic', { fresh: true }); };
+  o.waitFor = (check, label) => o.R.settledUntil('tick:mechanic', check, label);
   o.restart = async () => { await o.R.kill(); o.R = await relay(env(), o.R.home, { autoReview: false, mechanic: true }); return o.R; };
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo })).body.ticket;
   const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
@@ -64,7 +66,7 @@ test('the mechanic marks a merged PR\'s task done, by the relay, and only while 
   assert.strictEqual(await o.state(), 'in_review', 'off: it does nothing');
   assert.deepStrictEqual(await o.jams(), []);
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
-  await until(async () => (await o.state()) === 'done', 'the task to be marked done');
+  await o.waitFor(async () => (await o.state()) === 'done', 'the task to be marked done');
   const jam = (await o.jams())[0];
   assert.deepStrictEqual([jam.kind, jam.by], ['merged-not-done', 'the relay']);
   assert.match(o.R.output(), /Mechanic: PR #7 \(merged-not-done\)/);
@@ -76,12 +78,11 @@ test('a PR no review read gets its first review once, and a restart neither asks
   assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.deepStrictEqual((await o.R.call('GET', '/reviews')).body.prs, [], 'no review record yet');
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
-  await until(async () => (await o.jams()).length === 1, 'the jam for the first review');
+  await o.waitFor(async () => (await o.jams()).length === 1, 'the jam for the first review');
   assert.deepStrictEqual([(await o.jams())[0].kind, (await o.jams())[0].by], ['no-first-review', 'the relay']);
-  await until(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the mechanic to keep what it did');
+  await o.waitFor(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the mechanic to keep what it did');
   const R = await o.restart();
-  const before = o.looks();
-  await until(() => o.looks() > before + 1, 'the mechanic to look again after the restart');
+  await o.looked(R);
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'mechanic').value, true);
   assert.strictEqual((await o.jams()).length, 1, 'no second jam after a restart');
   assert.strictEqual((R.output().match(/Mechanic: PR #7 \(no-first-review\)/g) || []).length, 0, 'the new relay did not do it again');
@@ -90,12 +91,11 @@ test('a PR no review read gets its first review once, and a restart neither asks
 test('worker controls: with the switch on, a merged PR marks its task done, and the same facts with the PR still open change nothing', async (t) => {
   const o = await office(t);
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
-  const looked = async (more) => { const before = o.looks(); await until(() => o.looks() >= before + more, 'the mechanic to look'); };
-  await looked(3);
+  await o.looked();
   assert.strictEqual(await o.state(), 'in_review', 'negative: the PR is open, so it did nothing');
   assert.deepStrictEqual((await o.jams()).filter((j) => j.by === 'the relay' && j.kind !== 'no-first-review'), []);
   o.answer({ state: 'MERGED', headRefOid: o.head });
-  await until(async () => (await o.state()) === 'done', 'positive: the task to be marked done');
+  await o.waitFor(async () => (await o.state()) === 'done', 'positive: the task to be marked done');
   assert.deepStrictEqual((await o.jams()).filter((j) => j.kind === 'merged-not-done').map((j) => j.by), ['the relay']);
 });
 
@@ -104,9 +104,8 @@ test('worker controls: a PR no review read gets its first review, and the same f
   assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'changes_requested' })).status, 200);
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
-  const before = o.looks();
-  await until(() => o.looks() >= before + 3, 'the mechanic to look');
+  await o.looked();
   assert.deepStrictEqual(await o.jams(), [], 'negative: no first review for a task at changes requested');
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'in_review' })).status, 200);
-  await until(async () => (await o.jams()).some((j) => j.kind === 'no-first-review' && j.by === 'the relay'), 'positive: the jam for the first review');
+  await o.waitFor(async () => (await o.jams()).some((j) => j.kind === 'no-first-review' && j.by === 'the relay'), 'positive: the jam for the first review');
 });

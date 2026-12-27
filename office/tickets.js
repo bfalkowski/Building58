@@ -2,6 +2,7 @@
 // card can do comes from there too. Agents' tickets wait in Triage until you approve them here.
 // The same script draws the Board on the room page and in its own tab (office/board.html, the
 // section with data-full). The rules both draw with are in office/board-model.js.
+// With tickets in it, the Parked heading is a button (aria-expanded) that folds the column to that one line. It starts closed, and the choice is kept in this browser (office.boardParkedOpen). A filter, or a ticket the Board is showing you, opens it for now.
 // The room page gets the Board from the relay on the event stream it already holds (shared/relay.js,
 // relay/board-push.ts), and asks with GET /tickets only while that stream does not bring it. The tab has
 // no room around it, so it gets names from the Floor, not from window.run, and polls: the room page
@@ -364,7 +365,8 @@
     firstStep.append(button(one ? 'Open ' + triage[0].id : 'Open ' + triage[0].id + ' first', true, () => showTicket({ id: triage[0].id, at: triage[0].createdAt })), ' ', button('Open the PM chat', false, openPm));
   }
 
-  const GROUPS_KEY = 'office.boardGroups';
+  const GROUPS_KEY = 'office.boardGroups', PARKED_KEY = 'office.boardParkedOpen';
+  let parkedOpen = readStored(PARKED_KEY) === '1';
   let openGroups = new Set();
   try { openGroups = new Set(JSON.parse(readStored(GROUPS_KEY) || '[]')); } catch (e) { openGroups = new Set(); }
   function keepGroup(name, open) {
@@ -455,10 +457,22 @@
       const all = r.tickets.filter((t) => M.columnOf(t) === c.id), here = all.filter((t) => M.matches(t, f));
       const { cards, hidden } = M.cardsOf(c.id, here, { all: doneAll, keep: found });
       if (here.length) e.col.dataset.some = '1'; else delete e.col.dataset.some;
-      setText(e.h, c.label + ' (' + (filtering ? here.length + ' of ' + all.length : all.length) + ')');
+      const headText = c.label + ' (' + (filtering ? here.length + ' of ' + all.length : all.length) + ')';
+      const folds = c.id === 'parked' && all.length > 0;
+      const closed = folds && !parkedOpen && !filtering && !here.some((t) => t.id === found && Date.now() < foundUntil);
+      if (folds) {
+        if (!e.fold) {
+          e.fold = document.createElement('button'); e.fold.type = 'button'; e.fold.className = 'fold-caret';
+          e.fold.addEventListener('click', () => { parkedOpen = !parkedOpen; writeStored(PARKED_KEY, parkedOpen ? '1' : '0'); last = ''; redraw(); });
+        }
+        setText(e.fold, headText);
+        e.fold.setAttribute('aria-expanded', closed ? 'false' : 'true');
+        place(e.h, [e.fold]);
+      } else { if (e.fold) { e.fold = null; e.h.textContent = ''; } setText(e.h, headText); }
       const more = moreButton(e, c.id === 'done' && (hidden || (doneAll && here.length > M.DONE_SHOWN)) ? (hidden ? 'Show ' + hidden + ' older' : 'Show only the latest ' + M.DONE_SHOWN) : '');
       const groups = M.groupsOf(c.id, cards, groupBy());
-      if (groups) { groupsBox(c.id, e.groups, groups, cards, byId, filtering, more, now, groupsNow); place(e.col, [e.h, e.groups]); }
+      if (closed) place(e.col, [e.h]);
+      else if (groups) { groupsBox(c.id, e.groups, groups, cards, byId, filtering, more, now, groupsNow); place(e.col, [e.h, e.groups]); }
       else {
         place(e.list, cards.map((t) => kept(cardEls, now, t.id, card(t, byId, people.get(t.id) || [], cards))));
         place(e.col, [e.h, e.list].concat(more ? [more] : []));

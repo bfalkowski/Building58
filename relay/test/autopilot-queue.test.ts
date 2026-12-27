@@ -3,6 +3,8 @@
 // MERGED. When the queue removes the PR, the task goes back to in_review with the reason, and its Dev is told which
 // check failed in the group. While a test pushes a new commit and its review, gh cannot read the PR, so
 // Autopilot never sees the review's commit next to the old head of the PR.
+// The tests wait on the relay's settled events (R.settledUntil, relay/settled.ts), not on a poll: an Autopilot tick for a task or merge call, the
+// relay typing into a session for what its Dev is told. The two held-look tests still poll while the held look blocks every tick, so no tick ends.
 import { pageScript } from '../page-script.ts';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
@@ -22,6 +24,8 @@ async function rig(t, asked: any = queue(true)) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const till = (fn, what) => R.settledUntil('tick:autopilot', fn, what);
+  const tillSent = (id, fn, what) => R.settledUntil('sent:' + id, fn, what);
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
@@ -35,9 +39,9 @@ async function rig(t, asked: any = queue(true)) {
   const answer = (patch) => { answers = Object.assign({}, answers, patch); writeAnswers(ghDir, JSON.stringify(answers)); };
   await R.call('POST', '/tickets', { title: 'Change it', repo });
   await R.call('POST', '/autopilot', { on: true });
-  const task = await until(taskOf, 'Autopilot to start the ticket');
+  const task = await till(taskOf, 'Autopilot to start the ticket');
   const wt = task.worktree, s = { id: task.owner.terminal, sessionId: task.owner.sessionId };
-  await until(async () => (await R.screen(s.id)).includes('GOT['), 'the task brief');
+  await tillSent(s.id, async () => (await R.screen(s.id)).includes('GOT['), 'the task brief');
   await say(s, 'UserPromptSubmit');
   await say(s, 'Stop');
   fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
@@ -51,7 +55,7 @@ async function rig(t, asked: any = queue(true)) {
   const review = async (from, n) => {
     const r = await R.call('POST', '/checkouts', { from, pr: PR, prompt: prBrief(PR) });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-    const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.body.sessionId); } catch (e) { return null; } }, 'its token') };
+    const token = { 'X-Office-Token': await tillSent(r.body.id, () => { try { return sessionToken(r.body.sessionId); } catch (e) { return null; } }, 'its token') };
     assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
     await say(r.body, 'UserPromptSubmit');
     await say(r.body, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-' + n } });
@@ -59,29 +63,29 @@ async function rig(t, asked: any = queue(true)) {
     return r.body;
   };
   await review(wt, 101);
-  await until(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
-  await until(async () => (await taskOf()).state === 'queued', 'the task to wait in queued');
-  return { R, ap, taskOf, answer, answers: () => answers, head, s, merged, review, ghDir, say };
+  await till(() => merged().includes(PR + ' --merge --match-head-commit ' + head), 'the merge call');
+  await till(async () => (await taskOf()).state === 'queued', 'the task to wait in queued');
+  return { R, till, tillSent, ap, taskOf, answer, answers: () => answers, head, s, merged, review, ghDir, say };
 }
 
 test('a PR in the merge queue is queued, and done and counted only once GitHub says MERGED', async (t) => {
-  const { ap, taskOf, answer, answers, head } = await rig(t);
+  const { till, ap, taskOf, answer, answers, head } = await rig(t);
   assert.strictEqual((await ap()).mergedToday, 0, 'a PR in the queue is not a merge that landed');
   assert.strictEqual((await taskOf()).state, 'queued');
   assert.ok(/merge queue/.test((await ap()).prs.find((x) => x.pr === PR).why), JSON.stringify((await ap()).prs));
   answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'MERGED', headRefOid: head }) } });
-  await until(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
+  await till(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
   assert.strictEqual((await ap()).mergedToday, 1);
 });
 
 test('a PR the merge queue removes goes back to in_review with the reason, and its Dev is told which check failed', async (t) => {
-  const { R, ap, taskOf, answer, s, merged } = await rig(t);
+  const { till, tillSent, R, ap, taskOf, answer, s, merged } = await rig(t);
   const failedJobs = JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }, { name: 'secret-scan', conclusion: 'success' }] });
   answer({ api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], graphql: queue(false) }, runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], jobs: { 55: failedJobs }, logs: { 55: Array.from({ length: 30 }, (x, i) => 'line ' + (i + 1)).join('\n') + '\nGITHUB_TOKEN=' + 'ghp' + '_abcdefghijklmnopqrstuvwxyz0123456789\n' } });
-  await until(async () => (await taskOf()).state === 'in_review', 'the task to go back to in_review');
+  await till(async () => (await taskOf()).state === 'in_review', 'the task to go back to in_review');
   const why = (await ap()).prs.find((x) => x.pr === PR).why;
   assert.ok(/removed PR #7: its group failed at CI, pipeline/.test(why), why);
-  await until(async () => /GOT\[The merge queue removed your PR .*failed at CI, pipeline/.test(await R.screen(s.id)), 'its Dev to be told the failed check');
+  await tillSent(s.id, async () => /GOT\[The merge queue removed your PR .*failed at CI, pipeline/.test(await R.screen(s.id)), 'its Dev to be told the failed check');
   assert.strictEqual((await ap()).mergedToday, 0);
   assert.strictEqual(merged().trim().split('\n').length, 1, 'the PR is not queued again at the same commit');
   const screen = await R.screen(s.id);
@@ -91,7 +95,7 @@ test('a PR the merge queue removes goes back to in_review with the reason, and i
 });
 
 function removals(rigged) {
-  const { R, ap, taskOf, answer, answers, review, merged } = rigged;
+  const { till, tillSent, R, ap, taskOf, answer, answers, review, merged } = rigged;
   const jobs = JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }] });
   const files = { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] };
   const remove = (workflow) => answer({ api: Object.assign({ graphql: queue(false) }, files), runs: [{ databaseId: 55, workflowName: workflow, conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], jobs: { 55: jobs }, logs: { 55: 'boom' } });
@@ -106,21 +110,21 @@ function removals(rigged) {
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
     await review(wt, 100 + n);
     answer({ prs: { [PR]: Object.assign({}, open, { headRefOid: head }) }, api: Object.assign({ graphql: queue(true) }, files) });
-    await until(() => merged().includes('--match-head-commit ' + head), 'the merge call at the new commit ' + n, 150).catch(async (e) => { throw new Error(e.message + ' ' + (await taskOf()).state + ' ' + (await ap()).prs.map((x) => x.why)); });
-    await until(async () => (await taskOf()).state === 'queued', 'the task to be queued again');
+    await till(() => merged().includes('--match-head-commit ' + head), 'the merge call at the new commit ' + n).catch(async (e) => { throw new Error(e.message + ' ' + (await taskOf()).state + ' ' + (await ap()).prs.map((x) => x.why)); });
+    await till(async () => (await taskOf()).state === 'queued', 'the task to be queued again');
   };
-  const state = (want, what) => until(async () => (await taskOf()).state === want, what);
+  const state = (want, what) => till(async () => (await taskOf()).state === want, what);
   const why = async () => (await ap()).prs.find((x) => x.pr === PR).why;
-  const told = (k) => until(async () => (await R.screen(rigged.s.id)).split('GOT[The merge queue removed').length > k, 'its Dev to be told ' + k);
+  const told = (k) => tillSent(rigged.s.id, async () => (await R.screen(rigged.s.id)).split('GOT[The merge queue removed').length > k, 'its Dev to be told ' + k);
   return { remove, push, state, why, told };
 }
 
 test('a PR the merge queue removes twice in a row for the same check goes to the person with the reason', async (t) => {
   const rigged = await rig(t);
-  const { R, ap, s } = rigged, { remove, push, state, why } = removals(rigged);
+  const { R, ap, s, tillSent } = rigged, { remove, push, state, why } = removals(rigged);
   remove('CI');
   await state('in_review', 'the first removal');
-  await until(async () => /GOT\[The merge queue removed your PR/.test(await R.screen(s.id)), 'its Dev to be told');
+  await tillSent(s.id, async () => /GOT\[The merge queue removed your PR/.test(await R.screen(s.id)), 'its Dev to be told');
   await push();
   remove('CI');
   await state('waiting_on_you', 'the second removal to go to the person');
@@ -137,7 +141,7 @@ test('a removal for a different check does not count as a second, and a removal 
   await told(1);
   await push();
   remove('Lint');
-  await until(async () => /group failed at Lint/.test(await why()), 'the removal for Lint');
+  await rigged.till(async () => /group failed at Lint/.test(await why()), 'the removal for Lint');
   await state('in_review', 'the task to stay in review');
   await told(2);
   await push();
@@ -146,34 +150,34 @@ test('a removal for a different check does not count as a second, and a removal 
   assert.strictEqual((await rigged.R.call('POST', '/tasks/' + (await rigged.taskOf()).id + '/move', { to: 'in_review' })).status, 200);
   await push();
   remove('Lint');
-  await until(async () => /group failed at Lint/.test(await why()) && !/twice/.test(await why()), 'the removal after the hand-over');
+  await rigged.till(async () => /group failed at Lint/.test(await why()) && !/twice/.test(await why()), 'the removal after the hand-over');
   await state('in_review', 'the removal after the hand-over to count as a first');
   await told(3);
 });
 
 test('when gh cannot say whether the PR is in the queue, it waits queued and is not counted, and counts once GitHub says MERGED', async (t) => {
-  const { ap, taskOf, answer, answers, head } = await rig(t, {});
+  const { till, ap, taskOf, answer, answers, head } = await rig(t, {});
   assert.strictEqual((await ap()).mergedToday, 0, 'an unreadable answer is not a merge that landed');
-  await until(async () => /could not say/.test((await ap()).prs.find((x) => x.pr === PR).why), 'the wait for an answer');
+  await till(async () => /could not say/.test((await ap()).prs.find((x) => x.pr === PR).why), 'the wait for an answer');
   assert.strictEqual((await taskOf()).state, 'queued');
   answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'MERGED', headRefOid: head }) } });
-  await until(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
+  await till(async () => (await taskOf()).state === 'done', 'the task to be done once GitHub says MERGED');
   assert.strictEqual((await ap()).mergedToday, 1);
 });
 
 test('a PR closed while queued leaves queued, is not counted, and goes to the person', async (t) => {
-  const { ap, taskOf, answer, answers } = await rig(t);
+  const { till, ap, taskOf, answer, answers } = await rig(t);
   answer({ prs: { [PR]: Object.assign({}, answers().prs[PR], { state: 'CLOSED' }) } });
-  await until(async () => (await taskOf()).state === 'waiting_on_you', 'the closed PR to go to the person');
+  await till(async () => (await taskOf()).state === 'waiting_on_you', 'the closed PR to go to the person');
   assert.ok((await taskOf()).history.some((h) => /closed while in the merge queue/.test(h.note || '')), JSON.stringify((await taskOf()).history));
   assert.strictEqual((await ap()).mergedToday, 0);
 });
 
 async function reviewedNewCommit(rigged) {
-  const { R, taskOf, answer, review } = rigged;
+  const { till, R, taskOf, answer, review } = rigged;
   const files = { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] };
   answer({ api: Object.assign({ graphql: queue(false) }, files), runs: [{ databaseId: 55, workflowName: 'CI', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/55', headBranch: 'gh-readonly-queue/main/pr-7-abc' }], jobs: { 55: JSON.stringify({ jobs: [{ name: 'pipeline', conclusion: 'failure' }] }) }, logs: { 55: 'boom' } });
-  await until(async () => (await taskOf()).state === 'in_review', 'the removal');
+  await till(async () => (await taskOf()).state === 'in_review', 'the removal');
   const wt = (await taskOf()).worktree;
   await rigged.say(rigged.s, 'UserPromptSubmit');
   fs.writeFileSync(path.join(wt, 'b.txt'), 'fix\n');
@@ -205,22 +209,22 @@ async function heldLook(rigged, atRelease = {}) {
 test('a look that read the PR before a review of its new head was counted waits instead of handing the PR to the person', async (t) => {
   const rigged = await rig(t);
   const next = await heldLook(rigged);
-  await until(() => rigged.merged().includes('--match-head-commit ' + next.head), 'the merge call at the new commit');
+  await rigged.till(() => rigged.merged().includes('--match-head-commit ' + next.head), 'the merge call at the new commit');
   assert.notStrictEqual((await rigged.taskOf()).state, 'waiting_on_you');
 });
 
 test('a look that cannot read the PR again goes on with the hand-over to the person', async (t) => {
   const rigged = await rig(t);
   await heldLook(rigged, { failPrView: 'gh is down' });
-  await until(async () => (await rigged.taskOf()).state === 'waiting_on_you', 'the PR to go to the person');
+  await rigged.till(async () => (await rigged.taskOf()).state === 'waiting_on_you', 'the PR to go to the person');
   assert.ok((await rigged.taskOf()).history.some((h) => /commits after the review said merge/.test(h.note || '')), JSON.stringify((await rigged.taskOf()).history));
 });
 
 test('a PR whose head did not move and has no review of it goes to the person', async (t) => {
   const rigged = await rig(t);
-  const { taskOf } = rigged;
+  const { till, taskOf } = rigged;
   const next = await reviewedNewCommit(rigged);
   await next.review();
-  await until(async () => (await taskOf()).state === 'waiting_on_you', 'the PR to go to the person');
+  await till(async () => (await taskOf()).state === 'waiting_on_you', 'the PR to go to the person');
   assert.ok((await taskOf()).history.some((h) => /commits after the review said merge/.test(h.note || '')), JSON.stringify((await taskOf()).history));
 });
