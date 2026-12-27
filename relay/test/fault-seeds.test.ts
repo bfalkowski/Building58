@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { seedsFrom, check } from '../fault-seeds.ts';
+import { seedsFrom, check, main } from '../fault-seeds.ts';
 import { before1909 } from './fault-room.ts';
 
 const cli = (...args) => spawnSync('bun', [new URL('../fault-seeds.ts', import.meta.url).pathname, ...args], { encoding: 'utf8' });
@@ -29,4 +29,22 @@ test('the command exits 0 for kept seeds, and 2 for a bad or missing argument', 
   assert.strictEqual(JSON.parse(cli('--seeds', '1-5', '--json').stdout).failed.length, 0);
   assert.strictEqual(cli('--seed', 'x').status, 2);
   assert.strictEqual(cli().status, 2);
+});
+
+test('a broken seed prints FAILED with the seed, lists it in the JSON, and exits 1; the same seed kept exits 0', () => {
+  const broken = { rules: before1909, only: ['focus'], faults: [{ kind: 'main-red-unknown', at: 20 }] };
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...a) => { lines.push(a.join(' ')); };
+  try {
+    assert.strictEqual(main(['--seed', '1'], broken), 1);
+    assert.strictEqual(main(['--seed', '1', '--json'], broken), 1);
+    assert.strictEqual(main(['--seed', '1']), 0);
+  } finally { console.log = log; }
+  assert.match(lines[0], /^FAILED seed 1: seed 1 broke the invariant\./);
+  assert.match(lines[1], /^1 of 1 seeds broke the invariant\.$/);
+  const json = JSON.parse(lines[2]);
+  assert.strictEqual(json.failed[0].seed, 1);
+  assert.match(json.failed[0].text, /broke the invariant/);
+  assert.match(lines[3], /^All 1 seeds keep/);
 });

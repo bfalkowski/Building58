@@ -4,7 +4,7 @@
 //   bun relay/fault-seeds.ts --seeds 1-20        the fixed set CI runs (the fault seeds step in ci.yml)
 //   bun relay/fault-seeds.ts --seed 7            one seed, by hand (docs/manual/fault-seeds.md)
 //   bun relay/fault-seeds.ts --seeds 1000-1199 --json    the nightly set (fault-nightly.yml): one JSON line, { seeds, failed: [{ seed, text }] }
-// Exit code 0 when every seed passes, 1 when one broke the invariant, 2 on a bad argument.
+// main(argv, extra) hands extra to runRoom, so a test can break a seed. Exit code 0 when every seed passes, 1 when one broke the invariant, 2 on a bad argument.
 // seedsFrom(text) reads "7", "1-20" or "1,5,9-11" into a list of seeds, at most 5000, or throws.
 import fs from 'node:fs';
 import { runRoom, describe } from './test/fault-room.ts';
@@ -32,7 +32,7 @@ function check(seed: number, extra: Parameters<typeof runRoom>[0] = {}): { seed:
   return { seed, ok, text: ok ? '' : describe(r) };
 }
 
-function main(argv: string[]): number {
+function main(argv: string[], extra: Parameters<typeof runRoom>[0] = {}): number {
   const json = argv.includes('--json');
   const at = (flag: string) => argv.indexOf(flag) >= 0 ? argv[argv.indexOf(flag) + 1] : null;
   const list = at('--seeds') ?? at('--seed');
@@ -44,7 +44,7 @@ function main(argv: string[]): number {
     console.error((e as Error).message);
     return 2;
   }
-  const failed = seeds.map((s) => check(s)).filter((r) => !r.ok).map(({ seed, text }) => ({ seed, text }));
+  const failed = seeds.map((s) => check(s, extra)).filter((r) => !r.ok).map(({ seed, text }) => ({ seed, text }));
   if (json) console.log(JSON.stringify({ seeds: seeds.length, failed }));
   else {
     for (const f of failed) console.log('FAILED seed ' + f.seed + ': ' + f.text);
