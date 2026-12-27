@@ -31,3 +31,16 @@ test('the first brief has the reduced scope, and the follow-up brief names only 
   assert.ok(follow.includes('git diff ' + since + '..HEAD'));
   assert.ok(!follow.includes('gh pr view ' + PR + ' --comments'), 'it does not send the reviewer to every earlier comment');
 });
+
+test('the first and the follow-up brief both carry the rule on removed tests, and a follow-up prompt fits the terminal (1893)', () => {
+  for (const brief of [prBrief(PR), followBrief(PR, 'c'.repeat(40))]) {
+    assert.match(brief, /tests that are deleted, deleted with their file, or newly skipped/);
+    assert.match(brief, /"tests removed:" line of the description/);
+    assert.match(brief, /another test still checks the same behavior and you name it/);
+    assert.match(brief, /cause was looked for and not found, as CLAUDE\.md allows/);
+    assert.match(brief, /the finding is blocking and technical, and names the test and what is no longer checked/);
+  }
+  assert.match(followBrief(PR, 'c'.repeat(40)), /remove or newly skip, without a reason that holds, is also a blocking finding/);
+  assert.ok(!prBrief(PR).includes('remove or newly skip, without a reason'), 'the first review has no new commits');
+  assert.ok(followBrief(PR, 'c'.repeat(40)).length < 5000, 'leaves room in the 8000 characters for the findings, the ticket and the history');
+});

@@ -18,6 +18,15 @@
 // (TEST_CLOCK_SHIFT_DAYS, relay/test/clock-shift.js). A file that passes on the real clock and fails there fails the check, and
 // control: none does not excuse it. A clock the test sets with setSystemTime is not shifted. It is the test that fixes its own clock to a date while the code under test reads the real one
 // (on 2026-12-27 such a test turned main red at 10:01 UTC, hours after it merged).
+// Removed tests (ticket 1893): the check also reads the test files the pull request deletes, and the unit and browser
+// test files it changes, at the merge base and at the head, and compares the tests by title (test(...), it(...), t.test(...)
+// with a quoted title, over all the touched files together). It lists each test that is gone, and each test that is
+// newly skipped (.skip, { skip: ... }, t.skip(), .todo, t.todo()) or left out because another test in its file is .only.
+// A test that moved to another touched file under its title, a file that is only renamed, and a skip that was already
+// there are not listed. A reworded title is listed. A list that is not empty fails the check unless a line of the body
+// starts "tests removed: <what they checked, and why they go>". Then the summary lists the tests with the reason.
+// control: none does not stand in for it. The reviewer judges the reason (office/reviews.js). The check reads the body
+// of the run's event, which CI does not refresh when a description is edited, so the message tells the Dev to push a commit.
 // Each file runs as `bun relay/test/run.js <file>` in a process of its own, so it gets the empty HOME and the
 // room-free environment of the suite. The old code is a git worktree of the merge base in a temp folder, with
 // its own bun install (--no-install leaves that out, for the tests of this file), removed at the end.
@@ -58,6 +67,57 @@ function changedPaths(nameStatus) {
   return paths;
 }
 
+function changedFiles(nameStatus) {
+  const parts = String(nameStatus).split('\0');
+  const files: { status: string; from: string; to: string }[] = [];
+  for (let i = 0; i < parts.length && parts[i]; ) {
+    const status = parts[i][0];
+    if (status === 'R' || status === 'C') { files.push({ status, from: parts[i + 1], to: parts[i + 2] }); i += 3; } else { files.push({ status, from: parts[i + 1], to: parts[i + 1] }); i += 2; }
+  }
+  return files;
+}
+
+const TEST_CALL = /(?<![\w$.])(?:t\.)?(?:test|it)(?:\.(skip|only|todo))?\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\\n])*)\2/g;
+
+function testsIn(text: string) {
+  const calls = [...String(text).matchAll(TEST_CALL)];
+  const found = calls.map((m, i) => {
+    const segment = text.slice(m.index, i + 1 < calls.length ? calls[i + 1].index : text.length);
+    const cut = ['=>', 'function'].map((k) => segment.indexOf(k)).filter((n) => n >= 0);
+    const header = segment.slice(0, cut.length ? Math.min(...cut) : 200);
+    let state = '';
+    if (m[1] === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || /\bt\.skip\s*\(/.test(segment)) state = 'skipped';
+    else if (m[1] === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || /\bt\.todo\s*\(/.test(segment)) state = 'todo';
+    const only = m[1] === 'only' || /\{[^}]*\bonly\s*:\s*true/.test(header);
+    return { name: oneLine(m[3], 200), state, only };
+  });
+  const anyOnly = found.some((t) => t.only);
+  return found.map((t) => ({ name: t.name, state: t.state || (anyOnly && !t.only ? 'left out by only' : '') }));
+}
+
+function lostTests(before: { name: string; state: string }[], after: { name: string; state: string }[]) {
+  const count = (list, key) => list.filter((t) => key(t)).length;
+  const lost: string[] = [], marked: string[] = [];
+  for (const name of new Set(before.map((t) => t.name))) {
+    const gone = count(before, (t) => t.name === name) - count(after, (t) => t.name === name);
+    for (let i = 0; i < gone; i++) lost.push(name + ' (gone)');
+  }
+  for (const key of new Set(after.filter((t) => t.state).map((t) => t.name + '\0' + t.state))) {
+    const [name, state] = key.split('\0');
+    const same = (t) => t.name === name && t.state === state;
+    for (let i = count(before, same); i < count(after, same); i++) marked.push(name + ' (' + state + ')');
+  }
+  return [...lost, ...marked];
+}
+
+function testsRemoved(body) {
+  for (const line of keepLines(body, 20000).split('\n')) {
+    const m = /^\s*tests removed:\s*(.*\S)\s*$/i.exec(line);
+    if (m) return oneLine(m[1], 500);
+  }
+  return '';
+}
+
 function controlNone(body) {
   for (const line of keepLines(body, 20000).split('\n')) {
     const m = /^\s*control:\s*none,\s*because\s+(.*\S)\s*$/i.exec(line);
@@ -66,7 +126,7 @@ function controlNone(body) {
   return '';
 }
 
-function judge({ unit, browser, head, base, reason, repeats = 1, shifted = {} as Record<string, { ok: boolean }> }) {
+function judge({ unit, browser, head, base, reason, repeats = 1, shifted = {} as Record<string, { ok: boolean }>, removed = [] as string[], removedReason = '' }) {
   const rows = unit.map((file) => {
     const h = head[file];
     if (!h || !h.ok) {
@@ -78,17 +138,22 @@ function judge({ unit, browser, head, base, reason, repeats = 1, shifted = {} as
     if (reason) return { file, ok: true, note: 'passes on the old code too. Let through: control: none, because ' + reason };
     return { file, ok: false, note: 'passes on the old code too, so it does not show the change does anything (negative control). Add a test that fails on the old code, or put a line "control: none, because <reason>" in the pull request body.' };
   });
-  return { rows, browser, ok: rows.every((r) => r.ok) };
+  return { rows, browser, removed, removedReason, ok: rows.every((r) => r.ok) && (!removed.length || !!removedReason) };
 }
 
-function report({ rows, browser, ok }) {
+function report({ rows, browser, ok, removed = [] as string[], removedReason = '' }: { rows: { file: string; ok: boolean; note: string }[]; browser: string[]; ok: boolean; removed?: string[]; removedReason?: string }) {
   const lines = ['## Test controls', ''];
-  if (!rows.length && !browser.length) lines.push('The pull request adds or changes no test file, so there is nothing to check.');
+  if (!rows.length && !browser.length && !removed.length) lines.push('The pull request adds or changes no test file, so there is nothing to check.');
   if (rows.length) {
     lines.push('| Test file | Result |', '| --- | --- |');
     for (const r of rows) lines.push('| ' + r.file + ' | ' + (r.ok ? 'ok' : 'FAIL') + ': ' + r.note + ' |');
   }
   if (browser.length) lines.push('', 'Not run, since a browser test cannot run on the old code (the browser job runs them on the head): ' + browser.join(', '));
+  if (removed.length) {
+    lines.push('', '### Tests removed or skipped', '', ...removed.map((t) => '- ' + t), '');
+    if (removedReason) lines.push('Let through: tests removed: ' + removedReason);
+    else lines.push('FAIL: the pull request removes or skips tests and its body has no line "tests removed: <what they checked, and why they go>". Add the line to the description, then push a commit (git commit --allow-empty), because a check does not run again when only the description changes. control: none does not stand in for it.');
+  }
   if (rows.length) lines.push('', ok ? 'Every changed unit test file has its controls, or its reason.' : 'A changed unit test file has no control. See the rows marked FAIL.');
   return lines.join('\n') + '\n';
 }
@@ -130,9 +195,13 @@ const git = (args, cwd?) => execFileSync('git', args, { cwd, encoding: 'utf8', m
 
 async function check({ base, head, body, install, root, title = '', kind = '' }) {
   const mergeBase = git(['merge-base', base, head], root).trim();
-  const changed = changedPaths(git(['diff', '--name-status', '-z', '--diff-filter=AMR', '-M', mergeBase, head], root));
-  const { unit, browser } = classify(changed);
-  if (!unit.length) return judge({ unit, browser, head: {}, base: {}, reason: '' });
+  const files = changedFiles(git(['diff', '--name-status', '-z', '--diff-filter=AMRD', '-M', mergeBase, head], root)).filter((f) => classify([f.from, f.to]).unit.length + classify([f.from, f.to]).browser.length);
+  const { unit, browser } = classify(files.filter((f) => f.status !== 'D').map((f) => f.to));
+  const read = (sha, file) => { try { return execFileSync('git', ['show', sha + ':' + file], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { return ''; } };
+  const before = files.filter((f) => f.status !== 'A' && f.status !== 'C').flatMap((f) => testsIn(read(mergeBase, f.from)));
+  const after = files.filter((f) => f.status !== 'D').flatMap((f) => testsIn(read(head, f.to)));
+  const removed = lostTests(before, after), removedReason = testsRemoved(body);
+  if (!unit.length) return judge({ unit, browser, head: {}, base: {}, reason: '', removed, removedReason });
   const repeats = repeatsFor(title, kind);
   const headResult = await runAll(root, unit, repeats);
   const shifted = await runShifted(root, unit.filter((f) => headResult[f].ok));
@@ -146,7 +215,7 @@ async function check({ base, head, body, install, root, title = '', kind = '' })
     if (install) execFileSync(process.execPath, ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd: oldRoot, stdio: 'inherit' });
     const baseRuns = await runAll(oldRoot, unit, 1);
     const baseResult = Object.fromEntries(Object.entries(baseRuns).map(([f, r]) => [f, r.ok]));
-    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body), repeats, shifted });
+    return judge({ unit, browser, head: headResult, base: baseResult, reason: controlNone(body), repeats, shifted, removed, removedReason });
   } finally {
     try { git(['worktree', 'remove', '--force', oldRoot], root); } catch { fs.rmSync(oldRoot, { recursive: true, force: true }); }
   }
@@ -167,4 +236,4 @@ async function main(argv) {
 }
 
 if (import.meta.main) await main(process.argv.slice(2));
-export { repeatsFor, classify, changedPaths, controlNone, judge, report, check, runShifted };
+export { repeatsFor, classify, changedPaths, changedFiles, testsIn, lostTests, testsRemoved, controlNone, judge, report, check, runShifted };
