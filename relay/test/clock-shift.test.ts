@@ -39,3 +39,10 @@ test('a value that is not a number of days shifts nothing, and a fixed date the 
   assert.ok(runFixture(REAL, 'soon').ok);
   assert.ok(runFixture("assert.strictEqual(new Date('2026-12-27T10:00:00Z').getTime(), 1798365600000);\nassert.strictEqual(Date.UTC(2026, 11, 27, 10), 1798365600000);", '2').ok);
 });
+
+test('a clock the test sets with setSystemTime is read as set, shifted or not, and the shift is back once it is reset', () => {
+  const SET = "const { setSystemTime } = require('bun:test');\nsetSystemTime(new Date('2026-01-01T10:00:00Z'));\nassert.ok(Math.abs(Date.now() - 1767261600000) < 5000, String(Date.now()));\nassert.ok(Math.abs(new Date().getTime() - 1767261600000) < 5000);\nsetSystemTime();\n";
+  assert.ok(runFixture(SET, '2').ok);
+  assert.ok(runFixture(SET).ok);
+  assert.ok(runFixture(SET + AHEAD, '2').ok);
+});

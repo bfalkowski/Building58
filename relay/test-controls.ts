@@ -16,7 +16,7 @@
 // that failed and the last lines of its error. The old code runs once, as before.
 // Shifted clock (ticket 2027): a file that passes on the head also runs once more with the system clock 2 days ahead
 // (TEST_CLOCK_SHIFT_DAYS, relay/test/clock-shift.js). A file that passes on the real clock and fails there fails the check, and
-// control: none does not excuse it. It is the test that fixes its own clock to a date while the code under test reads the real one
+// control: none does not excuse it. A clock the test sets with setSystemTime is not shifted. It is the test that fixes its own clock to a date while the code under test reads the real one
 // (on 2026-12-27 such a test turned main red at 10:01 UTC, hours after it merged).
 // Each file runs as `bun relay/test/run.js <file>` in a process of its own, so it gets the empty HOME and the
 // room-free environment of the suite. The old code is a git worktree of the merge base in a temp folder, with
@@ -73,7 +73,7 @@ function judge({ unit, browser, head, base, reason, repeats = 1, shifted = {} as
       const run = h && h.failedRun ? ' Run ' + h.failedRun + ' of ' + repeats + ' failed' + (h.error ? ': ' + h.error : '.') : '';
       return { file, ok: false, note: 'fails on the pull request\'s code. A test file that changed must pass there (positive control).' + run };
     }
-    if (shifted[file] && !shifted[file].ok) return { file, ok: false, note: 'passes on the real clock and fails with the clock ' + SHIFT_DAYS + ' days ahead (' + SHIFT_DAYS + ' days on the system clock of the run). A test that fixes its own clock to a date and still lets the code read the real clock does this. Give the code the same clock, and no date in the test. control: none does not excuse it.' };
+    if (shifted[file] && !shifted[file].ok) return { file, ok: false, note: 'passes on the real clock and fails with the clock ' + SHIFT_DAYS + ' days ahead (' + SHIFT_DAYS + ' days on the system clock of the run). A test that fixes its own clock to a date and still lets the code read the real clock does this. Give the code the same clock, and no date in the test. control: none does not excuse it. A clock the test sets with setSystemTime is not shifted.' };
     if (!base[file]) return { file, ok: true, note: 'passes on the pull request\'s code' + (repeats > 1 ? ' ' + repeats + ' of ' + repeats + ' times' : '') + ' and fails on the old code.' };
     if (reason) return { file, ok: true, note: 'passes on the old code too. Let through: control: none, because ' + reason };
     return { file, ok: false, note: 'passes on the old code too, so it does not show the change does anything (negative control). Add a test that fails on the old code, or put a line "control: none, because <reason>" in the pull request body.' };
