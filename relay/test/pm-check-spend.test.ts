@@ -41,7 +41,7 @@ function setup(t, pm) {
   fake('delivery.ts', { save: () => {}, drop: () => {} });
   pmCheck.onCheckSpend((ticketId, session, at, tokens) => { noted.push({ ticketId, session, tokens }); return true; });
   prsModule.forget();
-  pmCheck.forget();
+  pmCheck.forget(); prsModule.seed([]);
   t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); pmCheck.forget(); pmCheck.onCheckSpend(null); });
   return noted;
 }

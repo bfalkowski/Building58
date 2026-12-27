@@ -7,6 +7,9 @@
 // adds readBlock of office/reviews.js: the commit the checkout holds, and the title and cleaned body of the PR's ticket (a
 // line that there is none when the ticket store has none), so a push during the review changes what the reviewer reads.
 //
+// promptFor builds the whole prompt and, when it runs past terminal.MAX_PROMPT with the ticket block in, cuts the ticket body
+// to fit, so the block is counted and the review is not refused for it.
+//
 // reviewPrompt builds that text from the prompt, the reviewer's checkout and the ask, and never from a task's skill set, so
 // the reviews of the two sides of a head-to-head (relay/head-to-head.ts) read the same brief and name no set.
 //
@@ -304,8 +307,7 @@ async function make(channel, body, ctx, ask?) {
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
   const first = pr ? skills.start('reviewer', { repo: top, any: true }) : null;
-  const read = prompt && pr ? await readBlockOf(channel, pr, c.commit) : '';
-  const typed = prompt && pr ? reviewPrompt(first, prompt, read, top, ask ? askOf(channel) : '') : prompt;
+  const typed = prompt && pr ? await promptFor(channel, pr, c.commit, first, prompt, top, ask ? askOf(channel) : '') : prompt;
   if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }
@@ -362,6 +364,14 @@ async function ticketOf(channel, pr) {
   return cleanTicket(t);
 }
 const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
+async function promptFor(channel, pr, commit, first, prompt, top, ask) {
+  const ticket = await ticketOf(channel, pr).catch(() => null);
+  const build = (t) => reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket: t, head: commit }), top, ask);
+  const typed = build(ticket);
+  if (!ticket || typed.length <= terminal.MAX_PROMPT) return typed;
+  const over = typed.length - terminal.MAX_PROMPT;
+  return build({ ...ticket, body: ticket.body.slice(0, Math.max(0, ticket.body.length - over)).trimEnd() });
+}
 async function readBlockOf(channel, pr, commit) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
   return pageScript('reviews.js').readBlock({ ticket, head: commit });
@@ -418,4 +428,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const busy = () => making;
-export { reviewPrompt, ticketOf, readBlockOf, cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
+export { reviewPrompt, promptFor, ticketOf, readBlockOf, cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };

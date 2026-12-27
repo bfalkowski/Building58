@@ -122,6 +122,7 @@ function consult(channel, ticket, all): Answer {
     if (p) give(channel, id);
     return GO('No PM is running, so nobody checked ' + id + ' before it started.');
   }
+  if (!p && prs.pending()) return { wait: 'Reading the pull requests before the PM checks ' + id + '.' };
   if (!p) {
     p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
