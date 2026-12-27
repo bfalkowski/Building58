@@ -43,6 +43,8 @@ async function rig(t) {
   const calls = () => { try { return fs.readFileSync(path.join(gh, 'calls.log'), 'utf8'); } catch (e) { return ''; } };
   const openPr = async (held?) => {
     fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
+    const lock = path.resolve(wt, sh(wt, 'rev-parse', '--git-path', 'index.lock'));
+    await until(() => !fs.existsSync(lock), 'the relay to let go of the checkout\'s index');
     sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
     pushHead(wt, origin);
     sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
