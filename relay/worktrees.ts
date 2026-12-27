@@ -59,7 +59,7 @@ function repoOf(folder) {
   try { return path.dirname(path.resolve(folder, sh(folder, ['rev-parse', '--git-common-dir']))); } catch (e) { return null; }
 }
 function leftIn(folder) {
-  const out = sh(folder, ['status', '--porcelain', '-z', '--ignored']);
+  const out = sh(folder, ['--no-optional-locks', 'status', '--porcelain', '-z', '--ignored']);
   const stub = stubEnvModule;
   let link = false;
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
