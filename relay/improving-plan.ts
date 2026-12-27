@@ -5,7 +5,7 @@
 // outlives the 90 days the run records and the findings are kept, and a restart. A day older than the
 // last two is frozen: a later record does not change it, so a day recorded before the build and review minutes
 // and the self-review counts existed has none of them. A week is 7 days of rows. The review phase is the time waiting
-// for a review plus the time in review, the build time is the time building, and a PR with no self-review is a Dev
+// for a review plus the time in review, the build time is the time building (both counted only for a ticket that had a PR), and a PR with no self-review is a Dev
 // PR whose session ran no code-review before gh pr create, or whose task was handed over as no-self-review. A fix-now
 // finding on a ticket whose Dev did run the self-review is one it missed. TARGETS holds three goals: review rounds per
 // PR at 1.3 or fewer (from 2.1), the first-try share over 60% (from about 34%) and the review minutes at or under the
@@ -65,8 +65,9 @@ function rowsOf(input, fromDay, toDay) {
     const r = row(x.at);
     if (!r) continue;
     r.merged++; r.minutes.push(x.minutes);
-    r.build.push(round1((x.parts.building || 0) / 60000)); r.review.push(round1(((x.parts.waiting_review || 0) + (x.parts.in_review || 0)) / 60000));
-    if (x.hasPr) { r.prs++; r.rounds += x.rounds; if (x.rounds === 1) r.firstTry++; }
+    if (x.hasPr) {
+      r.build.push(round1((x.parts.building || 0) / 60000)); r.review.push(round1(((x.parts.waiting_review || 0) + (x.parts.in_review || 0)) / 60000));
+      r.prs++; r.rounds += x.rounds; if (x.rounds === 1) r.firstTry++; }
   }
   const handed = plan.handedOf(input.runs), reviewed = new Set<string>();
   for (const x of input.skills || []) {

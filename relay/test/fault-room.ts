@@ -18,22 +18,37 @@
 //   filter-excludes-all   the only filter names a label no ticket has
 //   main-red-unknown      main goes red on a test no open ticket names
 //   protected-file-pr     a task's PR changes CLAUDE.md, which only a person merges
+//   dev-says-blocked      a Dev stops and waits on the person: Needs you shows a question line, at the severity the code gives it
+//   main-red-known-flaky  main goes red on a test an open flaky ticket already names, so that ticket is the fix
+//   triage-not-approved   Ready empties into Triage: the tickets wait for approval, which only the rule of 1925 gives by itself
+//   pm-never-answers      a Dev's proposal waits for the PM for good and holds the review of its PR (relay/proposal-wait.ts)
+//   relay-restarts        the relay stops in the middle of a step and is back 3 minutes later; what it keeps in files survives
+//   push-refused          the push webhook refuses for 10 minutes: a refused push is not counted and goes again after the wait
+//   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
+// Ready empty with Triage full (1925) and the refused push (1927) are fixed, so the run passes them. A blocked Dev and a PM that
+// never answers are not: Needs you shows them below the push line, and fault-gaps.json lists them with their tickets.
 // rules is what the run tests: realRules is the code now, before1909 the code before PR 1909 (a fix ticket obeyed only,
 // and no Needs you line for a fix ticket nobody builds). describe(result) is the failure text: seed, fault list, the item.
 import * as autopilot from '../autopilot-plan.ts';
 import * as mainRed from '../main-red-plan.ts';
 import * as devGone from '../dev-gone-plan.ts';
 import * as alert from '../needs-alert-plan.ts';
+import * as autoApprove from '../auto-approve.ts';
+import * as proposalWait from '../proposal-wait.ts';
+import { severityOf } from '../needs-you-plan.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
 const ALERT_WAIT = 15 * MINUTE;
+const RESTART_MIN = 3;
+const REFUSED_MIN = 10;
+const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine };
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -42,6 +57,8 @@ const before1909: Rules = {
     return all.filter(fixes).find((t) => { const next = autopilot.nextTicket(all, hasTask, only, t.id); return !!next && next.id === t.id; }) || null;
   },
 };
+
+const before1925: Rules = { ...realRules, approve: null };
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -67,7 +84,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   const clock = fakeClock(Date.parse('2026-12-25T00:00:00Z'));
   const rng = rngOf(seed);
   const schedule = faults ? [...faults] : scheduleOf(seed, kinds, minutes);
-  const room = { only, red: null as any, nextId: 100, runs: 0 };
+  const room = { only, red: null as any, nextId: 100, runs: 0, downUntil: 0, refusedUntil: 0 };
   const board: any[] = [], tasks: any[] = [], fresh = new Map<string, number>(), items = new Map<string, { since: number, pushed: boolean }>();
   const pushes: { at: number, key: string, line: string }[] = [], injected: string[] = [], violations: { item: string, waited: number, at: number }[] = [], told = new Set<string>();
   let track = {};
@@ -95,6 +112,26 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       return true;
     }
     if (kind === 'protected-file-pr') { const k = open.find((x) => !x.pr && !x.protectedFile); if (!k) return false; k.protectedFile = true; return true; }
+    if (kind === 'dev-says-blocked') { const k = open.find((x) => x.devAlive && !x.pr && !x.blocked); if (!k) return false; k.blocked = true; return true; }
+    if (kind === 'main-red-known-flaky') {
+      if (room.red) return false;
+      room.runs++;
+      const name = 'relay/test/flaky-' + room.runs + '.test.ts > times out now and then';
+      add({ title: 'Flaky: ' + name, kind: 'flaky', body: 'It fails now and then on main.' });
+      room.red = { tests: { names: [name], files: [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), fix: null, idleSince: null };
+      touchWaiters();
+      return true;
+    }
+    if (kind === 'triage-not-approved') {
+      const idle = board.filter((t) => t.status === 'ready' && !hasTask(t));
+      for (const t of idle) { t.status = 'triage'; t.approvedBy = null; }
+      add({ status: 'triage', approvedBy: null, title: 'Idea in Triage' });
+      return true;
+    }
+    if (kind === 'pm-never-answers') { const k = open.find((x) => !x.verdict && !x.proposal); if (!k) return false; k.proposal = { id: 'P' + room.runs++, at: clock.now() }; return true; }
+    if (kind === 'relay-restarts') { if (room.downUntil > clock.now()) return false; room.downUntil = clock.now() + RESTART_MIN * MINUTE; return true; }
+    if (kind === 'push-refused') { room.refusedUntil = clock.now() + REFUSED_MIN * MINUTE; return true; }
+    if (kind === 'pr-behind-main') { const k = open.find((x) => x.pr && !x.behind); if (!k) return false; k.behind = 3 + Math.floor(rng() * 25); k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; return true; }
     return false;
   }
 
@@ -116,12 +153,13 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   }
 
   function start(now) {
+    if (rules.approve) for (const t of rules.approve(board.filter(allowedBy), APPROVE)) { t.status = 'ready'; t.approvedBy = 'you'; t.approvedVia = 'auto'; }
     const only = room.only;
     const fixing = room.red ? rules.fixTicket(board, hasTask, only, fixes) : null;
     const next = fixing || rules.nextTicket(board, hasTask, only, undefined, now);
     if (!next) return;
     next.status = 'started';
-    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false });
+    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false, blocked: false, proposal: null, behind: 0, updates: 0 });
   }
 
   function watchdog() {
@@ -132,7 +170,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   }
 
   function work(now) {
-    for (const k of tasks.filter((x) => x.open && x.devAlive && !x.pr && now - x.turnAt >= TURN_EVERY)) {
+    for (const k of tasks.filter((x) => x.open && x.devAlive && !x.pr && !x.blocked && now - x.turnAt >= TURN_EVERY)) {
       k.turns++; k.turnAt = now; moved(k);
       if (k.turns >= k.work) {
         k.pr = { state: 'OPEN', mergeStateStatus: 'CLEAN', headRefOid: 'h' + k.ticket, statusCheckRollup: green(now), files: k.protectedFile ? ['CLAUDE.md', 'relay/x.ts'] : ['relay/x.ts'] };
@@ -140,13 +178,23 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       }
     }
     const needs: any[] = [];
+    for (const k of tasks.filter((x) => x.open && x.blocked)) needs.push({ id: 'blocked:' + k.ticket, severity: severityOf('question'), line: 'Answer the Dev of ' + k.ticket + ': it is blocked and waits on you.', credit: 'task:' + k.ticket });
     for (const k of tasks.filter((x) => x.open && x.pr)) {
-      if (!k.verdict && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
+      if (!k.verdict && !k.proposal && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
       if (!k.verdict) continue;
       const step = rules.forPr(k.pr, k.pr.files, k.verdict, 1, 3, false, undefined, undefined, 'main', false);
       const ticket = board.find((t) => t.id === k.ticket);
       k.waitsMain = false;
       if (step.act === 'person') { needs.push({ id: 'pr:' + k.ticket, severity: 'high', line: step.why, credit: 'task:' + k.ticket }); continue; }
+      if (step.act === 'update') {
+        const stall = autopilot.updateStall({ waits: k.updates, cap: 20 });
+        k.updates = stall.waits;
+        if (stall.act === 'person') { needs.push({ id: 'update:' + k.ticket, severity: 'high', line: 'PR of ' + k.ticket + ' is behind main again and again.', credit: 'task:' + k.ticket }); continue; }
+        k.behind--;
+        k.pr = { ...k.pr, headRefOid: k.pr.headRefOid + 'u', mergeStateStatus: k.behind > 0 ? 'BEHIND' : 'CLEAN', statusCheckRollup: green(now) };
+        k.verdict = null; k.verdictAt = now + 2 * MINUTE; moved(k);
+        continue;
+      }
       if (step.act !== 'merge') continue;
       const gate = mainRed.mergeGate(room.red, fixes(ticket), k.pr.statusCheckRollup);
       if (gate) { k.waitsMain = true; continue; }
@@ -155,6 +203,9 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (fixed) { room.red = null; }
       if (fixed) touchWaiters();
     }
+    for (const k of tasks.filter((x) => x.open && x.proposal)) {
+      for (const late of proposalWait.lateOf([{ id: k.proposal.id, title: 'Leave a part out', at: k.proposal.at, fromPr: 'https://github.com/o/r/pull/' + k.ticket }], now, LIMIT_MIN * MINUTE)) needs.push({ id: late.id, severity: severityOf('proposal-late'), line: late.line, credit: 'task:' + k.ticket });
+    }
     return needs;
   }
 
@@ -162,6 +213,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const keys = new Set<string>();
     for (const k of tasks) if (k.open) keys.add('task:' + k.ticket);
     for (const t of board) if (t.status === 'ready' && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
+    for (const t of autoApprove.eligible(board.filter(allowedBy), APPROVE)) keys.add('ticket:' + t.id);
     for (const key of keys) if (!items.has(key)) items.set(key, { since: now, pushed: false });
     for (const key of [...items.keys()]) if (!keys.has(key)) items.delete(key);
   }
@@ -175,6 +227,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const plan = alert.planOf({ items: needs, track, now, waitMs: ALERT_WAIT, leased: false });
     track = plan.track;
     for (const s of plan.send) {
+      if (now < room.refusedUntil) { track = alert.retry(track, s.key, now, ALERT_WAIT); continue; }
       track = alert.sent(track, s.key, now, ALERT_WAIT);
       const credit = needs.find((n) => n.id === s.key).credit;
       if (!told.has(s.key)) { told.add(s.key); pushes.push({ at: now, key: credit, line: s.line }); }
@@ -196,9 +249,12 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const now = clock.now();
     track_(now);
     for (const f of [...pending]) if (f.at <= minute && inject(f.kind)) { pending.splice(pending.indexOf(f), 1); injected.push(f.kind); }
+    const crashing = now === room.downUntil - RESTART_MIN * MINUTE;
+    if (!crashing && now < room.downUntil) { check(now); continue; }
     watchRed(now);
     watchdog();
     start(now);
+    if (now < room.downUntil) { check(now); continue; }
     const needs = work(now);
     track_(now);
     push(now, needs);
@@ -218,5 +274,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, FAULTS, LIMIT_MIN };
 export type { Rules };

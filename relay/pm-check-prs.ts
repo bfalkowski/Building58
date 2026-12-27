@@ -1,7 +1,8 @@
 // The open and recently merged pull requests the PM check brief carries, so the PM needs no gh pr list for them.
 // refresh() asks GitHub through relay/gh.ts at most once every few minutes and keeps the answer; it never blocks
 // and never throws, a failed read keeps the older list, so a check is never held for it. lines() is the kept list as text, or null when none was read
-// yet, and the brief then tells the PM to run gh pr list itself. Titles go through oneLine.
+// yet, and the brief then tells the PM to run gh pr list itself. pending() is true while the first read is under way, so the check
+// waits for it instead of sending the PM to gh pr list. Titles go through oneLine.
 import path from 'path';
 import * as gh from './gh.ts';
 import { oneLine } from './clean.ts';
@@ -28,7 +29,8 @@ function format(prs) {
   return prs.slice(0, LIMIT).map((p) => '#' + p.number + ' ' + String(p.state || '').toLowerCase() + ' "' + oneLine(p.title, 80) + '" (' + oneLine(p.headRefName, 60) + ')').join('; ');
 }
 const lines = () => (kept ? format(kept.prs) || 'none' : null);
+const pending = () => !kept && flight !== null;
 const forget = () => { kept = null; flight = null; failedAt = -Infinity; };
 const seed = (prs) => { kept = { at: Date.now(), prs }; };
 
-export { refresh, lines, format, forget, seed };
+export { refresh, pending, lines, format, forget, seed };

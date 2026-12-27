@@ -24,6 +24,7 @@
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 //   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
 //                                          Each `gh api -i` call appends its path, page and If-None-Match to etags.log.
+//   { "rateHeaders": { "limit": 5000, "remaining": 4, "reset": 1700000000000 } }  adds X-RateLimit-* headers to each -i page (reset in milliseconds).
 // `gh api <route> -X PUT ...` appends its arguments to put.log, before it answers as any other `gh api` (failApi works on it).
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
@@ -77,7 +78,7 @@ if (verb === 'api') {
     const etag = '"' + createHash('md5').update(body).digest('hex') + '"';
     fs.appendFileSync(path.join(dir, 'etags.log'), at + ' page ' + page + ' ' + (process.argv.find((a) => a.startsWith('If-None-Match')) || 'none') + '\n');
     if (process.argv.includes('If-None-Match: ' + etag)) { process.stdout.write('HTTP/2.0 304 Not Modified\nEtag: ' + etag + '\n\n'); process.exit(answers.exit304 ? 1 : 0); }
-    process.stdout.write('HTTP/2.0 200 OK\nEtag: ' + etag + '\n' + (all && page < all.length ? 'Link: <x?page=' + (page + 1) + '>; rel="next"\n' : '') + '\n' + body);
+    process.stdout.write('HTTP/2.0 200 OK\nEtag: ' + etag + '\n' + (answers.rateHeaders ? 'X-RateLimit-Limit: ' + answers.rateHeaders.limit + '\nX-RateLimit-Remaining: ' + answers.rateHeaders.remaining + '\nX-RateLimit-Reset: ' + Math.floor(answers.rateHeaders.reset / 1000) + '\n' : '') + (all && page < all.length ? 'Link: <x?page=' + (page + 1) + '>; rel="next"\n' : '') + '\n' + body);
     process.exit(0);
   }
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [own(value) || []] : value || {}));

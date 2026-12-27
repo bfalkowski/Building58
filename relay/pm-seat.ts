@@ -2,10 +2,11 @@
 // It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.ts), so workers keep six.
 // A start that fails is tried again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS.
 // A seat that ends within STABLE_MS of starting counts as a failed try. The count clears only after one ran that long.
-// Nothing starts while the relay closes or an update is under way. RELAY_PM_SEAT=0 turns it off.
+// Nothing starts while the relay closes or an update is under way. RELAY_PM_SEAT=0 turns it off. A start that worked says the settled event seat:pm (relay/settled.ts).
 import * as terminal from './terminal.ts';
 import * as ticketsModule from './tickets.ts';
 import * as repoFolderModule from './repo-folder.ts';
+import { settled } from './settled.ts';
 
 const RETRY_MS = Number(process.env.RELAY_PM_SEAT_RETRY_MS) >= 1 ? Number(process.env.RELAY_PM_SEAT_RETRY_MS) : 5000;
 const MAX_WAIT_MS = 60 * 1000;
@@ -31,7 +32,7 @@ async function ensure(channel) {
   starting.add(channel);
   let r;
   try { r = await ticketsModule.seatPm(channel, repoFolderModule.repoFolder(), ctxOf); } catch (e) { r = [500, { message: e.message }]; } finally { starting.delete(channel); }
-  if (r[0] < 400) { startedAt.set(channel, Date.now()); ctxOf.log('Started the PM on ' + channel + '.'); return; }
+  if (r[0] < 400) { startedAt.set(channel, Date.now()); ctxOf.log('Started the PM on ' + channel + '.'); settled('seat:pm'); return; }
   tries.set(channel, (tries.get(channel) || 0) + 1);
   ctxOf.log('Could not start the PM on ' + channel + ': ' + ((r[1] && r[1].message) || 'unknown') + ' It tries again.');
   later(channel);

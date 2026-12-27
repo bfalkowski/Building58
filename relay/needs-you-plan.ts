@@ -32,6 +32,7 @@
 // why }, where terminal is the running session it is for, and why says in plain words what holds it.
 // A relay is another relay on this room's state folder (relay/old-relays.ts): { pid, file, port, started, paused, worker }.
 // desks is reviews that wait for a desk while the relay may stop no session: { prs, taken }, the longest wait first.
+// githubLimit is { reset } while GitHub's request limit is at 0 until the reset time in milliseconds (relay/gh.ts limitOf), or null.
 // signIn is { at, who } while a Claude sign-in failure is kept (relay/pause.ts signInOf), or null.
 // bench is { was, now } with each side { model, claude }, from relay/bench-versions.ts dueOf, or null.
 // claude is the Claude Code the sessions run, from relay/claude-version.ts: { version, oldest, newest, ok }.
@@ -57,6 +58,7 @@
 // item gives none, since answering the Dev is the one move. The kinds, most urgent first:
 //   relay        another relay uses this room's state folder, so it can erase what this relay saves
 //   sign-in      Claude rejected the room's sign-in (relay/pause.ts signInOf): one line with what to do, until the room is resumed
+//   github-limit GitHub's request limit is at 0 (relay/gh.ts limitOf): the relay sends no request until the reset time, shown in the line, and starts again by itself, so the item is gone then
 //   permission   a session waits on the person, and its message asks for permission
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.ts): the session,
@@ -88,6 +90,8 @@
 //                resume button and a Keep it stopped button. A task whose hold the person kept gives no item, and its other items are left out
 //   incident     a change failure (a rollback, a merged revert PR, or main red over an hour): what happened, and that a
 //                review is under way, for 3 days or until dismissed (relay/incidents.ts)
+//   pause-review the manager's pause ended and you have not said whether it was needed: its reason, how long, what changed, and
+//                Yes, Partly and No buttons (relay/incidents.ts, POST /needs-you/pause-verdict)
 //   worker-broken a kind of jam that a person fixed by hand in the last 7 days while the relay worker that covers it fixed none:
 //                "this worker may be broken" (relay/worker-alive-plan.ts)
 //   proposal-late a Dev's proposal that names a PR waited past the limit with no decision of the PM (relay/proposal-wait.ts)
@@ -135,7 +139,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -262,6 +266,7 @@ const WHY = {
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
   relay: 'Only you can stop another relay: it is a process on your computer.',
   'sign-in': 'Only you can sign in to Claude: the token is yours.',
+  'github-limit': 'Only GitHub can lift its limit: the relay starts again by itself at the reset.',
   permission: 'Only you can grant a permission to a session.',
   question: 'Only you can answer: the answer is yours to give.',
   denied: 'Only you can allow what auto mode refused.',
@@ -281,6 +286,7 @@ const WHY = {
   'lead-stuck': 'The Lead named it three passes in a row and could not act, so it is yours.',
   'manager-note': 'The manager may only note it, and acts on nothing.',
   incident: 'Only you can decide what to change after a failure.',
+  'pause-review': 'Only you can say whether the manager\'s pause was needed.',
   'workflow-push': 'Only you can push a workflow file: GitHub refuses the room\'s App.',
   'push-refused': 'Only you can lift the push hold.',
   'handed-over': 'Autopilot stopped and handed it to you: only you move a card or decide.',
@@ -377,7 +383,7 @@ function listOf(input) {
     if (n && n.id && n.line) items.push({ kind: 'rollback-signal', who: 'the relay', terminal: null, task: null, ticket: n.ticket || null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 600), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.incidents) || []) {
-    if (n && n.id && n.line) items.push({ kind: 'incident', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: {}, id: oneLine(n.id, 200) });
+    if (n && n.id && n.line) items.push({ kind: n.pause ? 'pause-review' : 'incident', who: n.pause ? 'Manager' : 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 300), link: n.pause ? { pause: oneLine(n.pause, 80) } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.brokenWorkers) || []) {
     if (n && n.id && n.line) items.push({ kind: 'worker-broken', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
@@ -429,6 +435,11 @@ function listOf(input) {
   if (signIn && Number.isFinite(signIn.at)) {
     const at = new Date(signIn.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
     items.push({ kind: 'sign-in', who: 'Claude Code', terminal: null, task: null, ticket: null, pr: null, line: 'Claude rejected the room\'s sign-in at ' + at + ', first seen on ' + (oneLine(signIn.who, 60) || 'a session') + ', so every session fails and the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.', link: {}, id: 'sign-in|' + signIn.at });
+  }
+  const limit = input && input.githubLimit;
+  if (limit && Number.isFinite(limit.reset)) {
+    const at = new Date(limit.reset).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    items.push({ kind: 'github-limit', who: 'GitHub', terminal: null, task: null, ticket: null, pr: null, line: 'GitHub\'s request limit is used up, so the relay sends no request until ' + at + ', then starts again by itself. Merges wait too.', link: {}, id: 'github-limit|' + limit.reset });
   }
   const claude = claudeItem(input && input.claude);
   if (claude) items.push(claude);

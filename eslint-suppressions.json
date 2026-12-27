@@ -84,11 +84,6 @@
       "count": 4
     }
   },
-  "relay/test/autopilot-dev-gone.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/autopilot-fix-back.test.ts": {
     "local/no-fixed-wait": {
       "count": 1
@@ -478,7 +473,7 @@
   },
   "relay/test/lead-refresh-route.test.ts": {
     "local/no-fixed-wait": {
-      "count": 31
+      "count": 25
     }
   },
   "relay/test/lead-start.test.ts": {
@@ -640,11 +635,6 @@
     },
     "local/no-wall-clock": {
       "count": 2
-    }
-  },
-  "relay/test/pm-check-keeps.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
     }
   },
   "relay/test/pm-seat-backoff.test.ts": {

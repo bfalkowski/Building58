@@ -174,3 +174,14 @@ test('self-review: PRs with no self-review, and fix-now findings on tickets whos
   assert.deepStrictEqual([row.selfPrs, row.selfMissed], [3, 2], 'a handed-over ticket counts as a miss, a session with no PR is not counted');
   assert.strictEqual(v.labels.find((l) => l.label === 'test-weak').missedBySelfReview, 1, 'only the finding on ticket A, whose self-review ran');
 });
+
+test('a ticket merged with no PR leaves the build and review minutes alone, and a ticket with a PR is counted', () => {
+  const withPr = merged(0.2, 60, 0), noPr = Object.assign(merged(0.3, 30, 0), { pr: null });
+  noPr.history = noPr.history.map((h) => (h.type === 'merged' ? { ...h, pr: null } : h));
+  const day = (tasks) => Object.values(plan.rowsOf(Object.assign({}, INPUT, { tasks }), '2026-12-03', '2026-12-03'))[0] as any;
+  const both = day([withPr, noPr]), only = day([withPr]);
+  assert.strictEqual(both.merged, 2);
+  assert.strictEqual(both.build.length, only.build.length, 'no build minutes for the ticket with no PR');
+  assert.strictEqual(both.review.length, only.review.length);
+  assert.strictEqual(only.build.length, 1, 'the ticket with a PR is counted');
+});
