@@ -87,8 +87,13 @@ pageTest('the swap to the baked look compiles no shader, with the effects and wi
 // may never see. Those events come in room time, which a frame advances by at most 0.1 s, and a loaded
 // runner draws under a frame a second: at speed 1 the walk to the machine outlasts the wait. The test sets
 // speed 8, as the other tests that send someone somewhere do (relay/test/browser-room-time.test.ts).
+// Speed 8 is the most the room allows, so the walk, the brew and the next step still take about thirty
+// frames. Software drawing at 1400 by 1000 with the effects took seconds a frame
+// on a loaded runner, which left the 120 s wait short. Shaders do not depend on the size
+// of the canvas, so the test draws a small one.
 pageTest('the first coffee after the swap compiles no shader', () => o, async (p) => {
   const page = p.page;
+  await page.setViewportSize({ width: 400, height: 300 });
   await page.addInitScript(countLinks);
   await page.goto(o.address + '&look=baked&time=evening');
   await page.locator('#relay-status[data-state="on"]').waitFor();
