@@ -69,7 +69,7 @@ async function room(t, body, env?) {
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const answer = (runs, rollup, body?) => writeAnswers(ghDir, JSON.stringify({ runs, logs: { 42: LOG }, prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', ...(body === undefined ? {} : { body }), statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  const answer = (runs, rollup, body?, extra?) => writeAnswers(ghDir, JSON.stringify({ ...extra, runs, logs: { 42: LOG }, prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', ...(body === undefined ? {} : { body }), statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   answer([RED_RUN], OLD);
   await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => /^main/.test(i.kind)), 'the relay to see main red');
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
@@ -117,6 +117,27 @@ test('main red: a PR that waits only on the red main is not handed over as stall
   await until(() => looks() >= before + MANY_LOOKS, 'many looks at the PR, each one a chance to hand it over');
   assert.notStrictEqual(await stateOf(R), 'waiting_on_you');
   assert.ok((await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'it still waits for main');
+});
+
+test('main red: a PR waiting on the red main keeps its waiting line while a look asks GitHub about main', async (t) => {
+  const { R, answer, ap, log, RED_RUN } = await room(t, {});
+  await until(async () => (await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'the waiting line');
+  const gate = path.join(R.home, 'run-list.gate');
+  t.after(() => { fs.writeFileSync(gate, ''); });
+  answer([RED_RUN], OLD, undefined, { gateRunList: gate });
+  const calls = () => log('calls.log').split('\n');
+  const heldAt = () => calls().findIndex((l, i) => /^run list/.test(l) && i >= before);
+  const before = calls().length;
+  await until(() => heldAt() >= 0, 'a look at main held at GitHub');
+  const isFiles = (l) => /pulls\/7\/files/.test(l);
+  const lookIsHeld = () => {
+    const at = heldAt(), all = calls();
+    if (all.slice(at).some(isFiles)) return true;
+    const view = all.slice(0, at).map((l, i) => (/^pr view/.test(l) ? i : -1)).filter((i) => i >= 0).pop();
+    return view !== undefined && all.slice(view, at).some(isFiles);
+  };
+  await until(lookIsHeld, 'a look at the PR that waits for main');
+  for (let i = 0; i < 3; i++) assert.match((await ap()).prs[0].why, /^Waiting: main is red/, 'the line holds while the look waits for GitHub');
 });
 
 test('main red: a PR that waits on something else for the stall time is still handed over', async (t) => {
