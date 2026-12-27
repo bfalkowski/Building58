@@ -627,7 +627,7 @@
   "name": "postNeedsYouPauseVerdict",
   "method": "POST",
   "path": "/channels/{channel}/needs-you/pause-verdict",
-  "about": "Only with the relay key, from the room page on this computer: a session's token gets 401. {\"key\", \"needed\", \"why\"}: the answer to Was this pause needed? on a Needs you line after the person resumed a pause by the manager. key is the link.pause of the item, needed is yes, partly or no, why is an optional line. It is kept in the pause's incident (incidents.json) and the line leaves Needs you. 400 bad_param for another needed, 404 gone when that pause is not waiting for an answer."
+  "about": "Only with the relay key, from the room page on this computer: every session's token, the manager's too, gets 403 before it reaches the route. {\"key\", \"needed\", \"why\"}: the answer to Was this pause needed? on a Needs you line after the person resumed a pause by the manager. key is the link.pause of the item, needed is yes, partly or no, why is an optional line. It is kept in the pause's incident (incidents.json) and the line leaves Needs you. 400 bad_param for another needed, 404 gone when that pause is not waiting for an answer."
  },
  {
   "section": "routes",

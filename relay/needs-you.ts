@@ -184,7 +184,6 @@ async function handle(req, res, channel, rest, ctx) {
     const deny = localOnly(req, ctx.port);
     if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Pause verdict answers POST only.'); return true; }
-    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person says whether a pause was needed.'); return true; }
     const out = pauseVerdict(channel, await ctx.readJson(req));
     ctx.send(res, out[0], out[1]);
     return true;
