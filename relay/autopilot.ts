@@ -115,6 +115,7 @@ import * as files from './store.ts';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import * as tickets from './tickets.ts';
+import * as proposals from './proposals.ts';
 import * as mainCi from './main-ci.ts';
 import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
@@ -590,6 +591,7 @@ async function tick() {
     logRefusals();
     for (const channel of Object.keys(store)) settleGates(channel);
     await findLatePosts();
+    for (const channel of proposals.channels()) await tickets.sweepProposals(channel).catch((e) => { if (ctx) ctx.log('Could not sweep the proposals: ' + e.message); });
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }

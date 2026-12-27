@@ -13,7 +13,7 @@
 // "Proposed to the PM as P<n>". The PM decides it through POST /proposals/{id} (decideProposal): file (Ready for a kind The PM may approve allows,
 // Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
 // Not proposed: the person's own create, the PM's, the manager's, the relay's, a jam, and a ticket the red-main rule files. RELAY_PROPOSALS=0 turns it off for the tests.
-// Each new proposal wakes the PM, and relay/proposal-wait.ts puts one with no decision on Needs you after 30 minutes.
+// A proposal the PM leaves past its limit is filed in Triage by the relay (sweepProposals). // Each new proposal wakes the PM, and relay/proposal-wait.ts puts one with no decision on Needs you after 30 minutes.
 // See relay/test/proposals.test.ts.
 //
 // Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
@@ -66,6 +66,8 @@ import * as mainRedPlan from './main-red-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as proposals from './proposals.ts';
+import * as waitLadder from './wait-ladder.ts';
+import * as proposalWait from './proposal-wait.ts';
 import * as mainCi from './main-ci.ts';
 import * as needsYouModule from './needs-you.ts';
 import * as mainRedModule from './main-red.ts';
@@ -1192,6 +1194,27 @@ async function decideProposal(channel, p, body, agent) {
   } finally { deciding.delete(key); }
 }
 
+async function sweepProposals(channel, now = Date.now()) {
+  for (const p of proposals.waiting(channel)) {
+    const step = waitLadder.stepOf('proposal', { since: p.at, now, askedAt: p.askedAt, defaultAt: p.defaultAt }, { proposalMs: proposalWait.limit() });
+    if (step.step === 'ask-session') {
+      proposals.mark(channel, p.id, { askedAt: now });
+      chatModule.announce(channel, '@PM ' + p.id + ' waited past its limit. Decide it now: if you do not, the relay files it in Triage for the person.');
+    } else if (step.step === 'relay-default') {
+      const key = channel + '/' + p.id;
+      if (deciding.has(key)) continue;
+      deciding.add(key);
+      try {
+        const made = await inTurn(channel, () => file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true }, RELAYER));
+        if (made[0] !== 201) { proposals.mark(channel, p.id, { defaultAt: now }); continue; }
+        const why = 'The PM did not decide it in time, so the relay filed it in Triage.';
+        const done = proposals.decide(channel, p.id, { outcome: 'filed-triage', why, ticket: made[1].ticket.id });
+        if (done) try { tellProposer(channel, p, 'It was filed as ' + made[1].ticket.id + ', in Triage. Why: ' + why); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
+      } catch (e) { console.error('Could not file ' + p.id + ' in Triage: ' + e.message); } finally { deciding.delete(key); }
+    }
+  }
+}
+
 async function handleProposals(req, res, channel, route, ctx) {
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -1328,5 +1351,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

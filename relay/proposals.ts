@@ -52,6 +52,15 @@ function decide(channel, id, { outcome, why, ticket }: { outcome: string; why: s
   return p;
 }
 
+function mark(channel, id, fields) {
+  const p = get(channel, id);
+  if (!p || p.decided) return null;
+  Object.assign(p, fields);
+  persist();
+  return p;
+}
+const channels = () => Object.keys(store);
+
 const view = (p) => ({ id: p.id, title: p.title, body: p.text, priority: p.priority, kind: p.kind || null, labels: p.labels || [], blockedBy: p.blockedBy || [], by: p.by, source: p.source, fromPr: p.fromPr || null, at: new Date(p.at).toISOString(), decided: p.decided ? { outcome: p.decided.outcome, why: p.decided.why, ticket: p.decided.ticket, at: new Date(p.decided.at).toISOString() } : null });
 
-export { enabled, add, get, waiting, decidedOf, decide, view, OUTCOMES, MAX_WAITING };
+export { enabled, add, get, waiting, decidedOf, decide, mark, channels, view, OUTCOMES, MAX_WAITING };
