@@ -386,6 +386,11 @@
   #cc-update-note { color: var(--pane-dim); }
   .ob-pause { display: inline-flex; gap: 6px; align-items: center; }
   .ob-pause[hidden] { display: none; }
+  #pause-choice { border: 1px solid var(--pane-line); border-radius: 8px; background: var(--pane-tint); color: var(--pane-strong); padding: 16px 18px; max-width: 26rem; }
+  #pause-choice h2 { margin: 0 0 6px; font-size: 16px; }
+  #pause-choice p { margin: 0 0 10px; }
+  #pause-choice .ob-pause { margin-bottom: 10px; flex-wrap: wrap; }
+  #pause-choice .pc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
   .ob-pause input { font: 13px var(--mono); color: var(--pane-strong); background: var(--pane-tint); border: 1px solid var(--pane-line); border-radius: 4px; padding: 6px 8px; }
   #cc-paused { background: var(--pane-tint); font-weight: 600; }
   #cc-pause[aria-pressed="true"] { background: var(--link); color: var(--link-fg); }
@@ -951,6 +956,13 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       <p class="set-empty" id="set-empty" hidden>No setting matches.</p>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="pause-choice" aria-labelledby="pause-choice-title">
+    <h2 id="pause-choice-title">The big red button</h2>
+    <p id="pc-said" role="status"></p>
+    <span class="ob-pause" id="pc-set"><input id="pc-date" type="date" aria-label="Pause until this day, in your time zone, or leave empty for the next time you pick"><input id="pc-until" type="time" aria-label="Pause until this time in your time zone, or leave empty to pause until you resume"></span>
+    <div class="pc-btns"><button class="btn" id="pc-pause" type="button">Pause</button><button class="btn" id="pc-now" type="button" title="Also send Esc to each session in a turn, so it stops at once">Pause now</button><button class="btn" id="pc-resume" type="button">Resume</button><button class="btn" id="pc-close" type="button">Close</button></div>
   </dialog>
 
   <dialog id="org" aria-labelledby="org-title">

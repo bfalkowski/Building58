@@ -5,6 +5,13 @@
 // The huddle action sends everyone, working or not, to the lounge for about a minute: the Lead in the
 // armchair, three on the couch, the rest standing on the rug facing the couch. Sessions are not touched,
 // and someone waiting on you keeps a hand up. It ends by itself, or with on: false, and everyone goes back.
+// The big red button stands on a pedestal in the manager's office (a solid rectangle there, clear of the door and
+// the desk). It is dull red while the room runs and glows with a soft light while it is paused, whoever paused it
+// (office/pause.js sends the room:pause event, and the room page keeps window.roomPause for a room built later).
+// When the pause is the manager's, he walks to spot boss-button and presses it: the cap sinks and springs back,
+// and the glow starts after. A pause seen on load, or one by the person, sends nobody. Hover says who and why, and
+// a click sends office:pause-choice, which opens the Pause choice (office/pause.js) and never pauses itself.
+// window.run.button() reports its place, its lit state and the rectangles the browser test checks.
 // The world is driven through window.run, the contract every world page keeps, so the relay
 // (../shared/relay.js and relay/server.ts) works with it unchanged.
 // This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
@@ -789,6 +796,48 @@ window.createOfficeRoom = function (host) {
   block(moG, darkWood, [MO.x0 + 0.9, 1.75, MO.z1 + 0.03], [1.0, 0.7, 0.03]); block(moG, std(0x3d6f8f, { roughness: 0.6 }), [MO.x0 + 0.9, 1.75, MO.z1 + 0.05], [0.88, 0.58, 0.01]);
   plant(MO.x0 + 0.35, MO.z1 + 0.35, 1.1, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z0 - 0.35, 0.95, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z1 + 0.35, 1.0, 0x2b2b2b, moG);
   pendant(MD.x, MD.z + 0.6, 2.45, moG);
+  const BTN = { x: MO.x1 - 1.05, z: -6.45, r: 0.32, paused: false, want: false, depth: 0, glow: 0, why: null, tip: '' };
+  const BTN_PRESS = 0.045;
+  const btnCap = new THREE.Group(); btnCap.position.set(BTN.x, 1.03, BTN.z); moG.add(btnCap);
+  const btnMat = std(0x8c2a26, { roughness: 0.35, emissive: C(0xff2a1a), emissiveIntensity: 0 });
+  const btnHit = new THREE.Group(); moG.add(btnHit);
+  {
+    const steel = metal(0x2c2f35, 0.4);
+    cyl(btnHit, darkWood, [BTN.x, 0.03, BTN.z], 0.34, 0.06);
+    cyl(btnHit, darkWood, [BTN.x, 0.48, BTN.z], 0.27, 0.84, 0.2);
+    cyl(btnHit, steel, [BTN.x, 0.92, BTN.z], 0.3, 0.05);
+    cyl(btnHit, std(0xd9b24a, { metalness: 0.7, roughness: 0.3 }), [BTN.x, 0.97, BTN.z], 0.25, 0.06);
+    cyl(btnCap, btnMat, [0, 0.02, 0], 0.19, 0.08);
+    const dome = ball(btnCap, btnMat, [0, 0.06, 0], 0.17, [1, 0.62, 1]);
+    dome.castShadow = false;
+    const c = makeCanvas(256, 64), x = c.getContext('2d');
+    x.fillStyle = '#e9d9a0'; x.fillRect(0, 0, 256, 64); x.strokeStyle = '#6b5420'; x.lineWidth = 5; x.strokeRect(2, 2, 252, 60);
+    x.fillStyle = '#7a1d18'; x.font = '800 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PAUSE', 128, 34);
+    const plate = mesh(new THREE.PlaneGeometry(0.26, 0.065), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.6 }), btnHit, false);
+    plate.position.set(BTN.x, 0.62, BTN.z + 0.238); plate.rotation.x = -0.12;
+    const pick = mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.2, 12), new THREE.MeshBasicMaterial({ visible: false }), btnHit, false);
+    pick.position.set(BTN.x, 0.6, BTN.z);
+    BTN.light = new THREE.PointLight(C(0xff3a22), 0, 3.2, 2); BTN.light.position.set(BTN.x, 1.3, BTN.z + 0.1); moG.add(BTN.light);
+  }
+  osolid(BTN.x - BTN.r, BTN.x + BTN.r, BTN.z - BTN.r, BTN.z + BTN.r);
+  const pressPending = () => BTN.want || [boss.step].concat(boss.steps).some((st) => st && st.press);
+  const buttonLit = () => BTN.paused && !pressPending();
+  function tickButton(real) {
+    const goal = buttonLit() ? 1 : 0;
+    BTN.glow = reduce ? goal : BTN.glow + clamp(goal - BTN.glow, -real * 3, real * 3);
+    btnMat.emissiveIntensity = BTN.glow * 1.5; btnMat.color.set(C(BTN.glow > 0.5 ? 0xff3b30 : 0x8c2a26));
+    BTN.light.intensity = BTN.glow * 3;
+    btnCap.position.y = 1.03 - BTN.depth * BTN_PRESS;
+  }
+  function onPause(p) {
+    const on = !!(p && p.paused), was = BTN.paused;
+    BTN.paused = on; BTN.why = on ? p.why || 'person' : null; BTN.tip = on ? String(p.text || '') : '';
+    if (on && !was && BTN.seen && BTN.why === 'manager') BTN.want = true;
+    if (!on) BTN.want = false;
+    BTN.seen = true;
+  }
+  if (window.roomPause) { BTN.seen = true; onPause(window.roomPause); }
+  listen(window, 'room:pause', (e) => onPause(e.detail));
   {
     const up = (g) => { upper.add(g); return g; };
     const upChair = (x, z, yaw, color) => up(chair(x, z, yaw, color).parent);
@@ -941,6 +990,7 @@ window.createOfficeRoom = function (host) {
   ospot('boss-glass-0', MO.open0 + 0.35, -5.6, 0, { label: 'Looking out at the floor' }); ospot('boss-glass-1', MO.open1 - 0.35, -5.6, 0, { label: 'Looking out at the floor' });
   ospot('boss-sofa', MO.x0 + 0.63, -7.05, Math.PI / 2, { sit: 'couch', seat: 0.47, approach: new THREE.Vector3(MO.x0 + 1.05, 0, -7.05), label: 'On a call' });
   ospot('boss-files', MO.x1 - 0.85, -7.75, Math.PI / 2, { label: 'In the files' });
+  ospot('boss-button', BTN.x, BTN.z + 0.62, Math.PI, { label: 'At the big red button' });
   ospot('boss-pinboard', MD.x + 0.75, MO.z1 + 0.75, Math.PI, { label: 'At the pin board' });
   for (const k of floorKeys) spot('lift-' + k, (ELEV.x0 + ELEV.x1) / 2, ELEV.wall + 0.8, Math.PI, { floor: k });
   spot('boss-aisle', -0.6, -0.55, 0.5); spot('boss-lounge', 3.2, 0.4, -0.9); spot('boss-board', -0.85, -3.55, Math.PI);
@@ -1415,6 +1465,12 @@ window.createOfficeRoom = function (host) {
     boss.floor = sp.floor; boss.fig.root.visible = true; boss.pos.copy(sp.pos); boss.yaw = sp.yaw; boss.seated = true; boss.spot = 'boss-desk'; reserve('boss-desk', boss);
     boss.pose = Object.assign({}, POSE.sit); boss.target = POSE.sit;
   }
+  function bossPress() {
+    const task = boss.task;
+    BTN.want = false; boss.step = null;
+    goTo(boss, 'boss-button', act({ dur: 1.8, pose: 'point', press: true, label: 'Pressing the big red button' }), 'Going to the big red button');
+    if (!task) boss.steps.push(...backToDesk());
+  }
   function bossLeft() {
     boss.present = false; tagFor[boss.id].bub.hidden = true;
     bossDue = bossGap(1);
@@ -1461,8 +1517,9 @@ window.createOfficeRoom = function (host) {
     const open = usingDoor(boss) || usingDoor(lead) ? 1.45 : 0;
     door.rotation.y += (open - door.rotation.y) * Math.min(1, dt * 4);
     if (!boss.present) {
+      if (BTN.want) bossPress();
       if (!boss.step && !boss.steps.length) managerIdle(boss);
-      if ((worldT >= bossDue || bossNotes.length) && !party.on && !huddle.on && !directed && !boss.moving) bossVisit('world');
+      if ((worldT >= bossDue || bossNotes.length) && !party.on && !huddle.on && !directed && !boss.moving && !pressPending()) bossVisit('world');
     }
     tickWorker(boss, dt);
   }
@@ -1710,7 +1767,8 @@ window.createOfficeRoom = function (host) {
         w.target = pose;
         if (s.brew) brewTick(w, s);
         if (s.fridge) fridgeDoor.rotation.y = -Math.min(1.4, Math.sin(Math.min(Math.PI, (s.el / s.dur) * Math.PI)) * 2.2);
-        if (s.end || (s.el >= s.dur)) { if (s.fridge) fridgeDoor.rotation.y = 0; nextStep(w); }
+        if (s.press) BTN.depth = Math.sin(clamp((s.el / s.dur - 0.3) / 0.4, 0, 1) * Math.PI);
+        if (s.end || (s.el >= s.dur)) { if (s.fridge) fridgeDoor.rotation.y = 0; if (s.press) BTN.depth = 0; nextStep(w); }
         break;
       }
       case 'ride': {
@@ -2366,6 +2424,17 @@ window.createOfficeRoom = function (host) {
     let down = null;
     const DRAG_PX = 5;
     canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    function overButton(e) {
+      const r = canvas.getBoundingClientRect();
+      at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(at, camera);
+      return ray.intersectObject(btnHit, true).length > 0 && floorNow() === 'exec';
+    }
+    canvas.addEventListener('pointermove', (e) => {
+      const over = overButton(e);
+      canvas.title = over ? (BTN.paused ? BTN.tip : 'The big red button. Click to choose how to pause the room.') : '';
+      canvas.style.cursor = over ? 'pointer' : '';
+    });
     canvas.addEventListener('click', (e) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > DRAG_PX) return;
       const r = canvas.getBoundingClientRect();
@@ -2373,6 +2442,7 @@ window.createOfficeRoom = function (host) {
       ray.setFromCamera(at, camera);
       const press = ray.intersectObjects(elevButtons, false)[0];
       if (press) { ride(press.object.userData.floor); return; }
+      if (overButton(e)) { window.dispatchEvent(new CustomEvent('office:pause-choice')); return; }
       const hit = ray.intersectObjects(people.filter((p) => p.present).map((p) => p.fig.root), true)[0];
       for (let o = hit && hit.object; o; o = o.parent) { const w = people.find((p) => p.fig.root === o); if (w) { pickWorker(w); return; } }
     });
@@ -2781,6 +2851,7 @@ window.createOfficeRoom = function (host) {
     tickScreens();
     tickTags();
     tickDecor(real, nowMs);
+    tickButton(real);
     renderOnce();
     if (!built) { built = true; shared.built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
   }
@@ -2805,12 +2876,13 @@ window.createOfficeRoom = function (host) {
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
     level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(({ name, x0, x1 }) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
+    button: () => ({ floor: 'exec', at: [BTN.x, BTN.z + OZ], rect: [BTN.x - BTN.r, BTN.x + BTN.r, BTN.z - BTN.r + OZ, BTN.z + BTN.r + OZ], spot: 'boss-button', stand: [SPOTS['boss-button'].pos.x, SPOTS['boss-button'].pos.z], lit: buttonLit(), paused: BTN.paused, why: BTN.why, pressing: pressPending(), depth: +BTN.depth.toFixed(2), tip: BTN.tip, desk: [MD.x - 0.8, MD.x + 0.8, MD.z - 0.38 + OZ, MD.z + 0.38 + OZ], door: { x: DOOR.x, z: MO.z0 + OZ, width: DOOR.width }, office: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } }),
     offices: () => OFFICERS.map((o) => ({ key: o.key, role: o.role, floor: o.floor, lit: !!lit[o.key], light: +moLamps.ceiling.intensity.toFixed(2), rect: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } })),
     direct,
     where,
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
     cast: () => { people.forEach((w) => { w.extra = false; if (!w.present) { w.present = true; w.fig.root.visible = true; placeAway(w); } }); return people.length; },
-    managerGone: () => { if (boss.present) bossLeft(); bossHome(); return true; },
+    managerGone: () => { if (boss.present) bossLeft(); BTN.want = false; BTN.depth = 0; bossHome(); return true; },
     tags: (on, keep) => { showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); window.dispatchEvent(new CustomEvent('office:tags', { detail: { on: showTags } })); return showTags; },
     tagsOn: () => showTags,
     time: setTime,
