@@ -33,9 +33,13 @@ const calls = [];
 let made = 0;
 const prOf = (args) => (args.join(' ').match(/(?:\/pull\/|\bpulls?\/|\bpr \w+ )(\d+)/) || [])[1] || null;
 const kindOf = (args) => (args[0] === 'api' ? 'api ' + String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').replace(/^\//, '').replace(/^repos\/[^/]+\/[^/]+\//, '').replace(/\d+/g, 'N').split('?')[0] : args.slice(0, 2).join(' '));
+const taps = [];
+const tap = (fn) => { taps.push(fn); };
 function count(args) {
   const at = Date.now();
   made++;
+  const sort = sortOf(args);
+  for (const fn of taps) { try { fn(sort, at); } catch (e) { continue; } }
   calls.push({ at, kind: kindOf(args), pr: prOf(args) });
   while (calls.length && calls[0].at < at - KEEP_MS) calls.shift();
 }
@@ -63,6 +67,17 @@ const WRITE_VERBS = ['merge', 'close', 'reopen', 'comment', 'edit', 'ready', 're
 const isWrite = (args) => (args[0] === 'api'
   ? (args[1] === 'graphql' ? args.some((a) => /^(query|q)=\s*mutation\b/.test(a)) : args.some((a, i) => (/^(-X|--method)$/i.test(a) && !/^get$/i.test(args[i + 1] || '')) || (i > 0 && /^(--input|-f|-F|--field|--raw-field)$/.test(a))))
   : WRITE_VERBS.includes(args[1]));
+const SORTS = ['list', 'comments', 'read', 'write', 'merge'];
+function sortOf(args) {
+  const route = args[0] === 'api' ? String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').split('?')[0].replace(/\/+$/, '') : '';
+  if (args[0] === 'pr' && args[1] === 'merge') return 'merge';
+  if (args[0] === 'api' && isWrite(args) && /\/merge$/.test(route)) return 'merge';
+  if (isWrite(args)) return 'write';
+  if (args.includes('--comments') || /\/comments\b/.test(route)) return 'comments';
+  if (args[1] === 'list') return 'list';
+  if (args[0] === 'api' && args[1] !== 'graphql') { const last = route.split('/').pop() || ''; return /^(\d+|[0-9a-f]{40}|rate_limit)$/.test(last) ? 'read' : 'list'; }
+  return 'read';
+}
 const hhmm = (at) => new Date(at).toISOString().slice(11, 16) + 'Z';
 function stopped(args, reserve) {
   if (args[0] === 'api' && args[1] === 'rate_limit') return '';
@@ -247,4 +262,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
 
 const notModifiedCount = () => notModified;
 const madeCount = () => made;
-export { madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };
+export { sortOf, SORTS, tap, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };

@@ -296,6 +296,12 @@
       good: 'None, or a few. The relay stops them, but they hold memory until then.',
       bad: 'A test or script that leaves a server running is a bug. Find the test that does it and file a ticket to stop it at the end.'
     },
+    'card:github': {
+      measures: 'How many requests the relay sent to GitHub in each hour, by kind: list, comments, read, write and merge.',
+      counted: 'Each request the relay sends through its one door to GitHub (relay/gh.ts) adds one to its hour and kind. A list is a read of many items (pull requests, files, checks), comments is a read of comments, read is any other read of one item, write is a comment, label, edit or other change, and merge is a merge. The free rate limit read is not counted. The counts are kept in the metrics file, so a restart does not lose them.',
+      good: 'Well under 5000 requests an hour for the whole account, which every room on it shares, and most of them lists or reads that the cache answers. A steady low count with a few writes and merges.',
+      bad: 'An hour near 5000, or a count of lists and reads far above writes, means a timer reads too often: the relay slows down and then stops reading. Find the kind that climbs and file a ticket for the timer behind it.'
+    },
     'card:desks': {
       measures: 'What the desks were doing over the range: working, idle, waiting on you, stuck or free.',
       counted: 'From a sample the relay takes every 5 minutes (relay/metrics.ts): each session\'s state counts one desk, and free is the desks that have no session. The chart averages the samples of each bucket: 5 minutes for 1 day, 1 hour for 7 days, 6 hours for 30 days. Times are UTC.',

@@ -10908,6 +10908,37 @@
             ],
             "additionalProperties": true
           },
+          "github": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "sorts": {
+                "type": "object"
+              },
+              "counts": {
+                "type": "object"
+              },
+              "busiest": {
+                "type": "number"
+              },
+              "hours": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "sorts",
+              "counts",
+              "busiest",
+              "hours"
+            ],
+            "additionalProperties": true
+          },
           "leftovers": {
             "type": "object",
             "properties": {
@@ -11773,6 +11804,7 @@
           "refused",
           "newTickets",
           "leftovers",
+          "github",
           "traces",
           "pm",
           "health",
