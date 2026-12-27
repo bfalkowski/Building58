@@ -7,11 +7,11 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { sleep, until } = require('./helpers.ts');
+const { fakeClock } = require('./fake-clock.ts');
 
 const AFTER = 600;  // RELAY_REDRAW_AFTER_MS
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-redraw-')));
-Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_REDRAW_AFTER_MS: String(AFTER) });
+Object.assign(process.env, { RELAY_DELIVERIES_FILE: path.join(home, 'deliveries.json'), RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_REDRAW_AFTER_MS: String(AFTER), RELAY_DELIVERY_EVERY_MS: '50' });
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const sessions = [];
@@ -27,41 +27,45 @@ const fake = {
 };
 require('./fake-module.ts').plant('terminal.ts', fake);
 const delivery = require('../delivery.ts');
+const clock = fakeClock();
+delivery.useClock(clock);
 const tell = (t, key) => delivery.save('test', { key, terminal: t.id, sessionId: t.sessionId, text: 'News for you.' });
 const count = (id) => redrawn.filter((x) => x === id).length;
 
-test('an idle session with no prompt and a message waiting is asked to draw its screen again, once', async () => {
+test('an idle session with no prompt and a message waiting is asked to draw its screen again, once', () => {
   const t = session('a1');
   tell(t, 'news a1');
-  await sleep(AFTER / 2);
+  clock.advance(AFTER / 2);
   assert.strictEqual(count('a1'), 0, 'not before RELAY_REDRAW_AFTER_MS');
-  await until(() => count('a1') === 1, 'a redraw');
-  await sleep(AFTER * 3);
+  clock.advance(AFTER);
+  assert.strictEqual(count('a1'), 1, 'at RELAY_REDRAW_AFTER_MS');
+  clock.advance(AFTER * 3);
   assert.strictEqual(count('a1'), 1, 'at most once in REDRAW_EVERY');
   assert.ok(delivery.REDRAW_EVERY >= 60 * 1000);
   assert.strictEqual(delivery.pending('test').find((d) => d.key === 'news a1').blocked, 'no_prompt');
   delivery.drop('test', 'news a1');
 });
 
-test('a session in a turn, or one with no message waiting, is left alone', async () => {
+test('a session in a turn, or one with no message waiting, is left alone', () => {
   const busy = session('b1', { state: 'working' });
   session('b2');
   tell(busy, 'news b1');
-  await sleep(AFTER * 3);
+  clock.advance(AFTER * 3);
   assert.strictEqual(count('b1'), 0, 'in a turn');
   assert.strictEqual(count('b2'), 0, 'nothing waits for it');
   delivery.drop('test', 'news b1');
 });
 
-test('the wait starts again when the screen shows something else for a moment', async () => {
+test('the wait starts again when the screen shows something else for a moment', () => {
   const t = session('c1');
   tell(t, 'news c1');
-  await sleep(AFTER * 0.7);
+  clock.advance(AFTER * 0.7);
   t.screen = 'menu';
-  await sleep(200);
+  clock.advance(200);
   t.screen = 'no_prompt';
-  await sleep(AFTER * 0.7);
+  clock.advance(AFTER * 0.7);
   assert.strictEqual(count('c1'), 0, 'not counted from the first time');
-  await until(() => count('c1') === 1, 'a redraw');
+  clock.advance(AFTER * 0.7);
+  assert.strictEqual(count('c1'), 1, 'a redraw');
   delivery.drop('test', 'news c1');
 });
