@@ -89,7 +89,7 @@ const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
 import * as config from './config.ts';
 const wipLimit = () => config.get('wipLimit');
-const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
+const TAIL = 16 * 1024, SETTLED = Number(process.env.RELAY_SCREEN_QUIET_MS) >= 1 ? Number(process.env.RELAY_SCREEN_QUIET_MS) : 1500, AFTER_TRUST = 400;
 import { claim } from './lockfile.ts';
 import * as seatBoundary from './seat-boundary.ts';
 import * as websocket from './websocket.ts';
@@ -694,6 +694,7 @@ function typeIfSafe(t, text, wanted, done, brief?) {
     if (second) { if (!t.exited && !t.stopped) t.io.write(CLEAR_PROMPT); done(second); return; }
     t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); forgetMenu(t);
     done(null);
+    settled('sent:' + t.id);
   }, TYPE_SETTLE);
 }
 
@@ -865,6 +866,7 @@ function endRefresh(t, text, ok) {
   t.refresh = null;
   t.refreshNote = { text, ok, at: new Date().toISOString() };
   console.log('Refresh the ' + leadRefresh.who(refreshView(t)) + ': ' + text);
+  settled('refresh:' + t.id + ':end');
 }
 function typeForRefresh(t, text, then) {
   t.refresh.typing = true;
