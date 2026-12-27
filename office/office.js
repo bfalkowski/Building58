@@ -2778,7 +2778,7 @@ window.createOfficeRoom = function (host) {
   if (window.OfficeLook && renderer) {
     window.OfficeLook.attach({
       scene, camera, renderer, sun, hemi, amb, fill, part: () => part,
-      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, ...Object.values(elevLeaves).flat()]
+      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, btnCap, ...Object.values(elevLeaves).flat()]
     });
   }
 
