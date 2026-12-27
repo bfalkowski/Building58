@@ -33,6 +33,7 @@ interface Window {
   OfficePoses: any;
   OfficeReviews: any;
   OfficeSeats: any;
+  OfficeWaits: any;
   createOfficeRoom: any;
   metricsLook: any;
   officeFold: any;

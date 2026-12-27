@@ -54,6 +54,7 @@ const TAGS = {
   'pr-watch': ['PR watch', 'The PR watch, and each task with an open PR that it looks at.'],
   pause: ['Pause', 'Pausing and resuming all Claude work in the room.'],
   shadow: ['Shadow', 'Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts.'],
+  waits: ['Work table', 'The work table: each piece of work that waits, on whom, since when, and when the relay looks again.'],
   about: ['About', 'What the running room is: its code, image, runtime, limits and safety switches.'],
   ready: ['Ready to merge', 'Marking a PR ready to merge.'],
   reviews: ['Reviews', 'The automatic reviews of PRs.'],

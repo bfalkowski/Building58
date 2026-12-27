@@ -211,6 +211,15 @@
   #huddle-rows li[data-needs="1"] { border-left-color: var(--wait); }
   #huddle-rows b { display: block; font-weight: 500; color: var(--wait); }
   #huddle-rows a { color: var(--link); margin-left: 6px; }
+  /* Waiting (office/waits.js): the work table as one list. */
+  #waits { flex: 0 1 auto; border-bottom: 1px solid var(--pane-line); }
+  #waits h3 { border-top: 0; padding: 8px 12px 4px; align-items: baseline; }
+  #waits-count { font-weight: 600; color: var(--pane-dim); }
+  #waits-empty { margin: 0; padding: 0 12px 8px; color: var(--pane-dim); }
+  #waits .waits-scroll { max-height: 160px; overflow: auto; padding: 0 12px 8px; }
+  #waits table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #waits th { text-align: left; color: var(--pane-dim); font-weight: 600; position: sticky; top: 0; background: var(--pane-bg, inherit); }
+  #waits td, #waits th { padding: 1px 6px 1px 0; vertical-align: top; overflow-wrap: anywhere; }
   /* Needs you (office/needs-you.js): the count, and one line for each thing that waits on the person. */
   #needs-you { flex: 0 1 auto; min-height: 56px; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--pane-line); }
   #needs-you h3 { border-top: 0; padding: 8px 12px 4px; align-items: baseline; }
@@ -674,6 +683,14 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
           <p id="needs-you-empty">Nothing needs you now.</p>
           <ol id="needs-you-list" aria-label="What needs you, most urgent first"></ol>
         </section>
+        <section id="waits" aria-labelledby="waits-title" hidden>
+          <h3><span id="waits-title">Waiting</span><span id="waits-count" role="status">0</span></h3>
+          <p id="waits-empty">Nothing waits.</p>
+          <div class="waits-scroll"><table id="waits-table" aria-label="What waits, on whom, since when, and when the relay looks again" hidden>
+            <thead><tr><th scope="col">What waits</th><th scope="col">On whom</th><th scope="col">Since</th><th scope="col">Looks again</th></tr></thead>
+            <tbody id="waits-rows"></tbody>
+          </table></div>
+        </section>
         <p id="today" class="today" role="status" hidden></p>
         <section id="up-next" class="up-next" aria-labelledby="up-next-title" hidden>
           <h3><span id="up-next-title">Up next</span><span id="up-next-meta" class="meta"></span></h3>
@@ -1043,6 +1060,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
 <script src="tickets.js"></script>
 <script src="huddle.js"></script>
 <script src="needs-you.js"></script>
+<script src="waits.js"></script>
 <script src="manager-watch.js"></script>
 <script src="chat.js"></script>
 <script src="fold.js"></script>
