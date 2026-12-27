@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert';
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-metrics-'));
@@ -32,24 +32,24 @@ test('each call is sorted by what it does, and a read is not taken for a write',
 });
 
 test('a fake run of calls shows the right count for each kind and hour, and it survives a restart', () => {
-  const NOW = Date.parse('2026-11-24T12:30:00.000Z'), HOUR = 3600000;
-  const real = Date.now;
-  Date.now = () => NOW - HOUR;
+  const HOUR = 3600000;
+  const NOW = Math.floor((Date.now() - 5 * HOUR) / HOUR) * HOUR + HOUR / 2, hourOf = (at) => new Date(Math.floor(at / HOUR) * HOUR).toISOString();
+  mock.timers.enable({ apis: ['Date'], now: NOW - HOUR });
   for (let i = 0; i < 3; i++) gh.count(['pr', 'list']);
   gh.count(['pr', 'merge', '7']);
-  Date.now = () => NOW;
+  mock.timers.setTime(NOW);
   gh.count(['pr', 'view', '7']);
   gh.count(['pr', 'view', '8']);
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
-  Date.now = real;
+  mock.timers.reset();
   metrics.saveGithub();
   const saved = plan.shape(JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')));
   const mine = saved.github.filter((x) => x.at <= NOW);
   const view = plan.githubOf(mine, NOW - 24 * HOUR);
   assert.deepStrictEqual(view.hours.map((h) => [h.hour, h.list, h.comments, h.read, h.write, h.merge]), [
-    ['2026-11-24T11:00:00.000Z', 3, 0, 0, 0, 1],
-    ['2026-11-24T12:00:00.000Z', 0, 1, 2, 1, 0],
+    [hourOf(NOW - HOUR), 3, 0, 0, 0, 1],
+    [hourOf(NOW), 0, 1, 2, 1, 0],
   ]);
   assert.strictEqual(view.total, 8);
   assert.strictEqual(plan.githubOf(mine, NOW + HOUR).total, 0, 'hours before the range are left out');
