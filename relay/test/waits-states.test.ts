@@ -107,13 +107,13 @@ test('a paused room has a row with its kind of pause until it resumes, and a pau
   assert.strictEqual(waits.getItem('*', 'room', 'pause'), null);
   assert.strictEqual(pause.resume('x').status, 409, 'resuming a room that is not paused changes nothing');
   assert.strictEqual(waits.getItem('*', 'room', 'pause'), null);
+  mock.timers.enable({ apis: ['Date'], now: clock.now() });
   assert.strictEqual(pause.pause({}, CH).status, 200);
   const person = waits.getItem('*', 'room', 'pause');
   complete(person);
   assert.deepStrictEqual([person.code, person.owner, person.state, person.step], ['pause-person', 'you', 'paused', 4]);
   pause.resume('the person', CH);
   assert.strictEqual(waits.getItem('*', 'room', 'pause'), null);
-  mock.timers.enable({ apis: ['Date'], now: clock.now() });
   const until = clock.now() + 3 * 3600000;
   assert.strictEqual(pause.pause({ until, why: 'usage-limit' }, CH).status, 200);
   const limit = waits.getItem('*', 'room', 'pause');
