@@ -44,8 +44,8 @@ test('one post for a pause and one for a resume, with the title, priority, tags 
     assert.strictEqual(ntfy.calls(), 2);
     const p = ntfy.got[0];
     assert.deepStrictEqual([p.method, p.auth], [POST, 'Bearer ' + SECRET]);
-    assert.deepStrictEqual([p.body.topic, p.body.title, p.body.priority, p.body.tags], ['room-topic', 'Building58 paused', 4, ['stop_sign']]);
-    assert.strictEqual(p.body.message, 'The manager paused the room: Main red for 70 minutes.');
+    assert.deepStrictEqual([p.body.topic, p.body.title, p.body.priority, p.body.tags], ['room-topic', 'B58: manager paused the room', 4, ['stop_sign']]);
+    assert.strictEqual(p.body.message, 'Open the room: the manager says Main red for 70 minutes.');
     assert.ok(!p.text.includes(SECRET) && !/sk-ant|RELAY_KEY/.test(p.text), 'a key in the body');
   });
 
@@ -53,7 +53,7 @@ test('one post for a pause and one for a resume, with the title, priority, tags 
     assert.strictEqual((await R.call(POST, '/resume')).status, 200);
     await H.until(() => ntfy.got.length === 2, 'the resume post');
     const p = ntfy.got[1];
-    assert.deepStrictEqual([p.body.title, p.body.priority, p.body.tags], ['Building58 resumed', 3, ['white_check_mark']]);
+    assert.deepStrictEqual([p.body.title, p.body.priority, p.body.tags], ['B58: room resumed', 3, ['white_check_mark']]);
     assert.match(p.body.message, /^Resumed by the person after \d+ min\.$/);
     assert.ok(!p.text.includes(SECRET) && !/sk-ant/.test(p.text));
   });
@@ -66,7 +66,7 @@ test('one post for a pause and one for a resume, with the title, priority, tags 
     const r = await R.call(POST, '/pause/test-notification', {});
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.body.ok, true);
-    assert.strictEqual(ntfy.got[2].body.title, 'Building58 test');
+    assert.strictEqual(ntfy.got[2].body.title, 'B58: test notification');
     assert.strictEqual(ntfy.calls(), before + 1);
   });
 });

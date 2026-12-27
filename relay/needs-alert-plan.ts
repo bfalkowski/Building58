@@ -28,13 +28,21 @@ function planOf({ items, track, now, waitMs, leased }) {
     if (next[key]) continue;
     const t = was ? { ...was } : { due: now + waitMs, sent: 0 };
     if (leased) t.due = now + waitMs;
-    else if (t.sent < MAX_PUSHES && now >= t.due) send.push({ key, line: i.line, n: t.sent + 1 });
+    else if (t.sent < MAX_PUSHES && now >= t.due) send.push({ key, line: i.line, n: t.sent + 1, kind: i.kind, ticket: i.ticket || null, pr: i.pr || null });
     next[key] = t;
   }
   return { track: next, send };
 }
 
+const PROBLEMS = { relay: 'second relay running', main: 'main is red', 'main-fix': 'main is red', oom: 'out of memory', question: 'Dev asks you', 'proposal-late': 'proposal waits', 'sign-in': 'sign-in rejected', undone: 'task undone', 'spend-cap': 'spend cap hit', 'rollback-signal': 'rollback signal', 'ticket-write': 'ticket write failed' };
+const prNumber = (pr) => (/(\d+)\/?$/.exec(String(pr || '')) || [])[1];
+
+function titleOf(s) {
+  const id = s.ticket || (prNumber(s.pr) ? 'PR ' + prNumber(s.pr) : '');
+  return (id ? id + ' ' : '') + (PROBLEMS[s.kind] || 'needs you');
+}
+
 const sent = (track, key, now, waitMs) => ({ ...track, [key]: { ...track[key], sent: track[key].sent + 1, due: now + waitMs } });
 const retry = (track, key, now, waitMs) => ({ ...track, [key]: { ...track[key], due: now + waitMs } });
 
-export { planOf, sent, retry, MAX_PUSHES };
+export { planOf, sent, retry, titleOf, MAX_PUSHES };

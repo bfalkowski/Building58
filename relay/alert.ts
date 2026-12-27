@@ -13,13 +13,16 @@
 //   problem(env)     the one line for Needs you, or null: no channel is set, or its host is not in relay/egress-hosts.json (the push
 //                    then fails without a word). A test message taken since the relay started clears the egress line.
 //                    RELAY_NEEDS_PUSH=0 hides it, for the test relays, which have no channel.
-//   send(what, env, opts)  one message. what is the one line of what happened. opts is { title, priority, tags } and only the ntfy
-//                    channel uses it. A webhook gets JSON { text, room, what, at, link } as the body only: the room's name can be any
+//   send(what, env, opts)  one message. what is the one sentence the person can act on (at most 120 characters) and opts.title
+//                    the short problem (the room's short name and ": " are put before it, at most 50 characters in all). A longer one is
+//                    cut at a word, never refused. The relay logs one line for each push: "Push <time> "<title>" sent|failed", and never the
+//                    topic or the address. opts is { title, priority, tags }; priority and tags only the ntfy channel uses. For ntfy
+//                    the title goes in the title field. The long line stays on Needs you. A webhook gets JSON { text, room, what, at, link } as the body only: the room's name can be any
 //                    text, so it is never put in a header. Resolves true on 2xx. With no channel, or an address that is not http(s),
 //                    it makes no request and resolves false. A failed send is logged once, by host name only, and never throws.
 //   sendRetry(what, env, waits, opts)  send, and when it did not take, again after each wait in waits (milliseconds, default 2
 //                    seconds, then 10 seconds). It resolves true when one took it, and false after the last.
-//   paused(p, env) / resumed(p, by, env)  the pause and resume notices (title "Building58 paused" priority high, "Building58 resumed").
+//   paused(p, env) / resumed(p, by, env)  the pause and resume notices (priority high). A pause the person made, and its resume, send nothing.
 //                    A sign-in pause sends nothing here, since fromSignIn (relay/pause.ts) already sent its own message.
 //   test(env)        one test message for the Settings button; resolves { ok, message }. A taken one is remembered for that host until a restart.
 //   deliver(url, payload, headers)  the one post: JSON, a 5 second limit, true on 2xx, a failure logged by host name only.
@@ -34,6 +37,8 @@ import { oneLine } from './clean.ts';
 
 const TIMEOUT_MS = 5000;
 const RETRY_MS = 2000;
+const TITLE_MAX = 50;
+const BODY_MAX = 120;
 const EGRESS_HOSTS = path.join(import.meta.dirname, 'egress-hosts.json');
 let tested = '';
 
@@ -97,50 +102,74 @@ async function deliver(url, payload, headers?) {
   }
 }
 
-async function send(what, env?, opts?) {
+function clamp(text, max) {
+  const t = oneLine(text, 1000);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1), at = cut.lastIndexOf(' ');
+  return (at > 0 ? cut.slice(0, at) : t.slice(0, max)).replace(/[\s,;:.]+$/, '');
+}
+
+function roomOf(env) {
+  const name = oneLine((env || process.env).RELAY_ROOM_NAME, 40) || 'Building58';
+  return name === 'Building58' ? 'B58' : clamp(name, 12);
+}
+
+function messageOf(what, env, opts) {
+  const o = opts || {};
+  return { title: clamp(roomOf(env) + ': ' + (oneLine(o.title, 200) || 'notice'), TITLE_MAX), text: clamp(what, BODY_MAX) };
+}
+
+async function attempt(what, env, opts) {
   env = env || process.env;
   const c = channelOf(env);
   if (!c) return false;
-  if (c.kind === 'webhook') return deliver(c.url, body(what, Date.now(), env));
+  const m = messageOf(what, env, opts);
+  if (c.kind === 'webhook') return deliver(c.url, body((oneLine((opts || {}).title, 200) ? oneLine(opts.title, 200) + ': ' : '') + m.text, Date.now(), env));
   const headers: Record<string, string> = {};
   if (c.token) headers.Authorization = 'Bearer ' + c.token;
   const o = opts || {};
-  const payload = { topic: c.topic, title: o.title || oneLine(env.RELAY_ROOM_NAME, 40) || 'Building58', message: oneLine(what, 300), priority: o.priority || 3, tags: o.tags || ['bell'] };
-  return deliver(c.url, payload, headers);
+  return deliver(c.url, { topic: c.topic, title: m.title, message: m.text, priority: o.priority || 3, tags: o.tags || ['bell'] }, headers);
+}
+
+function logged(env, what, opts, ok) {
+  console.log('Push ' + new Date().toISOString() + ' "' + messageOf(what, env, opts).title + '" ' + (ok ? 'sent' : 'failed'));
+  return ok;
+}
+
+async function send(what, env?, opts?) {
+  if (!channelOf(env)) return false;
+  return logged(env, what, opts, await attempt(what, env, opts));
 }
 
 async function sendRetry(what, env?, waits = [2000, 10000], opts?) {
-  if (await send(what, env, opts)) return true;
+  if (await attempt(what, env, opts)) return logged(env, what, opts, true);
   if (!channelOf(env)) return false;
   for (const ms of waits) {
     await new Promise((resolve) => { setTimeout(resolve, ms).unref(); });
-    if (await send(what, env, opts)) return true;
+    if (await attempt(what, env, opts)) return logged(env, what, opts, true);
   }
-  return false;
+  return logged(env, what, opts, false);
 }
 
-const hhmm = (at) => new Date(at).toISOString().slice(11, 16) + ' UTC';
-function whyOf(p) {
-  if (p.why === 'manager') return 'The manager paused the room: ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '.';
-  if (p.why === 'usage-limit') return 'Claude\'s usage limit was reached.' + (p.until ? ' It resumes by itself at ' + hhmm(p.until) + '.' : '');
-  if (p.why === 'sign-in') return 'Claude rejected the room\'s sign-in.';
-  return 'The person paused the room' + (p.until ? ' until ' + hhmm(p.until) : '') + '.';
-}
+const pushOf = (p) => (p.why === 'manager' ? { title: 'manager paused the room', body: 'Open the room: the manager says ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '.' }
+  : p.why === 'usage-limit' ? { title: 'usage limit, room paused', body: 'Nothing to do: it resumes by itself when the limit ends.' }
+    : { title: 'sign-in rejected, paused', body: 'Run claude setup-token, put it in .env, restart, resume.' });
 
 function paused(p, env?) {
-  if (p.why === 'sign-in' || !configured(env)) return Promise.resolve(false);
-  return sendRetry(whyOf(p), env, [RETRY_MS], { title: 'Building58 paused', priority: 4, tags: ['stop_sign'] });
+  if (p.why === 'sign-in' || p.why === 'person' || !configured(env)) return Promise.resolve(false);
+  const m = pushOf(p);
+  return sendRetry(m.body, env, [RETRY_MS], { title: m.title, priority: 4, tags: ['stop_sign'] });
 }
 function resumed(p, by, env?) {
-  if (!configured(env)) return Promise.resolve(false);
+  if (p.why === 'person' || !configured(env)) return Promise.resolve(false);
   const mins = Math.max(1, Math.round((Date.now() - p.since) / 60000)), who = oneLine(by, 40);
-  return sendRetry((who ? 'Resumed by ' + who + ' after ' : 'Resumed after ') + mins + ' min.', env, [RETRY_MS], { title: 'Building58 resumed', priority: 3, tags: ['white_check_mark'] });
+  return sendRetry((who ? 'Resumed by ' + who + ' after ' : 'Resumed after ') + mins + ' min.', env, [RETRY_MS], { title: 'room resumed', priority: 3, tags: ['white_check_mark'] });
 }
 async function test(env?) {
   if (!configured(env)) return { ok: false, message: 'No push channel is set, so nothing was sent. Set NTFY_TOPIC (or RELAY_ALERT_URL) in .env.' };
-  const ok = await sendRetry('This is a test notification.', env, [RETRY_MS], { title: 'Building58 test', priority: 3, tags: ['bell'] });
+  const ok = await sendRetry('This is a test notification.', env, [RETRY_MS], { title: 'test notification', priority: 3, tags: ['bell'] });
   if (ok) tested = channelOf(env).url.host;
   return ok ? { ok: true, message: 'Sent. Look for it on your phone.' } : { ok: false, message: 'The send failed twice. The relay log names the host. Check NTFY_URL, NTFY_TOPIC and NTFY_TOKEN (or RELAY_ALERT_URL), and that the host is on the egress list.' };
 }
 
-export { send, sendRetry, body, deliver, configured, channelOf, status, problem, paused, resumed, test };
+export { send, sendRetry, clamp, messageOf, pushOf, TITLE_MAX, BODY_MAX, body, deliver, configured, channelOf, status, problem, paused, resumed, test };
