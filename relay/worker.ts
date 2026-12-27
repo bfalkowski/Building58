@@ -503,6 +503,7 @@ server.listen(PORT, HOST, async () => {
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
+    office.gates.begin();
     office.quietRoom.begin();
     office.awake.begin({ log });
     hooksOpen = true;
