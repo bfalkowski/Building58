@@ -3,23 +3,53 @@
 // local socket (relay/host-link.ts). When the relay restarts, the new one connects, gets each session's
 // output so far, and carries on with the same processes.
 //
+// Each session runs as host > pty-holder.py > pty-bridge.py > claude. The holder (relay/pty-holder.py) runs as
+// the host's user, listens on its own socket in the host's private folder, keeps the last KEEP bytes of the
+// session's output, and starts the bridge with pipes. A session cannot open that folder, and the bridge's
+// fds never reach it. The host talks to each holder in frames (the header of pty-holder.py), and learns a
+// session's exit code from the holder, which waits for the bridge itself.
+//
 // It lives as long as whoever started it: when its stdin closes, it ends every session and stops. So
 // stopping the relay for good still ends the sessions, and the next start brings them back with
-// claude --resume (relay/sessions.ts).
+// claude --resume (relay/sessions.ts). A host that was started by a handoff (below) has no stdin to
+// watch: the supervisor keeps a watch connection to it, and when that closes it does the same.
 //
 // A session that cannot start, such as one whose command line is too long (E2BIG), gets its error as output
 // and an exit, and every other session keeps running.
 //
-// It loads once and runs until you stop the relay, so a change here or in pty-bridge.py needs a stop
-// and start by hand. Keep it small: it knows nothing of the room, only processes and bytes.
+// Update hands the host over without ending a session. A change to this file (or to jobs.ts, session-user.ts or
+// pty-holder.py) does not wait for a stop and start by hand: when the relay restarts for an Update, the
+// supervisor (relay/supervisor.ts) sends { op: 'handoff' } and this host does, in this order:
+//   1. starts a new host from the code on disk (RELAY_HOST_HANDOFF_FILE names another file, for the tests),
+//      with the same environment, in the same folder, on a new socket there, and OFFICE_HOST_HANDOFF=1;
+//   2. sends it { op: 'adopt', epoch, sessions: [{ id, meta, cols, rows, out (base64), offset, sock, exited, code }] }
+//      and the new host answers ack (it reached every holder) or nak with a reason;
+//   3. on ack sends commit, and the new host attaches to each holder with the epoch, from the offset its
+//      snapshot ends at, so no output is lost or repeated. A holder serves the highest epoch, and tells the
+//      host it replaces. The new host answers done, or nak;
+//   4. on done replies to the supervisor with the new socket and the new host's pid, leaves its socket
+//      and the folder to the new host, and exits without ending a session.
+// Each wait is HANDOFF_ACK_MS (RELAY_HOST_HANDOFF_MS in the tests). On a nak, a time-out or the new host
+// stopping, this host stops the new one, takes every holder back with a higher epoch, and keeps serving all
+// its sessions, and the reply to the supervisor says why. A new host that does not know adopt, such as one from
+// older code, never answers, and that is a time-out. While a handoff runs, no exit is told to a connection
+// and no session is dropped, so the new host finds each one. Out of scope: a new pty-bridge.py for a live session.
+//
+// A session that a host from before the holder started has no holder, so its host cannot hand it over:
+// the host before this one is replaced by a stop and start, as before.
+//
+// A change to pty-bridge.py or pty-holder.py is used by each session that starts after it. A live session keeps
+// its own.
 //
 // With a session user (relay/session-user.ts, in the container), each session's pty-bridge.py and its
 // claude run as that user through setpriv, with no capabilities, so a session cannot open this socket,
-// read this process's environment, or signal it. A host whose code on disk is from before the session user,
-// as after a rollback, starts with no capabilities (relay/session-user.ts behind and bare).
+// read this process's environment, or signal it. The holder and the host keep their user. A host whose code
+// on disk is from before the session user, as after a rollback, starts with no capabilities
+// (relay/session-user.ts behind and bare), a new host started by a handoff too.
 //
 // The socket is in a folder only you can open, and one connection is served at a time: a new one
-// replaces the last. Each message is one line of JSON.
+// replaces the last, once it sends its first message. A watch connection does not replace it.
+// Each message is one line of JSON.
 // The list reply says the VERSION of these messages the host speaks. A host from before VERSION says
 // none, and counts as 1. OPS says the version each message to the host came in, so a newer relay sends
 // an older host only what it knows (relay/host-link.ts). A new message to the host, or a new meaning for
@@ -28,11 +58,15 @@
 //                  { op: 'write', id, data (base64) }, { op: 'resize', id, cols, rows },
 //                  { op: 'hangup', id }, { op: 'kill', id, signal },
 //                  { op: 'end', id, pid }  ends one job of that session (relay/jobs.ts), and only a job, never the session
+//                  { op: 'handoff' }  from the supervisor, never the relay: hand every session to a new host. The reply is
+//                  { op: 'handoff', ok, why, socket, pid, count }. { op: 'adopt', ... }, { op: 'commit' } and { op: 'watch' }
+//                  are the steps of the new host's side, and only a host started by a handoff answers adopt.
 //   from the host: { op: 'list', version, sessions: [{ id, meta, cols, rows, exited, code, out (base64), jobs }] },
 //                  { op: 'out', id, data (base64) }, { op: 'exit', id, code },
 //                  { op: 'jobs', id, count, since, stuck: [{ pid, command, since }] }  when the commands its
 //                  claude started and that still run change, or one becomes stuck (relay/jobs.ts). jobs in the list is the last of these, or null.
 import { spawn } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
@@ -42,70 +76,247 @@ import * as sessionUser from './session-user.ts';
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(import.meta.dirname, 'pty-bridge.py');
+const HOLDER = path.join(import.meta.dirname, 'pty-holder.py');
 const ENDING = 3000;
-const VERSION = 3;
-const OPS = { list: 1, spawn: 1, write: 1, resize: 1, hangup: 1, kill: 1, end: 3 };
+const HANDOFF_ACK_MS = 5000;
+const VERSION = 4;
+const OPS = { list: 1, spawn: 1, write: 1, resize: 1, hangup: 1, kill: 1, end: 3, handoff: 4, adopt: 4, commit: 4, watch: 4 };
+const HEAD = 5;
+const CODE = ['session-host.ts', 'jobs.ts', 'session-user.ts', 'pty-holder.py'];
+
+const ackMs = () => (Number(process.env.RELAY_HOST_HANDOFF_MS) > 0 ? Number(process.env.RELAY_HOST_HANDOFF_MS) : HANDOFF_ACK_MS);
+const frame = (kind, payload?) => { const body = payload === undefined ? Buffer.alloc(0) : Buffer.isBuffer(payload) ? payload : Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload)); const h = Buffer.alloc(HEAD); h.write(kind, 0, 'latin1'); h.writeUInt32BE(body.length, 1); return Buffer.concat([h, body]); };
+const quiet = (fn) => { try { fn(); return true; } catch (e) { return false; } };
+const withLimit = (promise, ms, why) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error(why)), ms); })]).finally(() => clearTimeout(t)); };
+
+function dial(socket, until, stopped?) {
+  return new Promise<any>((resolve, reject) => {
+    const once = () => {
+      if (stopped && stopped()) { reject(new Error(stopped())); return; }
+      if (Date.now() >= until) { reject(new Error('it did not listen in time')); return; }
+      const c = net.createConnection(socket);
+      c.once('connect', () => resolve(c));
+      c.once('error', () => { c.destroy(); setTimeout(once, 20); });
+    };
+    once();
+  });
+}
+
+function lines(conn) {
+  const queue = [], waiting = [];
+  let pending = '', closed = false;
+  conn.setEncoding('utf8');
+  conn.on('data', (d) => {
+    pending += d;
+    const parts = pending.split('\n'); pending = parts.pop();
+    for (const l of parts) { let m; try { m = JSON.parse(l); } catch (e) { continue; } if (waiting.length) waiting.shift().ok(m); else queue.push(m); }
+  });
+  const done = () => { closed = true; for (const w of waiting.splice(0)) w.no(new Error('the connection closed')); };
+  conn.on('close', done); conn.on('error', () => {});
+  return { next: () => new Promise<any>((ok, no) => { if (queue.length) ok(queue.shift()); else if (closed) no(new Error('the connection closed')); else waiting.push({ ok, no }); }) };
+}
+
+function holderLink(conn, on) {
+  let pending = Buffer.alloc(0);
+  conn.on('data', (d) => {
+    pending = Buffer.concat([pending, d]);
+    while (pending.length >= HEAD) {
+      const n = pending.readUInt32BE(1);
+      if (pending.length < HEAD + n) return;
+      const kind = pending.toString('latin1', 0, 1), payload = pending.subarray(HEAD, HEAD + n);
+      pending = pending.subarray(HEAD + n);
+      on(kind, payload);
+    }
+  });
+}
 
 function serve(socket) {
   const sessions = new Map<any, any>();
-  let client = null;
+  const folder = path.dirname(socket);
+  const adopting = process.env.OFFICE_HOST_HANDOFF === '1';
+  delete process.env.OFFICE_HOST_HANDOFF;
+  let client = null, watcher = null, handing = false, incoming = null, epoch = 1, counter = 0;
   const send = (msg) => { if (client && !client.destroyed) client.write(JSON.stringify(msg) + '\n'); };
+  const tell = (to, msg) => { if (to && !to.destroyed) to.write(JSON.stringify(msg) + '\n'); };
+
+  const out = (s, buf) => {
+    s.out.push(buf); s.outSize += buf.length; s.offset += buf.length;
+    while (s.outSize > KEEP && s.out.length > 1) s.outSize -= s.out.shift().length;
+    send({ op: 'out', id: s.id, data: buf.toString('base64') });
+  };
+  const drop = (s) => { sessions.delete(s.id); if (s.conn && !s.conn.destroyed) { s.conn.end(frame('D')); } };
+  function finish(s, code) {
+    if (s.exited) return;
+    s.exited = true; s.code = code;
+    if (client && !client.destroyed && !handing) { send({ op: 'exit', id: s.id, code }); drop(s); }
+  }
+  const say = (s, text) => out(s, Buffer.from(text));
+
+  function attach(s, at, from) {
+    return new Promise<void>((resolve, reject) => {
+      const conn = net.createConnection(s.sock);
+      let settled = false;
+      const fail = (err) => { if (!settled) { settled = true; reject(err); conn.destroy(); } };
+      conn.on('error', (err) => fail(err));
+      conn.on('connect', () => { conn.write(frame('A', { epoch: at, from })); });
+      holderLink(conn, (kind, payload) => {
+        if (kind === 'T') {
+          const info = JSON.parse(payload.toString());
+          s.pid = info.pid; s.child = { pid: info.pid, kill: (sig) => holderSend(s, 'S', { signal: os.constants.signals[sig || 'SIGTERM'] }) };
+          if (s.conn && s.conn !== conn) s.conn.destroy();
+          s.conn = conn; s.attached = true; settled = true; resolve();
+        } else if (kind === 'N') fail(new Error('the holder serves a newer host'));
+        else if (s.conn !== conn) return;
+        else if (kind === 'O') out(s, Buffer.from(payload));
+        else if (kind === 'X') finish(s, JSON.parse(payload.toString()).code);
+      });
+      conn.on('close', () => {
+        fail(new Error('the holder closed'));
+        if (s.conn === conn && !s.exited && !s.moving) finish(s, null);
+      });
+    });
+  }
+  function holderSend(s, kind, payload?) {
+    const f = frame(kind, payload);
+    if (s.conn && !s.conn.destroyed) s.conn.write(f); else if (!s.attached && !s.exited) s.early.push(f);
+  }
 
   function start(m) {
     if (sessions.has(m.id)) return;
     const run = sessionUser.launch(['python3', BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), m.env);
-    let child;
-    try { child = spawn(run.cmd[0], run.cmd.slice(1), { cwd: m.cwd, env: run.env, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] }); } catch (err) {
+    const sock = path.join(folder, 'h' + process.pid + '-' + (++counter) + '-' + Math.random().toString(36).slice(2, 8) + '.sock');
+    let holder;
+    try { holder = spawn('python3', [HOLDER, sock, String(KEEP)].concat(run.cmd), { cwd: m.cwd, env: run.env, stdio: ['ignore', 'pipe', 'inherit'] }); } catch (err) {
       send({ op: 'out', id: m.id, data: Buffer.from('\r\nCould not start the terminal: ' + err.message + '\r\n').toString('base64') });
       send({ op: 'exit', id: m.id, code: 1 });
       return;
     }
-    const s = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, child, out: [], outSize: 0, exited: false, code: null };
+    const s: any = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, sock, holder, out: [], outSize: 0, offset: 0, exited: false, code: null, conn: null, attached: false, early: [], child: null };
     sessions.set(m.id, s);
-    const out = (buf) => {
-      s.out.push(buf); s.outSize += buf.length;
-      while (s.outSize > KEEP && s.out.length > 1) s.outSize -= s.out.shift().length;
-      send({ op: 'out', id: s.id, data: buf.toString('base64') });
-    };
-    child.stdin.on('error', () => {});
-    child.stdio[3].on('error', () => {});
-    child.stdout.on('data', out);
-    child.stderr.on('data', out);
-    child.on('error', (err: any) => out(Buffer.from('\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? run.cmd[0] + ' was not found.' : err.message) + '\r\n')));
-    child.on('close', (code) => {
-      s.exited = true; s.code = code;
-      if (client && !client.destroyed) { send({ op: 'exit', id: s.id, code }); sessions.delete(s.id); }
+    holder.on('error', (err: any) => { say(s, '\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n'); finish(s, 1); });
+    holder.on('close', (code) => { if (!s.attached) { if (!s.exited) say(s, '\r\nCould not start the terminal: its holder stopped.\r\n'); finish(s, code === null ? 1 : code); } });
+    holder.stdout.once('data', () => {
+      attach(s, 1, 0).then(() => { for (const f of s.early.splice(0)) s.conn.write(f); }, (err) => { say(s, '\r\nCould not reach the terminal: ' + err.message + '\r\n'); finish(s, 1); });
     });
+    holder.stdout.resume();
   }
 
-  function handle(m) {
+  const view = (x) => ({ id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, exited: x.exited, code: x.code, out: Buffer.concat(x.out).toString('base64'), jobs: x.jobs || null });
+
+  function handle(m, conn) {
     const s = sessions.get(m.id);
     if (m.op === 'list') {
-      send({ op: 'list', version: VERSION, sessions: [...sessions.values()].map((x) => ({ id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, exited: x.exited, code: x.code, out: Buffer.concat(x.out).toString('base64'), jobs: x.jobs || null })) });
-      for (const x of sessions.values()) if (x.exited) sessions.delete(x.id);
+      send({ op: 'list', version: VERSION, sessions: [...sessions.values()].map(view) });
+      for (const x of sessions.values()) if (x.exited) drop(x);
     } else if (m.op === 'spawn') start(m);
+    else if (m.op === 'handoff') handOff(conn);
+    else if (m.op === 'adopt') adopt(m, conn);
+    else if (m.op === 'commit') commit(conn);
     else if (!s || s.exited) return;
-    else if (m.op === 'write') s.child.stdin.write(Buffer.from(String(m.data), 'base64'));
-    else if (m.op === 'resize') { s.cols = m.cols; s.rows = m.rows; s.child.stdio[3].write(m.cols + ' ' + m.rows + '\n'); }
-    else if (m.op === 'hangup') s.child.stdin.end();
+    else if (m.op === 'write') holderSend(s, 'W', Buffer.from(String(m.data), 'base64'));
+    else if (m.op === 'resize') { s.cols = m.cols; s.rows = m.rows; holderSend(s, 'R', m.cols + ' ' + m.rows); }
+    else if (m.op === 'hangup') holderSend(s, 'H');
     else if (m.op === 'end') jobs.endIn(s, Number(m.pid), () => {});
-    else if (m.op === 'kill') { try { s.child.kill(m.signal || 'SIGTERM'); } catch (e) { /* gone */ } }
+    else if (m.op === 'kill') holderSend(s, 'S', { signal: os.constants.signals[m.signal || 'SIGTERM'] || 15 });
   }
 
   jobs.watch(() => [...sessions.values()].filter((s) => !s.exited), (s, j) => { s.jobs = j; send({ op: 'jobs', id: s.id, count: j.count, since: j.since, stuck: j.stuck }); });
 
+  function probe(sock, until) {
+    return dial(sock, until).then((c) => new Promise<void>((resolve, reject) => {
+      holderLink(c, (kind) => { if (kind === 'P') { c.destroy(); resolve(); } });
+      c.on('error', reject); c.on('close', () => reject(new Error('the holder closed')));
+      c.write(frame('P'));
+    }));
+  }
+
+  function adopt(m, conn) {
+    if (!adopting || incoming || !Array.isArray(m.sessions)) { tell(conn, { op: 'nak', why: 'this host takes no sessions' }); return; }
+    const list = m.sessions;
+    const bad = list.find((x) => !x || typeof x.id !== 'string' || typeof x.sock !== 'string' || path.dirname(x.sock) !== folder);
+    if (bad) { tell(conn, { op: 'nak', why: 'a session in the snapshot is not one of this folder\'s' }); return; }
+    incoming = { epoch: Number(m.epoch) || 1, sessions: list.map((x) => {
+      const buf = Buffer.from(String(x.out || ''), 'base64');
+      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, snap: x };
+    }) };
+    const until = Date.now() + ackMs();
+    Promise.all(incoming.sessions.filter((s) => !s.snap.exited).map((s) => probe(s.sock, until))).then(
+      () => tell(conn, { op: 'ack', pid: process.pid }),
+      (err) => { incoming = null; tell(conn, { op: 'nak', why: 'could not reach a session\'s holder: ' + err.message }); }
+    );
+  }
+  function commit(conn) {
+    if (!incoming) { tell(conn, { op: 'nak', why: 'nothing to commit' }); return; }
+    const { sessions: list, epoch: at } = incoming;
+    Promise.all(list.map((s) => (s.exited ? Promise.resolve(sessions.set(s.id, s)) : attach(s, at, s.offset).then(() => { sessions.set(s.id, s); })))).then(
+      () => { epoch = at; tell(conn, { op: 'done' }); },
+      (err) => tell(conn, { op: 'nak', why: 'could not take a session over: ' + err.message })
+    );
+  }
+
+  async function handOff(conn) {
+    const reply = (msg) => tell(conn, Object.assign({ op: 'handoff' }, msg));
+    if (handing) { reply({ ok: false, why: 'a handoff is already running' }); return; }
+    handing = true;
+    const limit = ackMs(), next = epoch + 1;
+    const snapshot = [...sessions.values()];
+    const newSocket = path.join(folder, 'host-' + process.pid + '-' + Date.now().toString(36) + '.sock');
+    let child = null, exitedEarly = null, link = null, committed = false;
+    const abort = async (why) => {
+      if (committed) {
+        epoch = next + 1;
+        await Promise.all(snapshot.map(async (s) => { s.moving = true; try { await attach(s, epoch, s.offset); } catch (e) { finish(s, null); } s.moving = false; }));
+      }
+      if (child && child.exitCode === null) { quiet(() => child.kill('SIGKILL')); }
+      quiet(() => fs.rmSync(newSocket, { force: true }));
+      if (link) link.destroy();
+      handing = false;
+      reply({ ok: false, why });
+    };
+    try {
+      const file = process.env.RELAY_HOST_HANDOFF_FILE || import.meta.filename;
+      let start: any = { cmd: [process.execPath, file, newSocket], env: Object.assign({}, process.env, { OFFICE_HOST_HANDOFF: '1' }) };
+      if (sessionUser.behind(import.meta.dirname)) start = sessionUser.bare(start.cmd, start.env);
+      child = spawn(start.cmd[0], start.cmd.slice(1), { env: start.env, stdio: [0, 1, 'inherit'], detached: true });
+      child.once('exit', (code, signal) => { exitedEarly = 'the new host stopped' + (code !== null ? ' with exit code ' + code : ' on ' + signal); });
+      child.once('error', (err) => { exitedEarly = 'the new host did not start: ' + err.message; });
+      const phase = (what) => withLimit(Promise.race([what, new Promise((_, no) => child.once('exit', () => no(new Error(exitedEarly))))]), limit, 'no answer from the new host within ' + limit + ' ms');
+      link = await phase(dial(newSocket, Date.now() + limit, () => exitedEarly));
+      const reader = lines(link);
+      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code })) }) + '\n');
+      const ack = await phase(reader.next());
+      if (ack.op !== 'ack') throw new Error(ack.op === 'nak' ? 'the new host refused: ' + ack.why : 'the new host answered ' + ack.op);
+      committed = true;
+      link.write(JSON.stringify({ op: 'commit' }) + '\n');
+      const done = await phase(reader.next());
+      if (done.op !== 'done') throw new Error(done.op === 'nak' ? 'the new host refused: ' + done.why : 'the new host answered ' + done.op);
+      link.destroy();
+      quiet(() => fs.rmSync(socket, { force: true }));
+      server.close();
+      if (!conn.destroyed) conn.end(JSON.stringify({ op: 'handoff', ok: true, socket: newSocket, pid: child.pid, count: snapshot.length }) + '\n', () => process.exit(0));
+      else process.exit(0);
+    } catch (err) { await abort(err.message); }
+  }
+
   const server = net.createServer((conn) => {
-    if (client) client.destroy();
-    client = conn;
-    let pending = '';
     conn.setEncoding('utf8');
+    let pending = '';
     conn.on('data', (d) => {
       pending += d;
-      const lines = pending.split('\n'); pending = lines.pop();
-      for (const line of lines) { let m; try { m = JSON.parse(line); } catch (e) { continue; } if (m && typeof m === 'object') handle(m); }
+      const parts = pending.split('\n'); pending = parts.pop();
+      for (const line of parts) {
+        let m; try { m = JSON.parse(line); } catch (e) { continue; }
+        if (!m || typeof m !== 'object') continue;
+        if (m.op === 'watch') { watcher = conn; continue; }
+        if (client !== conn) { if (client) client.destroy(); client = conn; }
+        handle(m, conn);
+      }
     });
     conn.on('error', () => {});
-    conn.on('close', () => { if (client === conn) client = null; });
+    conn.on('close', () => {
+      if (client === conn) client = null;
+      if (watcher === conn) { watcher = null; end(); }
+    });
   });
   server.listen(socket, () => { fs.chmodSync(socket, 0o600); process.stdout.write('ready\n'); });
 
@@ -115,17 +326,18 @@ function serve(socket) {
     ending = true;
     server.close();
     const left = () => [...sessions.values()].filter((s) => !s.exited);
-    for (const s of left()) { try { s.child.kill('SIGTERM'); } catch (e) { /* gone */ } }
+    const signal = (s, sig) => { holderSend(s, 'S', { signal: os.constants.signals[sig] }); if (s.pid) quiet(() => process.kill(s.pid, sig)); };
+    for (const s of left()) { signal(s, 'SIGTERM'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGTERM')); }
     const started = Date.now();
     const timer = setInterval(() => {
       if (left().length && Date.now() - started < ENDING) return;
-      for (const s of left()) { try { s.child.kill('SIGKILL'); } catch (e) { /* gone */ } }
+      for (const s of left()) { signal(s, 'SIGKILL'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGKILL')); }
       clearInterval(timer);
-      try { fs.rmSync(path.dirname(socket), { recursive: true, force: true }); } catch (e) { /* gone */ }
+      quiet(() => fs.rmSync(folder, { recursive: true, force: true }));
       process.exit(0);
     }, 50);
   }
-  process.stdin.on('end', end); process.stdin.on('error', end); process.stdin.resume();
+  if (!adopting) { process.stdin.on('end', end); process.stdin.on('error', end); process.stdin.resume(); }
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, end);
 }
 
@@ -140,15 +352,49 @@ function launch() {
     child.stdout.once('data', () => resolve(true));
     child.once('exit', () => resolve(false));
   });
-  const stop = (done) => {
-    if (child.exitCode !== null || child.signalCode) { done(); return; }
-    child.once('exit', () => done());
-    child.stdin.end();
-    setTimeout(() => { if (child.exitCode === null) child.kill('SIGKILL'); }, ENDING + 2000).unref();
+  let closed = false, handing = false, handed = false, watch = null;
+  const waiters = [];
+  const mark = () => { closed = true; for (const w of waiters.splice(0)) w(); };
+  child.stdout.on('end', mark); child.stdout.on('close', mark); child.stdout.resume();
+  child.once('exit', () => { if (!handing && !handed) mark(); });
+  const host: any = { socket, child, pid: child.pid, ready, gone: () => closed };
+  host.stop = (done) => {
+    if (closed) { done(); return; }
+    waiters.push(done);
+    if (watch) watch.destroy(); else child.stdin.end();
+    setTimeout(() => { if (!closed) { try { process.kill(host.pid, 'SIGKILL'); } catch (e) { mark(); } } }, ENDING + 2000).unref();
   };
-  return { socket, child, ready, stop };
+  host.handoff = async () => {
+    if (closed || handing) return { ok: false, why: 'there is no host to hand over' };
+    handing = true;
+    let c = null;
+    try {
+      c = await dial(host.socket, Date.now() + 2000);
+      const reader = lines(c);
+      c.write(JSON.stringify({ op: 'handoff' }) + '\n');
+      const r = await withLimit(reader.next(), 2 * ackMs() + 2000, 'the host did not answer in ' + Math.round((2 * ackMs() + 2000) / 1000) + ' seconds, so it may be from before the handoff');
+      if (!r.ok) return { ok: false, why: r.why };
+      handed = true;
+      host.socket = r.socket; host.pid = r.pid;
+      watch = await dial(r.socket, Date.now() + 2000).then((w) => { w.write(JSON.stringify({ op: 'watch' }) + '\n'); w.on('error', () => {}); return w; }, () => null);
+      return { ok: true, count: r.count };
+    } catch (err) {
+      return { ok: false, why: err.message };
+    } finally {
+      handing = false;
+      if (c) c.destroy();
+      if (!handed && child.exitCode !== null) mark();
+    }
+  };
+  return host;
+}
+
+function codeOnDisk(dir?) {
+  const h = crypto.createHash('sha256');
+  for (const f of CODE) { try { h.update(f + '\0').update(fs.readFileSync(path.join(dir || import.meta.dirname, f))); } catch (e) { h.update('missing'); } }
+  return h.digest('hex');
 }
 
 if (import.meta.main) serve(process.argv[2]);
 
-export { launch, VERSION, OPS };
+export { launch, codeOnDisk, VERSION, OPS, HANDOFF_ACK_MS };
