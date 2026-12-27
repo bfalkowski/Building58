@@ -60,8 +60,9 @@ get back what was saved after it.
 6. If the dump is from a room with the same state but you also kept a newer copy of the files, do not copy them back: the database is the
    record.
 
-CI runs this on each pull request (`relay/test/backup-real.test.ts`): it seeds a database, dumps it, restores it into an empty one, opens the
-store on it and compares every state file and log.
+The restore test (`relay/test/backup-real.test.ts`) seeds a database, dumps it, restores it into an empty one, opens the store on it and
+compares every state file and log. It runs only where `TEST_POSTGRES_URL` is set and `pg_dump` and `pg_restore` 17 are installed. CI does not
+run it yet: it skips there until the workflow installs the client tools (the step is waiting for the person to push it, see PR 1981).
 
 ## Keys
 

@@ -66,10 +66,10 @@ test('a failed dump leaves no half file, keeps the old dumps, never shows the pa
 
 test('after a good dump, dumps older than 14 days are removed and newer ones and other files stay', async () => {
   const dir = tmp();
-  for (const n of ['building58-20261212-030000.dump', 'building58-20261213-030405.dump', 'building58-20261214-030000.dump', 'notes.txt']) fs.writeFileSync(path.join(dir, n), 'x');
+  for (const n of ['building58-20261212-030000.dump', 'building58-20261213-030405.dump', 'building58-20261214-030000.dump', 'building58-20261201-030000.dump.partial', 'building58-20261227-020000.dump.partial', 'notes.txt']) fs.writeFileSync(path.join(dir, n), 'x');
   try {
     await backup.dump({ url: URL_TEXT, dir, now: NOW, runner: recorder().runner });
-    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['building58-20261213-030405.dump', 'building58-20261214-030000.dump', 'building58-20261227-030405.dump', 'last-backup.json', 'notes.txt']);
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['building58-20261213-030405.dump', 'building58-20261214-030000.dump', 'building58-20261227-020000.dump.partial', 'building58-20261227-030405.dump', 'last-backup.json', 'notes.txt']);
   } finally { removeDir(dir); }
 });
 

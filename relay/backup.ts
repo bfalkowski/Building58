@@ -4,7 +4,7 @@
 // The password goes to pg_dump and pg_restore only in their environment (PGPASSWORD), never on the command line, in a log line, or in a file name.
 // Anything the programs print is cleaned of the password and the connection string before it is logged or kept.
 // A dump is written to <name>.partial and renamed when pg_dump ends well, so a failed or killed dump leaves no half file under the name of a
-// dump, and the dumps already there stay: the old dumps are pruned only after a good one. A dump older than 14 days (by its name) is removed.
+// dump, and the dumps already there stay: the old dumps are pruned only after a good one. A dump, or a .partial left by a killed relay, older than 14 days (by its name) is removed.
 // <folder>/last-backup.json (always a file, written by the files store, whatever store the room uses) holds the last try: { at, ok, file, bytes, error }, where file and error are null when they do not apply. It is read by last().
 // The relay (relay/worker.ts) calls begin(): it dumps at start when the last good dump is more than 24 hours old (or none), then checks each hour.
 // Restore: restore(file) loads a dump into the database the connection string names, which must be empty: pg_restore runs in one transaction and
@@ -73,7 +73,7 @@ function takenAt(name: string): number | null {
 function prune(dir: string, now: Date, days = KEEP_DAYS): string[] {
   const gone: string[] = [];
   for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-    const at = takenAt(name);
+    const at = takenAt(name.replace(/\.partial$/, ''));
     if (at !== null && now.getTime() - at > days * DAY) { fs.rmSync(path.join(dir, name), { force: true }); gone.push(name); }
   }
   return gone;
