@@ -49,7 +49,12 @@ test('Autopilot looks at PRs in the Board order of their tickets, the ones owed 
 
 async function room(t, body, env?) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-red-merge-'));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_GH_FRESH_MS: '0', ...env });
+  const gh = path.join(ghDir, 'gh'), gate = path.join(ghDir, 'run-list.gate'), holdRunList = path.join(ghDir, 'hold-run-list');
+  fs.writeFileSync(gh, '#!/usr/bin/env bun\nimport fs from \'fs\';\nimport { execFileSync } from \'child_process\';\nconst a = process.argv.slice(2);\n' +
+    'if (a[0] === \'run\' && a[1] === \'list\' && fs.existsSync(' + JSON.stringify(holdRunList) + ')) fs.appendFileSync(' + JSON.stringify(path.join(ghDir, 'calls.log')) + ', a.join(\' \') + \'\\n\');\n' +
+    'while (a[0] === \'run\' && a[1] === \'list\' && fs.existsSync(' + JSON.stringify(holdRunList) + ') && !fs.existsSync(' + JSON.stringify(gate) + ') && fs.existsSync(' + JSON.stringify(ghDir) + ')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);\n' +
+    'try { execFileSync(' + JSON.stringify(path.join(import.meta.dirname, 'fake-gh.ts')) + ', a, { stdio: \'inherit\' }); } catch (e) { process.exit(e.status || 1); }\n', { mode: 0o755 });
+  const R = await relay({ GH_CMD: gh, FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_GH_FRESH_MS: '0', ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -69,7 +74,7 @@ async function room(t, body, env?) {
   sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
   pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
   const head = sh(wt, 'rev-parse', 'HEAD');
-  const answer = (runs, rollup, body?, extra?) => writeAnswers(ghDir, JSON.stringify({ ...extra, runs, logs: { 42: LOG }, prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', ...(body === undefined ? {} : { body }), statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  const answer = (runs, rollup, body?) => writeAnswers(ghDir, JSON.stringify({ runs, logs: { 42: LOG }, prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', ...(body === undefined ? {} : { body }), statusCheckRollup: rollup } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
   answer([RED_RUN], OLD);
   await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => /^main/.test(i.kind)), 'the relay to see main red');
   await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
@@ -81,7 +86,7 @@ async function room(t, body, env?) {
   await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
   await say(r, 'Stop');
   await say(dev, 'Stop');
-  return { R, answer, ap, log, RED_RUN, GREEN_RUN };
+  return { R, answer, ap, log, RED_RUN, GREEN_RUN, holdRunList, gate };
 }
 
 test('main red: a merge verdict on an unrelated PR waits, then merges when main is green', async (t) => {
@@ -120,11 +125,10 @@ test('main red: a PR that waits only on the red main is not handed over as stall
 });
 
 test('main red: a PR waiting on the red main keeps its waiting line while a look asks GitHub about main', async (t) => {
-  const { R, answer, ap, log, RED_RUN } = await room(t, {});
+  const { ap, log, holdRunList, gate } = await room(t, {});
   await until(async () => (await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'the waiting line');
-  const gate = path.join(R.home, 'run-list.gate');
-  t.after(() => { if (fs.existsSync(R.home)) fs.writeFileSync(gate, ''); });
-  answer([RED_RUN], OLD, undefined, { gateRunList: gate });
+  t.after(() => { if (fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate, ''); });
+  fs.writeFileSync(holdRunList, '');
   const calls = () => log('calls.log').split('\n');
   const heldAt = () => calls().findIndex((l, i) => /^run list/.test(l) && i >= before);
   const before = calls().length;

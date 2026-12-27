@@ -19,7 +19,6 @@
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "merged": [...] }                 what `gh pr list --state merged` prints. Without it, [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
-//   { "gateRunList": "/a/file" }          `gh run list` waits until the file exists (it gives up and answers if the file's folder is gone)
 //   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
 //   { "failPrView": "message" }         `gh pr view` fails with that message, after any gate. A call that began before it was written still answers.
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
@@ -109,8 +108,6 @@ if (verb === 'run' && sub === 'view') {
   process.exit(0);
 }
 if (verb === 'run' && sub === 'list') {
-  const gate = answers.gateRunList;
-  while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   console.log(JSON.stringify(answers.runs || []));
   process.exit(0);
 }
