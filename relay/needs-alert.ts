@@ -1,4 +1,4 @@
-// The push for an item left alone on Needs you: a high item (relay/needs-you-plan.ts severityOf), a Dev's question or a late proposal. that stays on the
+// The push for an item left alone on Needs you: a high item (relay/needs-you-plan.ts severityOf), a Dev's question or a late proposal, that stays on the
 // list, undismissed, for the wait in Settings (needsAlertMinutes, default 15, 0 turns it off) is sent through
 // relay/alert.ts once, and once more after a second wait, and then never again. relay/needs-alert-plan.ts holds the rules.
 //
