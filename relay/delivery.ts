@@ -80,6 +80,7 @@ import { TOLD_CHECK, TOLD_HOLD } from './stop-verdict.ts';
 import * as hooks from './hooks.ts';
 import * as terminal from './terminal.ts';
 import * as pause from './pause.ts';
+import { settled } from './settled.ts';
 import { realClock, type Clock } from './clock.ts';
 
 const FILE = state.file('deliveries.json', 'RELAY_DELIVERIES_FILE');
@@ -214,7 +215,7 @@ function heldBy(channel, t, d) {
 }
 function landing(channel, d, t) {
   if (!d.typedAt) return false;
-  if (t && t.id === d.typedTo && tookUp(t, d.typedAt)) { unwatch(t.id); remove(channel, d); tell(channel, d.key, 'delivered', d.typedAt); return true; }
+  if (t && t.id === d.typedTo && tookUp(t, d.typedAt)) { unwatch(t.id); remove(channel, d); tell(channel, d.key, 'delivered', d.typedAt); settled('delivered:' + t.id); return true; }
   if (t && t.id === d.typedTo) {
     if (!watching.has(t.id) && !t.stuck) watch(channel, d, t, d.typedAt);
     return true;

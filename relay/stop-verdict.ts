@@ -6,7 +6,7 @@ import * as config from './config.ts';
 import { jobsOf, jobWords } from './liveness.ts';
 import { liveCount } from './subagents.ts';
 const PM_TALK = () => config.get('pmTalkMinutes') * 60 * 1000;
-const ENTER_SETTLES = 3000;
+const ENTER_SETTLES = Number(process.env.RELAY_ENTER_SETTLES_MS) >= 1 ? Number(process.env.RELAY_ENTER_SETTLES_MS) : 3000;
 const TOLD_CHECK = Number(process.env.RELAY_TOLD_CHECK_MS) > 0 ? Number(process.env.RELAY_TOLD_CHECK_MS) : 60 * 1000;
 const TOLD_HOLD = Number(process.env.RELAY_TOLD_HOLD_MS) > 0 ? Number(process.env.RELAY_TOLD_HOLD_MS) : 15 * 1000;
 const minutes = (ms) => Math.max(0, Math.floor(ms / 60000));
