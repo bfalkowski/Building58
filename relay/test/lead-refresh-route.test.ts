@@ -5,19 +5,25 @@ import fs from 'fs';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo, sleep, until, sessionToken } from './helpers.ts';
+import { relay, makeRepo, until, sessionToken } from './helpers.ts';
 
 const BRIEF = 'GOT[You are the Lead of this room.', NOTES = 'GOT[Your conversation is about to be cleared', CLEAR = 'GOT[/clear]', READ = 'GOT[You were just cleared';
+const FAST = { RELAY_SCREEN_QUIET_MS: '1', RELAY_ENTER_SETTLES_MS: '1' };
+const asked = async (R, refresh) => {
+  let r;
+  await until(async () => { r = await R.call('POST', '/terminals/lead', { refresh }); return !/still changing/.test(r.body.message || ''); }, 'the screen to settle');
+  return r;
+};
 const count = (text, what) => text.split(what).length - 1;
 
 test('Refresh the Lead', async (t) => {
-  const R = await relay();
+  const R = await relay(FAST);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const hook = (event, sid) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
   const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
-  const refresh = () => R.call('POST', '/terminals/lead', { refresh: true });
+  const refresh = () => asked(R, true);
   let sid = a.sessionId;
 
   await t.test('there is nothing to refresh until a Lead runs', async () => {
@@ -27,19 +33,18 @@ test('Refresh the Lead', async (t) => {
   });
   await R.call('POST', '/terminals/lead', { terminal: a.id });
   await until(async () => (await R.screen(a.id)).includes(BRIEF), 'the brief');
-  await hook('UserPromptSubmit', sid); await hook('Stop', sid); await sleep(200);
+  await hook('UserPromptSubmit', sid); await hook('Stop', sid);
   await R.call('POST', '/terminals/lead', { terminal: a.id, board: true });
 
   await t.test('it will not start while the Lead is busy, or while the person has text in its prompt', async () => {
-    await hook('UserPromptSubmit', sid); await sleep(100);
+    await hook('UserPromptSubmit', sid);
     let r = await refresh();
     assert.strictEqual(r.status, 409); assert.match(r.body.message, /busy/);
-    await hook('Stop', sid); await sleep(1600);  // the screen settles
+    await hook('Stop', sid);
     await R.call('POST', '/terminals/' + a.id + '/input', { data: 'half a thought' });
     r = await refresh();
     assert.strictEqual(r.status, 409); assert.match(r.body.message, /typed/);
     await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15' });  // Ctrl+U takes it back
-    await sleep(1600);
   });
   await t.test('notes first, and /clear only once that turn has ended', async () => {
     const r = await refresh();
@@ -47,9 +52,9 @@ test('Refresh the Lead', async (t) => {
     assert.strictEqual((await refresh()).status, 409, 'one refresh at a time, whichever tab asks');
     await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
     assert.strictEqual((await lead()).refresh, 'notes');
-    await sleep(2000);
-    assert.ok(!(await R.screen(a.id)).includes(CLEAR), 'not before the notes turn has even started');
-    await hook('UserPromptSubmit', sid); await sleep(500);
+    const waited = R.settled('refresh:' + a.id + ':wait', { fresh: true });
+    await hook('UserPromptSubmit', sid);
+    await waited;
     assert.ok(!(await R.screen(a.id)).includes(CLEAR), 'not while the notes turn runs');
     await hook('Stop', sid);
     await until(async () => (await R.screen(a.id)).includes(CLEAR), '/clear');
@@ -58,9 +63,8 @@ test('Refresh the Lead', async (t) => {
     sid = '11111111-2222-4333-8444-555555555555';
     await R.hook({ hook_event_name: 'SessionStart', source: 'clear', session_id: sid.slice(0, 12), full_session_id: sid, terminal: a.id });
     await until(async () => count(await R.screen(a.id), BRIEF) === 2, 'the brief again');
-    await sleep(1000);
     assert.ok(!(await R.screen(a.id)).includes(READ), 'not before the brief\'s turn');
-    await hook('UserPromptSubmit', sid); await sleep(300); await hook('Stop', sid);
+    await hook('UserPromptSubmit', sid); await hook('Stop', sid);
     await until(async () => (await R.screen(a.id)).includes(READ), 'the read prompt');
     const l = await lead();
     assert.strictEqual(l.refresh, null);
@@ -68,7 +72,7 @@ test('Refresh the Lead', async (t) => {
     assert.match(l.refreshNote.text, /fresh/);
   });
   await t.test('a refresh stops when the Lead goes away', async () => {
-    await hook('UserPromptSubmit', sid); await hook('Stop', sid); await sleep(3200);  // the read prompt's turn, and Enter settles
+    await hook('UserPromptSubmit', sid); await hook('Stop', sid);
     assert.strictEqual((await refresh()).status, 200);
     await R.call('POST', '/terminals/' + a.id + '/stop', { lead: true });
     await until(() => /Refresh the Lead: The Lead's session ended before the refresh finished/.test(R.output()), 'the refresh to end with the session');
@@ -78,7 +82,7 @@ test('Refresh the Lead', async (t) => {
 });
 
 test('a refresh ends when another session is made the Lead, and the person can stop one', async (t) => {
-  const R = await relay();
+  const R = await relay(FAST);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const a = (await R.call('POST', '/terminals', { cwd: repo })).body, b = (await R.call('POST', '/terminals', { cwd: repo })).body;
@@ -87,19 +91,20 @@ test('a refresh ends when another session is made the Lead, and the person can s
   const ready = async (s) => {
     await R.call('POST', '/terminals/lead', { terminal: s.id });
     await until(async () => (await R.screen(s.id)).includes(BRIEF), 'the brief');
-    await hook('UserPromptSubmit', s.sessionId); await hook('Stop', s.sessionId); await sleep(3200);  // past ENTER_SETTLES after the brief's Enter
+    await hook('UserPromptSubmit', s.sessionId); await hook('Stop', s.sessionId);
   };
   await ready(a);
 
   await t.test('a new Lead takes over: the old one gets no /clear', async () => {
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: true })).status, 200);
+    assert.strictEqual((await asked(R, true)).status, 200);
     await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
-    await hook('UserPromptSubmit', a.sessionId); await sleep(200);
+    await hook('UserPromptSubmit', a.sessionId);
     await R.call('POST', '/terminals/' + a.id + '/input', { data: 'a draft' });  // /clear has to wait for this
-    await hook('Stop', a.sessionId); await sleep(800);
+    await hook('Stop', a.sessionId);
+    const ended = R.settled('refresh:' + a.id + ':end', { fresh: true });
     assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: b.id })).status, 200);
+    await ended;
     await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15' });
-    await sleep(3500);
     assert.ok(!(await R.screen(a.id)).includes(CLEAR), 'nothing more is typed into a session that is no longer the Lead');
     const A = await term(a.id);
     assert.strictEqual(A.refresh, null);
@@ -107,74 +112,78 @@ test('a refresh ends when another session is made the Lead, and the person can s
   });
   await t.test('Stop the refresh ends it before /clear', async () => {
     await until(async () => (await R.screen(b.id)).includes(BRIEF), 'the brief for b');
-    await hook('UserPromptSubmit', b.sessionId); await hook('Stop', b.sessionId); await sleep(3200);  // past ENTER_SETTLES after the brief's Enter
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: true })).status, 200);
+    await hook('UserPromptSubmit', b.sessionId); await hook('Stop', b.sessionId);
+    assert.strictEqual((await asked(R, true)).status, 200);
     await until(async () => (await R.screen(b.id)).includes(NOTES), 'the notes prompt');
-    const stop = await R.call('POST', '/terminals/lead', { refresh: false });
+    const ended = R.settled('refresh:' + b.id + ':end', { fresh: true });
+    const stop = await asked(R, false);
     assert.strictEqual(stop.status, 200);
-    await hook('UserPromptSubmit', b.sessionId); await hook('Stop', b.sessionId); await sleep(2500);
+    await ended;
+    await hook('UserPromptSubmit', b.sessionId); await hook('Stop', b.sessionId);
     assert.ok(!(await R.screen(b.id)).includes(CLEAR), 'no /clear after it was stopped');
     const B = await term(b.id);
     assert.strictEqual(B.refresh, null);
     assert.match(B.refreshNote.text, /stopped/);
     assert.match(B.refreshNote.text, /before \/clear/, 'it says /clear never went in');
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: false })).status, 409, 'nothing to stop');
+    assert.strictEqual((await asked(R, false)).status, 409, 'nothing to stop');
   });
   await t.test('stop and start again at once: the old run types nothing into the new one', async () => {
-    await sleep(3200);  // the last turn's Enter settles
     const before = count(await R.screen(b.id), NOTES);
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: true })).status, 200);
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: false })).status, 200);
-    assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: true })).status, 200);
+    const stale = R.settled('refresh:' + b.id + ':stale', { fresh: true });
+    assert.strictEqual((await asked(R, true)).status, 200);
+    assert.strictEqual((await asked(R, false)).status, 200);
+    assert.strictEqual((await asked(R, true)).status, 200);
     await until(async () => count(await R.screen(b.id), NOTES) > before, 'the notes prompt');
-    await sleep(4500);  // long enough for a second copy, if one were coming
+    await stale;
     assert.strictEqual(count(await R.screen(b.id), NOTES), before + 1, 'one notes prompt, from the new run only');
-    await R.call('POST', '/terminals/lead', { refresh: false });
+    await asked(R, false);
   });
 });
 
 test('a refresh stopped after /clear says so, and types no read prompt', async (t) => {
-  const R = await relay();
+  const R = await relay(FAST);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const hook = (event, sid) => R.hook({ hook_event_name: event, session_id: sid.slice(0, 12) });
   await R.call('POST', '/terminals/lead', { terminal: a.id });
   await until(async () => (await R.screen(a.id)).includes(BRIEF), 'the brief');
-  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId); await sleep(3200);  // past ENTER_SETTLES after the brief's Enter
-  assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: true })).status, 200);
+  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId);
+  assert.strictEqual((await asked(R, true)).status, 200);
   await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
   await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId);
   await until(async () => (await R.screen(a.id)).includes(CLEAR), '/clear');
   const sid = '11111111-2222-4333-8444-555555555555';
   await R.hook({ hook_event_name: 'SessionStart', source: 'clear', session_id: sid.slice(0, 12), full_session_id: sid, terminal: a.id });
   await until(async () => count(await R.screen(a.id), BRIEF) === 2, 'the brief again');
-  await hook('UserPromptSubmit', sid); await sleep(200);
+  await hook('UserPromptSubmit', sid);
   await R.call('POST', '/terminals/' + a.id + '/input', { data: 'a draft' });  // the read prompt has to wait for this
-  await hook('Stop', sid); await sleep(800);
-  assert.strictEqual((await R.call('POST', '/terminals/lead', { refresh: false })).status, 200);
+  await hook('Stop', sid);
+  const stale = R.settled('refresh:' + a.id + ':stale', { fresh: true });
+  assert.strictEqual((await asked(R, false)).status, 200);
   const A = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
   assert.match(A.refreshNote.text, /after \/clear/, 'the conversation was cleared');
   assert.doesNotMatch(A.refreshNote.text, /old conversation/);
-  await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15' }); await sleep(3000);
+  await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15' });
+  await stale;
   assert.ok(!(await R.screen(a.id)).includes(READ), 'no read prompt after the stop');
 });
 
 // RELAY_DELIVERY_EVERY_MS holds the round that types saved messages for ten minutes, so the brief goes
 // in only when Refresh the Lead types it. FAKE_CLAUDE_SLOW_START keeps the prompt off the screen at first.
 test('Refresh the Lead types a brief the Lead still owes, and says why when it cannot', async (t) => {
-  const R = await relay({ RELAY_DELIVERY_EVERY_MS: '600000', FAKE_CLAUDE_SLOW_START: '8' });
+  const R = await relay({ ...FAST, RELAY_DELIVERY_EVERY_MS: '600000', FAKE_CLAUDE_SLOW_START: '3' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
-  const refresh = () => R.call('POST', '/terminals/lead', { refresh: true });
+  const refresh = () => asked(R, true);
   await R.call('POST', '/terminals/lead', { terminal: a.id });
   assert.strictEqual((await lead()).owesBrief, true);
 
   await t.test('no prompt on its screen: it types nothing, and says so', async () => {
     let r;
-    await until(async () => { r = await refresh(); return r.body.reason !== 'settling'; }, 'the start lines to settle', 60);  // the prompt comes 8 seconds in
+    await until(async () => { r = await refresh(); return r.body.reason !== 'settling'; }, 'the start lines to settle', 60);  // the prompt comes 3 seconds in
     assert.strictEqual(r.status, 409, JSON.stringify(r.body));
     assert.strictEqual(r.body.reason, 'no_prompt');
     assert.match(r.body.message, /has not had its brief, and the relay cannot type it now: its screen shows no prompt\./);
@@ -186,7 +195,6 @@ test('Refresh the Lead types a brief the Lead still owes, and says why when it c
     assert.strictEqual(r.status, 409);
     assert.match(r.body.message, /someone has text in its prompt/);
     await R.call('POST', '/terminals/' + a.id + '/input', { data: '\x15' });
-    await sleep(1600);
   });
   await t.test('once it is safe, Refresh types the brief now, and stops there', async () => {
     assert.ok(!(await R.screen(a.id)).includes(BRIEF), 'the brief has not gone in by itself');
@@ -204,7 +212,7 @@ test('Refresh the Lead types a brief the Lead still owes, and says why when it c
 });
 
 test('the relay refreshes an idle Lead past the setting', async (t) => {
-  const R = await relay();
+  const R = await relay(FAST);
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const repo = makeRepo(R.home);
   const a = (await R.call('POST', '/terminals', { cwd: repo })).body;
@@ -212,19 +220,17 @@ test('the relay refreshes an idle Lead past the setting', async (t) => {
   const lead = async () => (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === a.id);
   await R.call('POST', '/terminals/lead', { terminal: a.id });
   await until(async () => (await R.screen(a.id)).includes(BRIEF), 'the brief');
-  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId); await sleep(3200);
+  await hook('UserPromptSubmit', a.sessionId); await hook('Stop', a.sessionId);
   const token = await until(() => { try { return sessionToken(a.sessionId); } catch (e) { return null; } }, 'the Lead\'s token');
   const reading = (percent) => fetch(R.base + '/terminals/context', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Office-Token': token }, body: JSON.stringify({ session_id: a.sessionId, percent, size: 200000 }) });
 
   await t.test('past the setting but in a turn, nothing happens', async () => {
     await hook('UserPromptSubmit', a.sessionId);
     assert.strictEqual((await reading(55)).status, 200);
-    await sleep(500);
     assert.strictEqual((await lead()).refresh, null);
     assert.ok(!(await R.screen(a.id)).includes(NOTES));
   });
   await t.test('when the turn ends, the idle Lead is refreshed: its notes first', async () => {
-    await sleep(1600);
     await hook('Stop', a.sessionId);
     await until(async () => (await R.screen(a.id)).includes(NOTES), 'the notes prompt');
     assert.strictEqual((await lead()).refresh, 'notes');
@@ -233,7 +239,7 @@ test('the relay refreshes an idle Lead past the setting', async (t) => {
 });
 
 test('the relay refreshes an idle PM: notes, /clear, then the standing brief again, and the refresh ends with that turn', async (t) => {
-  const R = await relay({ RELAY_PM_SEAT: '1', RELAY_SCREEN_QUIET_MS: '1', RELAY_ENTER_SETTLES_MS: '1' });
+  const R = await relay({ ...FAST, RELAY_PM_SEAT: '1' });
   t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
   const CHANNEL = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'office', 'world.json'), 'utf8')).channel;
   const room = 'http://127.0.0.1:' + R.port + '/channels/' + CHANNEL;

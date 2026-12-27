@@ -236,6 +236,7 @@ function redrawIfBlank(t, seen) {
   t.redrawnAt = now;
   console.log('A saved message waits for a session whose screen shows no prompt, so the relay asks it to draw its screen again.');
   terminal.redraw(t);
+  settled('redraw:' + t.id);
 }
 
 const typing = new Set();
