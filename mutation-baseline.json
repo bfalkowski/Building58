@@ -40,8 +40,8 @@
     "caught": 36
   },
   "relay/gates-plan.ts": {
-    "made": 62,
-    "caught": 60
+    "made": 78,
+    "caught": 78
   },
   "relay/health-plan.ts": {
     "made": 166,
@@ -118,6 +118,10 @@
   "relay/pause-plan.ts": {
     "made": 196,
     "caught": 131
+  },
+  "relay/person-slot-plan.ts": {
+    "made": 58,
+    "caught": 53
   },
   "relay/pm-check-plan.ts": {
     "made": 148,
