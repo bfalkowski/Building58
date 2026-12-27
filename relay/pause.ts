@@ -13,7 +13,7 @@
 // may POST /pause { why } while Let the manager pause the room is on (bun relay/ticket.ts pause --why "reason").
 // That is the same pause with why manager and the reason kept, never Pause now and never an until time (400),
 // at most MANAGER_PER_DAY in 24 hours (429 with the count, then the rest is the person's), 403 with the switch
-// off, and 409 when the room is already paused. The manager never resumes. Its jam reads "pause: manager: <reason>".
+// off, and 409 when the room is already paused. The manager may add evidence (one line). Each such pause is an incident (relay/incidents.ts). The manager never resumes. Its jam reads "pause: manager: <reason>".
 // The state is kept in pause.json in the state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
@@ -101,7 +101,7 @@ function pause(opts, channel) {
   const was = saved.on;
   if (was && until === null) until = was.until;
   const why = ['usage-limit', 'sign-in', 'manager'].includes(o.why) ? o.why : 'person';
-  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason };
+  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason, evidence: why === 'manager' ? oneLine(o.evidence, 400) || null : was && was.evidence };
   saved.ignored = null;
   if (!was && why === 'manager') saved.managerAt = saved.managerAt.filter((x) => at - x < DAY).concat(at);
   keep(); arm();
@@ -123,7 +123,7 @@ function resume(by, channel?) {
   jam(channel || p.channel, 'resumed by ' + oneLine(by || 'the person', 40) + ' after ' + Math.max(1, Math.round((Date.now() - p.since) / 60000)) + ' min');
   console.log('The room resumed.');
   void alert.resumed(p, by);
-  run(resumeFns, 'a resume', p, Date.now() - p.since);
+  run(resumeFns, 'a resume', p, Date.now() - p.since, oneLine(by || 'the person', 40));
   return { status: 200, body: Object.assign({ ok: true }, view()) };
 }
 function managerPause(body, channel) {
@@ -134,7 +134,7 @@ function managerPause(body, channel) {
   if (saved.on) return { status: 409, body: { ok: false, error: 'already_paused', message: 'The room is already paused. ' + reasonOf(saved.on) } };
   const now = Date.now(), today = saved.managerAt.filter((x) => now - x < DAY);
   if (today.length >= MANAGER_PER_DAY) return { status: 429, body: { ok: false, error: 'limit', message: 'The manager paused the room ' + today.length + ' times in the last day already (the most is ' + MANAGER_PER_DAY + '). The rest is the person\'s.' } };
-  return pause({ why: 'manager', reason: why, by: 'the manager' }, channel);
+  return pause({ why: 'manager', reason: why, evidence: body && body.evidence, by: 'the manager' }, channel);
 }
 function fromUsageLimit(channel, at, who) {
   if (saved.on || !Number.isFinite(at) || at <= Date.now() || Date.now() - saved.resumedAt < STALE_FOR) return false;
