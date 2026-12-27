@@ -34,7 +34,7 @@ test('the first brief has the reduced scope, and the follow-up brief names only 
 
 test('the first and the follow-up brief both carry the rule on removed tests, and a follow-up prompt fits the terminal (1893)', () => {
   for (const brief of [prBrief(PR), followBrief(PR, 'c'.repeat(40))]) {
-    assert.match(brief, /tests that are deleted, deleted with their file, or newly skipped/);
+    assert.match(brief, /tests the diff deletes \(alone or with their file\) or newly skips/);
     assert.match(brief, /"tests removed:" line of the description/);
     assert.match(brief, /another test still checks the same behavior and you name it/);
     assert.match(brief, /cause was looked for and not found, as CLAUDE\.md allows/);
