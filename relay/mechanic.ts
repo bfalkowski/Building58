@@ -103,7 +103,7 @@ async function lookNoPrTask(channel, task) {
     if (!move) return;
     noPr[task.id] = { at: f.now, boot: BOOT };
     if (autopilot.backNoPr(channel, task, move.why)) {
-      jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+      jams.record(channel, { kind: (TABLE() ? table : plan).jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
       log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
     }
     save();
@@ -181,7 +181,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    if (move.act !== 'restart-dev') jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+    if (move.act !== 'restart-dev') jams.record(channel, { kind: (TABLE() ? table : plan).jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();

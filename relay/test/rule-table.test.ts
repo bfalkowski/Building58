@@ -29,12 +29,13 @@ test('a task with no PR: the no-pr row acts with no PR and refuses a task that h
 });
 
 test('every row names an owner, a rung and a jam kind the jam log counts, and only no-pr-gone needs no PR', () => {
-  const kinds = Object.keys(jams.KINDS || {});
+  const kinds = Object.keys(jams.KINDS);
+  assert.ok(kinds.length > 0);
   for (const r of ROWS) {
     assert.strictEqual(r.owner, 'relay', r.id);
     assert.ok([1, 2].includes(r.step), r.id);
     assert.ok(['open', 'merged', 'none'].includes(r.pr), r.id);
-    if (kinds.length) assert.ok(kinds.includes(r.jam), r.id + ' jam kind ' + r.jam);
+    assert.ok(kinds.includes(r.jam), r.id + ' jam kind ' + r.jam);
     assert.strictEqual(jamOf(r.id), old.jamOf(r.id), r.id);
   }
   assert.deepStrictEqual(ROWS.filter((r) => r.pr === 'none').map((r) => r.id), ['no-pr-gone']);
@@ -63,6 +64,20 @@ test('the table gives the same move as the older plan on each combination of fac
   assert.ok(n > 10000);
   for (const r of ROWS.filter((x) => x.pr !== 'none')) assert.ok([...acted].some((x) => x.startsWith(r.id + ' ')), r.id + ' never acted in the sweep');
   assert.ok(acted.has('told-again tell-again') && acted.has('told-again hand-over') && acted.has('told-again list') && acted.has('waits-on-state list'));
+});
+
+test('the table gives the same move as the older plan for a task with no PR', () => {
+  let n = 0, acted = 0;
+  const devs = [null, { state: 'gone' }, { state: 'idle' }, { state: 'stuck' }];
+  const tries = [undefined, { boot: 'b', at: T0 - 1000 }, { boot: 'b', at: T0 - old.NO_PR_RETRY_MS }, { boot: 'other', at: T0 - 1000 }];
+  for (const state of ['waiting_on_you', 'building', 'in_review']) for (const handedReason of [null, 'stalled', 'silent']) for (const dev of devs) for (const tried of tries) for (const revivesLeft of [true, false]) for (const startsOver of [true, false]) {
+    const f = { task: { id: 't9', state, handedReason }, dev, tried, boot: 'b', now: T0, wait: WAIT, revivesLeft, startsOver };
+    const a = old.nextNoPr(f), b = nextMove({ ...f, pr: null });
+    assert.deepStrictEqual(b, a, JSON.stringify(f));
+    n++;
+    if (b) acted++;
+  }
+  assert.ok(n > 500 && acted > 0 && acted < n);
 });
 
 test('a row that was done is not done again, and no later row is tried', () => {
