@@ -210,6 +210,10 @@ const SCHEMAS = {
     check: orNull(S()), cannotCheck: B, retired: orNull(obj({ at: S(), reason: S() }, ['at', 'reason']))
   }, ['id', 'text', 'tier', 'repo', 'roles', 'source', 'seen', 'check', 'cannotCheck', 'retired']),
   LessonOne: okWith({ lesson: ref('Lesson'), repeated: B }, ['lesson']),
+  Wait: obj({
+    item: obj({ kind: S(), id: S() }, ['kind', 'id']), channel: S(), state: S(), owner: S(), code: S(), reason: S(), pr: orNull(S()), since: S(), lookAt: S(), step: N(), tries: N()
+  }, ['item', 'channel', 'state', 'owner', 'code', 'reason', 'pr', 'since', 'lookAt', 'step', 'tries']),
+  WaitList: okWith({ at: S(), waits: list(ref('Wait')) }, ['at', 'waits']),
   LessonList: okWith({ file: S(), on: B, lessons: list(ref('Lesson')) }, ['lessons']),
   Metrics: okWith({
     at: S(), range: S({ enum: ['1d', '7d', '30d'] }), days: N(), since: S(), keptDays: N(), bucketMinutes: N(),
@@ -327,6 +331,7 @@ const RESPONSES = {
   'GET /jams': 'JamList',
   'POST /jams/kinds': 'JamKindOne',
   'GET /jams/kinds': 'JamKindList',
+  'GET /waits': 'WaitList',
   'GET /lessons': 'LessonList',
   'POST /lessons': 'LessonOne',
   'PATCH /lessons/{id}': 'LessonOne',

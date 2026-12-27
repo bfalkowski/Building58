@@ -100,6 +100,10 @@
       "description": "Shadow mode: what a rung that is off would start or merge, recorded and compared with the person. It never acts."
     },
     {
+      "name": "Work table",
+      "description": "The work table: each piece of work that waits, on whom, since when, and when the relay looks again."
+    },
+    {
       "name": "About",
       "description": "What the running room is: its code, image, runtime, limits and safety switches."
     },
@@ -6329,6 +6333,46 @@
         }
       }
     },
+    "/channels/{channel}/waits": {
+      "get": {
+        "tags": [
+          "Work table"
+        ],
+        "summary": "List waits",
+        "description": "The work table: one row for each piece of work that waits, so nothing waits in silence. Answers { ok, at, waits }, the rows of the channel and of the whole room (channel *), the soonest look again first. A row has item (kind and id), channel, state, owner (relay, a session role or you), code (why, as a word), reason (why, in words), pr (or null), since (when it began to wait), lookAt (when the relay looks again), step (1 a relay rule, 2 a relay retry, 3 a session, 4 the person) and tries. The relay key and the manager's token read it: any other session's token gets 403 person_only. See The work table.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "listWaits",
+        "x-tokens": [
+          "the manager"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -8475,6 +8519,97 @@
         "required": [
           "ok",
           "lesson"
+        ],
+        "additionalProperties": true
+      },
+      "Wait": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": true
+          },
+          "channel": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "pr": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "lookAt": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number"
+          },
+          "tries": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "item",
+          "channel",
+          "state",
+          "owner",
+          "code",
+          "reason",
+          "pr",
+          "since",
+          "lookAt",
+          "step",
+          "tries"
+        ],
+        "additionalProperties": true
+      },
+      "WaitList": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "at": {
+            "type": "string"
+          },
+          "waits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wait"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "at",
+          "waits"
         ],
         "additionalProperties": true
       },

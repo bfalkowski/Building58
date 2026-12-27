@@ -316,6 +316,13 @@
  },
  {
   "section": "routes",
+  "name": "listWaits",
+  "method": "GET",
+  "path": "/channels/{channel}/waits",
+  "about": "The work table: one row for each piece of work that waits, so nothing waits in silence. Answers { ok, at, waits }, the rows of the channel and of the whole room (channel *), the soonest look again first. A row has item (kind and id), channel, state, owner (relay, a session role or you), code (why, as a word), reason (why, in words), pr (or null), since (when it began to wait), lookAt (when the relay looks again), step (1 a relay rule, 2 a relay retry, 3 a session, 4 the person) and tries. The relay key and the manager's token read it: any other session's token gets 403 person_only. See The work table."
+ },
+ {
+  "section": "routes",
   "name": "getShadow",
   "method": "GET",
   "path": "/channels/{channel}/shadow",

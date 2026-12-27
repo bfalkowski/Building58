@@ -19,6 +19,7 @@
 //      goes when the cause does.
 // Each action is kept by PR, head commit and cause in RELAY_MECHANIC_FILE (mechanic.json in the state folder), so a second look,
 // or a look after a restart, does not repeat it. A note counts as untaken after 5 times delivery's TOLD_CHECK, past its own retries. A move that fails is not kept, so the next look tries again.
+// The ladder loop (relay/ladder.ts, ticket 1970) calls lookTask(channel, task) when the task's row in the work table is due: the same look as the tick makes, for one task, with the same keep, so a second look repeats nothing. It answers false when the tick is looking or the mechanic is off, and the row is then looked at again on the next pass.
 // The mechanic merges nothing and moves no task of a person's other than those the rows name.
 import * as state from './state.ts';
 import { ciOf, lockedOf } from './autopilot-plan.ts';
@@ -87,25 +88,35 @@ async function look(channel) {
 }
 const BOOT = String(Date.now());
 async function lookNoPr(channel) {
+  for (const task of tasks.list(channel).filter((t) => !t.pr && t.state === 'waiting_on_you')) await lookNoPrTask(channel, task);
+}
+async function lookNoPrTask(channel, task) {
   const c = store[channel] || (store[channel] = { prs: {} });
   const noPr = c.noPr || (c.noPr = {});
-  for (const task of tasks.list(channel).filter((t) => !t.pr && t.state === 'waiting_on_you')) {
-    try {
-      const h = autopilot.noPrHanded(channel, task);
-      if (!h) continue;
-      const dev = terminal.find(channel, task.owner && task.owner.terminal);
-      const left = await autopilot.noPrFacts(channel, task);
-      const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
-      const move = TABLE() ? table.nextMove({ ...f, pr: null }) : plan.nextNoPr(f);
-      if (!move) continue;
-      noPr[task.id] = { at: f.now, boot: BOOT };
-      if (autopilot.backNoPr(channel, task, move.why)) {
-        jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
-        log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
-      }
-      save();
-    } catch (e) { log('Could not look at task ' + task.id + ': ' + e.message); }
-  }
+  try {
+    const h = autopilot.noPrHanded(channel, task);
+    if (!h) return;
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    const left = await autopilot.noPrFacts(channel, task);
+    const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
+    const move = TABLE() ? table.nextMove({ ...f, pr: null }) : plan.nextNoPr(f);
+    if (!move) return;
+    noPr[task.id] = { at: f.now, boot: BOOT };
+    if (autopilot.backNoPr(channel, task, move.why)) {
+      jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+      log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
+    }
+    save();
+  } catch (e) { log('Could not look at task ' + task.id + ': ' + e.message); }
+}
+async function lookTask(channel, task) {
+  if (looking || !ctx || !ON() || gh.paused()) return false;
+  looking = true;
+  try {
+    if (PR_URL.test(task.pr || '')) await lookAt(channel, task, Date.now());
+    else if (!task.pr && task.state === 'waiting_on_you') await lookNoPrTask(channel, task);
+  } catch (e) { log('Could not look at ' + task.id + ': ' + e.message); } finally { looking = false; }
+  return true;
 }
 async function factsOf(channel, task, now) {
   const pr = await gh.pr(task.pr, task.repo);
@@ -220,4 +231,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-export { begin, tick };
+export { begin, tick, lookTask };
