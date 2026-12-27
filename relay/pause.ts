@@ -13,7 +13,7 @@
 // may POST /pause { why } while Let the manager pause the room is on (bun relay/ticket.ts pause --why "reason").
 // That is the same pause with why manager and the reason kept, never Pause now and never an until time (400),
 // at most MANAGER_PER_DAY in 24 hours (429 with the count, then the rest is the person's), 403 with the switch
-// off, and 409 when the room is already paused. The manager never resumes. Its jam reads "pause: manager: <reason>".
+// off, and 409 when the room is already paused. The manager may add evidence (one line). Each such pause is an incident (relay/incidents.ts). The manager never resumes. Its jam reads "pause: manager: <reason>".
 // The state is kept in pause.json in the state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
@@ -23,17 +23,17 @@
 //   pause(opts) / resume(by) the same as the routes, for the relay itself
 //   fromUsageLimit(channel, at, who)  pauses until at, when no pause is on, the person did not resume that same limit early, and no pause ended in the last 10 minutes (an old message redrawn)
 //   fromSignIn(channel, who)  keeps a sign-in failure once, and pauses with no reset time: from a person's pause it leaves that pause as it is, from a usage-limit pause it takes the reset time away; none when the person resumed in the last 10 minutes
-//                            and sends one alert to RELAY_ALERT_URL (relay/alert.ts), once per failure, never one per session
-//                            Each pause and each resume also sends one ntfy notice (relay/ntfy.ts, NTFY_TOPIC); a failed send never blocks them
+//                            and sends one push (relay/alert.ts), once per failure, never one per session
+//                            Each pause and each resume also sends one push (relay/alert.ts, the one push channel); a failed send never blocks them
 //   signInOf()               { at, who } while a sign-in failure is kept, until the room is resumed, or null
-//   POST /pause/test-notification  the person only: sends one test ntfy notice and answers { ok, message }
+//   POST /pause/test-notification  the person only: sends one test push and answers { ok, message }
+//   GET /pause/test-notification   the person only: answers { ok, set, name, host, onEgress, ignored, tested } for Settings (alert.status), never the topic or token
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as plan from './pause-plan.ts';
 import { oneLine } from './clean.ts';
 import * as alert from './alert.ts';
-import * as ntfy from './ntfy.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as jamsModule from './jams.ts';
@@ -101,14 +101,14 @@ function pause(opts, channel) {
   const was = saved.on;
   if (was && until === null) until = was.until;
   const why = ['usage-limit', 'sign-in', 'manager'].includes(o.why) ? o.why : 'person';
-  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason };
+  saved.on = { since: was ? was.since : at, until, why: was && o.why === undefined ? was.why : why, now: !!o.now || !!(was && was.now), channel: channel || (was && was.channel) || null, by: o.by || 'the person', reason: why === 'manager' ? oneLine(o.reason, 200) : was && was.reason, evidence: why === 'manager' ? oneLine(o.evidence, 400) || null : was && was.evidence };
   saved.ignored = null;
   if (!was && why === 'manager') saved.managerAt = saved.managerAt.filter((x) => at - x < DAY).concat(at);
   keep(); arm();
   if (!was) jam(saved.on.channel, saved.on.why === 'manager' ? 'manager: ' + saved.on.reason : saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
   else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
   console.log(reasonOf(saved.on));
-  if (!was) void ntfy.paused(saved.on);
+  if (!was) void alert.paused(saved.on);
   run(pauseFns, 'a pause', saved.on, !was || (!!o.now && !was.now));
   return { status: 200, body: Object.assign({ ok: true }, view()) };
 }
@@ -122,8 +122,8 @@ function resume(by, channel?) {
   keep(); arm();
   jam(channel || p.channel, 'resumed by ' + oneLine(by || 'the person', 40) + ' after ' + Math.max(1, Math.round((Date.now() - p.since) / 60000)) + ' min');
   console.log('The room resumed.');
-  void ntfy.resumed(p, by);
-  run(resumeFns, 'a resume', p, Date.now() - p.since);
+  void alert.resumed(p, by);
+  run(resumeFns, 'a resume', p, Date.now() - p.since, oneLine(by || 'the person', 40));
   return { status: 200, body: Object.assign({ ok: true }, view()) };
 }
 function managerPause(body, channel) {
@@ -134,7 +134,7 @@ function managerPause(body, channel) {
   if (saved.on) return { status: 409, body: { ok: false, error: 'already_paused', message: 'The room is already paused. ' + reasonOf(saved.on) } };
   const now = Date.now(), today = saved.managerAt.filter((x) => now - x < DAY);
   if (today.length >= MANAGER_PER_DAY) return { status: 429, body: { ok: false, error: 'limit', message: 'The manager paused the room ' + today.length + ' times in the last day already (the most is ' + MANAGER_PER_DAY + '). The rest is the person\'s.' } };
-  return pause({ why: 'manager', reason: why, by: 'the manager' }, channel);
+  return pause({ why: 'manager', reason: why, evidence: body && body.evidence, by: 'the manager' }, channel);
 }
 function fromUsageLimit(channel, at, who) {
   if (saved.on || !Number.isFinite(at) || at <= Date.now() || Date.now() - saved.resumedAt < STALE_FOR) return false;
@@ -145,7 +145,7 @@ function fromUsageLimit(channel, at, who) {
 function fromSignIn(channel, who) {
   if (saved.signIn || Date.now() - saved.resumedAt < STALE_FOR) return false;
   saved.signIn = { at: Date.now(), who: oneLine(who || 'a session', 60) };
-  alert.send('Claude rejected the room\'s sign-in, so the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.');
+  alert.send('Claude rejected the room\'s sign-in, so the room is paused. Run claude setup-token, put the new token in .env, restart the room, then resume.', undefined, { title: 'Building58 paused', priority: 4, tags: ['stop_sign'] });
   if (!saved.on) return pause({ why: 'sign-in', by: saved.signIn.who }, channel).status === 200;
   if (saved.on.why === 'usage-limit') {
     saved.on.why = 'sign-in'; saved.on.until = null;
@@ -162,8 +162,9 @@ async function handle(req, res, channel, rest, ctx) {
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (rest === '/pause/test-notification') {
     if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person sends a test notification.'); return true; }
-    if (req.method !== 'POST') { ctx.problem(res, 405, 'method', 'POST sends the test notification.'); return true; }
-    const r = await ntfy.test();
+    if (req.method === 'GET') { ctx.send(res, 200, Object.assign({ ok: true }, alert.status())); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 405, 'method', 'POST sends the test notification, GET reads the channel.'); return true; }
+    const r = await alert.test();
     ctx.send(res, 200, r);
     return true;
   }

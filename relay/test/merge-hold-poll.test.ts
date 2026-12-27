@@ -30,7 +30,7 @@ async function ready(t, env?) {
   fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
   sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
   sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
-  const c: Record<string, any> = { R, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } }, head: null, failApi: null };
+  const c: Record<string, any> = { R, ghDir, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], user: { login: 'office-bot' } }, head: null, failApi: null };
   c.answer = () => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: c.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: c.api, failApi: c.failApi }));
   c.checks = () => { try { return fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.includes(REVIEWS)).length; } catch (e) { return 0; } };
   c.merged = () => { try { return fs.readFileSync(path.join(ghDir, 'merged.log'), 'utf8'); } catch (e) { return ''; } };
@@ -156,4 +156,12 @@ test('a post the hook never reported still ends its reviewer once its turn is ov
   await c.say(c.r, 'Stop');
   await until(async () => (await c.ap()).notes.some((n) => /though its post was not seen, so its verdict counts/.test(n.text)), 'the post found on the PR');
   await until(async () => !(await c.R.call('GET', '/terminals')).body.terminals.some((x) => x.id === c.r.id), 'the reviewer to leave');
+});
+
+test('finding a post on the PR reuses the room\'s one read of its own login', async (t) => {
+  const c = await ready(t);
+  await c.say(c.r, 'Stop');
+  await until(async () => (await c.ap()).notes.some((n) => /though its post was not seen, so its verdict counts/.test(n.text)), 'the post found on the PR');
+  const logins = fs.readFileSync(path.join(c.ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('config get')).length;
+  assert.ok(logins <= 1, 'the login was read ' + logins + ' times');
 });

@@ -84,7 +84,7 @@ async function follow(top, base, start) {
   if (!theirs || theirs === await lockOf(top)) return false;
   try {
     if (await git(top, ['symbolic-ref', '--short', 'HEAD']) !== base) return false;
-    if (await git(top, ['status', '--porcelain', '--untracked-files=no'])) return false;
+    if (await git(top, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=no'])) return false;
     await git(top, ['merge', '--ff-only', '--quiet', start]);
     return true;
   } catch (e) { return false; }

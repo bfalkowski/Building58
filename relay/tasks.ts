@@ -130,7 +130,7 @@ async function writeStubEnv(top, folder) {
 }
 function isLink(file) { try { return fs.lstatSync(file).isSymbolicLink(); } catch (e) { return false; } }
 async function statusOf(folder) {
-  const out = await git(folder, ['status', '--porcelain', '-z', '--ignored']);
+  const out = await git(folder, ['--no-optional-locks', 'status', '--porcelain', '-z', '--ignored']);
   const ourLink = isLink(path.join(folder, MODULES)) ? '!! ' + MODULES : null;
   const ourEnv = stubEnv.ours(folder) ? '!! ' + stubEnv.NAME : null;
   return out ? out.split('\0').filter((e) => e && e !== ourLink && e !== ourEnv) : [];

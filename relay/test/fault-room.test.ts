@@ -1,9 +1,9 @@
 // The fault test (relay/test/fault-room.ts): a fake room, a clock handed in, faults from a seeded list, and the invariant that
-// each open task and approved Ready ticket moves or is named in one push within 30 minutes. Part 1 of ticket 1932.
+// each open task and approved Ready ticket moves or is named in one push within 30 minutes. Part 1 of ticket 1932, the other faults in part 2 (ticket 1947).
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { runRoom, describe, gapsCheck, realRules, before1909, FAULTS, LIMIT_MIN } from './fault-room.ts';
+import { runRoom, describe, gapsCheck, realRules, before1909, before1925, FAULTS, LIMIT_MIN } from './fault-room.ts';
 
 const SEEDS = Math.max(1, Number(process.env.FAULT_SEEDS) || 20);
 const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
@@ -28,7 +28,7 @@ test('each fault is really injected, with its effect', () => {
   for (const kind of FAULTS) {
     const r = runRoom({ seed: 3, faults: [{ kind, at: 10 }] });
     assert.deepStrictEqual(r.injected, [kind], kind + ' was not injected');
-    assert.strictEqual(r.ok, true, describe(r));
+    assert.strictEqual(r.ok, !Object.hasOwn(gaps, kind), describe(r));
   }
   const ended = runRoom({ seed: 3, faults: [{ kind: 'dev-ends-no-pr', at: 10 }] });
   assert.ok(ended.tasks.some((k) => !k.devAlive || k.turns > 0), 'a Dev ended and the room went on');
@@ -77,4 +77,67 @@ test('gapsCheck fails a gap that is fixed but listed, and a break that is not li
   assert.deepStrictEqual(gapsCheck(['a'], { a: '1' }), { unlisted: [], fixed: [] });
   assert.deepStrictEqual(gapsCheck([], { a: '1' }), { unlisted: [], fixed: ['a'] });
   assert.deepStrictEqual(gapsCheck(['b'], { a: '1' }), { unlisted: ['b'], fixed: ['a'] });
+});
+
+const run = (kind, extra = {}) => runRoom({ seed: 3, faults: [{ kind, at: 10 }], ...extra });
+
+test('the other faults are really injected, each with its effect', () => {
+  for (const kind of ['dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main']) {
+    assert.ok(FAULTS.includes(kind), kind + ' is a fault kind');
+    assert.deepStrictEqual(run(kind).injected, [kind], kind + ' was not injected');
+  }
+  assert.ok(run('dev-says-blocked').tasks.some((k) => k.blocked), 'a Dev is blocked');
+  assert.ok(run('pm-never-answers').tasks.some((k) => k.proposal), 'a proposal waits');
+  const flaky = run('main-red-known-flaky');
+  const ticket = flaky.board.find((t) => t.kind === 'flaky');
+  assert.ok(ticket && ticket.status === 'done', 'the flaky ticket that names the test was the fix and it was built');
+  assert.ok(!flaky.board.some((t) => t.kind === 'bug'), 'the relay filed no second ticket for a test a flaky ticket names');
+  const triage = run('triage-not-approved');
+  assert.ok(triage.board.some((t) => t.approvedVia === 'auto'), 'Triage tickets were approved by the rule of 1925');
+  assert.ok(triage.board.filter((t) => t.status === 'triage').length === 0, 'none still waits in Triage');
+  const behind = run('pr-behind-main');
+  assert.ok(behind.tasks.some((k) => k.updates > 0), 'a PR was updated with main more than once');
+  assert.ok(behind.board.some((t) => t.status === 'done'), 'it merged in the end');
+});
+
+test('the faults the room handles keep the invariant on every seed, and their pushes go out once', () => {
+  for (const kind of ['main-red-known-flaky', 'triage-not-approved', 'relay-restarts', 'push-refused', 'pr-behind-main']) {
+    for (const seed of seeds) {
+      const r = runRoom({ seed, kinds: [kind] });
+      assert.strictEqual(r.ok, true, describe(r));
+      assert.strictEqual(new Set(r.pushes.map((p) => p.key + p.line)).size, r.pushes.length, 'a push went twice after ' + kind);
+    }
+  }
+});
+
+test('Triage that the relay does not approve breaks the invariant, and the failure names the seed, the faults and the item', () => {
+  const r = runRoom({ seed: 1, rules: before1925, faults: [{ kind: 'triage-not-approved', at: 20 }] });
+  assert.strictEqual(r.ok, false);
+  assert.match(describe(r), /seed 1 broke the invariant\. Faults: triage-not-approved at minute 20\. ticket:\d+ waited \d+ minutes/);
+  assert.strictEqual(runRoom({ seed: 1, faults: [{ kind: 'triage-not-approved', at: 20 }] }).ok, true);
+});
+
+test('a PR that stays behind main goes to the person with a push at the cap, and a refused push goes again', () => {
+  const capped = seeds.map((seed) => runRoom({ seed, faults: [{ kind: 'pr-behind-main', at: 10 }], tickets: 1 })).filter((r) => r.tasks.some((k) => k.updates >= 20));
+  assert.ok(capped.length > 0, 'some seed keeps a PR behind main past the cap');
+  for (const r of capped) {
+    assert.ok(r.ok, describe(r));
+    assert.ok(r.pushes.some((p) => /behind main again and again/.test(p.line)), 'the person was pushed');
+  }
+  const locked = { kind: 'protected-file-pr', at: 10 };
+  const clear = runRoom({ seed: 5, faults: [locked] });
+  const refused = runRoom({ seed: 5, faults: [locked, { kind: 'push-refused', at: 40 }] });
+  assert.ok(refused.ok, describe(refused));
+  assert.strictEqual(refused.pushes.length, 1);
+  assert.ok(refused.pushes[0].at > clear.pushes[0].at, 'the refused push went later, after the wait');
+});
+
+test('the blocked Dev and the PM that never answers break the invariant today, with the item named', () => {
+  for (const kind of ['dev-says-blocked', 'pm-never-answers']) {
+    const r = run(kind);
+    assert.strictEqual(r.ok, false, kind);
+    assert.match(describe(r), new RegExp('Faults: ' + kind + ' at minute 10\\. task:\\d+ waited \\d+ minutes'));
+    assert.strictEqual(r.pushes.length, 0);
+    assert.ok(Object.hasOwn(gaps, kind), kind + ' is listed');
+  }
 });
