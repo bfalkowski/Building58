@@ -56,7 +56,7 @@
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
 //   bun relay/ticket.ts manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
 //   split by a line of only ---; or manager retro --none)
-//   bun relay/ticket.ts pause --why 'what you saw, in one line'   (only while the person allows it with Let the manager pause the room;
+//   bun relay/ticket.ts pause --why 'what you saw, in one line' [--evidence 'the numbers or ids']   (only while the person allows it with Let the manager pause the room;
 //   at most 3 in 24 hours; it never resumes, and never uses Pause now)
 //   bun relay/ticket.ts jams [1d|7d|30d]
 //   bun relay/ticket.ts metrics [1d|7d|30d]
@@ -454,7 +454,7 @@ async function main() {
   if (cmd === 'pause') {
     const f = flags(args);
     if (!f.why) { console.error('Use: ticket.ts pause --why \'what you saw, in one line\''); return 1; }
-    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause'), { method: 'POST', headers, body: JSON.stringify({ why: f.why }) })).json();
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause'), { method: 'POST', headers, body: JSON.stringify({ why: f.why, evidence: f.evidence }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.reason + ' Only the person resumes.');
     return 0;

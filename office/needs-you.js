@@ -118,6 +118,23 @@
       decide('resume', 'Raise the cap to $' + link.raiseTo + ' and resume', 'Resumed', { capUsd: link.raiseTo });
       decide('keep', 'Keep it stopped', 'Kept stopped', {});
     }
+    if (typeof link.pause === 'string' && link.pause) {
+      const why = document.createElement('input');
+      why.type = 'text'; why.maxLength = 200; why.placeholder = 'Why (optional)'; why.className = 'needs-why';
+      li.append(why);
+      for (const [needed, label] of [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'needs-stop'; b.textContent = label;
+        b.title = 'Was this pause needed? ' + label + '. The manager reads your answer before it pauses again.';
+        b.addEventListener('click', () => {
+          b.disabled = true; b.textContent = 'Sending';
+          fetch(base + '/needs-you/pause-verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: link.pause, needed, why: why.value }) })
+            .then((r) => r.json()).catch(() => null)
+            .then((r) => { b.textContent = r && r.ok ? 'Kept' : 'Not sent'; b.title = (r && r.message) || b.title; drawn = ''; read().then(draw); });
+        });
+        li.append(b);
+      }
+    }
     if (item.kind === 'workflow-push' && Array.isArray(item.files)) {
       const more = document.createElement('details');
       more.className = 'needs-diff';
