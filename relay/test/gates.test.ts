@@ -76,3 +76,21 @@ test('the relay: with no push channel nothing is sent, and the first digest goes
   await run(COLLECT + MIN);
   assert.strictEqual(hook.got.length, 1);
 });
+
+test('slot: the sweep marks the PR of the open slot ready and pushes at once, with the words of the slot, and a PR without a slot waits', async () => {
+  const autopilot = require('../autopilot.ts');
+  process.env.RELAY_ALERT_URL = 'http://127.0.0.1:1/unused';
+  const sent: any[] = [];
+  const ch = 'slotc';
+  const items = [mergeItem(5), mergeItem(6)];
+  const run = (at) => gates.sweep(T0 + at, async (what, opts) => { sent.push({ what, opts }); return true; }, () => [ch], () => items);
+  autopilot.takeSlot(ch, items[0].pr, 8.64e15);
+  await run(0);
+  assert.strictEqual(sent.length, 0, 'a slot that is not ready yet waits for the collect time');
+  autopilot.markSlotReady(ch, true);
+  await run(1000);
+  assert.strictEqual(sent.length, 1, 'ready: no wait for the collect time');
+  assert.match(sent[0].what, /PR #5 is green and up to date now, approve and merge\./);
+  assert.match(sent[0].what, /Merge PR #6/, 'the other gate keeps its short line');
+  delete process.env.RELAY_ALERT_URL;
+});

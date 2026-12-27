@@ -104,3 +104,12 @@ test('the daily text lists causes that have an open ticket, leaves out fixed one
   assert.match(text, /stall.* is ticket 77/);
   assert.doesNotMatch(text, /ticket 78/);
 });
+
+test('the daily text names each jam fixed by hand and marks the kinds with no open ticket', () => {
+  const hand = [{ kind: 'push-refused', ticket: '1900', by: 'you' }, { kind: 'main-red', by: 'you' }];
+  const text = jamsMod.dailyText([['push-refused', 2]], [{ kind: 'main-red', ticket: 77 }], hand);
+  assert.match(text, /Push refused on 1900 by you \(no open ticket\)/);
+  assert.match(text, /Main red by you(;|\.)/);
+  assert.doesNotMatch(text, /Main red by you \(no open ticket\)/);
+  assert.match(jamsMod.dailyText([], [], []), /No jam was fixed by hand in the last day\./);
+});
