@@ -163,6 +163,10 @@
     "made": 38,
     "caught": 38
   },
+  "relay/swarm-plan.ts": {
+    "made": 34,
+    "caught": 34
+  },
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23
