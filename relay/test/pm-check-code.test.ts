@@ -26,7 +26,7 @@ function setup(t, io) {
   const real = { all: terminal.all };
   terminal.all = () => [PM];
   fake('delivery.ts', { save: (channel, d) => { texts.push(d.text); }, drop: () => {} });
-  pmCheck.forget(); code.forget(); code.use(io); pmCheck.onTally((who) => tallied.push(who));
+  pmCheck.forget(); require('../pm-check-prs.ts').seed([]); code.forget(); code.use(io); pmCheck.onTally((who) => tallied.push(who));
   t.after(() => { Object.assign(terminal, { all: real.all }); fake('delivery.ts', {}); pmCheck.forget(); code.forget(); code.use(); pmCheck.onTally(); });
   return { texts, tallied };
 }

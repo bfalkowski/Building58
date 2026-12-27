@@ -291,7 +291,7 @@
   "name": "pauseRoom",
   "method": "POST",
   "path": "/channels/{channel}/pause",
-  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, and a jam \"pause: manager: why\". Any other session's token gets 403."
+  "about": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\", \"evidence\": \"optional, one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, a jam \"pause: manager: why\", and an incident of kind manager-pause in incidents.json that the resume fills. Any other session's token gets 403."
  },
  {
   "section": "routes",
@@ -621,6 +621,13 @@
   "method": "POST",
   "path": "/channels/{channel}/needs-you/dismiss",
   "about": "Only with the relay key. {\"id\", \"cause\"}, both as GET /needs-you gave them: hides that item. It stays hidden while its cause (its words without the counts of time, its task's state and its PR's head) is the same, and shows again when the cause changes or the item leaves the list and comes back. 404 when the item is not on the list, 409 when its cause changed since it was read."
+ },
+ {
+  "section": "routes",
+  "name": "postNeedsYouPauseVerdict",
+  "method": "POST",
+  "path": "/channels/{channel}/needs-you/pause-verdict",
+  "about": "Only with the relay key, from the room page on this computer: every session's token, the manager's too, gets 403 before it reaches the route. {\"key\", \"needed\", \"why\"}: the answer to Was this pause needed? on a Needs you line after the person resumed a pause by the manager. key is the link.pause of the item, needed is yes, partly or no, why is an optional line. It is kept in the pause's incident (incidents.json) and the line leaves Needs you. 400 bad_param for another needed, 404 gone when that pause is not waiting for an answer."
  },
  {
   "section": "routes",

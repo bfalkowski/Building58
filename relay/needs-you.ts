@@ -172,7 +172,22 @@ function dismissIt(channel, body) {
   return [200, { ok: true, message: 'Dismissed. It comes back if its cause changes.' }];
 }
 
+function pauseVerdict(channel, body) {
+  const key = String((body && body.key) || ''), needed = body && body.needed;
+  if (!incidentsModule.NEEDED.includes(needed)) return [400, { ok: false, error: 'bad_param', message: '"needed" is yes, partly or no.' }];
+  if (!incidentsModule.answerPause(channel, key, { needed, why: body.why })) return [404, { ok: false, error: 'gone', message: 'That pause is not waiting for an answer.' }];
+  return [200, { ok: true, message: 'Kept. The manager reads it before it pauses again.' }];
+}
+
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/needs-you/pause-verdict') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Pause verdict answers POST only.'); return true; }
+    const out = pauseVerdict(channel, await ctx.readJson(req));
+    ctx.send(res, out[0], out[1]);
+    return true;
+  }
   if (rest === '/needs-you/dismiss') {
     const deny = localOnly(req, ctx.port);
     if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
