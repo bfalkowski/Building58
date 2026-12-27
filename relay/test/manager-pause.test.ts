@@ -52,6 +52,13 @@ test('the manager pauses the room while the person allows it, and never resumes 
     assert.strictEqual((await R.call(GET, '/pause')).body.paused, false);
   });
 
+  await t.test('a pause after the first is refused when its why does not mention the past pauses', async () => {
+    const refused = await as(POST, '/pause', { why: 'Pause 2.' });
+    assert.strictEqual(refused.status, 400);
+    assert.strictEqual(refused.body.error, 'past_pauses');
+    assert.strictEqual((await R.call(GET, '/pause')).body.paused, false);
+  });
+
   await t.test('the fourth pause in a day is refused with the count', async () => {
     for (const n of [2, 3]) {
       assert.strictEqual((await as(POST, '/pause', { why: 'Pause ' + n + '. Past pauses: judged by the person.' })).status, 200);
