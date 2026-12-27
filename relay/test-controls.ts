@@ -20,7 +20,7 @@
 // (on 2026-12-27 such a test turned main red at 10:01 UTC, hours after it merged).
 // Removed tests (ticket 1893): the check also reads the test files the pull request deletes, and the unit and browser
 // test files it changes, at the merge base and at the head, and compares the tests by title (test(...), it(...), t.test(...)
-// with a quoted title, over all the touched files together). It lists each test that is gone, and each test that is
+// that starts a line, with a quoted title, over all the touched files together). It lists each test that is gone, and each test that is
 // newly skipped (.skip, { skip: ... }, t.skip(), .todo, t.todo()) or left out because another test in its file is .only.
 // A test that moved to another touched file under its title, a file that is only renamed, and a skip that was already
 // there are not listed. A reworded title is listed. A list that is not empty fails the check unless a line of the body
@@ -77,7 +77,7 @@ function changedFiles(nameStatus) {
   return files;
 }
 
-const TEST_CALL = /(?<![\w$.])(?:t\.)?(?:test|it)(?:\.(skip|only|todo))?\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\\n])*)\2/g;
+const TEST_CALL = /^[ \t]*(?:await\s+)?(?:t\.)?(?:test|it)(?:\.(skip|only|todo))?\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\\n])*)\2/gm;
 
 function testsIn(text: string) {
   const calls = [...String(text).matchAll(TEST_CALL)];
@@ -85,9 +85,10 @@ function testsIn(text: string) {
     const segment = text.slice(m.index, i + 1 < calls.length ? calls[i + 1].index : text.length);
     const cut = ['=>', 'function'].map((k) => segment.indexOf(k)).filter((n) => n >= 0);
     const header = segment.slice(0, cut.length ? Math.min(...cut) : 200);
+    const code = segment.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
     let state = '';
-    if (m[1] === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || /\bt\.skip\s*\(/.test(segment)) state = 'skipped';
-    else if (m[1] === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || /\bt\.todo\s*\(/.test(segment)) state = 'todo';
+    if (m[1] === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || /\bt\.skip\s*\(/.test(code)) state = 'skipped';
+    else if (m[1] === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || /\bt\.todo\s*\(/.test(code)) state = 'todo';
     const only = m[1] === 'only' || /\{[^}]*\bonly\s*:\s*true/.test(header);
     return { name: oneLine(m[3], 200), state, only };
   });

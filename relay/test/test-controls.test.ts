@@ -238,3 +238,9 @@ test('on a real repo: a deleted file, a deleted test and a new skip are refused 
     assert.strictEqual(rn.ok, true);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('a title inside a string, and a call that does not start a line, are not read as a test (1893)', () => {
+  const text = T('real') + 'const sample = "test.only(\'fake\', () => {});\\n";\nfoo(test(\'inline\', () => {}));\n  it(\'indented\', () => {});\n';
+  assert.deepStrictEqual(testsIn(text).map((t) => [t.name, t.state]), [['real', ''], ['indented', '']]);
+  assert.deepStrictEqual(testsIn(fs.readFileSync(import.meta.filename, 'utf8')).filter((t) => t.state), [], 'this file holds no skip or only mark of its own');
+});
