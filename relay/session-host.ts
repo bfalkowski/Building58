@@ -163,6 +163,7 @@ function serve(socket) {
         if (kind === 'T') {
           const info = JSON.parse(payload.toString());
           s.pid = info.pid; s.child = { pid: info.pid, kill: (sig) => holderSend(s, 'S', { signal: os.constants.signals[sig || 'SIGTERM'] }) };
+          if (s.conn && s.conn !== conn) s.conn.destroy();
           s.conn = conn; s.attached = true; settled = true; resolve();
         } else if (kind === 'N') fail(new Error('the holder serves a newer host'));
         else if (s.conn !== conn) return;
@@ -236,10 +237,10 @@ function serve(socket) {
     if (bad) { tell(conn, { op: 'nak', why: 'a session in the snapshot is not one of this folder\'s' }); return; }
     incoming = { epoch: Number(m.epoch) || 1, sessions: list.map((x) => {
       const buf = Buffer.from(String(x.out || ''), 'base64');
-      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: false, code: null, conn: null, attached: false, early: [], child: null, snap: x };
+      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, snap: x };
     }) };
     const until = Date.now() + ackMs();
-    Promise.all(incoming.sessions.map((s) => probe(s.sock, until))).then(
+    Promise.all(incoming.sessions.filter((s) => !s.snap.exited).map((s) => probe(s.sock, until))).then(
       () => tell(conn, { op: 'ack', pid: process.pid }),
       (err) => { incoming = null; tell(conn, { op: 'nak', why: 'could not reach a session\'s holder: ' + err.message }); }
     );
@@ -247,7 +248,7 @@ function serve(socket) {
   function commit(conn) {
     if (!incoming) { tell(conn, { op: 'nak', why: 'nothing to commit' }); return; }
     const { sessions: list, epoch: at } = incoming;
-    Promise.all(list.map((s) => attach(s, at, s.offset).then(() => { sessions.set(s.id, s); }))).then(
+    Promise.all(list.map((s) => (s.exited ? Promise.resolve(sessions.set(s.id, s)) : attach(s, at, s.offset).then(() => { sessions.set(s.id, s); })))).then(
       () => { epoch = at; tell(conn, { op: 'done' }); },
       (err) => tell(conn, { op: 'nak', why: 'could not take a session over: ' + err.message })
     );
@@ -282,7 +283,7 @@ function serve(socket) {
       const phase = (what) => withLimit(Promise.race([what, new Promise((_, no) => child.once('exit', () => no(new Error(exitedEarly))))]), limit, 'no answer from the new host within ' + limit + ' ms');
       link = await phase(dial(newSocket, Date.now() + limit, () => exitedEarly));
       const reader = lines(link);
-      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock })) }) + '\n');
+      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code })) }) + '\n');
       const ack = await phase(reader.next());
       if (ack.op !== 'ack') throw new Error(ack.op === 'nak' ? 'the new host refused: ' + ack.why : 'the new host answered ' + ack.op);
       committed = true;
@@ -326,11 +327,11 @@ function serve(socket) {
     server.close();
     const left = () => [...sessions.values()].filter((s) => !s.exited);
     const signal = (s, sig) => { holderSend(s, 'S', { signal: os.constants.signals[sig] }); if (s.pid) quiet(() => process.kill(s.pid, sig)); };
-    for (const s of left()) signal(s, 'SIGTERM');
+    for (const s of left()) { signal(s, 'SIGTERM'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGTERM')); }
     const started = Date.now();
     const timer = setInterval(() => {
       if (left().length && Date.now() - started < ENDING) return;
-      for (const s of left()) signal(s, 'SIGKILL');
+      for (const s of left()) { signal(s, 'SIGKILL'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGKILL')); }
       clearInterval(timer);
       quiet(() => fs.rmSync(folder, { recursive: true, force: true }));
       process.exit(0);

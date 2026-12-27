@@ -122,7 +122,8 @@ def main():
         elif not current or current[0] is not c or st['exited']:
             return
         elif kind == b'W':
-            st['stdin'] += payload
+            if stdin_fd is not None:
+                st['stdin'] += payload
         elif kind == b'R':
             try:
                 os.write(ctl_w, payload + b'\n')

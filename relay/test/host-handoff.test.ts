@@ -185,3 +185,17 @@ test('with a session user, each bridge still starts through setpriv without capa
   assert.strictEqual(fs.statSync(path.dirname(host.socket)).mode & 0o777, 0o700, 'the folder is still only the relay\'s');
   await n.close();
 });
+
+test('a session that already ended, whose exit nobody has read, is handed over with its exit, and does not stop the handoff', async (t) => {
+  const { host, c, pids } = await started(Object.fromEntries(NO_USER.map((k) => [k, undefined])), t);
+  await c.close();
+  process.kill(pids[B], 'SIGKILL');
+  await until(() => !alive(pids[B]), 'the second session to end');
+  const r = await host.handoff();
+  assert.deepStrictEqual(r, { ok: true, count: 2 });
+  const n = await connect(host.socket);
+  const list = await n.list();
+  const ended = list.find((s) => s.id === B);
+  assert.strictEqual(ended && ended.exited, true, 'its exit is told once the relay lists');
+  assert.ok(alive(pids[A]));
+});
