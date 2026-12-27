@@ -54,10 +54,10 @@ test('the manager pauses the room while the person allows it, and never resumes 
 
   await t.test('the fourth pause in a day is refused with the count', async () => {
     for (const n of [2, 3]) {
-      assert.strictEqual((await as(POST, '/pause', { why: 'Pause ' + n + '.' })).status, 200);
+      assert.strictEqual((await as(POST, '/pause', { why: 'Pause ' + n + '. Past pauses: judged by the person.' })).status, 200);
       await R.call(POST, '/resume');
     }
-    const fourth = await as(POST, '/pause', { why: 'Pause 4.' });
+    const fourth = await as(POST, '/pause', { why: 'Pause 4. Past pauses: judged by the person.' });
     assert.strictEqual(fourth.status, 429);
     assert.strictEqual(fourth.body.error, 'limit');
     assert.match(fourth.body.message, /3 times in the last day/);
