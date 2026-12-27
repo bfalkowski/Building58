@@ -316,7 +316,7 @@ pageTest('the Lobby is the start, and Plain shows the cards as they were, with n
   await p.page.waitForSelector('body[data-look="plain"][data-drawn="7d"]');
   assert.strictEqual(await p.page.locator('.dial').count(), 0);
   assert.strictEqual(await p.page.locator('.plate').count(), 0);
-  assert.strictEqual(await p.page.locator('#tiles .tile').count(), 15);
+  assert.strictEqual(await p.page.locator('#tiles .tile').count(), 16);
   assert.strictEqual(await p.page.getAttribute('[data-metrics-look="plain"]', 'aria-pressed'), 'true');
   assert.deepStrictEqual(p.errors, []);
 });
