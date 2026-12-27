@@ -15,7 +15,7 @@
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
-// Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.ts), except the one that fixes the red (relay/main-red.ts).
+// Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
 // last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
 import fs from 'fs';
