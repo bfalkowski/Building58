@@ -31,7 +31,7 @@ work no longer waits is dropped. The tests are `relay/test/waits.test.ts`, `rela
 
 ## The loop, `GET /waits` and the room page list (ticket 1970)
 
-One loop, `relay/ladder.ts`, runs on the PR watch interval. It takes each row whose look again time has come and handles it once: the row's
+One loop, `relay/ladder.ts`, runs every 5 seconds (`RELAY_LADDER_TICK_MS` for tests; `RELAY_WAITS_LOOK_MS` sets the relay's look again time for tests). It takes each row whose look again time has come and handles it once: the row's
 **tries** goes up by one and **look again** moves on (5 minutes for a row the relay owns, an hour for any other), so a second pass before that time leaves
 it alone, and a row that is not due is never touched. In this part the ladder does only what the code does today: for a task row the mechanic looks at that
 one task (`relay/mechanic.ts`, its rows and the way back of ticket 1902 for a task with no PR), and for any other row nothing yet. If the mechanic cannot look

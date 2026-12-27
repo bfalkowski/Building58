@@ -22,7 +22,7 @@
 // the same for one kind of item in one channel (tickets and proposals). The clock is the module's own (setClock), so a test moves time by hand.
 // Part 2 writes rows and reads them (list, get, getItem). Part 3 (ticket 1970) adds due(at) (the rows whose lookAt has come) and looked(row), which counts
 // one look and sets the next lookAt, only while the row still has the lookAt it was read with, so a row is handled once for each look again time.
-// relay/ladder.ts is the loop, GET /waits (relay/waits-route.ts) reads list(), and office/waits.js shows it on the room page.
+// The look again time of a row the relay owns is 5 minutes, or RELAY_WAITS_LOOK_MS (for tests). relay/ladder.ts is the loop, GET /waits (relay/waits-route.ts) reads list(), and office/waits.js shows it on the room page.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
@@ -31,7 +31,7 @@ import { realClock } from './clock.ts';
 import type { Clock } from './clock.ts';
 
 const FILE = state.file('waits.json', 'RELAY_WAITS_FILE');
-const RELAY_LOOK_MS = 5 * 60000, PERSON_LOOK_MS = 60 * 60000;
+const RELAY_LOOK_MS = Number(process.env.RELAY_WAITS_LOOK_MS) || 5 * 60000, PERSON_LOOK_MS = 60 * 60000;
 const REASON_CUT = 300;
 let clock: Clock = realClock;
 const setClock = (c: Clock) => { clock = c; };

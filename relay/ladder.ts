@@ -6,10 +6,10 @@
 //                  with no PR that was handed over because nothing moved. The mechanic keeps what it did by PR, head and cause, so a second look repeats nothing.
 //   any other row  nothing to act on yet: the place that made it wait ends the wait (relay/waits.ts lists each), so the row is only looked at again later.
 // A task the mechanic could not look at (the mechanic is off, gh is paused, or its own tick is looking) is not counted, so the row is due again on the next pass.
-// A row that was put again while the look ran (its look again time changed) is not counted either. The loop runs on the PR watch interval (prWatchSeconds).
+// A row that was put again while the look ran (its look again time changed) is not counted either. The loop runs every 5 seconds, or RELAY_LADDER_TICK_MS (for tests): a pass reads memory and acts only on a due row.
 // begin({ log }) starts it. The tests give act, the one place that touches a task, and a clock (waits.setClock), so no sleep is needed.
 import * as waits from './waits.ts';
-import * as config from './config.ts';
+import { realClock } from './clock.ts';
 import { settled } from './settled.ts';
 import type { Row } from './waits.ts';
 
@@ -48,7 +48,7 @@ async function realAct(): Promise<Act> {
 function setAct(fn: Act | null): void { act = fn; }
 function begin(ctx: { log: Log }): void {
   log = ctx.log;
-  config.every('prWatchSeconds', () => { tick().catch((e) => log('Ladder: ' + e.message)); }, 5000);
+  realClock.setInterval(() => { tick().catch((e) => log('Ladder: ' + e.message)); }, Number(process.env.RELAY_LADDER_TICK_MS) || 5000).unref();
 }
 
 export { begin, tick, setAct };
