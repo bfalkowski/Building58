@@ -91,3 +91,39 @@ test('the plan: with no new gate the digest stays quiet between the collect time
     assert.strictEqual(r.state.newAt, null);
   }
 });
+
+const slotItem: any = (n) => ({ id: 'merge ' + n, kind: 'merge', line: 'Merge PR #' + n, pr: 'https://github.com/o/r/pull/' + n, link: {} });
+const slotStep = (state, ready, now) => plan.planOf({ gates: plan.gatesOf([slotItem(1910)], 'c', ready ? new Set([slotItem(1910).pr]) : undefined), state, now, collectMs: COLLECT, remindMs: 4 * 60 * MIN });
+
+test('slot: the digest goes at once when the slot\'s PR is ready, says so, and does not go again for the same readiness', () => {
+    let r = slotStep(null, false, T0);
+  assert.strictEqual(r.send, null, 'a gate that is not ready waits for the collect time');
+  r = slotStep(r.state, true, T0 + MIN);
+  assert.strictEqual(r.send.gates.length, 1, 'ready: no wait for the collect time');
+  assert.strictEqual(plan.digestOf(r.send.gates, 'x').body, 'PR #1910 is green and up to date now, approve and merge.');
+  const state = plan.sent(r.state, r.send.gates, T0 + MIN);
+  assert.strictEqual(slotStep(state, true, T0 + 2 * MIN).send, null);
+  assert.strictEqual(plan.planOf({ gates: [], state, now: T0, collectMs: 0, remindMs: 0 }).send, null);
+});
+
+test('slot: a gate that is not a merge is never ready, one that left and came back is new, and a failed digest waits', () => {
+  const triage: any = { id: 'triage', kind: 'triage', line: 'x', pr: 'https://github.com/o/r/pull/9', link: {} };
+  assert.strictEqual(plan.gatesOf([triage], 'c', new Set([triage.pr, 'https://github.com/o/r/pull/5']))[0].ready, false);
+  assert.strictEqual(plan.gatesOf([{ ...slotItem(5), pr: null }], 'c', new Set([triage.pr, 'https://github.com/o/r/pull/5']))[0].ready, false);
+  assert.strictEqual(plan.gatesOf([slotItem(5)], 'c')[0].short, 'Merge PR #5');
+  let r = slotStep(null, true, T0);
+  const state = plan.sent(r.state, r.send.gates, T0);
+  assert.deepStrictEqual(state.readyIds, ['c merge 1910']);
+  r = slotStep(state, false, T0 + MIN);
+  assert.deepStrictEqual(r.state.readyIds, [], 'not ready now');
+  assert.strictEqual(slotStep(r.state, true, T0 + 2 * MIN).send.gates.length, 1, 'ready again is new');
+  const blocked = plan.failed(slotStep(null, true, T0).state, T0, 5 * MIN);
+  assert.strictEqual(slotStep(blocked, true, T0 + MIN).send, null, 'a failed digest is not sent again before its wait');
+  assert.ok(slotStep(blocked, true, T0 + 5 * MIN).send);
+});
+
+test('slot: a gate without a link or a PR gets an empty link and no PR', () => {
+  const g = plan.gatesOf([{ id: 'merge 1', kind: 'merge', line: 'x' } as any], 'c')[0];
+  assert.deepStrictEqual(g.link, {});
+  assert.strictEqual(g.pr, null);
+});
