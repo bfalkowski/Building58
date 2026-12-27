@@ -16,7 +16,7 @@
 //   send(what, env, opts)  one message. what is the one sentence the person can act on (at most 120 characters) and opts.title
 //                    the short problem (the room's short name and ": " are put before it, at most 50 characters in all). A longer one is
 //                    cut at a word, never refused. The relay logs one line for each push: "Push <time> "<title>" sent|failed", and never the
-//                    topic or the address. opts is { title, priority, tags }; priority and tags only the ntfy channel uses. For ntfy
+//                    topic or the address. opts is { title, priority, tags, click }; priority, tags and click (a link the push opens, the digest of relay/gates.ts sets it) only the ntfy channel uses. For ntfy
 //                    the title goes in the title field. The long line stays on Needs you. A webhook gets JSON { text, room, what, at, link } as the body only: the room's name can be any
 //                    text, so it is never put in a header. Resolves true on 2xx. With no channel, or an address that is not http(s),
 //                    it makes no request and resolves false. A failed send is logged once, by host name only, and never throws.
@@ -128,7 +128,7 @@ async function attempt(what, env, opts) {
   const headers: Record<string, string> = {};
   if (c.token) headers.Authorization = 'Bearer ' + c.token;
   const o = opts || {};
-  return deliver(c.url, { topic: c.topic, title: m.title, message: m.text, priority: o.priority || 3, tags: o.tags || ['bell'] }, headers);
+  return deliver(c.url, { topic: c.topic, title: m.title, message: m.text, priority: o.priority || 3, tags: o.tags || ['bell'], ...(o.click ? { click: String(o.click) } : {}) }, headers);
 }
 
 function logged(env, what, opts, ok) {
@@ -172,4 +172,4 @@ async function test(env?) {
   return ok ? { ok: true, message: 'Sent. Look for it on your phone.' } : { ok: false, message: 'The send failed twice. The relay log names the host. Check NTFY_URL, NTFY_TOPIC and NTFY_TOKEN (or RELAY_ALERT_URL), and that the host is on the egress list.' };
 }
 
-export { send, sendRetry, clamp, messageOf, pushOf, TITLE_MAX, BODY_MAX, body, deliver, configured, channelOf, status, problem, paused, resumed, test };
+export { linkOf, send, sendRetry, clamp, messageOf, pushOf, TITLE_MAX, BODY_MAX, body, deliver, configured, channelOf, status, problem, paused, resumed, test };
