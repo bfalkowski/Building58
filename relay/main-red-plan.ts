@@ -43,7 +43,7 @@ function filing(red, passed) {
   }
   const lines = ['Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
   if (names.length) lines.push('Failing tests:', ...names.map((n) => '- ' + oneLine(n, 200)));
-  lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts no other ticket on this branch until main is green.');
+  lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts this ticket first, and merges only the fix into this branch until main is green.');
   return { title: 'Main is red on ' + testOf(red), text: lines.join('\n'), priority: 'high', kind: passed ? 'flaky' : 'bug' };
 }
 
