@@ -123,7 +123,7 @@ test('main red: a PR waiting on the red main keeps its waiting line while a look
   const { R, answer, ap, log, RED_RUN } = await room(t, {});
   await until(async () => (await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')), 'the waiting line');
   const gate = path.join(R.home, 'run-list.gate');
-  t.after(() => { fs.writeFileSync(gate, ''); });
+  t.after(() => { if (fs.existsSync(R.home)) fs.writeFileSync(gate, ''); });
   answer([RED_RUN], OLD, undefined, { gateRunList: gate });
   const calls = () => log('calls.log').split('\n');
   const heldAt = () => calls().findIndex((l, i) => /^run list/.test(l) && i >= before);
