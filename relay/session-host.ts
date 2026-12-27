@@ -376,9 +376,7 @@ function launch() {
       if (!r.ok) return { ok: false, why: r.why };
       handed = true;
       host.socket = r.socket; host.pid = r.pid;
-      const w = await dial(r.socket, Date.now() + 2000);
-      w.write(JSON.stringify({ op: 'watch' }) + '\n'); w.on('error', () => {});
-      watch = w;
+      watch = await dial(r.socket, Date.now() + 2000).then((w) => { w.write(JSON.stringify({ op: 'watch' }) + '\n'); w.on('error', () => {}); return w; }, () => null);
       return { ok: true, count: r.count };
     } catch (err) {
       return { ok: false, why: err.message };

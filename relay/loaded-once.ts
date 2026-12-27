@@ -7,7 +7,8 @@
 // says how it went in RELAY_HOST_HANDOFF, which update.ts passes as the second argument of onceWords: capable
 // (the supervisor can hand over), ok (it did), failed or nothing (an older supervisor, or the handoff did not
 // work). Only the last two still ask for a stop and start for relay/session-host.ts, and the other files of the
-// first list always do. Tests: relay/test/update-container-files.test.ts.
+// first list always do. Before the restart update.ts passes beforeRestart(value), which says capable for any value, so a
+// stale ok or failed from the last Update does not change the words. Tests: relay/test/update-container-files.test.ts.
 const RELAY_LOADED_ONCE = ['relay/supervisor.ts', 'relay/session-host.ts', 'relay/pty-bridge.py'];
 const CONTAINER_LOADED_ONCE = ['relay/container-forward.ts', 'relay/container-setup.ts'];
 const LOADED_ONCE = RELAY_LOADED_ONCE.concat(CONTAINER_LOADED_ONCE);
@@ -24,6 +25,7 @@ const onceWords = (once, handoff?) => {
     + hostWords(list, handoff)
     + onceSentence(list.filter((f) => CONTAINER_LOADED_ONCE.includes(f)), 'only when the container starts', 'restart the container, or rebuild the image and start it,');
 };
+const beforeRestart = (handoff) => (handoff ? 'capable' : undefined);
 const onceIn = (files) => LOADED_ONCE.filter((f) => files.includes(f));
 
-export { LOADED_ONCE, onceWords, onceIn };
+export { LOADED_ONCE, onceWords, onceIn, beforeRestart };

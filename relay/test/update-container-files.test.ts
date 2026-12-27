@@ -42,3 +42,11 @@ test('a change to the session host asks for a stop and start only when the super
   assert.match(both, /relay\/supervisor\.ts changed too\. It runs until you stop the relay yourself, so stop and start it once/, 'the supervisor still needs it');
   assert.doesNotMatch(both, /session-host\.ts changed too\. It runs/);
 });
+
+test('before a restart Update says capable whatever the last handoff was, and after it the value says how it went', () => {
+  const files = ['relay/session-host.ts'];
+  const before = (v) => update.onceWords(files, update.beforeRestart(v));
+  assert.strictEqual(before('ok'), before('failed'), 'a stale ok or failed does not change the plan words');
+  assert.match(before('ok'), /Update hands the sessions to a new host when the relay restarts/);
+  assert.match(before(undefined), /stop and start it once/, 'an older supervisor still asks');
+});

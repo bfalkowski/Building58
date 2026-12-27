@@ -48,7 +48,7 @@ import { noFirstHook } from './first-hook.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
 import { RESTART } from './supervisor.ts';
-import { onceWords as onceWordsFor, onceIn } from './loaded-once.ts';
+import { onceWords as onceWordsFor, onceIn, beforeRestart } from './loaded-once.ts';
 import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
 import * as rollback from './rollback.ts';
@@ -75,6 +75,7 @@ import * as incidentsModule from './incidents.ts';
 import crypto from 'crypto';
 
 const onceWords = (files) => onceWordsFor(files, process.env.RELAY_HOST_HANDOFF);
+const planWords = (files) => onceWordsFor(files, beforeRestart(process.env.RELAY_HOST_HANDOFF));
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));
@@ -334,7 +335,7 @@ async function pullAndPlan(ctx, channel, auto?) {
   const typed = await typeRefusal(to, ctx);
   if (typed) { await refusedAt(startedAt, from, to); noteForCoo(channel, 'update_failed', typed.message); return [409, typed]; }
   if (!relayFiles.length) return (await pullNow()) || [200, { ok: true, changed: true, from, to, files, reload: true, message: pulled + ' Only page files changed, so the page reloads.' }];
-  const onceNote = onceWords(onceIn(relayFiles));
+  const onceNote = planWords(onceIn(relayFiles));
   if (!SUPERVISED) {
     const failed = await pullNow();
     if (failed) return failed;
@@ -438,7 +439,7 @@ async function startLoop(ctx, channel, from, to, files, relayFiles) {
   const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';
   ctx.log('Update: ' + words);
   nextStep(ctx).catch(stepFailed(ctx));
-  return [202, { ok: true, changed: true, from, to, files, restart: true, run: RUN, message: words + ' Each one that changes the relay restarts it, and the next goes in only once the new relay passes its check.' + onceWords(onceIn(relayFiles)), update: view() }];
+  return [202, { ok: true, changed: true, from, to, files, restart: true, run: RUN, message: words + ' Each one that changes the relay restarts it, and the next goes in only once the new relay passes its check.' + planWords(onceIn(relayFiles)), update: view() }];
 }
 
 async function nextStep(ctx) {
@@ -455,7 +456,7 @@ async function nextStep(ctx) {
   if (!job) return;
   if (relayFiles && !relayFiles.length) return pageStep(ctx, step);
   job.state = 'waiting'; job.files = relayFiles || [];
-  ctx.log('Update: ' + stepWords() + ' changes relay files, so the relay restarts on it once no session is in a turn.' + onceWords(onceIn(job.files)));
+  ctx.log('Update: ' + stepWords() + ' changes relay files, so the relay restarts on it once no session is in a turn.' + planWords(onceIn(job.files)));
   restartWhenQuiet(ctx, job.channel);
 }
 
