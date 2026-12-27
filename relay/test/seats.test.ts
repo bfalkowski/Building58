@@ -305,3 +305,22 @@ test('everyone else keeps the usual tag', () => {
   assert.strictEqual(shortTag({ work: { role: 'dev', ticket: '5', label: '5 · x' } }), null);
   assert.strictEqual(shortTag({}), null);
 });
+
+const { noDesk } = pageScript('seats.js');
+
+test('sessions the roster has no person for are counted, and the ones with a person are not', () => {
+  const known = new Set(['lead', 'priya']);
+  const list = [
+    { id: 't1', sessionId: 's1', seat: 'lead', running: true },
+    { id: 't2', sessionId: 's2', seat: 'priya', running: true },
+    { id: 't3', sessionId: 's3', seat: null, running: true },
+    { id: 't4', sessionId: 's4', running: true },
+    { id: 't5', sessionId: 's5', seat: 'ghost', running: true },
+    { id: 't6', sessionId: 's6', seat: null, running: false },
+    { id: 't7', seat: null, running: true }
+  ];
+  assert.deepStrictEqual(noDesk(list, known), { count: 3, text: '3 more sessions have no desk in this view. The Floor lists them.' });
+  assert.deepStrictEqual(noDesk(list.slice(0, 3), known), { count: 1, text: '1 more session has no desk in this view. The Floor lists them.' });
+  assert.deepStrictEqual(noDesk(list.slice(0, 2), known), { count: 0, text: '' });
+  assert.deepStrictEqual(noDesk(null, known), { count: 0, text: '' });
+});

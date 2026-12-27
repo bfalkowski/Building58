@@ -107,6 +107,7 @@ interface PageIds {
   "holiday": HTMLElementTagNameMap['select'];
   "hud-busy": HTMLElementTagNameMap['div'];
   "hud-company": HTMLElementTagNameMap['div'];
+  "hud-more": HTMLElementTagNameMap['div'];
   "huddle-ask": HTMLElementTagNameMap['button'];
   "huddle-bar": HTMLElementTagNameMap['div'];
   "huddle-close": HTMLElementTagNameMap['button'];
