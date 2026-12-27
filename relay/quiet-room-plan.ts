@@ -8,7 +8,7 @@
 //   activeAt      when a session was last in a turn, mergedAt when a PR last merged (ms, 0 when never).
 //   quietMs       the wait in Settings (quietRoomMinutes, 30). 0 turns the rule off.
 //   idle          Autopilot's own idle line, the reason it gives. track is what this returns, kept by the caller for the channel.
-//   canPush       a push address is set (RELAY_ALERT_URL). Without one, nothing is sent and nothing is counted as sent.
+//   canPush       a push channel is set (NTFY_TOPIC or RELAY_ALERT_URL, relay/alert.ts configured). Without one, nothing is sent and nothing is counted as sent.
 //
 // kind is 'off' (Autopilot is off or paused, the merge limit is reached, or the rule is off), 'busy' (something moved inside quietMs),
 // 'nothing' (quiet, and there is no approved work and no open PR: Autopilot has nothing it may start) or 'quiet'.
