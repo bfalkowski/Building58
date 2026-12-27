@@ -20,7 +20,9 @@
 // or the hold mark), relay/pm-check.ts, relay/proposals.ts, relay/update.ts and relay/pause.ts. The place that ends the wait drops the row (release).
 // reconcile(tasks), at start, adds a row for a task found waiting with none and drops a row of a task that no longer waits; reconcileKind does
 // the same for one kind of item in one channel (tickets and proposals). The clock is the module's own (setClock), so a test moves time by hand.
-// Part 2 writes rows and reads them (list, get, getItem). The loop that acts on a due row, GET /waits and the room page come with ticket 1970.
+// Part 2 writes rows and reads them (list, get, getItem). Part 3 (ticket 1970) adds due(at) (the rows whose lookAt has come) and looked(row), which counts
+// one look and sets the next lookAt, only while the row still has the lookAt it was read with, so a row is handled once for each look again time.
+// relay/ladder.ts is the loop, GET /waits (relay/waits-route.ts) reads list(), and office/waits.js shows it on the room page.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
@@ -107,6 +109,16 @@ const put = (channel: string, task: { id: string; pr?: string | null }, to: stri
 const drop = (channel: string, task: { id: string }): boolean => release(channel, 'task', task.id);
 const get = (channel: string, task: { id: string }): Row | null => getItem(channel, 'task', task.id);
 const list = (): Row[] => Object.values(rows);
+const due = (at: number = clock.now()): Row[] => list().filter((r) => Date.parse(r.lookAt) <= at);
+function looked(row: Row): Row | null {
+  const key = keyOf(row.channel, row.item.kind, row.item.id);
+  const now = rows[key];
+  if (!now || now.lookAt !== row.lookAt) return null;
+  now.tries++;
+  now.lookAt = new Date(clock.now() + lookIn(now.owner)).toISOString();
+  save();
+  return now;
+}
 
 function ticketHold(ticket: any): { code: string; reason: string } | null {
   if (!ticket) return null;
@@ -164,5 +176,5 @@ function reconcile(tasks: Record<string, any[]>): { added: number; dropped: numb
   return { added, dropped };
 }
 
-export { put, drop, get, list, reconcile, hold, release, getItem, reconcileKind, syncTicket, ticketHold, setClock, ownerOf, OWNERS, WAITS, TASK_CODES, NOT_WAITING, RELAY_LOOK_MS, PERSON_LOOK_MS, FILE };
+export { put, drop, get, list, due, looked, reconcile, hold, release, getItem, reconcileKind, syncTicket, ticketHold, setClock, ownerOf, OWNERS, WAITS, TASK_CODES, NOT_WAITING, RELAY_LOOK_MS, PERSON_LOOK_MS, FILE };
 export type { Row };
