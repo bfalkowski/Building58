@@ -58,9 +58,9 @@
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
-//      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
-//      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
-//      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
+//      ticket's base branch failed (relay/main-ci.ts), it still starts tickets, so a red main never stops the room (ticket 2027): only merges are held (1c). The open
+//      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run) starts first even when it
+//      is not first in order, with the idle line "Main is red; starting N, which fixes it". When one of them already has a task, or none is open, the next ticket in order starts. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
 //   1c. A Dev that stopped idle with no PR is first read for why (relay/stop-reason.ts). A retryable kind (overloaded, server error, network) gets one typed
@@ -110,7 +110,6 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
 import * as workflowPush from './workflow-push.ts';
-import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -118,7 +117,6 @@ import * as tasks from './tasks.ts';
 import * as tickets from './tickets.ts';
 import * as proposals from './proposals.ts';
 import * as mainCi from './main-ci.ts';
-import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
 import * as startCheck from './start-check.ts';
 import * as mainRedPlan from './main-red-plan.ts';
@@ -1205,9 +1203,7 @@ async function maybeStart(channel) {
       const rec = await mainRed.look(channel, main);
       const hasTask = (t) => !!tasks.ofTicket(channel, t);
       const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
-      if (!fix) { c.idle = 'Main is red, so ' + next.id + ' waits: ' + redMain({ name: path.basename(next.repo), branch: main.branch, run: main.run }); return; }
-      next = fix;
-      c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
+      if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
     }
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = loadOf(channel);
@@ -1710,7 +1706,7 @@ async function wouldStart(channel) {
   const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
   if (main && main.state === 'red') {
     const rec = await mainRed.look(channel, main);
-    next = rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec));
+    next = (rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec))) || next;
   }
   return next ? { id: next.id, kind: next.kind || null } : null;
 }

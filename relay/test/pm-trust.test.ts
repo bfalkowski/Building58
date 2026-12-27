@@ -192,6 +192,7 @@ test('rung 4, Close and merge: the PM\'s close and merge are carried out and rec
   assert.strictEqual(await taskOf(gone), undefined);
   assert.strictEqual(await taskOf(part), undefined);
   assert.match((await ap()).notes.map((n) => n.text).join('\n'), /is not needed/);
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200, 'Autopilot off, so it does not take the reopened ticket on to ready');
   const reopened = await R.call('POST', '/tickets/' + gone + '/move', { to: 'triage' });
   assert.strictEqual(reopened.status, 200, JSON.stringify(reopened.body));
   assert.strictEqual(reopened.body.ticket.status, 'triage');

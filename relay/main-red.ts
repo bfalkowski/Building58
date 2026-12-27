@@ -2,8 +2,8 @@
 // relay/main-ci.ts shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
 // ticket names every one (relay/flake-plan.ts knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
-// twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. If no open ticket names a failing test of the run (relay/main-red-plan.ts),
-// it reruns the failed jobs once as well, files nothing until the rerun settles, then files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
+// twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. In every other case, whether an open ticket of another kind names a failing test of the run or none does (relay/main-red-plan.ts),
+// it reruns the failed jobs once as well (ticket 2027: on 2026-12-27 a ticket of kind tests named the file, no rerun ran, and main stayed red for 10 hours), files nothing until the rerun settles, then files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
 // it files is kind flaky. A run whose failed log shows only a failure to reach GitHub (relay/network-rerun-plan.ts networkOnly) is rerun once the same way, with no ticket and no flake note, and a network-rerun jam: a ticket is filed only if that rerun is red again, and none when it passes. Autopilot starts that ticket first while main is red (relay/autopilot.ts). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
 // fix" with the run link (needsOf). When the fix ticket exists and no task builds it for 15 minutes (idleSince, plan.unbuiltLine), Needs you says so too. The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
@@ -46,7 +46,7 @@ async function rerun(channel, rec, known) {
   const run = plan.runOf(rec.url);
   rec.reran = true; rec.rerunAt = Date.now(); if (known) rec.ticket = known.id; save();
   try { await gh.run(['run', 'rerun', run.id, '--failed', '-R', run.repo]); } catch (e) { rec.refused = true; save(); console.error('Main red: gh could not rerun ' + rec.url + ': ' + e.message); return; }
-  if (!known) { chat.announce(channel, 'Main is red on ' + short(rec.url) + ' and no open ticket names why. The relay reran the failed jobs once. If they pass, the fix ticket is filed as a flake; if they fail again, as a bug.'); return; }
+  if (!known) { chat.announce(channel, 'Main is red on ' + short(rec.url) + ' and no open flaky ticket names why. The relay reran the failed jobs once. If they pass, the fix ticket is filed as a flake; if they fail again, as a bug.'); return; }
   const test = oneLine(rec.tests.names.slice(0, 3).join('; '), 200);
   await tickets().noteAsRelay(channel, known.id, 'Main went red on ' + short(rec.url) + ' only on this known flake: ' + test + '. The relay reran the failed jobs once: ' + rec.url + '. A second failure of the same run is not rerun.');
   jams.record(channel, { kind: 'main-red', ticket: known.id, by: 'the relay', since: rec.at, fix: oneLine('Reran the failed jobs of main run ' + short(rec.url) + ' once. Known flake, ticket ' + known.id + '.', 200) });
@@ -85,7 +85,11 @@ async function judge(channel, main) {
     if (networkPlan.decide({ logs: [log], head: main.run.url, rec: null }).act === 'rerun') { await rerunNetwork(channel, rec); return rec; }
     const known = flake.knownBy(await tickets().listAll(channel), names);
     if (known) await rerun(channel, rec, known);
-    else if (!plan.fixOf(await tickets().listAll(channel), rec)) await rerun(channel, rec, null);
+    else {
+      const named = plan.fixOf(await tickets().listAll(channel), rec);
+      await rerun(channel, rec, null);
+      if (named) { rec.fix = named.id; save(); }
+    }
   }
   if (!rec.fix && !(rec.reran && !rec.ticket && !rec.refused)) await ensureFix(channel, rec, false);
   return rec;

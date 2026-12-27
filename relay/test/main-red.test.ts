@@ -1,5 +1,5 @@
 // A red main (relay/main-red.ts, relay/main-red-plan.ts): a known flake on main is rerun once and not twice, Autopilot starts
-// the ticket that names the failing test and not the next ticket in order, with no such ticket one is filed high, and a second
+// the ticket that names the failing test before the next ticket in order and then the next one too (a red main does not stop starts, ticket 2027), every red run is rerun once whatever ticket names it, with no such ticket one is filed high, and a second
 // red after the rerun keeps the fix first and shows the Needs you item. Pure parts on made-up data, then through a real relay
 // with a fake `claude` and a fake `gh`.
 import { createRequire } from 'node:module';
@@ -119,12 +119,12 @@ test('a known flake on main is rerun once, noted and logged, and its ticket star
     const jam = (await R.call('GET', '/jams')).body.jams.find((j) => j.kind === 'main-red');
     assert.deepStrictEqual([jam.ticket, jam.by], [flaky.id, 'the relay']);
   });
-  await t.test('Autopilot starts the fix and the next ticket waits', async () => {
+  await t.test('Autopilot starts the fix first, and then the next ticket, so a red main does not stop the room', async () => {
     await until(async () => (await taskTickets()).includes(flaky.id), 'the fix to start');
-    assert.deepStrictEqual(await taskTickets(), [flaky.id]);
-    const idle = await until(async () => { const a = await ap(); return /^Main is red, so /.test(a.idle || '') && a.idle; }, 'the others to wait');
-    assert.ok(idle.startsWith('Main is red, so ' + next.id + ' waits'), idle);
-    assert.deepStrictEqual(await taskTickets(), [flaky.id]);
+    await until(async () => (await taskTickets()).includes(next.id), 'the next ticket to start');
+    const order = (await R.call('GET', '/tasks')).body.tasks.slice().sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((x) => x.ticket);
+    assert.deepStrictEqual(order, [flaky.id, next.id]);
+    assert.doesNotMatch((await ap()).idle || '', /^Main is red, so /);
   });
   await t.test('the same run is not rerun again, and a plain red shows the usual Needs you line', async () => {
     assert.strictEqual(reruns().length, 1);
@@ -207,6 +207,16 @@ test('the fix ticket without a focus label starts while only holds the others ba
   await until(async () => (await taskTickets()).includes(fix.id), 'the fix to start');
   assert.ok(!(await taskTickets()).includes(other.id), 'a ticket outside only that does not fix the red waits');
   assert.ok(labelled.id);
+});
+
+test('a red whose failing file is named by an open ticket that is not a flaky ticket is still rerun once (ticket 2027)', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const list = await ticket({ title: 'Follow-ups', body: 'coffee.test.js widens a wait instead of waiting on an event.', kind: 'tests', priority: 'low' });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().length === 1, 'the rerun');
+  assert.strictEqual(reruns()[0], '42 --failed -R acme/widgets');
+  assert.ok(!((await R.call('GET', '/tickets/' + list.id)).body.ticket.notes || []).some((n) => /known flake/.test(n.text)), 'a ticket of another kind is not noted as a known flake');
 });
 
 // Worker controls (1790): the same red run, with one fact changed, so the worker does nothing.

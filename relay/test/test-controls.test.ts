@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawnSync, execFileSync } from 'child_process';
-import { repeatsFor, classify, changedPaths, controlNone, judge, report, check } from '../test-controls.ts';
+import { repeatsFor, classify, changedPaths, controlNone, judge, report, check, runShifted } from '../test-controls.ts';
 
 const P = { ok: true, failedRun: 0, error: '' };
 const F = { ok: false, failedRun: 1, error: 'boom' };
@@ -154,4 +154,28 @@ test('a repeat failure is named by file, run and error, and a stable file passes
     assert.strictEqual(fixed.ok, false, 'a flaky fix reaches run 8');
     assert.match(fixed.rows[0].note, /Run 8 of 10 failed/);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a file that passes on the real clock and fails with the clock 2 days ahead fails, and one that passes on both does not', () => {
+  const got = judge({ unit: ['a', 'b'], browser: [], head: { a: P, b: P }, base: { a: false, b: false }, shifted: { a: F, b: P }, reason: '' });
+  assert.deepStrictEqual(got.rows.map((r) => r.ok), [false, true]);
+  assert.match(got.rows[0].note, /clock 2 days ahead/);
+  assert.strictEqual(got.ok, false);
+  assert.strictEqual(judge({ unit: ['a'], browser: [], head: { a: P }, base: { a: false }, shifted: { a: F }, reason: 'a rename' }).ok, false);
+});
+
+test('a test with a fixed fake clock that lets the code read the real clock is caught by the shifted run', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shift-check-'));
+  try {
+    const lib = path.join(dir, 'lib.js');
+    fs.writeFileSync(lib, 'let at = 0;\nexport const resume = () => { at = Date.now(); };\nexport const refused = (now) => now - at < 600000;\n');
+    const body = (clock) => "import test from 'node:test';\nimport assert from 'node:assert';\nimport { resume, refused } from '" + lib + "';\ntest('x', () => { resume(); assert.strictEqual(refused(" + clock + '), false); });\n';
+    const bad = path.join(dir, 'bad.test.ts'), good = path.join(dir, 'good.test.ts');
+    fs.writeFileSync(bad, body('performance.timeOrigin + 86400000'));
+    fs.writeFileSync(good, body('Date.now() + 700000'));
+    assert.ok(runShifted, 'exported');
+    const got = await runShifted(path.join(import.meta.dirname, '..', '..'), [bad, good]);
+    assert.strictEqual(got[bad].ok, false);
+    assert.strictEqual(got[good].ok, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
