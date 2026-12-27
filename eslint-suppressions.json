@@ -642,11 +642,6 @@
       "count": 2
     }
   },
-  "relay/test/pm-check-keeps.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/pm-seat-backoff.test.ts": {
     "local/no-wall-clock": {
       "count": 1

@@ -397,7 +397,7 @@ async function findPost(channel, pr, v, t) {
   if (!rec || !v || v.posted || !m || looking.has(v.sessionId)) return;
   looking.add(v.sessionId);
   try {
-    const login = String(await gh(['config', 'get', '-h', 'github.com', 'user'])).trim() || null;
+    const login = await prComments.selfLogin() || null;
     const read = await ghDoor.pages('repos/' + m[1] + '/issues/' + m[2] + '/comments?per_page=100');
     if (read.err) throw new Error(ghDoor.said(read));
     const comments = read.pages.flat();
