@@ -1,5 +1,6 @@
 // The relay mechanic: the relay does the known unstick fixes a person made by hand, each from a rule
-// (relay/mechanic-plan.ts has the rows and says which one holds). It is the loop here: while the person's switch
+// (relay/rule-table.ts has the rows as data and says which one holds, for a task with a PR and for one with none; while the setting
+// Run the mechanic from the rule table is off, the older relay/mechanic-plan.ts decides, with the same answers). It is the loop here: while the person's switch
 // Let the mechanic clear known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
 // task with a PR that is not done:
 //   1. Read the PR from GitHub, its reviews and verdict (relay/reviews.ts, relay/autopilot.ts), its Dev's session
@@ -22,6 +23,7 @@
 import * as state from './state.ts';
 import { ciOf, lockedOf } from './autopilot-plan.ts';
 import * as plan from './mechanic-plan.ts';
+import * as table from './rule-table.ts';
 import * as watchPlan from './pr-watch-plan.ts';
 import * as prWatch from './pr-watch.ts';
 import { livenessOf } from './liveness.ts';
@@ -48,6 +50,7 @@ const FILE = state.file('mechanic.json', 'RELAY_MECHANIC_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
 const BY = 'the relay';
 const ON = () => config.get('mechanic');
+const TABLE = () => config.get('ruleTable');
 const WAIT = 5 * delivery.TOLD_CHECK;
 const KEEP = 12 * 60 * 60 * 1000;
 
@@ -93,7 +96,7 @@ async function lookNoPr(channel) {
       const dev = terminal.find(channel, task.owner && task.owner.terminal);
       const left = await autopilot.noPrFacts(channel, task);
       const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
-      const move = plan.nextNoPr(f);
+      const move = TABLE() ? table.nextMove({ ...f, pr: null }) : plan.nextNoPr(f);
       if (!move) continue;
       noPr[task.id] = { at: f.now, boot: BOOT };
       if (autopilot.backNoPr(channel, task, move.why)) {
@@ -155,7 +158,7 @@ async function lookAt(channel, task, now) {
   const rec = recOf(channel, task.pr);
   const head = f.pr.headRefOid;
   if (rec.head !== head) { rec.head = head; rec.done = {}; f.done = rec.done; }
-  const move = plan.nextFix(f);
+  const move = TABLE() ? table.nextMove(f) : plan.nextFix(f);
   const id = listId(task);
   if (move && move.act === 'list') {
     const { fresh } = stuck.raise(channel, { kind: 'waits-on-state', id, text: 'PR ' + number(task.pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ': ' + move.why });
