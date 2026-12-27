@@ -233,11 +233,15 @@
     });
     hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); hideTip(); });
   }
-  function lineChart(c, xs, vals, max, fmt, name, color) {
+  function lineChart(c, xs, vals, max, fmt, name, color, target) {
     var W = chartWidth.get(c), H = 150, L = 44, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
+    if (typeof target === 'number') {
+      el('line', { x1: L, x2: W, y1: y(target), y2: y(target), stroke: '#d33', 'stroke-width': 1.5, 'stroke-dasharray': '5 3', class: 'target' }, svg);
+      el('text', { x: W - 4, y: y(target) - 4, 'text-anchor': 'end', class: 'target-label' }, svg).textContent = 'target ' + fmt(target);
+    }
     el('polyline', { points: vals.map(function (v, i) { return x(i) + ',' + y(v); }).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': name }, svg);
     var every = Math.ceil(n / Math.max(3, Math.floor((W - L) / 70)));
     xs.forEach(function (lab, i) { if (i % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = lab; });
@@ -314,7 +318,7 @@
     return b.passed + ' of ' + b.total + ' passed, score ' + b.score + (b.on ? ' on ' + b.on : '');
   }
 
-  var BOARD = ['Merged', 'Median time per ticket', 'Jams fixed by hand'];
+  var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
   var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval'];
   function tileList(d) {
     var n = d.numbers;
@@ -323,7 +327,8 @@
       ['Median time per ticket', minutesText(n.medianMinutes), 'start to merge'],
       ['Waiting on you', hoursText(n.waitingOnYouHours), 'all waits in the range'],
       ['Stalled', hoursText(n.stalledHours), 'detected by the room'],
-      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
+      ['Quiet minutes', String(n.quietMinutes), 'work was available, target 0'],
+      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log, target 0'],
       ['Clean first try', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'merged by Autopilot, no review sent it back, never blocked'],
       ['Merged with no person', n.noPersonShare === null ? 'none yet' : Math.round(n.noPersonShare) + '%', 'merged by Autopilot, no hand-over, no jam fixed by hand'],
       ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
@@ -674,6 +679,19 @@
     stackedBars(c, r.days.map(function (x) { return dayText(x.day); }), keys.map(function (k, i) { return { name: names[i], vals: r.days.map(function (x) { return x[k]; }) }; }), String, { whole: true });
     table(c, ['Limit', 'Refused'], keys.map(function (k) { return [r.limits[k], r.counts[k]]; }));
   }
+  function drawZero(d) {
+    var z = d.zero, c = card('zero', 'Zero target', 'Minutes the room was quiet while work was available, and jams fixed by hand. The target for both is 0.', true);
+    var xs = z.days.map(function (x) { return dayText(x.day); });
+    var rows = [['Quiet minutes', 'quietMinutes', SERIES[0]], ['Jams fixed by hand', 'jamsFixedByHand', SERIES[1]]];
+    rows.forEach(function (r) {
+      var vals = z.days.map(function (x) { return x[r[1]]; }), p = document.createElement('p');
+      p.className = 'sub';
+      p.textContent = r[0] + ': ' + z[r[1]] + ' in this range (target ' + z.target + ').';
+      c.appendChild(p);
+      lineChart(c, xs, vals, niceMax(Math.max.apply(null, vals), true), function (v) { return String(Math.round(v)); }, r[0], r[2], z.target);
+    });
+    table(c, ['Day', 'Quiet minutes', 'Jams fixed by hand'], z.days.map(function (x) { return [x.day, x.quietMinutes, x.jamsFixedByHand]; }));
+  }
   function drawLeftovers(d) {
     var l = d.leftovers, c = card('leftovers', 'Processes left in done tasks', l.total ? l.total + ' processes stopped in ' + l.stops + ' stops. Each one was left running in the checkout of a task that was done, and held memory.' : 'Processes a test run left running in the checkout of a done task. The relay stops them when a task is done and every 10 minutes.', true);
     if (!l.total) return empty(c, 'None stopped in this range.');
@@ -801,7 +819,8 @@
     var list = [
       ['Merged', String(n.merged), 'in ' + d.days + (d.days === 1 ? ' day' : ' days')],
       ['Median time to merge', minutesText(n.medianMinutes), 'start to merge'],
-      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
+      ['Quiet minutes', String(n.quietMinutes), 'work was available, target 0'],
+      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log, target 0'],
       ['Tokens per merged ticket', spend.tokensPerMerged === null ? 'none yet' : tokensText(spend.tokensPerMerged), 'all tokens, input, cache and output']
     ];
     var box = document.createElement('div');
@@ -958,7 +977,7 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
@@ -1029,7 +1048,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

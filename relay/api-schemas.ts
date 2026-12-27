@@ -217,7 +217,7 @@ const SCHEMAS = {
   LessonList: okWith({ file: S(), on: B, lessons: list(ref('Lesson')) }, ['lessons']),
   Metrics: okWith({
     at: S(), range: S({ enum: ['1d', '7d', '30d'] }), days: N(), since: S(), keptDays: N(), bucketMinutes: N(),
-    numbers: obj({ merged: N(), medianMinutes: orNull(N()), waitingOnYouHours: N(), stalledHours: N(), noHelpShare: orNull(N()), noPersonShare: orNull(N()), jamsFixedByHand: N() }, ['merged', 'waitingOnYouHours', 'stalledHours', 'jamsFixedByHand']),
+    numbers: obj({ merged: N(), medianMinutes: orNull(N()), waitingOnYouHours: N(), stalledHours: N(), noHelpShare: orNull(N()), noPersonShare: orNull(N()), jamsFixedByHand: N(), quietMinutes: N() }, ['merged', 'waitingOnYouHours', 'stalledHours', 'jamsFixedByHand', 'quietMinutes']),
     merged: obj({ days: list(obj({ day: S(), autopilot: N(), person: N() }, ['day', 'autopilot', 'person'])) }, ['days']),
     perTicket: obj({ parts: { type: 'object' }, medianMinutes: orNull(N()), tickets: list(obj({ ticket: orNull(S()), mergedAt: S(), minutes: N(), parts: { type: 'object' } }, ['mergedAt', 'minutes', 'parts'])) }, ['tickets']),
     where: obj({ parts: { type: 'object' }, minutes: { type: 'object' } }, ['minutes']),
@@ -244,6 +244,7 @@ const SCHEMAS = {
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
     newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
+    zero: obj({ target: N(), quietMinutes: N(), jamsFixedByHand: N(), days: list(obj({ day: S(), quietMinutes: N(), jamsFixedByHand: N() }, ['day', 'quietMinutes', 'jamsFixedByHand'])) }, ['target', 'quietMinutes', 'jamsFixedByHand', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({
       enough: B, minUpdates: N(), recordSince: orNull(S()), updatesKept: N(),
@@ -268,7 +269,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'zero', 'traces', 'pm', 'health', 'briefEval', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },
