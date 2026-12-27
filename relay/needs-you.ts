@@ -13,7 +13,7 @@
 // UNDELIVERED for a running session, unless that session is in a turn, waits on an answer, or has ended; and
 // each other relay on this room's state folder (relay/old-relays.ts); and each base branch whose latest CI run
 // failed, from the last answer relay/main-ci.ts kept; and the GitHub tickets whose notes are signed with another key (relay/tickets.ts); and each ticket whose last write to the
-// GitHub ticket store failed (relay/tickets.ts); and a Claude sign-in failure the relay kept (relay/pause.ts); and the Claude Code the sessions run, when the room was not
+// GitHub ticket store failed (relay/tickets.ts); and a Claude sign-in failure the relay kept (relay/pause.ts); GitHub's request limit at 0 until its reset (relay/gh.ts); and the Claude Code the sessions run, when the room was not
 // tested with it (relay/claude-version.ts); the model and Claude Code the last reviewer bench run used, against what reviewers run on now (relay/bench-versions.ts); the tickets in Ready and the PRs merged in the last 7 days (relay/tickets.ts, relay/merged-at.ts); and the skills the briefs use that are not installed, or plugins installed at another version than plugins.json pins (relay/skills.ts). The
 // huddle counts its headline from the same list, and boardOf gives the Board each task's item, so its Waiting
 // on you column holds the tickets the list names.
@@ -51,6 +51,7 @@ import * as ticketsModule from './tickets.ts';
 import * as metricsModule from './metrics.ts';
 import * as roomHealthModule from './room-health.ts';
 import * as pauseModule from './pause.ts';
+import * as ghLimit from './gh.ts';
 import * as skillsModule from './skills.ts';
 import * as leadStuckModule from './lead-stuck.ts';
 import * as flakeModule from './flake.ts';
@@ -148,7 +149,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), push: pushItems(), startCheck: startCheckModule.needsOf(channel), noPrHold: autopilot.noPrHoldItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainRedModule.needsOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), githubLimit: ghLimit.limitOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), push: pushItems(), startCheck: startCheckModule.needsOf(channel), noPrHold: autopilot.noPrHoldItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;

@@ -135,7 +135,8 @@ test('a first prompt follows its session to a new desk and session id, and goes 
   assert.strictEqual(owed.p1, 'Review PR 9.', 'owed until a turn begins');
   // The relay restarts and takes p1 back as it was: the same desk, so nothing is typed again.
   delivery.promptOnce('test', 'p1', 'Review PR 9.', (problem) => done.push(['p1 again', problem]), 'p1');
-  await sleep(CHECK / 2);
+  p1.shown = true;  // the prompt still shows, so the check after TOLD_CHECK presses Enter and types nothing
+  await until(() => nudged.some((x) => x.id === 'p1'), 'the check of p1');
   assert.strictEqual(typedTo('p1').length, 1);
   // The relay is stopped before a turn begins, and the session comes back with a new desk and id.
   p1.exited = true;
