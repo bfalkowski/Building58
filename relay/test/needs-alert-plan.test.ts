@@ -66,3 +66,9 @@ test('a Dev that waits on you and a proposal the PM never decides are pushed aft
   const p = planOf({ items, track, now: T0 + WAIT, waitMs: WAIT, leased: false });
   assert.deepStrictEqual(p.send.map((s) => s.key), ['question|t1', 'proposal-late|p1|1']);
 });
+
+test('a pushed question goes out twice at most, and stops when it is answered', () => {
+  const dev = { id: 'question|t1', kind: 'question', severity: 'normal', task: 't1', line: 'Answer Dev' };
+  const { out } = run([[0, [dev]], [WAIT, [dev]], [2 * WAIT, [dev]], [5 * WAIT, [dev]], [5 * WAIT + 1, []], [9 * WAIT, []]]);
+  assert.deepStrictEqual(out, [[], [1], [2], [], [], []]);
+});
