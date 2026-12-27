@@ -39,7 +39,7 @@
 // Clean up takes a last snapshot of the checkout's uncommitted work and names the ref in its answer (snapshot: ref,
 // commit and keptUntil, or null when there is none), which stays for a week (relay/wip-snapshots.ts).
 // setState(channel, task, to, by, note, session, waited) writes the task's row in the work table (relay/waits.ts) when the task goes to Waiting on you,
-// with waited = { code, why } from the hand-over (code moved when none is given), and drops it when the task leaves, so no task waits without a row. removeTask drops the row of every task taken out of the store (abandon, discard, clean).
+// with waited = { code, why } from the hand-over (code moved when none is given), and when it goes to in review, queued or changes requested (code review, queued or changes-requested, the note as the words), and drops it when the task goes to building or done, so no task waits without a row. removeTask drops the row of every task taken out of the store (abandon, discard, clean).
 // The brief's lint and test commands are bun run lint and bun run test: the room has no npm, and Bun runs any package.json script
 // (relay/test/brief-repo.test.ts).
 import crypto from 'crypto';
@@ -470,7 +470,8 @@ function setState(channel, task, to, by, note, session?, waited?: { code: string
   if (to === task.state) { if (waited && to === 'waiting_on_you') waits.put(channel, task, to, waited.code, waited.why); return; }
   const from = task.state;
   if (to === 'waiting_on_you') waits.put(channel, task, to, (waited && waited.code) || 'moved', (waited && waited.why) || note || 'Moved to Waiting on you by ' + String(by || 'you') + '.');
-  else if (from === 'waiting_on_you') waits.drop(channel, task);
+  else if (waits.TASK_CODES[to]) waits.put(channel, task, to, waits.TASK_CODES[to], note || 'In ' + to.replace(/_/g, ' ') + ', moved by ' + String(by || 'you') + '.');
+  else waits.drop(channel, task);
   record(task, { type: 'moved', from, to, by: String(by || 'you').slice(0, 40), note: note ? String(note).slice(0, 500) : undefined });
   if (task.ticket) history.add(channel, task, { stage: 'moved', from, to, by: String(by || 'you').slice(0, 40), task: task.id, pr: task.pr }, session || null);
   task.state = to;

@@ -6,6 +6,7 @@
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
 // in the session host, and the new relay takes each one back (relay/sessions.ts).
 // When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
+// An Update that waits has a row in the work table (relay/waits.ts, kind update, channel *, look again at the time it restarts anyway), written when it starts to wait and dropped when it restarts, is called off or ends. The job lives in memory, so a restart drops the row at start.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
@@ -56,6 +57,7 @@ import * as typecheck from './typecheck.ts';
 import * as setupFiles from './setup-files.ts';
 import * as setupApproval from './setup-approval.ts';
 import * as config from './config.ts';
+import * as workTable from './waits.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -93,6 +95,7 @@ const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 const logUpdate = (info) => updates.note(DIR, info);
 const refusedAt = (startedAt, from?, to?) => logUpdate({ startedAt, from, to, result: 'refused' });
 let job = null;
+workTable.release('*', 'update', 'update');
 let pulling = false;
 let HOME_CTX = null;
 let lastNote = null, noteAt = null;
@@ -202,6 +205,7 @@ async function typeRefusal(to, ctx) {
 function restartWhenQuiet(ctx, channel) {
   clearInterval(job.timer);
   job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
+  workTable.hold('*', { kind: 'update', id: 'update' }, 'waiting', 'update-wait', 'The Update waits for a quiet moment, with no session in a turn, to restart the relay on ' + String(job.next || job.to).slice(0, 7) + '.', { at: job.waitSince, lookAt: forceAt(job.waitSince) });
   job.timer = setInterval(() => {
     if (!job || job.state !== 'waiting' || pulling || job.fetching) return;
     const d = plan.tick({ now: Date.now(), busy: whoIsBusy().length, waitSince: job.waitSince, waitLimitMs: WAIT_LIMIT(), lastForcedAt: lastForced(), forcedEveryMs: FORCED_EVERY(), forcing: job.forcing, toolOpen: toolOpen(), toolWaitMs: TOOL_WAIT_MS() });
@@ -217,8 +221,10 @@ function restartWhenQuiet(ctx, channel) {
     });
   }, 500);
 }
+const stopWaiting = () => { workTable.release('*', 'update', 'update'); };
 function restartNow(ctx, channel, forced) {
   clearInterval(job.timer);
+  stopWaiting();
   job.state = 'restarting';
   const to = job.next || job.to;
   const waited = Date.now() - job.waitSince;
@@ -258,7 +264,7 @@ async function update(body, ctx, channel?, auto?): Promise<Reply> {
       return [200, { ok: true, update: view() }];
     }
     if (job && job.state === 'waiting') {
-      clearInterval(job.timer); job = null;
+      clearInterval(job.timer); job = null; stopWaiting();
       note(ctx, 'The restart was called off. Nothing was pulled, so the relay\'s folder is as it was. Press Update again to wait for the next quiet moment.', channel, null);
     }
     return [200, { ok: true, update: view() }];
@@ -406,7 +412,7 @@ function endLoop(ctx, text, kind) {
   steps.clear();
   lastReloads = job.reloads || 0;
   const channel = job.channel, once = job.once;
-  job = null;
+  job = null; stopWaiting();
   note(ctx, text + onceWords(once), channel, kind);
 }
 function saveLoop(ctx) {

@@ -14,6 +14,7 @@
 // That is the same pause with why manager and the reason kept, never Pause now and never an until time (400),
 // at most MANAGER_PER_DAY in 24 hours (429 with the count, then the rest is the person's), 403 with the switch
 // off, and 409 when the room is already paused. The manager may add evidence (one line). Each such pause is an incident (relay/incidents.ts). The manager never resumes. Its jam reads "pause: manager: <reason>".
+// A pause has a row in the work table (relay/waits.ts, kind room, channel *): keep() writes or drops it in the same save as pause.json, and a restart reads it again. Its look again time is the until time, or an hour on.
 // The state is kept in pause.json in the state folder (RELAY_PAUSE_FILE), so a restart or an Update keeps the room paused. A pause with an until
 // time, and a pause for Claude's usage limit, end by themselves at their time. Each pause and resume is
 // a jam of kind other whose text starts with "pause:", which Metrics leaves out of its stalls. See
@@ -38,6 +39,7 @@ import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as jamsModule from './jams.ts';
 import * as config from './config.ts';
+import * as waits from './waits.ts';
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
@@ -51,9 +53,16 @@ let saved = { on: null, ignored: null, resumedAt: 0, signIn: null, managerAt: []
   if (r && typeof r === 'object') saved = { on: r.on && typeof r.on.since === 'number' ? r.on : null, ignored: typeof r.ignored === 'number' ? r.ignored : null, resumedAt: Number(r.resumedAt) || 0, signIn: r.signIn && typeof r.signIn.at === 'number' ? { at: r.signIn.at, who: oneLine(r.signIn.who, 60) } : null, managerAt: Array.isArray(r.managerAt) ? r.managerAt.filter((x) => typeof x === 'number') : [] };
 }
 function keep() {
+  syncWait();
   try {
     files.save(FILE, saved, { compact: true });
   } catch (e) { console.error('Could not save the pause to ' + FILE + ': ' + e.message); }
+}
+function syncWait() {
+  const p = saved.on;
+  if (!p) { waits.release('*', 'room', 'pause'); return; }
+  const code = 'pause-' + (['usage-limit', 'sign-in', 'manager'].includes(p.why) ? p.why : 'person');
+  waits.hold('*', { kind: 'room', id: 'pause' }, 'paused', code, reasonOf(p), { at: p.since, lookAt: p.until || undefined });
 }
 
 const pauseFns = hooks.paused.fns, resumeFns = hooks.resumed.fns;
@@ -80,6 +89,7 @@ function jam(channel, fix) {
   try { jamsModule.record(channel, { kind: 'other', fix: oneLine('pause: ' + fix, 200), by: 'the relay' }); } catch (e) { console.error('Could not log the pause: ' + e.message); }
 }
 
+syncWait();
 let timer = null;
 function arm() {
   clearTimeout(timer); timer = null;

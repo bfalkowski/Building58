@@ -1,4 +1,4 @@
-// 1940 part 1: the work table (relay/waits.ts). Every way a task goes to Waiting on you writes its row in the same call, with a
+// 1940 part 1 (and 1969 part 2 in relay/test/waits-states.test.ts): the work table (relay/waits.ts). Every way a task goes to Waiting on you writes its row in the same call, with a
 // reason code, an owner, a step and a look again time, and leaving Waiting on you drops it. In process, with its own state folder.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
@@ -65,13 +65,15 @@ test('a move with no reason still leaves a row (moved, the person), and every ow
   assert.deepStrictEqual(waits.ownerOf('rounds'), ['you', 4]);
 });
 
-test('leaving Waiting on you drops the row, and a move that is not into it writes none', () => {
+test('leaving Waiting on you drops the row, and a move into building writes none', () => {
   const t = make('leave');
-  tasks.setState(CH, t, 'changes_requested', 'relay', 'x');
-  assert.strictEqual(waits.get(CH, t), null, 'not waiting, no row');
+  tasks.setState(CH, t, 'building', 'relay', 'x');
+  assert.strictEqual(waits.get(CH, t), null, 'building does not wait, no row');
   tasks.setState(CH, t, 'waiting_on_you', 'Autopilot', 'x', undefined, { code: 'ci-red', why: 'CI failed.' });
   assert.ok(waits.get(CH, t));
   tasks.setState(CH, t, 'in_review', 'Autopilot', 'back');
+  assert.strictEqual(waits.get(CH, t).code, 'review', 'review is a state that waits, so it has its own row');
+  tasks.setState(CH, t, 'building', 'Autopilot', 'again');
   assert.strictEqual(waits.get(CH, t), null);
   assert.strictEqual(onDisk()[CH + ' task leave'], undefined);
 });
