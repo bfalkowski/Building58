@@ -39,6 +39,10 @@
     "made": 59,
     "caught": 36
   },
+  "relay/gates-plan.ts": {
+    "made": 62,
+    "caught": 60
+  },
   "relay/health-plan.ts": {
     "made": 166,
     "caught": 113

@@ -11,6 +11,7 @@
 //            pause-manager, pause-usage-limit and pause-sign-in (WAITS gives each its owner and step).
 //   reason   why, in words, for the page. Cut to one line.
 //   since    when it began to wait, an ISO time. lookAt: when the relay looks again, an ISO time that is always set.
+//   answers  only a gate (kind gate, id of its Needs you item, codes gate-merge, gate-triage and gate-triage-full, written by relay/gates.ts): the answers it takes. Its reason is what it asks, and lookAt is when it reminds.
 //   step     the rung of the ladder it is on: 1 a relay rule, 2 a relay retry, 3 a session, 4 the person (OWNERS and WAITS give each code its start).
 //   tries    how many times the ladder acted on it. A new row starts at 0, and a row put again for the same code keeps its count.
 // The ladder's own owner and step of each code are in OWNERS and WAITS. A code that is in neither waits on the person at step 4.
@@ -54,12 +55,15 @@ const WAITS: Record<string, [string, number]> = {
   'pause-person': ['you', 4],
   'pause-manager': ['you', 4],
   'pause-usage-limit': ['relay', 1],
-  'pause-sign-in': ['you', 4]
+  'pause-sign-in': ['you', 4],
+  'gate-merge': ['you', 4],
+  'gate-triage': ['you', 4],
+  'gate-triage-full': ['you', 4]
 };
 const TASK_CODES: Record<string, string> = { in_review: 'review', queued: 'queued', changes_requested: 'changes-requested' };
 const NOT_WAITING = ['building', 'done'];
 
-type Row = { item: { kind: string; id: string }, channel: string, state: string, owner: string, code: string, reason: string, pr: string | null, since: string, lookAt: string, step: number, tries: number };
+type Row = { item: { kind: string; id: string }, channel: string, state: string, owner: string, code: string, reason: string, pr: string | null, since: string, lookAt: string, step: number, tries: number, answers?: string[] };
 
 const ownsFile = claim(FILE);
 const rows: Record<string, Row> = files.load(FILE, {}, files.isRecordOf((r) => files.isRecord(r) && files.isRecord(r.item)));
@@ -73,7 +77,7 @@ const keyOf = (channel: string, kind: string, id: string) => channel + ' ' + kin
 const ownerOf = (code: string): [string, number] => OWNERS[code] || WAITS[code] || ['you', 4];
 const lookIn = (owner: string) => (owner === 'relay' ? RELAY_LOOK_MS : PERSON_LOOK_MS);
 type Item = { kind: string; id: string; pr?: string | null };
-type Options = { at?: number; lookAt?: number };
+type Options = { at?: number; lookAt?: number; answers?: string[] };
 function hold(channel: string, item: Item, to: string, code: string, reason: string, options: Options = {}): Row {
   const key = keyOf(channel, item.kind, item.id);
   const [owner, step] = ownerOf(code);
@@ -92,7 +96,8 @@ function hold(channel: string, item: Item, to: string, code: string, reason: str
     since: same ? before.since : new Date(at).toISOString(),
     lookAt: new Date(look).toISOString(),
     step,
-    tries: same ? before.tries : 0
+    tries: same ? before.tries : 0,
+    ...(options.answers ? { answers: options.answers } : {})
   };
   save();
   return rows[key];
