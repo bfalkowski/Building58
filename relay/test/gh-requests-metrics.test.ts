@@ -7,12 +7,13 @@ import os from 'os';
 import path from 'path';
 import test, { mock } from 'node:test';
 import assert from 'node:assert';
+import { removeDir } from './helpers.ts';
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-metrics-'));
 process.env.RELAY_STATE_DIR = scratch;
 process.env.RELAY_GH_BUDGET = 'off';
 const gh = require('../gh.ts'), plan = require('../metrics-plan.ts'), metrics = require('../metrics.ts');
-test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+test.after(() => removeDir(scratch));
 
 test('each call is sorted by what it does, and a read is not taken for a write', () => {
   const sort = gh.sortOf;
