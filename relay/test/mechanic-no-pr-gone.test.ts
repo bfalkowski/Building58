@@ -50,3 +50,32 @@ test('lastSaid: the last assistant text on one line, cut, and nothing for a miss
   assert.strictEqual(lastSaid(file, 100), '');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('the ladder loop does the no-pr-gone way back from the work table row, once, while the PR watch tick is idle, and leaves the row alone while the mechanic is off', async (t) => {
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
+  const R = await relay({ CLAUDE_CONFIG_DIR: config, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_AUTOPILOT_STALL_MS: '1500', RELAY_PR_WATCH_SECONDS: '3600', RELAY_WAITS_LOOK_MS: '200', RELAY_LADDER_TICK_MS: '100', RELAY_RESUME: '1' }, undefined, { autoReview: false, mechanic: true });
+  t.after(async () => { try { await R.stop(); } finally { fs.rmSync(config, { recursive: true, force: true }); } });
+  const repo = makeRepo(R.home);
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  const taskOf = async () => (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === ticket.id);
+  const waitsOf = async (id) => { const b = (await R.call('GET', '/waits')).body; return { at: Date.parse(b.at), row: b.waits.find((w) => w.item.kind === 'task' && w.item.id === id) }; };
+  const rowOf = async (id) => (await waitsOf(id)).row;
+  await R.settled('tick:mechanic');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { mechanic: false } })).status, 200);
+  await R.call('POST', '/autopilot', { on: true, only: [ticket.id] });
+  const task = await until(taskOf, 'the ticket to start');
+  await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the brief');
+  await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: task.owner.sessionId.slice(0, 12) });
+  await R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
+  await until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you'; }, 'the task to be handed over');
+  await R.call('POST', '/autopilot', { on: false });
+  await R.call('POST', '/terminals/' + task.owner.terminal + '/stop', {});
+  const row = await until(() => rowOf(task.id), 'its row');
+  assert.deepStrictEqual([row.code, row.owner, row.step], ['stalled', 'relay', 2]);
+  await until(async () => { const w = await waitsOf(task.id); return Date.parse(w.row.lookAt) < w.at; }, 'the row to be due');
+  await until(async () => (await rowOf(task.id)).tries === 0 && (await taskOf()).state === 'waiting_on_you', 'negative: the mechanic is off, so the row is not counted and the task stays');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
+  const back = await until(async () => { const x = await taskOf(); return x.state !== 'waiting_on_you' && x; }, 'positive: the loop sends the task back');
+  assert.strictEqual(back.state, 'building');
+  assert.strictEqual((await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'dev-idle' && j.by === 'the relay').length, 1, 'once');
+});

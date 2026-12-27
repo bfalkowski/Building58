@@ -28,4 +28,20 @@ The write happens in the same call that sets the state, and the call that ends t
 A task in building or done does not wait, so it has no row. A task found at start in a waiting state with no row gets one, and a row whose
 work no longer waits is dropped. The tests are `relay/test/waits.test.ts`, `relay/test/waits-states.test.ts` and
 `relay/test/waits-states-relay.test.ts`; the walk in the second fails when a task state or a hand-over reason can wait with no row or no look again time.
-The loop that acts on a due row, `GET /waits` and the room page come with ticket 1970.
+
+## The loop, `GET /waits` and the room page list (ticket 1970)
+
+One loop, `relay/ladder.ts`, runs every 5 seconds (`RELAY_LADDER_TICK_MS` for tests; `RELAY_WAITS_LOOK_MS` sets the relay's look again time for tests). It takes each row whose look again time has come and handles it once: the row's
+**tries** goes up by one and **look again** moves on (5 minutes for a row the relay owns, an hour for any other), so a second pass before that time leaves
+it alone, and a row that is not due is never touched. In this part the ladder does only what the code does today: for a task row the mechanic looks at that
+one task (`relay/mechanic.ts`, its rows and the way back of ticket 1902 for a task with no PR), and for any other row nothing yet. If the mechanic cannot look
+(it is off, gh is paused, its own pass is running) the row is not counted and is due again on the next pass. The test is `relay/test/ladder.test.ts`.
+
+`GET /channels/{channel}/waits` answers `{ ok, at, waits }`: the rows of the channel and of the whole room, the soonest look again first. The relay key
+(the room page) and the manager's token read it; any other session's token gets 403 `person_only`. The route row is in `relay/api-routes.json`, its schema
+`Wait` and `WaitList` in `relay/api-schemas.ts`, and `docs/openapi.json` is built from them. The API carries no version number (`unversioned`), so none changes.
+The test is `relay/test/waits-route.test.ts`.
+
+The room page shows the table as one list, **Waiting**, in the front office under Needs you (`office/waits.js`). It has four columns:
+**What waits** (the item and its reason), **On whom** (the owner and the step), **Since** and **Looks again**. It reads the route every few seconds
+and says "Nothing waits." when the table is empty. The test is `relay/test/browser/waits.test.ts`.
