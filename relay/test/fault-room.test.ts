@@ -24,6 +24,14 @@ test('the 1909 deadlock: the code before the PR breaks the invariant, the code n
   assert.ok(now.tasks.some((k) => k.ticket === fix.id), 'the fix ticket started although the filter left it out');
 });
 
+test('main turns red on one test: the fault is injected, the relay files its fix and the invariant holds', () => {
+  assert.ok(FAULTS.includes('main-red-one-test'));
+  const r = runRoom({ seed: 3, faults: [{ kind: 'main-red-one-test', at: 10 }] });
+  assert.deepStrictEqual(r.injected, ['main-red-one-test']);
+  assert.ok(r.board.some((t) => t.kind === 'bug' && t.status === 'done' && /stuck-message/.test(t.title)), 'the fix ticket names the test and was built');
+  assert.strictEqual(r.ok, true, describe(r));
+});
+
 test('each fault is really injected, with its effect', () => {
   for (const kind of FAULTS) {
     const r = runRoom({ seed: 3, faults: [{ kind, at: 10 }] });
