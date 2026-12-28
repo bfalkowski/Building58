@@ -11970,6 +11970,97 @@
             ],
             "additionalProperties": true
           },
+          "pauses": {
+            "type": "object",
+            "properties": {
+              "months": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "month": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pauses": {
+                      "type": "number"
+                    },
+                    "yes": {
+                      "type": "number"
+                    },
+                    "partly": {
+                      "type": "number"
+                    },
+                    "no": {
+                      "type": "number"
+                    },
+                    "none": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "pauses",
+                    "yes",
+                    "partly",
+                    "no",
+                    "none",
+                    "minutes"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "total": {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pauses": {
+                    "type": "number"
+                  },
+                  "yes": {
+                    "type": "number"
+                  },
+                  "partly": {
+                    "type": "number"
+                  },
+                  "no": {
+                    "type": "number"
+                  },
+                  "none": {
+                    "type": "number"
+                  },
+                  "minutes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "month",
+                  "pauses",
+                  "yes",
+                  "partly",
+                  "no",
+                  "none",
+                  "minutes"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "months",
+              "total"
+            ],
+            "additionalProperties": true
+          },
           "briefEval": {
             "type": "object",
             "properties": {
@@ -12034,6 +12125,7 @@
           "traces",
           "pm",
           "health",
+          "pauses",
           "briefEval",
           "dora",
           "improving",

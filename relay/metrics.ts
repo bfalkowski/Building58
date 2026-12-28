@@ -40,6 +40,7 @@ import { loopDelay, resetLoopDelay } from './loop-delay.ts';
 import * as skillSteps from './skill-steps.ts';
 import { oneLine } from './clean.ts';
 import * as roomHealth from './room-health.ts';
+import * as incidents from './incidents.ts';
 import { localOnly } from './local-only.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -270,6 +271,7 @@ async function handle(req, res, channel, rest, ctx) {
   const data: Record<string, any> = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime());
+  data.pauses = incidents.pauseMonths(channel);
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
