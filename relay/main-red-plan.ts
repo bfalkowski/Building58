@@ -3,8 +3,10 @@
 //
 //   runOf(url)   { id, repo } of a GitHub Actions run address, or null
 //   fixes(ticket, red)   whether the ticket names a failing test of the red run, or its file, or the run's own address
-//   fixOf(tickets, red)   the open ticket that fixes the red, or null
+//   fixOf(tickets, red, canStart)   the open ticket that fixes the red and can start (canStart(ticket), all of them when it is left out), or null: a ticket that is held back, blocked, in Triage or not approved is not the fix, so the relay files its own (ticket 2060)
 //   filing(red, passed)   the title, text and kind of the ticket to file when no open ticket fixes it
+//   refusedLine(red, ticket)   the Needs you item when gh refused or failed the rerun: the command the person runs
+//   stuckLine(red, now)   the Needs you item when main has been red 30 minutes (STUCK_MS) and no task builds a fix (red.working is false), else null
 //   needsLine(red)   what Needs you says once the red outlived its rerun
 //   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
 //   approval(test, url)   the note a ticket gets when the red-main rule approves it
@@ -22,6 +24,7 @@
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
 import * as pipeline from './pipeline.ts';
+import { RED_FILED } from './autopilot-plan.ts';
 
 const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;
 const MAX_TESTS = 3;
@@ -37,24 +40,40 @@ const NAMING_KINDS = ['flaky', 'bug'];
 const names = (t, n) => flake.says(t, n) || noted(t, n);
 const fixes = (t, red) => flake.OPEN.includes(t.status) && ((red.url && names(t, red.url)) || ((flake.flaky(t) || NAMING_KINDS.includes(t.kind)) && namesOf(red).some((n) => names(t, n))));
 const startsFirst = (open, limit, fix) => !!fix || open < limit;
-const fixOf = (tickets, red) => (tickets || []).find((t) => fixes(t, red)) || null;
+const fixOf = (tickets, red, canStart?: Function) => (tickets || []).find((t) => fixes(t, red) && (!canStart || canStart(t))) || null;
 
 const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);
+
+const ownTicket = (t) => !!t && t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
+const runNumber = (url) => (runOf(url) || { id: '' }).id;
+const FILED_BY = RED_FILED;
+const own = (red) => (red.replaces ? ' (run ' + runNumber(red.url) + ', not ' + red.replaces + ')' : '');
 
 function filing(red, passed) {
   const names = ((red.tests && red.tests.names) || []).slice(0, MAX_TESTS);
   if (!names.length && !((red.tests && red.tests.files) || []).length) {
-    return { title: 'Main is red on ' + testOf(red) + ': the relay could not read which test failed', text: ['Main went red and the relay could not read which test failed from the log, so it matched no ticket.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main'), '', 'Read the log of the run, find the failing test and fix it. Autopilot starts no other ticket on this branch until main is green.'].join('\n'), priority: 'high', kind: 'bug' };
+    return { title: 'Main is red on ' + testOf(red) + ' (run ' + runNumber(red.url) + '): the relay could not read which test failed', text: [FILED_BY, 'Main went red and the relay could not read which test failed from the log, so it matched no ticket.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main'), '', 'Read the log of the run, find the failing test and fix it. Autopilot starts no other ticket on this branch until main is green.'].join('\n'), priority: 'high', kind: 'bug' };
   }
-  const lines = ['Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
+  const lines = [FILED_BY, red.replaces ? 'Main went red and ' + red.replaces + ', the only ticket that names why, cannot start.' : 'Main went red and no open ticket names why.', '', 'Run: ' + red.url, 'Workflow: ' + (oneLine(red.workflow, 80) || 'CI') + ' on ' + (oneLine(red.branch, 80) || 'main')];
   if (names.length) lines.push('Failing tests:', ...names.map((n) => '- ' + oneLine(n, 200)));
   lines.push('', passed ? 'The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.' : 'Find the cause and fix it. Autopilot starts this ticket first, and merges only the fix into this branch until main is green.');
-  return { title: 'Main is red on ' + testOf(red), text: lines.join('\n'), priority: 'high', kind: passed ? 'flaky' : 'bug' };
+  return { title: 'Main is red on ' + testOf(red) + own(red), text: lines.join('\n'), priority: 'high', kind: passed ? 'flaky' : 'bug' };
 }
 
 function needsLine(red, ticket) {
   const since = oneLine(red.at, 40).slice(0, 16).replace('T', ' ');
   return 'Main is red on ' + testOf(red) + (since ? ' since ' + since + ' UTC' : '') + ': ' + ticket + ' is the fix. ' + red.url;
+}
+
+const command = (red) => { const run = runOf(red.url); return run ? 'gh run rerun ' + run.id + ' --failed -R ' + run.repo : ''; };
+function refusedLine(red, ticket) {
+  return { url: red.url, line: 'Main is red on ' + testOf(red) + ' and gh refused the rerun of ' + red.url + '. Run it yourself: ' + command(red) + (ticket ? ' The fix is ' + ticket + '.' : '') + ' Giving the room\'s App Actions read and write permission lets the relay do it.' };
+}
+const STUCK_MS = 30 * 60000;
+function stuckLine(red, now) {
+  const from = Math.max(Date.parse(red.at), Number(red.seen) || 0);
+  if (red.working || !Number.isFinite(from) || now - from < STUCK_MS) return null;
+  return { url: red.url, line: 'Main has been red on ' + testOf(red) + ' for ' + Math.floor((now - from) / 60000) + ' minutes and no task builds a fix' + (red.fix ? ' (' + red.fix + ' is named)' : '') + '. ' + red.url };
 }
 
 const RULE_KINDS = ['jam', 'flaky'];
@@ -75,4 +94,4 @@ const RERUN_STALE_MS = 15 * 60000;
 const rerunStale = (rec, now) => Number.isFinite(rec.rerunAt) && now - rec.rerunAt >= RERUN_STALE_MS;
 const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
 
-export { startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };
+export { ownTicket, refusedLine, stuckLine, STUCK_MS, FILED_BY, startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };

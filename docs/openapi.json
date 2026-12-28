@@ -2973,8 +2973,99 @@
           "Pause"
         ],
         "summary": "Pause room",
-        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\", \"evidence\": \"optional, one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 429 limit after 3 pauses in 24 hours, a jam \"pause: manager: why\", and an incident of kind manager-pause in incidents.json that the resume fills. Any other session's token gets 403.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "description": "Pause the room: no session starts and nothing is typed into a session. {\"until\": \"18:00\"} resumes it by itself then (a full ISO time with an offset within 8 days, which the room page sends in the person's own time zone, or a plain clock time such as 18:00, which a script sends and the relay reads today on its own clock, the next one if it has passed), and {\"now\": true} also sends Esc to each session in a turn. Answers 400 bad_until for a time that is not one. The person, and the manager session's token with only {\"why\": \"one line\", \"evidence\": \"optional, one line\"} while Let the manager pause the room is on: why manager, never now or until (400 bad_param), 403 with the switch off, 409 already_paused, 400 past_pauses when the manager has paused before and its why does not mention the past pauses, 429 limit after 3 pauses in 24 hours, a jam \"pause: manager: why\", and the ntfy push says how many of the manager's past pauses were judged needed, an incident of kind manager-pause in incidents.json that the resume fills. Any other session's token gets 403.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
         "operationId": "pauseRoom",
+        "x-tokens": [
+          "the manager"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/pause/past": {
+      "get": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Get pause past",
+        "description": "The last 20 pauses by the manager, newest first (bun relay/ticket.ts incidents pauses): id (the pause's start in ms), at, reason, evidence, resumedBy, resumedAt, minutes, filed, merged, reverted, verdict ({needed, why} the person's answer on Needs you, or null), retro ({needed, why, at} the manager's, or null) and counted (the person's needed when there is one, else the retro's, else null: the person's verdict wins when they differ). Also count: {needed, judged, total}. The person, and the manager session's token. Any other session's token gets 403.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "getPausePast",
+        "x-tokens": [
+          "the manager"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/channels/{channel}/pause/retro": {
+      "post": {
+        "tags": [
+          "Pause"
+        ],
+        "summary": "Post pause retro",
+        "description": "Only the manager session's token (bun relay/ticket.ts retro pause ID --needed yes|no|partly --why \"line\"): {\"id\", \"needed\", \"why\"}, the manager's retro on a pause the person has resumed. id is the pause's id from GET /pause/past. It is kept in the pause's incident beside the person's verdict and never changes it. A second retro replaces the first. 400 bad_param for another needed, 404 gone when no resumed pause has that id, 403 for the person's key and every other session's token.\n\nTokens: the relay key, and the token of the manager. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "postPauseRetro",
         "x-tokens": [
           "the manager"
         ],

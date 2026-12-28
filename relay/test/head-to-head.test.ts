@@ -160,3 +160,32 @@ test('a reviewer\'s brief names no skill set', async (t) => {
   }
   assert.strictEqual(one.replace('PR 1', 'PR').replace('abc', 'X'), two.replace('PR 2', 'PR').replace('def', 'X'), 'both sides get the same brief');
 });
+
+test('the ticket follows the side that merged, and the other side is closed', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-h2h-')));
+  const env = { RELAY_WIP_LIMIT: '8' };
+  const first = await relay(env, home);
+  const repo = makeRepo(home);
+  fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), JSON.stringify(SETS));
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'sets'], { cwd: repo });
+  const ticket = (await first.call('POST', '/tickets', { title: 'Which side', repo })).body.ticket;
+  const [a, b] = (await first.call('POST', '/tickets/' + ticket.id + '/start', { headToHead: { sets: ['ours', 'theirs'] } })).body.tasks;
+  await first.kill();
+  const PR = 'https://github.com/o/r/pull/77';
+  const file = path.join(home, '.office-world', 'tasks.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const side = Object.values(data).flat().find((x: any) => x.id === b.id) as any;
+  side.pr = PR;
+  side.state = 'in_review';
+  side.history = [...(side.history || []), { type: 'merged', at: '2026-11-03T10:00:00.000Z', pr: PR }];
+  fs.writeFileSync(file, JSON.stringify(data));
+  const again = await relay(env, home);
+  t.after(async () => { await again.kill().catch(() => {}); await again.remove(); });
+  assert.strictEqual((await again.call('POST', '/tasks/' + b.id + '/move', { to: 'done' })).status, 200);
+  const states = async () => (await again.call('GET', '/tasks')).body.tasks.map((x) => [x.id, x.state]);
+  assert.deepStrictEqual(await states(), [[a.id, 'done'], [b.id, 'done']], 'the other side is closed');
+  assert.strictEqual((await again.call('GET', '/tickets/' + ticket.id)).body.ticket.status, 'done', 'the ticket follows side b');
+  assert.strictEqual((await again.call('GET', '/tickets/' + ticket.id)).body.ticket.status, 'done', 'and stays done on the next read');
+});
