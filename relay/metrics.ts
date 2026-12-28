@@ -26,7 +26,6 @@
 // It reads the rest from Autopilot's run records (relay/autopilot.ts), the COO's store (relay/coo.ts) and
 // the tasks (relay/tasks.ts). Like the terminal, it answers only the room page on this machine.
 import fs from 'fs';
-import path from 'path';
 import os from 'os';
 import * as state from './state.ts';
 import * as coo from './coo.ts';
@@ -246,14 +245,10 @@ function noteCheckBy(who) {
   save();
 }
 
-function briefEvalReport() {
-  try { return JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'pm-brief-eval.json'), 'utf8')); } catch (e) { return null; }
-}
-
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {

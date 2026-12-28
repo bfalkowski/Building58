@@ -168,12 +168,6 @@
       good: 'Close to 0%, and 0% is the target.',
       bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },
-    'tile:PM-brief eval': {
-      measures: 'The score of the last check of the PM brief, run by a person.',
-      counted: 'From relay/pm-brief-eval.json, written when someone runs the eval by hand. The tile shows passed of total, the score and the date. It does not update by itself.',
-      good: 'All checks passed, and a date that is recent.',
-      bad: 'Run the eval again after a change to the PM brief, and fix the brief where a check fails.'
-    },
     'tile:Tokens per merged ticket': {
       measures: 'How many tokens the room used for each ticket it merged.',
       counted: 'From the transcripts of the sessions that worked on the tickets merged in the range: input, cache and output tokens added up, divided by the number of those merged tickets that have a session record. The subagents of a session count under it. Dollars are in the two Dollars per merged PR cards.',
