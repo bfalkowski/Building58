@@ -175,13 +175,17 @@ async function partsOwed(channel, task, ticket) {
   }
   const all = await store.list(channel), text = prTexts.get(link);
   const line = parts.owed(ticket, all, text);
-  if (line) { partsHeld.set(key, line); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else partsHeld.delete(key);
+  if (line) { partsHeld.set(key, line); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else { partsHeld.delete(key); dropAsk(channel, ticket); }
   return line;
 }
 const PARTS_FROM = { role: 'relay', sessionId: null };
+const partsTitle = (ticket, m) => 'File the missing later parts of ' + ticket.id + (m ? ' (part ' + m.n + ' of ' + m.of + ')' : '');
+function dropAsk(channel, ticket) {
+  for (const p of proposals.waiting(channel)) if (p.source === 'relay' && p.title.startsWith(partsTitle(ticket, null) + ' (')) proposals.decide(channel, p.id, { outcome: 'dropped', why: 'The later parts of ' + ticket.id + ' are on the Board now.' });
+}
 function askForParts(channel, ticket, m) {
   if (!m || !proposals.enabled()) return;
-  const title = 'File the missing later parts of ' + ticket.id + ' (part ' + m.n + ' of ' + m.of + ')';
+  const title = partsTitle(ticket, m);
   if (proposals.decidedOf(channel).some((p) => p.title === title)) return;
   const text = ticket.id + ' "' + oneLine(ticket.title, 80) + '" merged as part ' + m.n + ' of ' + m.of + ', and ' + m.short + ' of the ' + m.need + ' later parts is not a ticket on the Board. The code is on main, so the tickets it blocks already start. File each missing part as a ticket blocked by the part before it, and ' + ticket.id + ' closes.';
   addProposal(channel, { title, text, priority: ticket.priority || 'normal', repo: ticket.repo, base: ticket.base, blockedBy: [ticket.id], shapes: [], kind: null, labels: [], fromPr: null }, PARTS_FROM);
