@@ -1,5 +1,5 @@
 // 590: handBackWhenClear through the pass (relay/autopilot.ts look), in process with a fake gh. A PR handed over for
-// red CI comes back when CI is green on a newer head: the task moves, the hand-over clears, one Activity line is
+// red CI comes back when a newer head is green or running (2116): the task moves, the hand-over clears, one Activity line is
 // written, and the desk that feeds Needs you no longer shows it. The pass is called directly, so no timer decides when.
 // 583 deleted the same check as a whole-room test that timed out on CI.
 import fs from 'fs';
@@ -51,17 +51,17 @@ test('a gh failure leaves the hand-over as it was', async () => {
   assert.deepStrictEqual(saved().notes, []);
 });
 
-test('CI green on a newer head moves the task back, clears the hand-over, writes one Activity line and clears Needs you', async () => {
-  answer(NEW, GREEN);
+test('CI running on a newer head moves the task back, clears the hand-over, writes one Activity line and clears Needs you', async () => {
+  answer(NEW, []);
   await autopilot.look(CH);
   assert.strictEqual(task().state, 'in_review');
   const last = moves().pop();
   assert.strictEqual(last.by, 'Autopilot');
   assert.strictEqual(last.from, 'waiting_on_you');
-  assert.match(last.note, /^Autopilot: CI is green on bbbbbbb, a newer commit than the one that failed, so the task is back\.$/);
+  assert.match(last.note, /^Autopilot: CI is running on bbbbbbb, a newer commit than the one that failed, so the task is back\.$/);
   const rec = saved().prs[PR];
   assert.deepStrictEqual([rec.handedOver, rec.handedOverAt, rec.handedOverHead, rec.handedReason], [null, null, null, null]);
-  assert.deepStrictEqual(saved().notes.map((n) => n.text), ['T-t1 is back from Waiting on you: CI is green on bbbbbbb, a newer commit than the one that failed.']);
+  assert.deepStrictEqual(saved().notes.map((n) => n.text), ['T-t1 is back from Waiting on you: CI is running on bbbbbbb, a newer commit than the one that failed.']);
   assert.strictEqual(autopilot.deskOf(CH, task()).handedOver, null, 'Needs you drops the item');
   await autopilot.look(CH);
   assert.strictEqual(saved().notes.length, 1, 'a second pass says nothing more');
