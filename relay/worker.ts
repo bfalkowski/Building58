@@ -5,6 +5,7 @@
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // With the Postgres store, backup.begin starts the daily database dump (relay/backup.ts).
+// GET /health with the key adds store (relay/store-health.ts): the store in use, the last save, the saves waiting and the last backup.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
 // and the docs in DOCS, each with a type in TYPES. The real path of a file, after symlinks, must stay inside the root and pass the same refusals (no dot folder, relay/ or node_modules), or it gets 404. Anything else, such as a note or an export left in the relay's
@@ -27,6 +28,7 @@ import * as api from './api-schemas.ts';
 import * as store from './store.ts';
 import * as state from './state.ts';
 import * as backup from './backup.ts';
+import * as storeHealth from './store-health.ts';
 import { databaseUrl } from './store-start.ts';
 import * as websocket from './websocket.ts';
 import * as roundSeats from './round-seats.ts';
@@ -250,7 +252,7 @@ async function handle(req, res) {
   if (url.pathname === '/health') {
     if (!authorized(req, url)) { send(res, 200, { ok: true }); return; }
     const restore = office && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
-    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
+    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view() }, restore));
     return;
   }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
@@ -512,6 +514,7 @@ server.listen(PORT, HOST, async () => {
     office.needsAlert.begin();
     office.gates.begin();
     office.quietRoom.begin();
+    office.storeHealth.begin();
     office.awake.begin({ log });
     hooksOpen = true;
     try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
