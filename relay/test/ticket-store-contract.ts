@@ -2,6 +2,7 @@
 //   require('./ticket-store-contract.ts').default('my tracker', () => require('/path/to/store.js').open());
 import test from 'node:test';
 import assert from 'node:assert';
+import { isTicketId } from '../ticket-id.ts';
 
 const fields = (over?) => Object.assign({ title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] }, over);
 
@@ -10,7 +11,7 @@ export default function contract(name, make) {
     const s = make();
     assert.strictEqual(typeof s.name, 'string');
     const t = await s.create('p', fields({ blockedBy: ['X'] }));
-    assert.ok(t.id && typeof t.id === 'string' && /^[\w-]{1,64}$/.test(t.id), 'an id fits the relay\'s routes');
+    assert.ok(isTicketId(t.id), 'an id fits the relay\'s routes and branch names');
     assert.ok(t.createdAt && t.updatedAt);
     assert.deepStrictEqual([t.title, t.body, t.status, t.priority, t.repo, t.base, t.createdBy, t.blockedBy], ['A', 'B', 'ready', 'normal', '/r', 'main', 'you', ['X']]);
     assert.deepStrictEqual(await s.get('p', t.id), t);

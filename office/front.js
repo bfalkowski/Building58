@@ -154,8 +154,8 @@
     for (const u of urls || []) { const m = SLUG.exec(String(u || '')); if (m) return m[1]; }
     return null;
   }
-  function ticketHref(id, store, slug, channel) {
-    if (store === 'github' && slug && /^\d+$/.test(String(id))) return 'https://github.com/' + slug + '/issues/' + id;
+  function ticketHref(id, url, channel) {
+    if (/^https:\/\//.test(String(url || ''))) return url;
     return 'board.html?channel=' + encodeURIComponent(channel) + '&ticket=' + encodeURIComponent(id);
   }
 

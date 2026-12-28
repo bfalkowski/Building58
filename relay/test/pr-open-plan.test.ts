@@ -39,10 +39,11 @@ test('an idle Dev gets exactly one minute before the relay opens its PR', () => 
   assert.strictEqual(planOf(base({ idleMs: 60000 })).act, 'open');
 });
 
-test('a task with no numbered ticket gets no Ticket line, and a title with no ticket prefix', () => {
+test('a task with no ticket, or an id that is not safe text, gets no Ticket line, and a title with no ticket prefix', () => {
   const none = planOf(base({ ticket: null, bodyFile: 'Words.' }));
   assert.strictEqual(none.body, 'Words.');
   assert.strictEqual(none.title, 'Jam: x');
-  assert.strictEqual(planOf(base({ ticket: 'T-1', bodyFile: 'Words.' })).body, 'Words.');
+  assert.strictEqual(planOf(base({ ticket: 'B58 1/x', bodyFile: 'Words.' })).body, 'Words.');
+  for (const id of ['T-1', 'B58-123']) assert.strictEqual(planOf(base({ ticket: id, bodyFile: 'Words.' })).body, 'Words.\n\nTicket: #' + id);
   assert.strictEqual(planOf(base({ ticket: '2017', bodyFile: 'Words.' })).body, 'Words.\n\nTicket: #2017');
 });

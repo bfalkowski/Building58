@@ -23,7 +23,7 @@ async function relay(store?) {
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const sessionToken = H.sessionToken;
 
-for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
+for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['jira keys', path.join(import.meta.dirname, 'key-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
   test('tickets on the ' + name + ' store', async (t) => {
     const R = await relay(store), { call, repo } = R;
     t.after(R.stop);
@@ -1159,7 +1159,7 @@ test('a repo with no remote gets the plain brief', async (t) => {
   const R = await relay(); t.after(R.stop);
   const task = await startFrom(R, 'No remote', R.repo);
   assert.strictEqual(task.baseNote, null);
-  assert.match(await briefOf(R, task), /pull request against main\. Start the PR title with T-1 and a colon, as in "T-1: No remote"\. Do not merge it\.\]?/);
+  assert.match(await briefOf(R, task), /pull request against main\. Start the PR title with T-1 and a colon, as in "T-1: No remote"\. Put "Ticket: #T-1" on its own line in the PR body\. Never write Closes or another closing keyword: the relay closes the ticket\. Do not merge it\.\]?/);
   assert.match(await briefOf(R, task), /Then run gh pr checks --watch on it\. If a check fails, fix it on this branch, push, and watch again\. Say the work is ready only once every check passes/, 'no review or merge before a green pipeline (T-11)');
   assert.doesNotMatch(await briefOf(R, task), /npm run lint|eslint/, 'this repo has no lint script, so the brief names no lint rules');
   assert.match(await briefOf(R, task), /If bun run test fails in files you did not touch, run it on main in a fresh checkout \(origin\/main if the repo has a remote\) before you stop or ask\./, 'no CI-less rerun hint');

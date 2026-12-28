@@ -16,6 +16,8 @@
 //   create(project, fields)       a new ticket; the store picks its id, which can be any short text
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket
 //
+// An id is the store's text (1044, T-12, B58-123): safe in a route and a branch name (relay/ticket-id.ts), never read as a number. A store that has a page for a ticket sets issueUrl on it; the room links there and builds no link of its own.
+//
 // A ticket: { id, title, body, status, priority, repo, base, createdBy, blockedBy: [id], createdAt, updatedAt }
 // A store only keeps tickets. The rules about them are in relay/tickets.ts, and the checkout and
 // worker doing one are in relay/tasks.ts, so none of that has to move when the store does.

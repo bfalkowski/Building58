@@ -28,6 +28,7 @@
 //
 // Like the terminal, this answers only while RELAY_TERMINAL=1.
 import { oneLine, noHidden } from './clean.ts';
+import { isTicketId } from './ticket-id.ts';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -96,7 +97,7 @@ function announce(channel, text, ticket?, max?) {
 
 const OPEN = ['triage', 'ready', 'started'];
 function openTicketRoom(channel, task) {
-  if (!task.ticket || !/^[\w-]{1,64}$/.test(task.ticket)) return null;
+  if (!task.ticket || !isTicketId(task.ticket)) return null;
   const old = roomOf(channel, task.ticket), title = clean(task.title, 80);
   if (old && old.kind === 'ticket' && old.ticketAt === task.ticketAt) {
     if (title && old.title !== title) { old.title = title; save(); }
@@ -164,8 +165,8 @@ function archiveFailureRoom(channel, name, why) {
 }
 const onFindTicket = hooks.findTicket;
 async function openTicketOf(channel, name) {
-  if (!hooks.findTicket.fn || !/^T-\d{1,9}$/i.test(name)) return null;
-  const t = await hooks.findTicket.fn(channel, name.toUpperCase()).catch(() => null);
+  if (!hooks.findTicket.fn || !/^[A-Za-z][A-Za-z0-9]*-\d{1,9}$/.test(name)) return null;
+  const t = await hooks.findTicket.fn(channel, name).catch(() => null) || await hooks.findTicket.fn(channel, name.toUpperCase()).catch(() => null);
   if (!t || !OPEN.includes(t.status)) return null;
   const task = tasks.list(channel).find((x) => x.ticket === t.id && x.ticketAt === t.createdAt);
   return task && task.pr && (tasks.prMerged(channel, task) || prMerged(channel, task.pr)) ? null : t;
@@ -289,7 +290,7 @@ async function post(channel, name, body, agent) {
 function create(channel, body) {
   const name = String(body.name || '').trim().replace(/^#/, '').toLowerCase();
   if (!FUN_NAME.test(name)) return [400, { ok: false, error: 'bad_name', message: 'A chat channel name is 1 to 24 lower-case letters, digits or dashes, starting with a letter.' }];
-  if (/^t-\d+$/.test(name) || name === 'office' || roomOf(channel, name)) return [409, { ok: false, error: 'taken', message: '#' + name + ' is taken, or kept for a ticket.' }];
+  if (/^[a-z][a-z0-9]*-\d+$/.test(name) || name === 'office' || roomOf(channel, name)) return [409, { ok: false, error: 'taken', message: '#' + name + ' is taken, or kept for a ticket.' }];
   if (boardOf(channel).rooms.filter((r) => r.kind === 'fun').length >= MAX_FUN) return [409, { ok: false, error: 'full', message: 'There are already ' + MAX_FUN + ' fun chat channels. Delete one first.' }];
   const room = newRoom(name, 'fun', 'you');
   boardOf(channel).rooms.push(room);

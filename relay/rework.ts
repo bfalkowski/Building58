@@ -10,6 +10,7 @@
 //
 //   read({ dir, from, to, reach, limitMs }) -> { ok: true, pairs, scanned } or { ok: false, why }
 //     from, to   merge times (ms) of the later PRs; reach is how far before from an earlier PR may be (14 days)
+import { KEYED } from './ticket-id.ts';
 import { execFile } from 'child_process';
 import * as plan from './rework-plan.ts';
 
@@ -72,7 +73,7 @@ async function read({ dir, from, to, reach = plan.WINDOW_DAYS * plan.DAY, limitM
     const merges = log.split(RECORD).map((r) => r.replace(/^\n/, '')).filter(Boolean).map((r) => {
       const [sha, parents, ct, subject, body] = r.split(FIELD), ps = parents.split(' ').filter(Boolean);
       const m = /^Merge pull request #(\d+)/.exec(subject) || /\(#(\d+)\)\s*$/.exec(subject);
-      const ticket = /^\s*(\d+):/.exec(body) || /^(\d+):/.exec(subject);
+      const ticket = new RegExp('^\\s*(' + KEYED + '):').exec(body) || new RegExp('^(' + KEYED + '):').exec(subject);
       return m ? { number: Number(m[1]), sha, base: ps[0], head: ps[1] || sha, at: Number(ct) * 1000, ticket: ticket ? ticket[1] : null } : null;
     }).filter(Boolean).filter((m) => m.base);
     const owner = new Map();
