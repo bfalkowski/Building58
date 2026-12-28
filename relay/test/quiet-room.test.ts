@@ -21,7 +21,7 @@ const facts = (o?) => Object.assign({ now: T0, on: true, paused: false, limitRea
 
 test('a quiet room runs the fixes once, then shows one item, pushes once, logs one jam; moving work removes the item', async () => {
   const pushed = []; let fixes = 0; let current = facts();
-  const run = (at) => quiet.sweep(at, async (line) => { pushed.push(line); return true; }, () => ['chan'], async (c, now) => Object.assign({}, current, { now }), async () => { fixes++; });
+  const run = (at) => quiet.sweep(at, async (line, title) => { pushed.push(title + '|' + line); return true; }, () => ['chan'], async (c, now) => Object.assign({}, current, { now }), async () => { fixes++; });
   await run(T0);
   assert.strictEqual(fixes, 1);
   assert.deepStrictEqual(quiet.needsOf('chan'), []);
@@ -29,7 +29,7 @@ test('a quiet room runs the fixes once, then shows one item, pushes once, logs o
   await run(T0 + 60000);
   assert.strictEqual(fixes, 1, 'the second pass does not run the fixes again');
   assert.strictEqual(pushed.length, 1);
-  assert.match(pushed[0], /The room is quiet since.*Nothing in Ready/);
+  assert.match(pushed[0], /^1895 room is quiet\|Open the room: Autopilot has stopped with work left\.$/);
   const items = quiet.needsOf('chan');
   assert.strictEqual(items.length, 1);
   assert.strictEqual(needsPlan.listOf({ seats: [], tasks: [], quietRoom: items })[0].kind, 'quiet-room');
@@ -41,10 +41,12 @@ test('a quiet room runs the fixes once, then shows one item, pushes once, logs o
   assert.strictEqual(pushed.length, 1, 'no second push in the same period');
   assert.strictEqual(jams.listOf('chan').filter((j) => /^quiet-room:/.test(j.fix)).length, 1);
   await run(T0 + 2 * 60 * MIN + 60000);
-  assert.strictEqual(pushed.length, 2, 'one more after 2 hours');
-  assert.match(pushed[1], /^Still quiet/);
-  current = facts({ activeAt: T0 + 3 * 60 * MIN });
-  await run(T0 + 3 * 60 * MIN + 60000);
+  assert.strictEqual(pushed.length, 1, 'none after 2 hours');
+  await run(T0 + 6 * 60 * MIN + 60000);
+  assert.strictEqual(pushed.length, 2, 'one more after 6 hours');
+  assert.match(pushed[1], /^1895 room still quiet\|/);
+  current = facts({ activeAt: T0 + 7 * 60 * MIN });
+  await run(T0 + 7 * 60 * MIN + 60000);
   assert.deepStrictEqual(quiet.needsOf('chan'), [], 'work moved, so the item goes');
 });
 
@@ -53,4 +55,19 @@ test('a paused room pushes nothing and shows nothing', async () => {
   for (let i = 0; i < 3; i++) await quiet.sweep(T0 + i * 60000, async (l) => { pushed.push(l); return true; }, () => ['other'], async (c, now) => Object.assign(facts({ paused: true }), { now }), async () => {});
   assert.deepStrictEqual(pushed, []);
   assert.deepStrictEqual(quiet.needsOf('other'), []);
+});
+
+test('a quiet period is kept in the metrics store with its minutes from the first quiet minute, and one with no work counts none', async () => {
+  const metrics = require('../metrics.ts');
+  const T1 = T0 + 24 * 60 * MIN;
+  const run = (c, now, over) => quiet.sweep(now, async () => true, () => [c], async (ch, n) => Object.assign({}, facts({ activeAt: T1 - 31 * MIN }), over, { now: n }), async () => {});
+  for (let i = 0; i <= 40; i++) await run('zero', T1 + i * MIN, {});
+  for (let i = 0; i <= 40; i++) await run('idle', T1 + i * MIN, { prs: [] });
+  const mine = metrics.inputOf('zero', '1d', T1 + 40 * MIN).quiet;
+  assert.strictEqual(mine.length, 1);
+  assert.strictEqual(mine[0].from, T1 - MIN);
+  assert.strictEqual(require('../metrics-plan.ts').quietOf(mine, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 41);
+  assert.strictEqual(require('../metrics-plan.ts').quietOf(metrics.inputOf('idle', '1d', T1).quiet, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 0);
+  assert.strictEqual(await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000), true);
+  assert.ok(fs.readFileSync(metrics.FILE, 'utf8').includes('"quiet"'), 'saved to the store');
 });

@@ -23,6 +23,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      The slot (relay/person-slot-plan.ts, ticket 1937): such a PR with a merge verdict at its head and green CI takes the channel's one slot (c.slot, once
+//      for each PR: rec.slotUsed). Behind main, follow updates it (updateWithMain), and while the slot is open lastChecks refuses every merge of another PR
+//      (condition person-slot) and the person's merge of any PR is never asked. The slot ends when its PR is no longer open, or Slot for a merge by you
+//      (personSlotMinutes, 20) passes, and the merges go on. slotReady says the PR is green and up to date, and the gates digest (relay/gates.ts) pushes it.
 //      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
 //      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
@@ -58,9 +62,9 @@
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
-//      ticket's base branch failed (relay/main-ci.ts), it starts none, and its idle line says main is red. The one exception is the open
-//      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run), which it starts first even when it
-//      is not first in order, with the idle line "Main is red; starting N, which fixes it", unless one of them already has a task. When every desk is taken, it
+//      ticket's base branch failed (relay/main-ci.ts), it still starts tickets, so a red main never stops the room (ticket 2027): only merges are held (1c). The open
+//      Ready ticket that fixes the red (relay/main-red.ts: it names a failing test, its file or the run) starts first even when it
+//      is not first in order, with the idle line "Main is red; starting N, which fixes it", and outside the limit on Tickets at once (mainRedPlan.startsFirst): a full limit does not hold it. When one of them already has a task, or none is open, the next ticket in order starts. When every desk is taken, it
 //      frees one of its own sessions the Lead may stop (freeADesk). If none is, it waits for a desk and
 //      tries again on its next look. It turns itself off only for a start that fails for another reason.
 //   1c. A Dev that stopped idle with no PR is first read for why (relay/stop-reason.ts). A retryable kind (overloaded, server error, network) gets one typed
@@ -110,7 +114,6 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
 import * as workflowPush from './workflow-push.ts';
-import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -118,7 +121,6 @@ import * as tasks from './tasks.ts';
 import * as tickets from './tickets.ts';
 import * as proposals from './proposals.ts';
 import * as mainCi from './main-ci.ts';
-import { redMain } from './needs-you-plan.ts';
 import * as mainRed from './main-red.ts';
 import * as startCheck from './start-check.ts';
 import * as mainRedPlan from './main-red-plan.ts';
@@ -165,6 +167,7 @@ import * as ghDoor from './gh.ts';
 import * as mergeQueue from './merge-queue.ts';
 import * as stuckLog from './stuck.ts';
 import * as config from './config.ts';
+import * as slotPlan from './person-slot-plan.ts';
 import * as exhibit from './exhibit.ts';
 import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
@@ -603,6 +606,7 @@ async function look(channel) {
   if (/^Paused /.test(c.idle || '')) { c.idle = null; save(); }
   if (update.restarting()) return;
   movedAgain(channel);
+  endStaleSlot(channel);
   holdPushes(channel);
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
@@ -664,18 +668,52 @@ async function follow(channel, task) {
   if (!got) return;
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
-  if (got.pr.state !== 'OPEN') return;
+  if (got.pr.state !== 'OPEN') { endStaleSlot(channel, task.pr); return; }
   const locked = plan.lockedOf(got.files, ownRepo(task));
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
+  await settleUpdate(channel, task, rec, got.pr);
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
+  if (plan.updateSettled({ from: rec.updateFrom, head: got.pr.headRefOid, status: got.pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
+  releaseUpdateTurn(channel, task, f.d);
   if (f.why !== rec.handedOver) {
     rec.handedOver = f.why; save();
     if (f.main && f.why !== rec.notedWhy) { rec.notedWhy = f.why; save(); tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save(); }
   }
   readyNow(channel, task, rec, f);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (await slotFor(channel, task, rec, got.pr, f, dev)) return;
   if (f.d.act === 'conflict') await askToMergeMain(channel, task, rec, got.pr, dev);
   else if (f.d.act === 'bring-back' && ['fix', 'conflict'].includes(f.d.for)) await bringBack(channel, task, rec, f.d, f.d.for === 'fix' ? latest(rec).commit : got.pr.headRefOid, got.pr);
+}
+const slotMs = () => Number(config.get('personSlotMinutes')) * 60000;
+async function slotFor(channel, task, rec, pr, f, dev) {
+  const c = chOf(channel), now = Date.now();
+  const s = slotPlan.stepOf({ slot: c.slot || null, me: task.pr, now, limitMs: slotMs(), used: !!rec.slotUsed, act: f.d.act });
+  if (s.act === 'end') { c.slot = null; save(); note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why); }
+  if (s.act === 'open') {
+    takeSlot(channel, task.pr, now); rec.slotUsed = true;
+    note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why + ' The room merges nothing else for up to ' + Math.round(slotMs() / 60000) + ' minutes.');
+  }
+  if (!['open', 'keep'].includes(s.act)) { if (c.updating === task.pr) { c.updating = null; save(); } return false; }
+  markSlotReady(channel, s.ready);
+  if (!s.update) return false;
+  await updateWithMain(channel, task, rec, pr, dev);
+  return true;
+}
+function markSlotReady(channel, ready) { const slot = chOf(channel).slot; if (slot && slot.ready !== ready) { slot.ready = ready; save(); } }
+function takeSlot(channel, pr, now) { chOf(channel).slot = { pr, since: now, ready: false }; save(); }
+const slotHoldFor = (channel, pr, byPerson, now = Date.now()) => (byPerson ? null : slotPlan.holdOf({ slot: chOf(channel).slot || null, me: pr, now, limitMs: slotMs() }));
+function slotReady(channel, pr, now = Date.now()) {
+  const slot = store[channel] && store[channel].slot;
+  return !!slot && slot.pr === pr && slot.ready && slotPlan.openOf({ slot, now, limitMs: slotMs() });
+}
+function endStaleSlot(channel, closed?) {
+  const c = chOf(channel);
+  if (!c.slot || (closed && c.slot.pr !== closed)) return;
+  const open = !closed && tasks.list(channel).some((t) => t.pr === c.slot.pr && t.state !== 'done');
+  if (open && slotPlan.openOf({ slot: c.slot, now: Date.now(), limitMs: slotMs() })) return;
+  if (c.updating === c.slot.pr) c.updating = null;
+  c.slot = null; save();
 }
 function giveBackUnlocked(channel, task, rec) {
   rec.ready = null;
@@ -835,6 +873,8 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (order.act === 'wait') return no('api-version-turn', order.why, { act: 'wait' });
   if (order.act === 'ask-main') return no('api-version-turn', 'Its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.', { act: 'wait', askMain: true });
   if (c.merged >= MAX_MERGES_A_DAY()) return no('merges-a-day', 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit. Merge it yourself, or wait for tomorrow.');
+  const slotHold = slotHoldFor(channel, task.pr, byPerson);
+  if (slotHold) return no('person-slot', slotHold.why, { act: 'wait' });
   if (!(await prComments.checkNow(channel, task))) return no('comments-unread', 'Ready to merge, but its comments could not be read, so it waits for the next look.');
   if (rec.handedOver && !byPerson) return no('handed-over', 'Autopilot handed it to the person: ' + rec.handedOver, { quiet: true });
   if (task.reviews && task.reviews.pending) return no('review-news', 'New review news came in as it was about to merge, so its Dev hears it first.', { act: 'wait' });
@@ -1143,7 +1183,7 @@ function handOver(channel, task, rec, why, reason, head?, main?, stop?) {
   if (again) {
     rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
     handRun(channel, task, reason, stop);
-    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why);
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why });
     return;
   }
   rec.handedOver = why; rec.handedOverAt = new Date().toISOString(); rec.handedReason = reason; rec.handedOverHead = head || null; save();
@@ -1153,12 +1193,21 @@ function handOver(channel, task, rec, why, reason, head?, main?, stop?) {
     jams.record(channel, { kind: 'handed-over', fix: fix + ' Reason ' + reason + '.', ticket: task.ticket, pr: task.pr, by: 'autopilot' });
   }
   stuckLog.raise(channel, { kind: 'handed-over', id: task.pr ? 'pr ' + task.pr : 'task ' + task.id, text: (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why });
-  tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why);
+  tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why });
   note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why);
 }
 function pullMain(channel) {
   update.run(ctx).then(([status, out]) => { if (status >= 400 || out.restart === false) note(channel, (status >= 400 ? 'Could not pull main into the relay\'s folder: ' : '') + out.message); })
     .catch((e) => note(channel, 'Could not pull main into the relay\'s folder: ' + e.message));
+}
+async function redFixOf(channel, only) {
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  for (const main of mainCi.redOf(channel)) {
+    const rec = await mainRed.look(channel, Object.assign({ state: 'red' }, main));
+    const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, only, (t) => mainRedPlan.fixes(t, rec));
+    if (fix) return { fix, rec };
+  }
+  return null;
 }
 const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
@@ -1183,7 +1232,8 @@ async function maybeStart(channel) {
   if (/^Held: /.test(c.idle || '')) { c.idle = null; save(); }
   if (noPrHold.holdsStarts(c.noPrHold)) { c.idle = noPrHold.idleOf(c.noPrHold.hold); return; }
   const openTasks = tasks.list(channel).filter((t) => open(channel, t));
-  if (openTasks.length >= AT_ONCE()) {
+  const redFix = await redFixOf(channel, c.only);
+  if (!mainRedPlan.startsFirst(openTasks.length, AT_ONCE(), redFix)) {
     const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
     const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits for the person or is done frees one.';
     if (c.idle !== why) { c.idle = why; note(channel, why); }
@@ -1195,19 +1245,20 @@ async function maybeStart(channel) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
-    if (asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
+    let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
+    if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
     const started = await startCheck.gate(channel, next.repo);
     if (!started.ok) { c.idle = started.idle; return; }
-    const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
-    if (main && main.state === 'red') {
-      const rec = await mainRed.look(channel, main);
-      const hasTask = (t) => !!tasks.ofTicket(channel, t);
-      const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
-      if (!fix) { c.idle = 'Main is red, so ' + next.id + ' waits: ' + redMain({ name: path.basename(next.repo), branch: main.branch, run: main.run }); return; }
-      next = fix;
-      c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
+    if (redFix) c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
+    else {
+      const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
+      if (main && main.state === 'red') {
+        const rec = await mainRed.look(channel, main);
+        const hasTask = (t) => !!tasks.ofTicket(channel, t);
+        const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
+        if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
+      }
     }
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = loadOf(channel);
@@ -1341,7 +1392,7 @@ function stalled(channel) {
       const told = withLast(why, last);
       handRun(channel, task, 'stalled', stopNow);
       if (!task.pr) (c.noPr || (c.noPr = {}))[task.id] = { reason: 'stalled', at: new Date().toISOString(), last };
-      tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
+      tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + told, undefined, { code: 'stalled', why: told }); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + told);
       if (!task.pr) countEnd(channel, task, last);
     }
   }
@@ -1439,7 +1490,7 @@ function reviveDev(channel, task, dev) {
     countEnd(channel, task, last);
     delete revived[task.id];
     handRun(channel, task, 'dev-gone');
-    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save();
+    tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: 'dev-gone', why }); save();
     stuckLog.raise(channel, { kind: 'handed-over', id: 'task ' + task.id, text: name + ' waits on you: ' + why });
     note(channel, name + ' waits on you: ' + why);
     return true;
@@ -1466,7 +1517,7 @@ function park(channel, task, rec, on) {
   const reason = on.brief ? 'reviewer-not-started' : on.silent ? 'silent' : 'question';
   const stop = on.silent ? stopOf(on.t) : undefined;
   if (rec) handOver(channel, task, rec, why, reason, undefined, undefined, stop);
-  else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
+  else { handRun(channel, task, reason, stop); tasks.setState(channel, task, 'waiting_on_you', BY, 'Autopilot: ' + why, undefined, { code: reason, why }); save(); note(channel, (task.ticket || 'Task ' + task.id) + ' waits on you: ' + why); }
 }
 function backFromSilent(channel, task, why) {
   const c = chOf(channel), s = c.stuck && c.stuck[task.id];
@@ -1710,7 +1761,7 @@ async function wouldStart(channel) {
   const main = await mainCi.check(channel, next.repo, next.base || await tasks.git(next.repo, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'main'));
   if (main && main.state === 'red') {
     const rec = await mainRed.look(channel, main);
-    next = rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec));
+    next = (rec && plan.fixTicket(all, hasTask, null, (t) => mainRedPlan.fixes(t, rec))) || next;
   }
   return next ? { id: next.id, kind: next.kind || null } : null;
 }
@@ -1737,4 +1788,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

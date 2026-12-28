@@ -99,7 +99,7 @@ test('main red: a merge verdict on an unrelated PR waits, then merges when main 
 });
 
 test('main red: the PR of the ticket that fixes it merges', async (t) => {
-  const { ap, log } = await room(t, { body: 'The test "' + TEST + '" fails on main.' });
+  const { ap, log } = await room(t, { kind: 'bug', body: 'The test "' + TEST + '" fails on main.' });
   await until(() => log('merged.log'), 'the fix PR to merge while main is red');
   assert.ok(!(await ap()).prs.some((p) => /^Waiting: main is red/.test(p.why || '')));
 });

@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const test = require('node:test');
 const assert = require('node:assert');
 const plan = require('../main-revert-plan.ts');
+const config = require('../config.ts');
 
 const MIN = 60000;
 const T0 = Date.parse('2026-12-06T10:33:00Z');
@@ -109,4 +110,12 @@ test('a revert PR that is not open is done or left to the person, and its files 
 test('a revert PR pushed to after its review, or with an open round gate, goes to the person', () => {
   assert.strictEqual(step({ verdict: said('merge', { commit: 'b'.repeat(40) }) }).act, 'person');
   assert.strictEqual(step({ verdict: said('merge', { gateOpen: true }) }).act, 'person');
+});
+
+test('the way back is 60 minutes by default: nothing at 59, a revert at 61, and none when a person is to decide', () => {
+  const waitMs = config.get('revertRedMainMinutes') * MIN;
+  assert.strictEqual(waitMs, 60 * MIN);
+  assert.strictEqual(plan.judge(base({ waitMs, now: T0 + 59 * MIN })).act, 'wait');
+  assert.strictEqual(plan.judge(base({ waitMs, now: T0 + 61 * MIN })).act, 'revert');
+  assert.strictEqual(plan.judge(base({ waitMs, now: T0 + 61 * MIN, files: ['CLAUDE.md'] })).act, 'person');
 });

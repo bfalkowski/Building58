@@ -31,7 +31,7 @@
 //   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
 // `gh pr create ... --body-file -` appends its arguments and its body to created.log, one entry between lines of ---, and prints the link
-// https://github.com/acme/widgets/pull/<100 + the entries so far>.
+// https://github.com/acme/widgets/pull/<100 + the entries so far>, or fails with answers.failCreate.
 // `gh pr merge <link> --merge` appends `<link> --merge` to merged.log.
 // `gh pr edit <link> ...` appends its arguments to edited.log, and adds or removes the label on that PR in answers.json. With "labels": [...] in answers.json, adding a
 // label not in the list fails as gh does, and `gh label create <name>` adds it to the list, or fails with "failLabel".
@@ -124,6 +124,7 @@ if (verb === 'pr' && sub === 'merge') {  // appends its arguments to merged.log
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'create') {
+  if (answers.failCreate) { console.error(answers.failCreate); process.exit(1); }
   const log = path.join(dir, 'created.log');
   const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n---\n').length - 1 : 0;
   fs.appendFileSync(log, process.argv.slice(4).join(' ') + '\n' + fs.readFileSync(0, 'utf8') + '\n---\n');

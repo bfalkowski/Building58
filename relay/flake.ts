@@ -19,6 +19,7 @@ import * as jams from './jams.ts';
 import * as pipeline from './pipeline.ts';
 import * as failures from './failures.ts';
 import * as ticketsModule from './tickets.ts';
+import { settled } from './settled.ts';
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');
 const MAX_LOG = 400000;
@@ -44,7 +45,7 @@ async function knownTicket(channel, pr, p) {
     tests.files = [...new Set(tests.files)];
     const task = tasks.list(channel).find((t) => t.pr === pr);
     const changed = (await gh.files(pr, p.head, task && task.repo)).map((f) => f.split('/').pop());
-    if (tests.files.some((f) => changed.includes(f))) return null;
+    if (plan.ownFailure(tests, changed)) return null;
     const found = plan.knownBy(await ticketsModule.listAll(channel), tests);
     if (found && plan.changesFlake(found, changed)) return null;
     return found ? { id: found.id, tests: tests.names.slice(0, 3) } : null;
@@ -81,12 +82,11 @@ async function second(channel, pr, p, rec) {
 
 async function look(channel, task) {
   const pr = task.pr, p = pipeline.of(pr), rec = recs[pr];
-  if (!p || p.open === false || !p.head) { if (rec) { delete recs[pr]; save(); } return; }
-  if (rec && rec.head !== p.head) { delete recs[pr]; save(); return; }
-  if (rec && rec.refused) return;
-  if (rec && p.state !== 'red' && !rec.seenNotRed) { rec.seenNotRed = true; save(); return; }
-  if (p.state !== 'red' || !p.failed || !p.failed.length) return;
-  if (rec) { if (rec.seenNotRed) await second(channel, pr, p, rec); return; }
+  const call = plan.decide({ p, rec });
+  if (call.act === 'forget') { delete recs[pr]; save(); return; }
+  if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
+  if (call.act === 'second') { await second(channel, pr, p, rec); return; }
+  if (call.act !== 'check') return;
   const found = await knownTicket(channel, pr, p);
   if (found) await rerun(channel, pr, p, found);
 }
@@ -102,7 +102,7 @@ async function sweep() {
         try { await look(channel, task); } catch (e) { console.error('Flake rerun of ' + task.pr + ': ' + e.message); }
       }
     }
-  } finally { sweeping = false; }
+  } finally { sweeping = false; settled('flake:sweep'); }
 }
 
 function waitingOf(channel) {

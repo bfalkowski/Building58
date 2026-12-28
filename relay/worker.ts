@@ -68,7 +68,7 @@ if (office) {
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
-const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about'].map((k) => office[k]) : [];
+const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about', 'waitsRoute'].map((k) => office[k]) : [];
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -284,6 +284,7 @@ async function handle(req, res) {
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/propose$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM and the Lead propose to replace, merge or close a ticket, or to change its blockers. File a ticket instead.'); return; }
   if (!authorized(req, url) && agent && agent.role === 'pm' && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/(move|start)$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'The PM does not move or start a ticket, or change its base or kind. It edits the title and body of tickets in Triage or Ready, and with PM trust at Order or above, their priority and place.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.role === 'manager' && agent.channel === m[1]) { problem(res, 403, 'forbidden', 'The manager\'s token reaches only what the watch and the brake need: its notes, lowering the trust level, the jam log, the metrics, filing and noting tickets, and the chat board. It cannot start, move, merge or close work, or change a setting.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/waits') { problem(res, 403, 'person_only', 'Only the person and the manager read the work table.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/jams') { problem(res, 403, 'person_only', 'Only the person writes or reads the jam log.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/lessons(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person changes a lesson. A Dev, reviewer, PM or Lead can list lessons and post a finding.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && m[2] === '/floor') { problem(res, 401, 'unauthorized', 'Only the Lead can read the floor.'); return; }
@@ -492,6 +493,7 @@ server.listen(PORT, HOST, async () => {
     office.prWatch.begin({ log });
     if (databaseUrl()) backup.begin(databaseUrl());
     office.mechanic.begin({ log });
+    office.ladder.begin({ log });
     office.leftoversWatch.begin({ log });
     office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
     office.overlap.begin({ log });
@@ -504,9 +506,11 @@ server.listen(PORT, HOST, async () => {
     office.networkRerun.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
+    office.swarm.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
+    office.gates.begin();
     office.quietRoom.begin();
     office.awake.begin({ log });
     hooksOpen = true;

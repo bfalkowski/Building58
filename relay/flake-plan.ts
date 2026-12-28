@@ -9,10 +9,13 @@
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or each failing file when a log such as a
 //     timeout names a file and no test; null if one is not named
 //   changesFlake(ticket, changed)   true when a changed test file is one the ticket names, so the PR's own change may be the cause
-//   decide({ failed, head, rec, seenNotRed })   what to do about a red head:
-//     rerun   no rerun of this head yet and every failed check is known: rerun it once
-//     second  it was rerun, a run since showed another state, and it is red again: no second rerun
-//     wait    it was rerun and nothing new shows yet, or a failed check is not a known flake
+//   decide({ p, rec })   what to do about a PR's pipeline p ({ open, head, state, failed }) and the record rec of its rerun:
+//     forget  the PR is closed or has no head, or a new head came: drop the record
+//     mark    the rerun head showed a state that is not red: a red after it is a second failure
+//     second  it was rerun, a run since was not red, and it is red again: no second rerun
+//     check   red, never rerun: read the logs, and rerun once if every failed test is a known flake
+//     wait    nothing to do: not red, refused, or rerun and nothing new shows yet
+//   ownFailure(tests, changed)   true when the PR changes a test file that failed: the failure is its own
 
 const OPEN = ['triage', 'ready', 'started'];
 const SPEC = /^\s*[✖✗×]\s+(.+?)(?:\s+\(\d+(?:\.\d+)?ms\))?\s*$/u;
@@ -77,10 +80,16 @@ function changesFlake(ticket, changed) {
   return (changed || []).map((f) => f.split('/').pop()).some((f) => /\.test\.(?:js|ts)$/.test(f) && (says(ticket, stem(f)) || titled(ticket, stem(f))));
 }
 
-function decide({ failed, head, rec, seenNotRed, known }) {
-  if (!failed || !failed.length || !head) return { act: 'wait' };
-  if (rec && rec.head === head) return seenNotRed || rec.seenNotRed ? { act: 'second', ticket: rec.ticket } : { act: 'wait' };
-  return known ? { act: 'rerun', ticket: known } : { act: 'wait' };
+function decide({ p, rec }) {
+  if (!p || p.open === false || !p.head) return { act: rec ? 'forget' : 'wait' };
+  if (rec && rec.head !== p.head) return { act: 'forget' };
+  if (rec && rec.refused) return { act: 'wait' };
+  if (rec && p.state !== 'red' && !rec.seenNotRed) return { act: 'mark' };
+  if (p.state !== 'red' || !p.failed || !p.failed.length) return { act: 'wait' };
+  if (rec) return { act: rec.seenNotRed ? 'second' : 'wait' };
+  return { act: 'check' };
 }
 
-export { testsOf, readable, knownBy, changesFlake, decide, flaky, says, OPEN };
+const ownFailure = (tests, changed) => tests.files.some((f) => (changed || []).map((c) => c.split('/').pop()).includes(f));
+
+export { testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };

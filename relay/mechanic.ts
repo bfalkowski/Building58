@@ -1,5 +1,6 @@
 // The relay mechanic: the relay does the known unstick fixes a person made by hand, each from a rule
-// (relay/mechanic-plan.ts has the rows and says which one holds). It is the loop here: while the person's switch
+// (relay/rule-table.ts has the rows as data and says which one holds, for a task with a PR and for one with none; while the setting
+// Run the mechanic from the rule table is off, the older relay/mechanic-plan.ts decides, with the same answers). It is the loop here: while the person's switch
 // Let the mechanic clear known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
 // task with a PR that is not done:
 //   1. Read the PR from GitHub, its reviews and verdict (relay/reviews.ts, relay/autopilot.ts), its Dev's session
@@ -18,10 +19,12 @@
 //      goes when the cause does.
 // Each action is kept by PR, head commit and cause in RELAY_MECHANIC_FILE (mechanic.json in the state folder), so a second look,
 // or a look after a restart, does not repeat it. A note counts as untaken after 5 times delivery's TOLD_CHECK, past its own retries. A move that fails is not kept, so the next look tries again.
+// The ladder loop (relay/ladder.ts, ticket 1970) calls lookTask(channel, task) when the task's row in the work table is due: the same look as the tick makes, for one task, with the same keep, so a second look repeats nothing. It answers false when the tick is looking or the mechanic is off, and the row is then looked at again on the next pass.
 // The mechanic merges nothing and moves no task of a person's other than those the rows name.
 import * as state from './state.ts';
 import { ciOf, lockedOf } from './autopilot-plan.ts';
 import * as plan from './mechanic-plan.ts';
+import * as table from './rule-table.ts';
 import * as watchPlan from './pr-watch-plan.ts';
 import * as prWatch from './pr-watch.ts';
 import { livenessOf } from './liveness.ts';
@@ -48,6 +51,7 @@ const FILE = state.file('mechanic.json', 'RELAY_MECHANIC_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
 const BY = 'the relay';
 const ON = () => config.get('mechanic');
+const TABLE = () => config.get('ruleTable');
 const WAIT = 5 * delivery.TOLD_CHECK;
 const KEEP = 12 * 60 * 60 * 1000;
 
@@ -84,25 +88,35 @@ async function look(channel) {
 }
 const BOOT = String(Date.now());
 async function lookNoPr(channel) {
+  for (const task of tasks.list(channel).filter((t) => !t.pr && t.state === 'waiting_on_you')) await lookNoPrTask(channel, task);
+}
+async function lookNoPrTask(channel, task) {
   const c = store[channel] || (store[channel] = { prs: {} });
   const noPr = c.noPr || (c.noPr = {});
-  for (const task of tasks.list(channel).filter((t) => !t.pr && t.state === 'waiting_on_you')) {
-    try {
-      const h = autopilot.noPrHanded(channel, task);
-      if (!h) continue;
-      const dev = terminal.find(channel, task.owner && task.owner.terminal);
-      const left = await autopilot.noPrFacts(channel, task);
-      const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
-      const move = plan.nextNoPr(f);
-      if (!move) continue;
-      noPr[task.id] = { at: f.now, boot: BOOT };
-      if (autopilot.backNoPr(channel, task, move.why)) {
-        jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
-        log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
-      }
-      save();
-    } catch (e) { log('Could not look at task ' + task.id + ': ' + e.message); }
-  }
+  try {
+    const h = autopilot.noPrHanded(channel, task);
+    if (!h) return;
+    const dev = terminal.find(channel, task.owner && task.owner.terminal);
+    const left = await autopilot.noPrFacts(channel, task);
+    const f = { task: { state: task.state, handedReason: h.reason }, dev: dev ? { state: livenessOf(dev, Date.now()).state } : null, tried: noPr[task.id], boot: BOOT, now: Date.now(), ...left };
+    const move = TABLE() ? table.nextMove({ ...f, pr: null }) : plan.nextNoPr(f);
+    if (!move) return;
+    noPr[task.id] = { at: f.now, boot: BOOT };
+    if (autopilot.backNoPr(channel, task, move.why)) {
+      jams.record(channel, { kind: (TABLE() ? table : plan).jamOf(move.row), ticket: task.ticket || undefined, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+      log('Task ' + task.id + ' (' + move.row + '): ' + move.why);
+    }
+    save();
+  } catch (e) { log('Could not look at task ' + task.id + ': ' + e.message); }
+}
+async function lookTask(channel, task) {
+  if (looking || !ctx || !ON() || gh.paused()) return false;
+  looking = true;
+  try {
+    if (PR_URL.test(task.pr || '')) await lookAt(channel, task, Date.now());
+    else if (!task.pr && task.state === 'waiting_on_you') await lookNoPrTask(channel, task);
+  } catch (e) { log('Could not look at ' + task.id + ': ' + e.message); } finally { looking = false; }
+  return true;
 }
 async function factsOf(channel, task, now) {
   const pr = await gh.pr(task.pr, task.repo);
@@ -155,7 +169,7 @@ async function lookAt(channel, task, now) {
   const rec = recOf(channel, task.pr);
   const head = f.pr.headRefOid;
   if (rec.head !== head) { rec.head = head; rec.done = {}; f.done = rec.done; }
-  const move = plan.nextFix(f);
+  const move = TABLE() ? table.nextMove(f) : plan.nextFix(f);
   const id = listId(task);
   if (move && move.act === 'list') {
     const { fresh } = stuck.raise(channel, { kind: 'waits-on-state', id, text: 'PR ' + number(task.pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ': ' + move.why });
@@ -167,7 +181,7 @@ async function lookAt(channel, task, now) {
   if (!move) { save(); return; }
   if (await act(channel, task, move, f)) {
     rec.done[move.key] = new Date(now).toISOString();
-    if (move.act !== 'restart-dev') jams.record(channel, { kind: plan.jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
+    if (move.act !== 'restart-dev') jams.record(channel, { kind: (TABLE() ? table : plan).jamOf(move.row), ticket: task.ticket || undefined, pr: task.pr, fix: oneLine('The relay did it: ' + move.why, 200), by: BY, worker: 'mechanic' });
     log('PR ' + number(task.pr) + ' (' + move.row + '): ' + move.why);
   }
   save();
@@ -217,4 +231,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-export { begin, tick };
+export { begin, tick, lookTask };

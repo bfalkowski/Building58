@@ -39,6 +39,10 @@
     "made": 59,
     "caught": 36
   },
+  "relay/gates-plan.ts": {
+    "made": 78,
+    "caught": 78
+  },
   "relay/health-plan.ts": {
     "made": 166,
     "caught": 113
@@ -115,6 +119,10 @@
     "made": 196,
     "caught": 131
   },
+  "relay/person-slot-plan.ts": {
+    "made": 58,
+    "caught": 53
+  },
   "relay/pm-check-plan.ts": {
     "made": 148,
     "caught": 117
@@ -122,6 +130,10 @@
   "relay/pm-sort-plan.ts": {
     "made": 33,
     "caught": 33
+  },
+  "relay/pr-open-plan.ts": {
+    "made": 50,
+    "caught": 50
   },
   "relay/pr-watch-plan.ts": {
     "made": 219,
@@ -150,6 +162,10 @@
   "relay/start-check-plan.ts": {
     "made": 38,
     "caught": 38
+  },
+  "relay/swarm-plan.ts": {
+    "made": 34,
+    "caught": 34
   },
   "relay/trust-brake-plan.ts": {
     "made": 24,

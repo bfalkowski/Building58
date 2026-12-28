@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { runRoom, describe, gapsCheck, realRules, before1909, before1925, FAULTS, LIMIT_MIN } from './fault-room.ts';
+import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, FAULTS, LIMIT_MIN } from './fault-room.ts';
 
 const SEEDS = Math.max(1, Number(process.env.FAULT_SEEDS) || 20);
 const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
@@ -22,6 +22,14 @@ test('the 1909 deadlock: the code before the PR breaks the invariant, the code n
   const now = runRoom({ seed: 1, rules: realRules, only: ['focus'], faults });
   assert.strictEqual(now.ok, true, describe(now));
   assert.ok(now.tasks.some((k) => k.ticket === fix.id), 'the fix ticket started although the filter left it out');
+});
+
+test('main turns red on one test: the fault is injected, the relay files its fix and the invariant holds', () => {
+  assert.ok(FAULTS.includes('main-red-one-test'));
+  const r = runRoom({ seed: 3, faults: [{ kind: 'main-red-one-test', at: 10 }] });
+  assert.deepStrictEqual(r.injected, ['main-red-one-test']);
+  assert.ok(r.board.some((t) => t.kind === 'bug' && t.status === 'done' && /stuck-message/.test(t.title)), 'the fix ticket names the test and was built');
+  assert.strictEqual(r.ok, true, describe(r));
 });
 
 test('each fault is really injected, with its effect', () => {
@@ -140,4 +148,22 @@ test('the blocked Dev and the PM that never answers break the invariant today, w
     assert.strictEqual(r.pushes.length, 0);
     assert.ok(Object.hasOwn(gaps, kind), kind + ' is listed');
   }
+});
+
+test('2044: main stays red 30 minutes with its first Dev stalled, a second and a third start, the first PR to merge wins and the rest close', () => {
+  const faults = [{ kind: 'main-red-one-test', at: 10 }];
+  const before = runRoom({ seed: 3, rules: before2044, faults, stallFix: true, minutes: 240 });
+  const fix = before.board.find((t) => t.kind === 'bug' && /stuck-message/.test(t.title));
+  assert.ok(fix, 'the relay filed the fix ticket');
+  assert.strictEqual(before.tasks.filter((k) => k.ticket === fix.id).length, 1, 'no swarm before the change');
+  assert.notStrictEqual(fix.status, 'done', 'the stalled Dev never fixes it');
+  const now = runRoom({ seed: 3, rules: realRules, faults, stallFix: true, minutes: 240 });
+  const group = now.tasks.filter((k) => k.ticket === fix.id);
+  assert.strictEqual(group.length, 3, 'the first Dev and two more');
+  assert.deepStrictEqual(group.map((k) => k.swarm), [false, true, true]);
+  assert.ok(group.every((k) => k.startedAt === group[0].startedAt || k.startedAt - group[0].startedAt >= 30 * 60000), 'the extra Devs start 30 minutes on or later');
+  assert.strictEqual(now.board.find((t) => t.id === fix.id).status, 'done');
+  assert.strictEqual(group.filter((k) => k.closedBySwarm).length, 2, 'the first Dev and the other extra Dev are closed when one PR merges');
+  assert.strictEqual(group.filter((k) => k.open).length, 0);
+  assert.strictEqual(now.ok, true, describe(now));
 });

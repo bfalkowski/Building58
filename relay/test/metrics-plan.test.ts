@@ -445,3 +445,38 @@ test('checks before a start count those the relay answered by code against those
   assert.deepStrictEqual(d.checks.days[7], { day: iso(NOW).slice(0, 10), byCode: 2, toPm: 1 });
   assert.deepStrictEqual(d.days[7].checked, 0, 'the verdict counts are unchanged');
 });
+
+test('zero target: a quiet period of 40 minutes with work counts 40, one with no approved work counts 0', () => {
+  const T = Date.parse('2026-11-24T10:00:00.000Z');
+  const store = plan.blank();
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 70 * 60000, T - 40 * 60000, T, true), true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 200 * 60000, T - 170 * 60000, T - 100 * 60000, false), true);
+  const built = plan.build({ ...INPUT, quiet: store.quiet });
+  assert.strictEqual(built.numbers.quietMinutes, 40);
+  assert.strictEqual(built.zero.target, 0);
+  assert.strictEqual(built.zero.quietMinutes, 40);
+  assert.strictEqual(built.zero.days.find((d) => d.day === '2026-11-24').quietMinutes, 40);
+  assert.strictEqual(plan.build({ ...INPUT, quiet: store.quiet.filter((x) => !x.work) }).numbers.quietMinutes, 0, 'no approved work, no minutes');
+  assert.ok(plan.csv(built).includes('zero_target,2026-11-24,,quiet_minutes,40'));
+});
+
+test('zero target: a period grows in place, splits at midnight and keeps one row after a second note', () => {
+  const T = Date.parse('2026-11-24T00:20:00.000Z');
+  const store = plan.blank();
+  plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T - 30 * 60000, true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T, true), true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T, true), false, 'the same minute is not a change');
+  assert.strictEqual(store.quiet.length, 1);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T, T + 1, T, true), false, 'a period cannot end before it starts');
+  const z = plan.build({ now: T, range: '7d', quiet: store.quiet }).zero;
+  assert.deepStrictEqual(z.days.slice(-2).map((d) => [d.day, d.quietMinutes]), [['2026-11-23', 40], ['2026-11-24', 20]]);
+  assert.strictEqual(z.quietMinutes, 60);
+});
+
+test('zero target: the jams fixed by hand are counted by day, and the relay\'s own and the Lead\'s are not', () => {
+  const jams = [{ at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'you' }, { at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'the relay' }, { at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'Lead' }];
+  const z = plan.build({ ...INPUT, jams }).zero;
+  assert.strictEqual(z.jamsFixedByHand, 1);
+  assert.strictEqual(z.days.reduce((a, d) => a + d.jamsFixedByHand, 0), 1);
+  assert.strictEqual(plan.build({ ...INPUT, jams }).numbers.jamsFixedByHand, z.jamsFixedByHand);
+});

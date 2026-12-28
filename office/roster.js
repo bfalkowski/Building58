@@ -3,7 +3,7 @@
 //
 // The relay picks the desk each Claude Code session sits at (relay/seats.ts): the first free person,
 // leaving `lead` for the session that is the Lead, and keeps them until it ends. There are as many
-// desks as the room's ROOM_DESKS sets (nine by default), so that many sessions at a time. A desk is a look. The name a session shows comes from `names`:
+// desks as the room's ROOM_DESKS sets (nine by default), so that many sessions at a time. The 3D room draws only the people here, so with ROOM_DESKS over the number of people the extra sessions get no figure: the page shows a line under the room's name that counts them (OfficeSeats.noDesk in office/seats.js), and the Floor lists them. A desk is a look. The name a session shows comes from `names`:
 // the least recently used name of the desk's `kind`, so it fits the look. Keep every name one word,
 // so @mentions find it, and apart from the desks' own names. A desk's own name shows only while no
 // session of the relay's sits there, and the Lead at the Lead's desk is always called by that desk's
@@ -17,7 +17,10 @@
 // edition with `figure: 'robot'` each person at a desk is drawn as a robot, its lights in that
 // person's `color`, and the manager stays a person (office/figures.js). `designs` gives each desk's
 // robot by the desk's id: 'tin', 'tty', 'visor', 'ilium' or 'pebble'. An edition's `manager` is his
-// look in that edition: in the robot edition, a 1950s suit and fedora. ?edition=<name> in the
+// look in that edition: in the robot edition, a 1950s suit and fedora. In the christmas edition
+// (`figure: 'elf'`) each person at a desk is an elf in that person's `color`, the manager is Santa,
+// and `decorations: 'christmas'` keeps the Christmas decorations up whatever the date.
+// ?edition=<name> in the
 // address shows that edition on that page only, and ?edition=people shows people.
 (function () {
   const roster = {
@@ -30,6 +33,12 @@
         designs: { lead: 'tty', priya: 'pebble', marcus: 'tin', june: 'visor', theo: 'visor', ines: 'ilium', sam: 'ilium', kai: 'pebble', noor: 'tty' },
         manager: { skin: '#d9b08c', hair: '#9a958d', hairStyle: 'short', shirt: '#5f6163', top: 'suit', lapel: '#56585a', dress: '#ebe5d8', tie: '#5b3a37', pants: '#5f6163', shoes: '#3a2a1e',
           height: 1.05, extra: 'browline', rims: '#3b2a20', hat: '#4a443d', band: '#2a2622', clip: '#b8a26a', square: '#ebe5d8' }
+      },
+      christmas: {
+        figure: 'elf',
+        decorations: 'christmas',
+        manager: { skin: '#e8b394', hair: '#f6f4ee', hairStyle: 'short', shirt: '#c8102e', top: 'santa', pants: '#b30f26', shoes: '#17120f',
+          height: 1.1, extra: 'santabeard', santaHat: '#c8102e' }
       }
     },
     startWith: 3,
