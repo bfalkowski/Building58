@@ -7,8 +7,11 @@
 // adds readBlock of office/reviews.js: the commit the checkout holds, and the title and cleaned body of the PR's ticket (a
 // line that there is none when the ticket store has none), so a push during the review changes what the reviewer reads.
 //
-// promptFor builds the whole prompt and, when it runs past terminal.MAX_PROMPT with the ticket block in, cuts the ticket body
-// to fit, so the block is counted and the review is not refused for it.
+// cleanTicket removes control characters from the ticket and keeps it whole. readBlock of office/reviews.js cuts it to 3000
+// characters with fitTicket: the acceptance criteria whole first, then What to build, then the rest from the start, and a
+// line outside the fence says how many characters are left out and to run ticket.ts show. promptFor builds the whole prompt
+// and, when it runs past terminal.MAX_PROMPT with the ticket block in, asks readBlock for a smaller limit until it fits (the
+// same function, so the line stays right), so the block is counted and the review is not refused for it.
 //
 // reviewPrompt builds that text from the prompt, the reviewer's checkout and the ask, and never from a task's skill set, so
 // the reviews of the two sides of a head-to-head (relay/head-to-head.ts) read the same brief and name no set.
@@ -355,7 +358,7 @@ function pmBaseOf(channel, cwd) {
   const c = cwd && listOf(channel).find((x) => x.kind === 'pm' && (cwd === x.path || cwd.startsWith(x.path + path.sep)));
   return c ? c.base : null;
 }
-const MAX_TICKET_TEXT = 3000;
+const MAX_TICKET_TEXT = 20000;
 async function ticketOf(channel, pr) {
   const task = tasks.list(channel).find((x) => x.ticket && (x.pr === pr || x.history.some((h) => h.type === 'pr' && h.pr === pr)));
   const filed = task ? null : history.ticketOfPr(channel, pr);
@@ -368,11 +371,15 @@ async function ticketOf(channel, pr) {
 const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
 async function promptFor(channel, pr, commit, first, prompt, top, ask) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  const build = (t) => reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket: t, head: commit }), top, ask);
-  const typed = build(ticket);
-  if (!ticket || typed.length <= terminal.MAX_PROMPT) return typed;
-  const over = typed.length - terminal.MAX_PROMPT;
-  return build({ ...ticket, body: ticket.body.slice(0, Math.max(0, ticket.body.length - over)).trimEnd() });
+  return fitPrompt(ticket, (limit) => reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask));
+}
+function fitPrompt(ticket, build) {
+  let limit = 3000, typed = build(limit);
+  while (ticket && typed.length > terminal.MAX_PROMPT && limit > 0) {
+    limit = Math.max(0, Math.min(limit, ticket.body.length) - (typed.length - terminal.MAX_PROMPT));
+    typed = build(limit);
+  }
+  return typed;
 }
 async function readBlockOf(channel, pr, commit) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
@@ -430,4 +437,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const busy = () => making;
-export { reviewPrompt, promptFor, ticketOf, readBlockOf, cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
+export { reviewPrompt, promptFor, fitPrompt, ticketOf, readBlockOf, cleanTicket, forPm, pmBaseOf, parseRemote, roomKnows, roomCloneFor, githubRemotes, unsecret, quietEnv, handle, create, sweep, onExitFor, onReview, useAsk, busy };
