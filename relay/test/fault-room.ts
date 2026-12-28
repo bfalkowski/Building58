@@ -28,6 +28,10 @@
 //   main-red-one-test     main goes red on one test, stuck-message.test.ts, that no open ticket names (the way back is the revert at 60 minutes, relay/main-revert.ts)
 //   stop-hook-lost        a Dev ends its turn while the relay restarts and its Stop hook is lost: the relay still shows it as working, and its screen shows the idle prompt (ticket 1968, part 3)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
+//   handed-ci-red         a task is handed over for CI that failed on its reviewed commit; 3 to 8 minutes later a newer commit is in CI (ticket 2116)
+//   handed-uncommitted    a task is handed over for an uncommitted checkout; 3 to 8 minutes later the Dev pushed, or only a scratch file is left (2116)
+//   handed-stalled-main   a task is handed over for "nothing moved it" while main was red; 3 to 8 minutes later main is green (2116)
+// A handed task shows on Needs you and is looked at again every 5 minutes (rules.handedStillHolds, the code of relay/autopilot-plan.ts): when its reason has ended it is back in review within that pass. A task whose reason ended and is still handed after a pass is a violation (stale-handover).
 // Ready empty with Triage full (1925) and the refused push (1927) are fixed, so the run passes them. A blocked Dev and a PM that
 // never answers are not: Needs you shows them below the push line, and fault-gaps.json lists them with their tickets.
 // rules is what the run tests: realRules is the code now, before1909 the code before PR 1909 (a fix ticket obeyed only,
@@ -43,7 +47,7 @@ import * as swarmPlan from '../swarm-plan.ts';
 import * as turnEnded from '../turn-ended.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -52,8 +56,8 @@ const RESTART_MIN = 3;
 const REFUSED_MIN = 10;
 const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null, idleFound: Function | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan, idleFound: turnEnded.screenIdle };
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null, idleFound: Function | null, handedStillHolds: Function | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan, idleFound: turnEnded.screenIdle, handedStillHolds: autopilot.handedStillHolds };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -67,6 +71,8 @@ const before1925: Rules = { ...realRules, approve: null };
 const before2044: Rules = { ...realRules, swarm: null };
 const before2060: Rules = { ...realRules, canStart: null };
 const before1968: Rules = { ...realRules, idleFound: null };
+const before2116: Rules = { ...realRules, handedStillHolds: null };
+const PASS_EVERY = 5;
 const IDLE_SCREEN = '❯';
 
 function rngOf(seed) {
@@ -96,6 +102,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   const room = { only, red: null as any, nextId: 100, runs: 0, downUntil: 0, refusedUntil: 0 };
   const board: any[] = [], tasks: any[] = [], fresh = new Map<string, number>(), items = new Map<string, { since: number, pushed: boolean }>();
   const pushes: { at: number, key: string, line: string }[] = [], injected: string[] = [], violations: { item: string, waited: number, at: number }[] = [], told = new Set<string>();
+  const earlyRelease = new Set<string>();
   let track = {};
   const pending = [...schedule];
   const add = (extra) => { const t = { id: String(room.nextId++), status: 'ready', approvedBy: 'you', repo: 'o/r', priority: 'normal', labels: [], title: 'Ticket', body: '', createdAt: new Date(clock.now()).toISOString(), ...extra }; board.push(t); return t; };
@@ -156,6 +163,17 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       room.downUntil = clock.now() + RESTART_MIN * MINUTE;
       return true;
     }
+    if (kind === 'handed-ci-red' || kind === 'handed-uncommitted' || kind === 'handed-stalled-main') {
+      const k = open.find((x) => x.pr && !x.handed && !x.protectedFile && !x.behind);
+      if (!k) return false;
+      const endAt = clock.now() + (3 + Math.floor(rng() * 6)) * MINUTE, head = k.pr.headRefOid;
+      const base = { kind, endAt, ended: false, held: 0, missed: 0, head };
+      if (kind === 'handed-ci-red') { k.pr = { ...k.pr, statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }] }; k.handed = { ...base, reason: 'ci-red', why: 'CI failed on the reviewed commit.' }; }
+      if (kind === 'handed-uncommitted') k.handed = { ...base, reason: 'work-left-out', why: 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.', checkout: 'dirty' };
+      if (kind === 'handed-stalled-main') k.handed = { ...base, reason: 'stalled', why: 'Nothing moved it for 30 minutes (Waiting: main is red (CI https://github.com/o/r/actions/runs/1)).', main: 'red' };
+      moved(k);
+      return true;
+    }
     if (kind === 'push-refused') { room.refusedUntil = clock.now() + REFUSED_MIN * MINUTE; return true; }
     if (kind === 'pr-behind-main') { const k = open.find((x) => x.pr && !x.behind); if (!k) return false; k.behind = 3 + Math.floor(rng() * 25); k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; return true; }
     return false;
@@ -195,7 +213,25 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const group = tasks.filter((k) => k.ticket === red.fix);
     const first = group.find((k) => !k.swarm);
     if (!first || !first.open) return;
-    for (let i = 0; i < rules.swarm.due({ now, startedAt: first.startedAt, have: group.length }); i++) tasks.push({ ...first, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: true, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, waitsMain: false, updates: 0 });
+    for (let i = 0; i < rules.swarm.due({ now, startedAt: first.startedAt, have: group.length }); i++) tasks.push({ ...first, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: true, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, waitsMain: false, updates: 0, handed: null });
+  }
+
+  function lookAtHanded(now) {
+    for (const k of tasks.filter((x) => x.open && x.handed)) {
+      const h = k.handed;
+      if (!h.ended && now >= h.endAt) {
+        h.ended = true;
+        if (h.kind === 'handed-ci-red') k.pr = { ...k.pr, headRefOid: h.head + 'n', statusCheckRollup: rng() < 0.5 ? green(now) : [] };
+        if (h.kind === 'handed-uncommitted') h.checkout = 'clean';
+        if (h.kind === 'handed-stalled-main') h.main = 'green';
+      }
+      const why = rules.handedStillHolds ? rules.handedStillHolds({ reason: h.reason, head: h.head, pr: { ...k.pr, url: 'https://github.com/o/r/pull/' + k.ticket }, devRunning: false, review: null, why: h.why, main: h.main || null, checkout: h.checkout || null }) : null;
+      if (why) {
+        if (!h.ended) earlyRelease.add(k.ticket);
+        k.handed = null; k.pr = { ...k.pr, statusCheckRollup: green(now) }; k.verdict = null; k.verdictAt = now + 2 * MINUTE; moved(k);
+      } else if (h.ended) h.missed++;
+      else h.held++;
+    }
   }
 
   function watchdog() {
@@ -218,6 +254,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     for (const k of tasks.filter((x) => x.open && x.blocked)) needs.push({ id: 'blocked:' + k.ticket, severity: severityOf('question'), line: 'Answer the Dev of ' + k.ticket + ': it is blocked and waits on you.', credit: 'task:' + k.ticket });
     for (const k of tasks.filter((x) => x.open && x.pr)) {
       if (!k.open) continue;
+      if (k.handed) { needs.push({ id: 'handed:' + k.ticket, severity: 'high', line: 'Handed over: ' + k.handed.why, credit: 'task:' + k.ticket }); continue; }
       if (!k.verdict && !k.proposal && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
       if (!k.verdict) continue;
       const step = rules.forPr(k.pr, k.pr.files, k.verdict, 1, 3, false, undefined, undefined, 'main', false);
@@ -279,6 +316,8 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   }
 
   function check(now) {
+    for (const k of tasks) if (k.open && k.handed && k.handed.missed > 0 && !violations.some((v) => v.item === 'stale-handover:' + k.ticket)) violations.push({ item: 'stale-handover:' + k.ticket, waited: 0, at: now });
+    for (const ticket of earlyRelease) if (!violations.some((v) => v.item === 'early-release:' + ticket)) violations.push({ item: 'early-release:' + ticket, waited: 0, at: now });
     for (const [key, it] of items) {
       const waited = Math.floor((now - it.since) / MINUTE);
       if (!it.pushed && waited > LIMIT_MIN && !violations.some((v) => v.item === key)) violations.push({ item: key, waited, at: now });
@@ -297,6 +336,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     watchdog();
     start(now);
     swarm(now);
+    if (minute % PASS_EVERY === 0 && now >= room.downUntil) lookAtHanded(now);
     if (now < room.downUntil) { check(now); continue; }
     const needs = work(now);
     track_(now);
@@ -309,7 +349,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
 function describe(r) {
   if (r.ok) return 'seed ' + r.seed + ' ok';
   return 'seed ' + r.seed + ' broke the invariant. Faults: ' + (r.faults.map((f) => f.kind + ' at minute ' + f.at).join(', ') || 'none') + '. ' +
-    r.violations.map((v) => v.item + ' waited ' + v.waited + ' minutes with no move and no push').join('; ') + '.';
+    r.violations.map((v) => /^(stale-handover|early-release):/.test(v.item) ? v.item.replace(/:.*/, '') === 'stale-handover' ? v.item + ': its hand-over reason ended and one pass did not bring it back' : v.item + ': a hand-over whose reason still holds was given back' : v.item + ' waited ' + v.waited + ' minutes with no move and no push').join('; ') + '.';
 }
 
 function gapsCheck(broken, listed) {
@@ -317,5 +357,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, before2116, FAULTS, LIMIT_MIN };
 export type { Rules };
