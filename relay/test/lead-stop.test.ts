@@ -192,8 +192,9 @@ test('the Lead stops only a posted automatic reviewer, or a Dev whose PR merged 
   await t.test('it refuses a Done Dev with uncommitted changes, or a commit that is not pushed', async () => {
     const dir = unsaved.task.worktree;
     fs.writeFileSync(path.join(dir, 'b.txt'), 'b\n');
+    git(dir, 'add', 'b.txt');
     await refuses('a Dev with uncommitted changes', unsaved, 'its checkout has uncommitted changes');
-    git(dir, 'add', 'b.txt'); git(dir, 'commit', '-qm', 'b');
+    git(dir, 'commit', '-qm', 'b');
     await refuses('a Dev with a commit that is not pushed', unsaved, 'its checkout has 1 commit that is not pushed');
   });
 

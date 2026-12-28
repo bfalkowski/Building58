@@ -139,7 +139,7 @@ function startRound(channel, body, ctx) {
   if (cap !== null && !(cap > 0)) return [400, { ok: false, error: 'bad_cap', message: 'The spend cap is a number of dollars above 0.' }];
   const isolation = seatBoundary.mode();
   if (!isolation) return [409, { ok: false, error: 'no_boundary', message: 'Seats need sandbox-exec, which this computer does not have. Set RELAY_SEAT_ISOLATION=off to run rounds without a boundary.' }];
-  if (terminal.all(channel).length + n > terminal.DESKS) return [409, { ok: false, error: 'full', message: 'A round of ' + n + ' seats needs ' + n + ' free desks.' }];
+  if (terminal.all(channel).length + n > terminal.desks()) return [409, { ok: false, error: 'full', message: 'A round of ' + n + ' seats needs ' + n + ' free desks.' }];
 
   const dir = path.join(repo(), game.folder);
   const r: Record<string, any> = { id: crypto.randomBytes(4).toString('hex'), channel, game: game.folder, name: game.name, watch, cap, isolation, spent: 0, gameSpent: 0, state: 'running',

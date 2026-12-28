@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, before2060, before1968, FAULTS, LIMIT_MIN } from './fault-room.ts';
+import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, before2060, before1968, before2116, FAULTS, LIMIT_MIN } from './fault-room.ts';
 
 const SEEDS = Math.max(1, Number(process.env.FAULT_SEEDS) || 20);
 const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
@@ -211,4 +211,37 @@ test('2102: a task waits on a red main whose fix PR waits for the person: the pu
   const r = runRoom({ seed: 152, faults });
   assert.strictEqual(r.ok, true, describe(r));
   assert.ok(r.pushes.some((p) => p.key === 'task:103' && /CLAUDE\.md/.test(p.line)));
+});
+
+const HANDED = ['handed-ci-red', 'handed-uncommitted', 'handed-stalled-main'];
+test('2116: a task handed over for a reason that then ends is back in review within one pass, on every seed', () => {
+  for (const kind of HANDED) {
+    assert.ok(FAULTS.includes(kind), kind);
+    assert.ok(!Object.hasOwn(gaps, kind), kind + ' is handled, so not a known gap');
+    for (const seed of seeds) {
+      const r = runRoom({ seed, faults: [{ kind, at: 10 }] });
+      assert.deepStrictEqual(r.injected, [kind], kind + ' seed ' + seed);
+      assert.strictEqual(r.ok, true, describe(r));
+      assert.ok(r.tasks.every((k) => !k.handed), 'back before the end: ' + kind + ' seed ' + seed);
+    }
+  }
+});
+
+test('2116: the code before the change leaves the task handed over, so the invariant breaks and names the item', () => {
+  for (const kind of HANDED) {
+    const r = runRoom({ seed: 3, rules: before2116, faults: [{ kind, at: 10 }] });
+    assert.strictEqual(r.ok, false, kind);
+    assert.match(describe(r), new RegExp('seed 3 broke the invariant\\. Faults: ' + kind + ' at minute 10\\. stale-handover:\\d+: its hand-over reason ended and one pass did not bring it back'));
+  }
+});
+
+test('2116: a hand-over whose reason still holds stays, and a rule that gives it back early breaks the invariant', () => {
+  const eager = { ...realRules, handedStillHolds: () => 'always' };
+  for (const kind of HANDED) {
+    const r = runRoom({ seed: 3, rules: eager, faults: [{ kind, at: 10 }] });
+    assert.strictEqual(r.ok, false, kind);
+    assert.match(describe(r), /early-release:\d+: a hand-over whose reason still holds was given back/);
+    const kept = seeds.map((seed) => runRoom({ seed, rules: { ...realRules, handedStillHolds: (a) => (realRules.handedStillHolds as Function)({ ...a, pr: { ...a.pr, state: 'CLOSED' } }) }, faults: [{ kind, at: 10 }] }));
+    assert.ok(kept.every((r2) => r2.tasks.some((k) => k.handed)), kind + ': a reason that does not end keeps the task handed');
+  }
 });

@@ -228,6 +228,7 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
   });
   await t.test('an idle Dev with uncommitted changes holds the merge, and ticket.ts floor says so', async () => {
     require('fs').writeFileSync(path.join(wt, 'fix.txt'), 'not committed\n');
+    execFileSync('git', ['-C', wt, 'add', 'fix.txt']);
     await hook(dev, { hook_event_name: 'Stop' });
     const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';
     await until(async () => (await rowOf(dev)).mergeHold === why, 'the hold for uncommitted changes');
