@@ -1,6 +1,7 @@
 // The Postgres store's backup (ticket 1944, part 1): a dump of the database with pg_dump in custom format, once a day, kept 14 days, and a
 // restore with pg_restore. Both run only where the room runs the Postgres store (RELAY_STORE=postgres). The folder is RELAY_BACKUP_DIR, or
 // <state folder>/backups, mode 0700, in the state volume. A dump is named building58-<UTC date and time>.dump: the name holds no host, user or password.
+// The sslmode, sslrootcert, sslcert, sslkey and sslcrl of the connection string go to them as PGSSLMODE, PGSSLROOTCERT, PGSSLCERT, PGSSLKEY and PGSSLCRL.
 // The password goes to pg_dump and pg_restore only in their environment (PGPASSWORD), never on the command line, in a log line, or in a file name.
 // Anything the programs print is cleaned of the password and the connection string before it is logged or kept.
 // A dump is written to <name>.partial and renamed when pg_dump ends well, so a failed or killed dump leaves no half file under the name of a
@@ -26,10 +27,17 @@ const CHECK = 3600 * 1000;
 const NAME = /^building58-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.dump$/;
 const STATUS = 'last-backup.json';
 
-type Parts = { host: string; port: string; user: string; db: string; password: string; ssl: string };
+type Parts = { host: string; port: string; user: string; db: string; password: string; ssl: string; files: Record<string, string> };
 type Done = { code: number; text: string };
 type Runner = typeof run;
 type Last = { at: string; ok: boolean; file: string | null; bytes: number | null; error: string | null };
+
+const SSL_FILES: Record<string, string> = { sslrootcert: 'PGSSLROOTCERT', sslcert: 'PGSSLCERT', sslkey: 'PGSSLKEY', sslcrl: 'PGSSLCRL' };
+function sslFiles(u: URL): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [param, name] of Object.entries(SSL_FILES)) { const v = u.searchParams.get(param); if (v) out[name] = v; }
+  return out;
+}
 
 function parts(url: string): Parts {
   let u: URL;
@@ -37,7 +45,7 @@ function parts(url: string): Parts {
   if (u.protocol !== 'postgres:' && u.protocol !== 'postgresql:') throw new Error('the database connection string is not a postgres address');
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
   if (!db) throw new Error('the database connection string names no database');
-  return { host: decodeURIComponent(u.hostname), port: u.port || '5432', user: decodeURIComponent(u.username), db, password: decodeURIComponent(u.password), ssl: u.searchParams.get('sslmode') || '' };
+  return { host: decodeURIComponent(u.hostname), port: u.port || '5432', user: decodeURIComponent(u.username), db, password: decodeURIComponent(u.password), ssl: u.searchParams.get('sslmode') || '', files: sslFiles(u) };
 }
 
 function cleaned(text: unknown, url: string, max = 300): string {
@@ -53,7 +61,7 @@ const run = (program: string, args: string[], env: Record<string, string>) => ne
   });
 });
 
-const environment = (p: Parts) => ({ PGPASSWORD: p.password, ...(p.ssl ? { PGSSLMODE: p.ssl } : {}) });
+const environment = (p: Parts) => ({ PGPASSWORD: p.password, ...(p.ssl ? { PGSSLMODE: p.ssl } : {}), ...p.files });
 const connect = (p: Parts) => ['--host', p.host, '--port', p.port, '--username', p.user, '--no-password'];
 
 function folder(dir?: string): string {
