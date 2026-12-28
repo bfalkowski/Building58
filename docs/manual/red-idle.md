@@ -6,4 +6,4 @@ The room does not wait for ever on a Dev that left a red pipeline. When the newe
 - Needs you shows one item (kind `handed-over`) that names the PR. It goes when the pipeline is no longer red or a new commit comes.
 - A Dev that works, a green pipeline, or a red one younger than the limit gets none.
 
-The one-time tell to the Dev and the rerun of a flaky check come first (ticket 2084); this row only bounds the wait that follows. The clock starts when the mechanic first sees the head red (`redAt` in `mechanic.json`), or when the Dev went idle if that is later.
+The one-time tell to the Dev and the rerun of a flaky check come first (ticket 2084); this row only bounds the wait that follows. The clock starts when the mechanic first sees the head red (`redAt` in the mechanic's record of the PR), or when the Dev went idle if that is later.
