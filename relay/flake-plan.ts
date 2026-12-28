@@ -14,8 +14,10 @@
 //     forget  the PR is closed or has no head, or a new head came: drop the record
 //     mark    the rerun head showed a state that is not red: a red after it is a second failure
 //     second  it was rerun, a run since was not red, and it is red again: no second rerun
-//     check   red, never rerun: read the logs, and rerun once if every failed test is a known flake
-//     wait    nothing to do: not red, refused, or rerun and nothing new shows yet
+//     check   red with a failed check, never rerun: read the logs, and rerun once if every failed test is a known flake
+//     tell    red and no rerun is coming (gh refused it, or no failed check is named to rerun), so its Dev is told
+//     wait    nothing to do: not red, or rerun and nothing new shows yet
+//   redText(pr, head)   what the Dev of a red head is told, once for each head (relay/flake.ts), with or without the PR watch
 //   mergeOnly(commit)   true when the newest commit has two parents: a merge of the base. With a failing test the PR does not change, it is rerun once with no flaky ticket
 //   ownFailure(tests, changed)   true when the PR changes a test file that failed: the failure is its own
 
@@ -86,9 +88,10 @@ function changesFlake(ticket, changed) {
 function decide({ p, rec }) {
   if (!p || p.open === false || !p.head) return { act: rec ? 'forget' : 'wait' };
   if (rec && rec.head !== p.head) return { act: 'forget' };
-  if (rec && rec.refused) return { act: 'wait' };
+  if (rec && rec.refused) return { act: p.state === 'red' ? 'tell' : 'wait' };
   if (rec && p.state !== 'red' && !rec.seenNotRed) return { act: 'mark' };
-  if (p.state !== 'red' || !p.failed || !p.failed.length) return { act: 'wait' };
+  if (p.state !== 'red') return { act: 'wait' };
+  if (!p.failed || !p.failed.length) return { act: rec ? 'wait' : 'tell' };
   if (rec) return { act: rec.seenNotRed ? 'second' : 'wait' };
   return { act: 'check' };
 }
@@ -97,4 +100,6 @@ const ownFailure = (tests, changed) => tests.files.some((f) => (changed || []).m
 
 const mergeOnly = (commit) => !!commit && Array.isArray(commit.parents) && commit.parents.length === 2;
 
-export { mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
+const redText = (pr, head) => 'A check failed on your PR ' + pr + ' at ' + String(head).slice(0, 7) + '. Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.';
+
+export { redText, mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
