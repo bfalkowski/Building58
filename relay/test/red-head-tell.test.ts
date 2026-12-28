@@ -59,6 +59,8 @@ test('a plain red head is told once at once, and a red merge commit is rerun fir
   await swept(); await swept();
   assert.strictEqual(await told(1), 0, 'the merge commit is rerun first, so its Dev is not told yet');
   assert.strictEqual(await told(2), 1, 'once for the head');
+  const kept = () => JSON.parse(fs.readFileSync(path.join(R.home, '.office-world', 'flake-reruns.json'), 'utf8'))['told ' + url(2)];
+  await until(() => kept() && kept().delivered === true, 'the tell marked delivered ');
   const seen = R.settled('flake:seen-not-red', { fresh: true });
   answers(all([{ __typename: 'CheckRun', name: 'unit', status: 'IN_PROGRESS', conclusion: '' }]));
   await seen;
@@ -81,4 +83,31 @@ test('the PR watch leaves a red head to the flake sweep only when the pipeline r
   assert.strictEqual(watch.sweepTells(null, head('b')), false, 'no pipeline data: the watch tells');
   assert.strictEqual(watch.sweepTells(Object.assign({}, p, { failed: [] }), head('b')), false, 'no failed check named: the watch tells');
   assert.strictEqual(watch.sweepTells(p, head('c')), false, 'another head: the watch tells');
+});
+
+test('a rerun that is still red past the wait, with no run seen that was not red, is a second red; before the wait it is not', () => {
+  const p = { open: true, head: head('b'), state: 'red', failed: [{ name: 'unit' }] };
+  const rec = { head: head('b'), at: new Date(1000000).toISOString(), seenNotRed: false };
+  assert.strictEqual(flakePlan.decide({ p, rec, now: 1000000 + flakePlan.RERUN_WAIT_MS - 1 }).act, 'wait');
+  assert.strictEqual(flakePlan.decide({ p, rec, now: 1000000 + flakePlan.RERUN_WAIT_MS }).act, 'second');
+  assert.strictEqual(flakePlan.decide({ p: Object.assign({}, p, { state: 'pending' }), rec, now: 1000000 + flakePlan.RERUN_WAIT_MS }).act, 'mark');
+});
+
+test('a tell that expired unread is made again for the head; one delivered, queued, or not yet expired is not', () => {
+  const h = head('b'), now = 5000000;
+  const rec = (o) => Object.assign({ head: h, at: 'x', expiresAt: now - 1, delivered: false }, o);
+  assert.strictEqual(flakePlan.told(undefined, h, now, false), false, 'never told');
+  assert.strictEqual(flakePlan.told(rec({}), h, now, false), false, 'expired unread');
+  assert.strictEqual(flakePlan.told(rec({ delivered: true }), h, now, false), true, 'delivered');
+  assert.strictEqual(flakePlan.told(rec({}), h, now, true), true, 'still queued');
+  assert.strictEqual(flakePlan.told(rec({ expiresAt: now + 1 }), h, now, false), true, 'not expired yet');
+  assert.strictEqual(flakePlan.told(rec({ expiresAt: undefined }), h, now, false), true, 'told by the review, nothing queued');
+  assert.strictEqual(flakePlan.told(rec({}), head('c'), now, false), false, 'another head');
+});
+
+test('a delivery that ends marks the tell delivered, and one that ends any other way clears it so the head is told again', () => {
+  const rec = { head: head('b'), expiresAt: 1, delivered: false };
+  assert.strictEqual(flakePlan.after(rec, head('b'), 'delivered').delivered, true);
+  assert.strictEqual(flakePlan.after(rec, head('b'), 'expired'), null, 'removed before its time');
+  assert.strictEqual(flakePlan.after(rec, head('c'), 'expired'), rec, 'a record of another head is kept');
 });

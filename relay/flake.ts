@@ -9,7 +9,7 @@
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again.
 // The Dev of a red head is told once for each head, with the PR watch off or on (tell, kept as 'told <pr>' in the same file): at once when
 // the head is not a rerun candidate, and for a rerun candidate only after its one rerun is red again or gh refused it, so the rerun
-// comes before the tell. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
+// comes before the tell. A rerun still red 30 minutes after it (RERUN_WAIT_MS) counts as red again even when no poll saw it run. A tell that expired unread (12 h) is made again for that head. A tell whose delivery ends any way but delivered is cleared, so the head is told again. The sweep re-attaches the callback to a tell still queued after a restart; if the relay was down when it landed, the worst case is one repeat tell after 12 h. Every open task PR is polled by the pipeline (relay/tasks.ts), so the sweep has data for a PR with no review record. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
 // read (gh failed) tells nothing and is read again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
@@ -95,13 +95,23 @@ async function second(channel, pr, p, rec) {
 }
 
 const KEEP = 12 * 60 * 60 * 1000;
+function ended(key, head) { return (what) => { const next = plan.after(recs[key], head, what); if (next) recs[key] = next; else delete recs[key]; save(); }; }
+function attach(channel, task, sent) {
+  const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (dev) delivery.save(channel, { key: 'pr-watch ' + task.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: sent.expiresAt, text: plan.redText(task.pr, sent.head), on: ended('told ' + task.pr, sent.head) });
+}
 function tell(channel, task, p) {
   const pr = task.pr, key = 'told ' + pr;
-  if (!p || p.state !== 'red' || (recs[key] && recs[key].head === p.head)) return;
+  const queued = delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr);
+  if (!p || p.state !== 'red' || plan.told(recs[key], p.head, Date.now(), queued)) return;
   const dev = terminal.find(channel, task.owner && task.owner.terminal), seen = reviews.stateOf(channel, pr);
   if (!(seen && seen.red === p.head)) {
     if (!dev) return;
-    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + KEEP, text: plan.redText(pr, p.head) });
+    const expiresAt = Date.now() + KEEP;
+    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt, text: plan.redText(pr, p.head), on: ended(key, p.head) });
+    recs[key] = { head: p.head, at: new Date().toISOString(), expiresAt, delivered: false };
+    save();
+    return;
   }
   recs[key] = { head: p.head, at: new Date().toISOString() };
   save();
@@ -109,8 +119,10 @@ function tell(channel, task, p) {
 
 async function look(channel, task) {
   const pr = task.pr, p = pipeline.of(pr), rec = recs[pr];
-  const call = plan.decide({ p, rec });
-  if (recs['told ' + pr] && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
+  const call = plan.decide({ p, rec, now: Date.now() });
+  const sent = recs['told ' + pr];
+  if (sent && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
+  else if (sent && sent.delivered === false && delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr)) attach(channel, task, sent);
   if (call.act === 'forget') { delete recs[pr]; save(); return; }
   if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
   if (call.act === 'second') { await second(channel, pr, p, rec); tell(channel, task, p); return; }
