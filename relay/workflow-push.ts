@@ -150,6 +150,7 @@ async function check(channel) {
   const c = chOf(channel);
   for (const id of Object.keys(c)) {
     const item = c[id];
+    if (isStray(id) && !(await holdsWorkflow(item.cwd, item.branch))) { delete c[id]; save(); continue; }
     if ((await git(item.cwd, ['rev-parse', 'refs/heads/' + item.branch])) !== item.commit) await refresh(item);
     if (!(await reached(item))) continue;
     delete c[id];
