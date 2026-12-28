@@ -6,7 +6,7 @@ import { fakeClock } from './fake-clock.ts';
 
 const T0 = 1_000_000;
 
-test('the table lists the PM check, a proposal, the round-3 gate, a Lead stuck item, a review, a red pipeline with an idle Dev and a manager sign', () => {
+test('the table lists the PM check, a proposal, the round-3 gate, a Lead stuck item, a review and a manager sign', () => {
   assert.deepStrictEqual(WAITS.map((w) => w.id), ['pm-check', 'proposal', 'round-gate', 'lead-stuck', 'review', 'red-idle', 'manager-sign']);
   assert.ok(WAITS.every((w) => w.why && w.on && w.limit(LIMITS) > 0));
 });
