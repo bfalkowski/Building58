@@ -150,7 +150,7 @@ function stateOf(channel, now, lastReport) {
     bringBackWhy: autopilot.bringBackLate(task),
     reviewOwed: !!task.pr && !!(reviews.deskOf(channel, task.pr) || {}).followUp,
     reviewFailed: task.pr ? reviews.failedOf(channel, task.pr) : null,
-    waitingProposals: task.pr ? proposalsModule.waiting(channel).filter((p) => p.fromPr === task.pr).map((p) => p.id) : [],
+    waitingProposals: proposalWaitModule.waitingOn(proposalsModule.waiting(channel), task.pr),
     onlyYouMerge: task.pr ? onlyYouMerge(channel, task.pr, report) : null,
   }));
   const waits = delivery.pending(channel)
