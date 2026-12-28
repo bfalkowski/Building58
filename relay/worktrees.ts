@@ -4,7 +4,9 @@
 // done and cleaned. A checkout holds work that is not pushed yet, so root is never /tmp.
 //   bun relay/worktrees.ts           lists the checkouts in root, and which are finished
 //   bun relay/worktrees.ts clean     removes the finished ones with git worktree remove
-// A checkout is finished when no task that is not done and no checkout of the room has its folder. A folder git
+// A checkout is finished when no task that is not done and no checkout of the room has its folder. The tasks and checkouts come from the running
+// relay's API (RELAY_URL, default http://localhost:8787, with RELAY_KEY and CHANNEL, default room), not from the state files, which a Postgres room does not keep
+// current. When the relay does not answer, nothing is listed as finished and nothing is removed. scan and clean take the set inUse gives. A folder git
 // does not know is named and left alone. Nothing is ever removed with rm.
 import { execFileSync } from 'child_process';
 import fs from 'fs';
@@ -41,18 +43,22 @@ function projectOf(cwd, env?) {
 const isCheckout = (cwd, env?) => projectOf(cwd, env) !== null;
 
 const sh = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }).trim();
-function stateFile(name, variable, env) {
-  const e = env || process.env;
-  if (e[variable]) return e[variable];
-  const given = e.RELAY_STATE_DIR;
-  return path.join(given ? path.resolve(given.replace(/^~(?=$|[\\/])/, os.homedir())) : path.join(os.homedir(), '.office-world'), name);
+async function ask(base, key, p) {
+  const r = await fetch(base + p, { headers: key ? { Authorization: 'Bearer ' + key } : {}, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error('the relay answered ' + r.status + ' for ' + p);
+  return r.json();
 }
-function readState(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return {}; } }
-function inUse(env) {
+async function inUse(env?) {
+  const e = env || process.env;
+  const base = (e.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, ''), channel = encodeURIComponent(e.CHANNEL || 'room');
   const used = new Set<any>();
   const add = (p) => { if (p) { used.add(path.resolve(p)); used.add(real(p)); } };
-  for (const list of Object.values<any>(readState(stateFile('tasks.json', 'RELAY_TASKS_FILE', env)))) for (const t of list || []) if (t.state !== 'done') add(t.worktree);
-  for (const list of Object.values<any>(readState(stateFile('checkouts.json', 'RELAY_CHECKOUTS_FILE', env)))) for (const c of list || []) add(c.path);
+  try {
+    const tasks = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/tasks');
+    for (const t of tasks.tasks || []) if (t.state !== 'done') add(t.worktree);
+    const checkouts = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/checkouts');
+    for (const c of checkouts.checkouts || []) add(c.path);
+  } catch (err) { throw new Error('Could not ask the relay at ' + base + ' which checkouts are in use (' + (err.message || err) + '). Start the room, and set RELAY_URL, RELAY_KEY and CHANNEL if they are not the defaults. Nothing was removed.'); }
   return used;
 }
 function repoOf(folder) {
@@ -65,8 +71,8 @@ function leftIn(folder) {
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
   return out.split('\0').filter((e) => e && !(link && e === '!! node_modules') && !(stub.ours(folder) && e === '!! ' + stub.NAME));
 }
-function scan(env?) {
-  const base = root(env), used = inUse(env), found: any[] = [];
+function scan(env?, used = new Set<any>()) {
+  const base = root(env), found: any[] = [];
   let repos: any[] = [];
   try { repos = fs.readdirSync(base); } catch (e) { return found; }
   for (const r of repos) {
@@ -83,9 +89,9 @@ function scan(env?) {
   }
   return found;
 }
-function clean(env?) {
+function clean(env?, used = new Set<any>()) {
   const out: any[] = [];
-  for (const c of scan(env)) {
+  for (const c of scan(env, used)) {
     if (c.state !== 'finished') { out.push(c); continue; }
     try {
       const left = leftIn(c.folder);
@@ -99,10 +105,11 @@ function clean(env?) {
 
 if (import.meta.main) {
   const doClean = process.argv[2] === 'clean';
-  const rows = doClean ? clean() : scan();
+  const used = await inUse().catch((e) => { console.error(e.message); process.exit(1); });
+  const rows = doClean ? clean(undefined, used) : scan(undefined, used);
   console.log('Checkouts in ' + root() + ': ' + (rows.length || 'none'));
   for (const r of rows) console.log(r.state + ': ' + r.folder + (r.why ? ' (' + r.why + ')' : ''));
   if (!doClean && rows.some((r) => r.state === 'finished')) console.log('Run: bun relay/worktrees.ts clean');
 }
 
-export { root, dirFor, projectOf, isCheckout, scan, clean, LEGACY };
+export { inUse, root, dirFor, projectOf, isCheckout, scan, clean, LEGACY };
