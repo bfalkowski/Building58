@@ -698,6 +698,14 @@
     stackedBars(c, l.days.map(function (x) { return dayText(x.day); }), [{ name: 'Stopped', vals: l.days.map(function (x) { return x.count; }) }], String, { whole: true });
     table(c, ['Day', 'Stopped'], l.days.map(function (x) { return [x.day, x.count]; }));
   }
+  function drawGithub(d) {
+    var g = d.github, c = card('github', 'Requests to GitHub', g.total ? g.total + ' requests in this range, at most ' + g.busiest + ' in one hour.' : 'How many requests the relay sent to GitHub each hour, by kind.', true);
+    if (!g.total) return empty(c, 'No requests counted in this range.');
+    var keys = Object.keys(g.sorts), names = keys.map(function (k) { return g.sorts[k]; });
+    legend(c, names);
+    stackedBars(c, g.hours.map(function (x) { return x.hour.slice(5, 13).replace('T', ' ') + ':00'; }), keys.map(function (k, i) { return { name: names[i], vals: g.hours.map(function (x) { return x[k]; }) }; }), String, { whole: true });
+    table(c, ['Kind', 'Requests'], keys.map(function (k) { return [g.sorts[k], g.counts[k]]; }));
+  }
   function drawPm(d) {
     var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
@@ -977,7 +985,7 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
@@ -1048,7 +1056,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
