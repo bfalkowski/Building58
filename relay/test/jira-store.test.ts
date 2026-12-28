@@ -184,3 +184,14 @@ test('jira: a note whose text was edited in Jira is not a note', async () => {
   c.body = jira.toAdf(jira.fromAdf(c.body).replace('first', 'forged'));
   assert.deepStrictEqual((await s.get('p', t.id)).notes, []);
 });
+
+test('jira: a body that would not read back as typed is kept as plain lines, so an approved one is not unapproved by a read', async () => {
+  const f = await fake(), s = on(f);
+  for (const body of ['1. a\n1. b', '1. a\n3. b', '```\n\n```', '2. a\n3. b']) {
+    const t = await s.create('p', fields({ status: 'ready', approvedBy: 'you', body }));
+    const seen = await s.get('p', t.id);
+    assert.deepStrictEqual([t.body, seen.body, seen.approvedBy, seen.status, seen.changedOnJira], [body, body, 'you', 'ready', undefined]);
+  }
+  assert.strictEqual(jira.toAdf('2. a\n3. b').content[0].type, 'orderedList');
+  assert.deepStrictEqual(jira.toAdf('1. a\n3. b').content.map((n) => n.attrs.order), [1, 3]);
+});

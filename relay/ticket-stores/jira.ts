@@ -21,7 +21,8 @@
 //              bullet list, a run of "1. " lines a numbered list, a ``` fence with its closing ``` a code block, and
 //              [text](https://address) a link. Any other markdown (bold, quotes, nested lists, an unclosed fence) stays as typed
 //              text. Read back, the same shapes become the same text, so no word is lost; a description made in Jira is
-//              flattened to text with a line for each block, and what has no text left out.
+//              flattened to text with a line for each block, and what has no text left out. A body that would not read back as typed (a numbered
+//              list that does not count up by one, a code block with only blank lines) is written as plain paragraphs.
 //   status     the label b58-triage, b58-ready, b58-started, b58-done, b58-rejected or b58-parked says the room's status, and
 //              the issue is moved with a transition to the project's status that the map names. An issue that has no such
 //              label, or whose label does not fit its Jira status (someone moved it in Jira), shows the first room status the
@@ -113,8 +114,13 @@ function runs(text) {
   return out;
 }
 const block = (type, text, attrs?) => Object.assign({ type }, attrs ? { attrs } : {}, text ? { content: runs(text) } : {});
+const plain = (text) => ({ type: 'doc', version: 1, content: text.split('\n').map((l) => block('paragraph', l)) });
 function toAdf(text) {
   if (!text) return null;
+  const doc = shaped(text);
+  return fromAdf(doc) === text ? doc : plain(text);
+}
+function shaped(text) {
   const rows = text.split('\n'), content = [];
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -134,7 +140,7 @@ function toAdf(text) {
       const pattern = kind === 'bulletList' ? /^- (.+)$/ : /^\d{1,9}\. (.+)$/;
       const items = [];
       let j = i;
-      for (; j < rows.length && pattern.test(rows[j]); j++) items.push({ type: 'listItem', content: [block('paragraph', rows[j].replace(/^(- |\d+\. )/, ''))] });
+      for (; j < rows.length && pattern.test(rows[j]) && (kind === 'bulletList' || Number(rows[j].split('.')[0]) === Number(row.split('.')[0]) + j - i); j++) items.push({ type: 'listItem', content: [block('paragraph', rows[j].replace(/^(- |\d+\. )/, ''))] });
       content.push(Object.assign({ type: kind, content: items }, kind === 'orderedList' ? { attrs: { order: Number(row.split('.')[0]) } } : {}));
       i = j - 1;
       continue;
