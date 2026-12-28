@@ -41,10 +41,11 @@ let seen = null;
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return null; } };
 function save(now) {
   if (!ownsFile) return;
-  try {
-    files.save(FILE, store, { compact: true });
-    savedAt = now;
-  } catch (e) { console.error('Could not save the health samples to ' + FILE + ': ' + e.message); }
+  savedAt = now;
+  files.saveAsync(FILE, store, { compact: true }).catch((e) => {
+    if (savedAt === now) savedAt = 0;
+    console.error('Could not save the health samples to ' + FILE + ': ' + e.message);
+  });
 }
 
 function sampleOf(cgroupDir, procDir, checkouts, list?) {

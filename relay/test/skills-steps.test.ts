@@ -76,7 +76,7 @@ test('with the default lists each role\'s brief names each skill at its step, a 
   assert.ok(!of('dev').includes('recall'), 'the reviewer extras are not the dev\'s');
 });
 
-test('the sampler counts a running session\'s Skill calls by its role, and skips a log that did not grow', () => {
+test('the sampler counts a running session\'s Skill calls by its role, and skips a log that did not grow', async () => {
   const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
   process.env.CLAUDE_CONFIG_DIR = claude;
   const terminal = require('./fake-module.ts').swappable('terminal.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts');
@@ -86,36 +86,36 @@ test('the sampler counts a running session\'s Skill calls by its role, and skips
   fs.mkdirSync(folder, { recursive: true });
   const file = path.join(folder, sessionId + '.jsonl');
   const call = (n) => JSON.stringify({ type: 'assistant', uuid: 'u' + n, message: { id: 'm' + n, role: 'assistant', content: [{ type: 'tool_use', id: 't' + n, name: 'Skill', input: { skill: 'a:b' } }] } }) + '\n';
-  const stored = () => JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).skills;
+  const stored = async () => { await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000); return JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).skills; };
   const was = terminal.everyone;
   terminal.everyone = () => [{ task: 'T', role: null, cwd, sessionId, startedAt: new Date().toISOString(), lead: false }];
   try {
     fs.writeFileSync(file, call(1) + call(2));
     metrics.watchSkills();
-    assert.deepStrictEqual(stored().map((x) => [x.id, x.role, x.calls]), [[sessionId, 'dev', 2]]);
+    assert.deepStrictEqual((await stored()).map((x) => [x.id, x.role, x.calls]), [[sessionId, 'dev', 2]]);
     fs.writeFileSync(file, call(1) + call(2) + call(3));
     metrics.watchSkills();
-    assert.strictEqual(stored()[0].calls, 3, 'a log that grew is read again');
-    assert.deepStrictEqual(stored()[0].names, { 'a:b': 3 }, 'the skill names reach the stored record');
-    assert.strictEqual(stored()[0].steps.owes, false, 'no edit yet, so nothing is owed');
+    assert.strictEqual((await stored())[0].calls, 3, 'a log that grew is read again');
+    assert.deepStrictEqual((await stored())[0].names, { 'a:b': 3 }, 'the skill names reach the stored record');
+    assert.strictEqual((await stored())[0].steps.owes, false, 'no edit yet, so nothing is owed');
     const edit = (n, file) => JSON.stringify({ type: 'assistant', uuid: 'e' + n, message: { id: 'me' + n, role: 'assistant', content: [{ type: 'tool_use', id: 'te' + n, name: 'Edit', input: { file_path: file } }] } }) + '\n';
     fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(1, path.join(path.dirname(cwd), 'other', 'relay', 'a.js')));
     metrics.watchSkills();
-    assert.strictEqual(stored()[0].steps.owes, false, 'an absolute edit outside the session\'s cwd owes nothing');
+    assert.strictEqual((await stored())[0].steps.owes, false, 'an absolute edit outside the session\'s cwd owes nothing');
     fs.writeFileSync(file, call(1) + call(2) + call(3) + edit(2, path.join(cwd, 'relay', 'a.js')));
     metrics.watchSkills();
-    assert.strictEqual(stored()[0].steps.owes, true, 'an absolute edit under the session\'s cwd reaches the measure with cwd, so it owes verify');
-    assert.strictEqual(stored()[0].steps.verify, false);
+    assert.strictEqual((await stored())[0].steps.owes, true, 'an absolute edit under the session\'s cwd reaches the measure with cwd, so it owes verify');
+    assert.strictEqual((await stored())[0].steps.verify, false);
     const { fake } = require('./fake-module.ts'), read = require('../seat-steps.ts').read;
     let reads = 0;
     fake('seat-steps.ts', { read: (file, opts) => { reads++; return read(file, opts); } });
     try { metrics.watchSkills(); } finally { fake('seat-steps.ts', {}); }
     assert.strictEqual(reads, 0, 'a log of the same size is not read again');
-    assert.strictEqual(stored()[0].calls, 3);
+    assert.strictEqual((await stored())[0].calls, 3);
   } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
-test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only', () => {
+test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its task, a reviewer by its PR, the Lead to its role only', async () => {
   const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
   process.env.CLAUDE_CONFIG_DIR = claude;
   const terminal = require('./fake-module.ts').swappable('terminal.ts'), metrics = require('../metrics.ts'), tasks = require('./fake-module.ts').swappable('tasks.ts'), seatBoundary = require('../seat-boundary.ts');
@@ -132,6 +132,7 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   tasks.list = () => [{ id: 'a1', ticket: 'T-7', pr: PR }];
   try {
     metrics.watchSkills();
+    await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000);
     const spend = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.filter((x) => x.tokens.input > 0);
     assert.deepStrictEqual(spend.map((x) => [x.role, x.ticket, x.turns, x.tokens.input]), [['dev', 'T-7', 0, 1000000], ['reviewer', 'T-7', 0, 1000000], ['lead', null, 0, 1000000]]);
     const wakes = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).wakes;
@@ -139,7 +140,7 @@ test('the sampler adds a session\'s tokens to its ticket and role: a Dev by its 
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
-test('the sampler reads a session again when a subagent finishes after the session\'s own last write', () => {
+test('the sampler reads a session again when a subagent finishes after the session\'s own last write', async () => {
   const claude = fs.mkdtempSync(path.join(os.tmpdir(), 'office-claude-'));
   process.env.CLAUDE_CONFIG_DIR = claude;
   const terminal = require('./fake-module.ts').swappable('terminal.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts');
@@ -150,17 +151,17 @@ test('the sampler reads a session again when a subagent finishes after the sessi
   const sub = path.join(folder, sessionId, 'subagents', 'agent-a1.jsonl');
   fs.mkdirSync(path.dirname(sub), { recursive: true });
   const usage = (id) => JSON.stringify({ type: 'assistant', uuid: 'u' + id, message: { id: 'm' + id, model: 'claude-sonnet-5-5', role: 'assistant', content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1000000, output_tokens: 0 } } }) + '\n';
-  const spent = () => JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.find((x) => x.id === sessionId).tokens.input;
+  const spent = async () => { await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000); return JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).spend.find((x) => x.id === sessionId).tokens.input; };
   const was = terminal.everyone;
   terminal.everyone = () => [{ channel: 'c', task: 'T', role: null, cwd, sessionId, startedAt: '2026-12-01T00:00:00.000Z', lead: false }];
   try {
     fs.writeFileSync(file, usage('p1'));
     fs.writeFileSync(sub, usage('s1'));
     metrics.watchSkills();
-    assert.strictEqual(spent(), 2000000);
+    assert.strictEqual(await spent(), 2000000);
     fs.appendFileSync(sub, usage('s2'));
     metrics.watchSkills();
-    assert.strictEqual(spent(), 3000000, 'the subagent grew and the session\'s own transcript did not');
+    assert.strictEqual(await spent(), 3000000, 'the subagent grew and the session\'s own transcript did not');
   } finally { terminal.everyone = was; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(claude, { recursive: true, force: true }); }
 });
 
@@ -268,7 +269,7 @@ test('a role\'s steps come from Settings: the start skill is typed, a Reset give
   assert.strictEqual(config.set({ values: { devExtraWhy: { 'a:b': 'c\nd' } } })[1].error, 'bad_value');
 });
 
-test('a Dev transcript reaches the stored session entry with its steps and its ticket, and a reviewer entry keeps no ticket', () => {
+test('a Dev transcript reaches the stored session entry with its steps and its ticket, and a reviewer entry keeps no ticket', async () => {
   const dir = fakeClaude({ 'mattpocock-skills@claude-plugins-official': ['code-review', 'pr'] });
   process.env.CLAUDE_CONFIG_DIR = dir;
   const fake = require('./fake-module.ts'), terminal = fake.swappable('terminal.ts'), tasks = fake.swappable('tasks.ts'), metrics = require('../metrics.ts'), seatBoundary = require('../seat-boundary.ts'), skills = require('../skills.ts');
@@ -290,6 +291,7 @@ test('a Dev transcript reaches the stored session entry with its steps and its t
   tasks.list = () => [{ id: 'a1', ticket: 'T-8', pr: PR }];
   try {
     metrics.watchSkills();
+    await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000);
     const stored = JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')).skills;
     const d = stored.find((x) => x.id === dev.sessionId), r = stored.find((x) => x.id === reviewer.sessionId);
     assert.strictEqual(d.ticket, 'T-8');
