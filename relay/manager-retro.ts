@@ -6,6 +6,13 @@
 // follow-up that can mislead gets a ticket of its own, two in one file are merged by a note, and an old one nobody
 // asked for gets a note that it is ready to close. It never closes a ticket, which is the person's, and it starts,
 // moves and merges nothing. It keeps its state in RELAY_MANAGER_RETRO_FILE.
+// It reads, besides the room's numbers, git history for rework (relay/rework.ts, relay/rework-plan.ts): when a retro starts it
+// reads the manager session's repo once, with a time limit and without blocking the loop, for merged PRs that a later PR
+// replaced at least 20% and 10 lines of within 14 days. The prompt lists at most 3 pairs not yet reported (the file keeps
+// reported, causes and the last read), and the manager answers each with a block "Rework EARLIER LATER: CAUSE" before its
+// proposals. The post reads those blocks, never git. A pair is reported once. If git fails or the history is too short,
+// the prompt and the note say it could not check. Planned and new-decision pairs are no mistake; a mistake cause seen
+// a second time is the one the manager may propose a fix for. It adds no hold, status or setting.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -19,6 +26,8 @@ import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
 import * as plan from './manager-retro-plan.ts';
+import * as rework from './rework.ts';
+import * as reworkPlan from './rework-plan.ts';
 import * as skills from './skills.ts';
 import * as metricsModule from './metrics.ts';
 import * as metricsPlanModule from './metrics-plan.ts';
@@ -36,10 +45,13 @@ function save() {
 }
 const chOf = (channel) => {
   const c = store[channel] || (store[channel] = {});
-  return Object.assign(c, { startedAt: c.startedAt || 0, past: c.past || [], handled: c.handled || {}, sorted: c.sorted || null, posted: !!c.posted, runs: c.runs || 0 });
+  return Object.assign(c, { startedAt: c.startedAt || 0, past: c.past || [], handled: c.handled || {}, sorted: c.sorted || null, posted: !!c.posted, runs: c.runs || 0, reported: c.reported || [], causes: c.causes || [], rework: c.rework || null });
 };
 const AGAIN_MS = 10 * 60 * 1000;
 const PAST_KEPT = 40;
+const REWORK_LIMIT_MS = 60 * 1000;
+const REPORTED_KEPT = 200;
+const CAUSE_LINE = /^Rework (\d+)\D+(\d+): *([a-z]+)/i;
 
 function facts(channel, now, stalls) {
   const metrics = metricsModule;
@@ -57,7 +69,17 @@ function facts(channel, now, stalls) {
   const slow = metricsPlanModule.shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
   if (slow.length) out.problems.push('slowest tickets: ' + slow.map((x) => x.ticket + ' (' + Math.round(x.minutes) + ' minutes)').join(', '));
   out.numbers = week.measures.map((m) => m.line);
+  out.rework = chOf(channel).rework;
+  out.causes = chOf(channel).causes;
   return out;
+}
+
+function reworkText(r, causes) {
+  if (!r) return '';
+  if (!r.ok) return ' Rework: ' + reworkPlan.couldNot(r.why) + ' Say that, not that there was none.';
+  if (!r.pairs.length) return '';
+  const known = [...new Set(causes.filter((x) => reworkPlan.MISTAKES.includes(x.cause)).map((x) => x.cause))];
+  return ' Rewritten soon: ' + r.pairs.map(reworkPlan.describe).join('; ') + '. Read both PRs and tickets. For each pair post a block of its own, before the proposals: "Rework EARLIER LATER: CAUSE", CAUSE one of ' + Object.keys(reworkPlan.CAUSES).join(', ') + ' (only ticket, guess, review are mistakes). Propose a fix for rework only for a cause already seen' + (known.length ? ' (' + known.join(', ') + ')' : '') + ' or seen twice now, in the order of article 16; else propose nothing for it.';
 }
 
 function promptText(f, why, typed) {
@@ -66,7 +88,7 @@ function promptText(f, why, typed) {
     'Follow the skill\'s rule: a mechanical problem gets a deterministic check (a lint rule, a test, a CI step) before any written rule; a judgement call is a lesson in CODING_STANDARDS.md, one entry for each, with its label and areas, which the reviewer enforces; CLAUDE.md only gets navigation pointers; nothing goes into a brief. A lesson a check can enforce is a check, not an entry. Propose removing a lesson whose label was not found in the last 60 days. ' +
     'Propose at most 3 changes, the ones with the most payoff. Each is a ticket for the person to approve; you cannot change code. Post them with bun ticket.ts manager retro --body - <<\'EOF\', then each proposal as its title on one line and its body below with a line "Moves: NAME" (one of: ' + improvingPlanModule.MEASURES.map((m) => m.name).join(', ') + '), proposals split by a line of only ---, then EOF. If there is nothing worth a change, run bun ticket.ts manager retro --none. ' +
     'The relay checks each one: a change that an open ticket, or one done in the last 30 days, already holds becomes a note on that ticket. It posts the retro note in #office, so do not post one. ' +
-    'Why now: ' + why + '. The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '');
+    'Why now: ' + why + '. The relay read these for you: ' + f.numbers.join(' ') + (f.problems.length ? ' The biggest: ' + f.problems.join('; ') + '.' : '') + reworkText(f.rework, f.causes || []);
 }
 
 async function start(channel, now, why, stalls) {
@@ -74,13 +96,24 @@ async function start(channel, now, why, stalls) {
   if (now - c.startedAt < AGAIN_MS) return { ok: false, started: false, why: 'A retro started less than 10 minutes ago.' };
   const manager = terminal.all(channel).find((t) => t.role === 'manager');
   if (!manager) return { ok: false, started: false, why: 'There is no manager session to run it.' };
-  c.startedAt = now; c.runs++; c.sorted = null; c.posted = false;
+  c.startedAt = now; c.runs++; c.sorted = null; c.posted = false; c.rework = null;
+  save();
+  c.rework = await lookAtRework(c, manager.cwd, now);
   save();
   const f = facts(channel, now, stalls);
   const first = skills.start('manager');
   delivery.promptOnce(channel, manager.id, skills.startWith(first, oneLine(promptText(f, why, !!first), 3000)), (problem) => { if (!problem) wake.touch(channel, Date.now()); });
   try { await sort(channel, now); } catch (e) { console.error('The retro could not sort the follow-ups: ' + e.message); }
   return { ok: true, started: true };
+}
+
+async function lookAtRework(c, dir, now) {
+  let out;
+  try { out = await rework.read({ dir, from: now - 2 * plan.WEEK, to: now, limitMs: REWORK_LIMIT_MS }); } catch (e) { out = { ok: false, why: 'it failed: ' + oneLine(e && e.message, 80) }; }
+  if (!out.ok) return { ok: false, why: oneLine(out.why, 120), pairs: [] };
+  const pairs = reworkPlan.fresh(out.pairs, c.reported);
+  c.reported = c.reported.concat(pairs.map(reworkPlan.keyOf)).slice(-REPORTED_KEPT);
+  return { ok: true, pairs };
 }
 
 async function tick(channel, now, stalls) {
@@ -122,7 +155,16 @@ async function propose(channel, body, stalls) {
   if (c.posted) return [409, { ok: false, error: 'already_posted', message: 'This retro already has its proposals. The cap of ' + plan.MAX_FILE + ' is for each retro. The next one starts a week after this one started.' }];
   const all = await tickets.listAll(channel), repo = repoOf(channel, all);
   if (!repo) return [409, { ok: false, error: 'no_repo', message: 'The room has no repo to file a ticket in yet.' }];
-  const out = plan.plan({ proposals: raw, tickets: all, now });
+  const given = raw.map((p) => CAUSE_LINE.exec(oneLine(p && p.title, 120))).filter(Boolean);
+  const out = plan.plan({ proposals: raw.filter((p) => !CAUSE_LINE.test(oneLine(p && p.title, 120))), tickets: all, now });
+  const seen = c.rework && c.rework.ok ? c.rework.pairs : [];
+  const judged = [];
+  for (const g of given) {
+    const cause = g[3].toLowerCase(), pair = seen.find((x) => String(x.earlier) === g[1] && String(x.later) === g[2]);
+    if (pair && reworkPlan.CAUSES[cause] && !judged.some((x) => x.pair === pair)) judged.push({ pair, cause });
+  }
+  const again = reworkPlan.repeats(c.causes, judged.map((x) => ({ cause: x.cause })));
+  c.causes = c.causes.concat(judged.map((x) => ({ earlier: x.pair.earlier, later: x.pair.later, cause: x.cause, at: now }))).slice(-PAST_KEPT);
   const filed = [], before = facts(channel, now, stalls);
   for (const p of out.file) {
     const [code, made] = await tickets.fileAsManager(channel, { repo, title: p.title, body: p.body });
@@ -142,7 +184,7 @@ async function propose(channel, body, stalls) {
   for (const r of results) c.past.find((p) => p.ticket === r.ticket).outcome = r.outcome;
   c.past = c.past.slice(-PAST_KEPT);
   c.posted = true;
-  const text = plan.noteText({ looked: 'review findings and their labels, jams by kind, stalls, review rounds, red main runs and the slowest tickets of the last 7 days', problems: f.problems, filed, notes: noted, over: out.over, refused: out.refused, sorted: c.sorted, results });
+  const text = plan.noteText({ looked: 'review findings and their labels, jams by kind, stalls, review rounds, red main runs, the slowest tickets of the last 7 days and merged PRs rewritten soon', problems: f.problems, filed, notes: noted, over: out.over, refused: out.refused, sorted: c.sorted, results, rework: c.rework ? { ok: c.rework.ok, why: c.rework.why, pairs: c.rework.pairs.map((x) => ({ ...x, cause: (judged.find((j) => j.pair === x) || {}).cause || null })), again } : null });
   chat.announce(channel, text, null, plan.NOTE_MAX);
   c.sorted = null;
   save();
@@ -152,4 +194,4 @@ async function propose(channel, body, stalls) {
 const viewOf = (channel) => ({ startedAt: chOf(channel).startedAt ? new Date(chOf(channel).startedAt).toISOString() : null, runs: chOf(channel).runs });
 
 const WEEKExport = plan.WEEK;
-export { viewOf, WEEKExport as WEEK, tick, start, sort, propose, facts, promptText };
+export { lookAtRework, chOf, reworkText, viewOf, WEEKExport as WEEK, tick, start, sort, propose, facts, promptText };

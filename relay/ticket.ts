@@ -55,7 +55,7 @@
 //   bun relay/ticket.ts manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
 //   bun relay/ticket.ts manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
-//   split by a line of only ---; or manager retro --none)
+//   split by a line of only ---; or manager retro --none; a block whose first line is Rework EARLIER LATER: CAUSE gives the cause of a pair of rewritten PRs, not a proposal)
 //   bun relay/ticket.ts pause --why 'what you saw, in one line' [--evidence 'the numbers or ids']   (only while the person allows it with Let the manager pause the room;
 //   at most 3 in 24 hours; it never resumes, and never uses Pause now)
 //   bun relay/ticket.ts incidents pauses   (the last 20 pauses: id, reason, evidence, the person's verdict and your retro; the person's verdict counts)

@@ -375,7 +375,7 @@
       bad: 'Node processes in a done task are leftovers: see Processes left in done tasks and file a ticket for the test that leaves them. Many Chrome processes mean browser tests that never closed. Stop the group at the top of the memory table.'
     },
     'card:health-uptime': {
-      measures: 'When the container, the session host and the relay last started, and whether the session host and the relay agree.',
+      measures: 'When the container, the session host and the relay last started, and whether the session host and the relay agree. Also the store the room saves to, when it last wrote a save, the saves waiting, and for postgres the last backup.',
       counted: 'From /proc and the session host\'s own answer (relay/room-host.ts, relay/uptime-plan.ts), read when the relay samples. Reloads are the times the relay started inside the same container. Sessions held is what the host has live, against what the relay thinks it has. Zombies are ended children nobody collected. Restore is what the last start brought back.',
       good: 'Held equals the relay\'s count, no zombies, the socket answers, and restore ends with none failed.',
       bad: 'A held count that differs from the relay\'s means a session is lost or unknown: look at Needs you. A socket that does not answer or a failed restore needs the session host restarted. Many reloads point to a relay that crashes.'
