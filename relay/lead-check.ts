@@ -9,6 +9,10 @@
 // With nothing open that the Lead or the person owns (the heartbeat lists both), and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
 // that is due while the last one still waits replaces it, so a busy Lead gets one, with every open item. When
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
+// While nothing has changed, the heartbeat waits longer (the setting still sets the base): once the same list has
+// been prompted three times in a row, the wait before the next is twice the setting, and from the fourth it is
+// four times the setting, the cap. Any change in the list (a new item, a closed item, a failure channel opening
+// or closing), or an event wake, prompts at once and starts again at one times the setting. Nothing open clears it.
 import * as config from './config.ts';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
@@ -17,6 +21,13 @@ import * as stuck from './stuck.ts';
 import * as failuresModule from './failures.ts';
 
 const KEY = 'lead-check';
+const seen = new Map();
+const waitFactor = (n) => (n >= 4 ? 4 : n === 3 ? 2 : 1);
+const signature = (channel) => JSON.stringify([forLead(channel).map((i) => [i.kind, i.id, i.owner, i.text]), failureLines(channel)]);
+function note(channel, sig) {
+  const was = seen.get(channel), n = was && was.sig === sig ? was.n + 1 : 1;
+  seen.set(channel, { sig, n, skip: waitFactor(n) - 1 });
+}
 const MAX_LISTED = 10;
 const waiting = (channel) => delivery.pending(channel).some((d) => d.key === KEY);
 const forLead = (channel) => stuck.list(channel).filter((i) => i.owner !== 'autopilot');
@@ -39,16 +50,25 @@ function send(channel, items, why, replace?) {
   if (waiting(channel)) { if (!replace) return false; delivery.drop(channel, KEY); }
   delivery.save(channel, { key: KEY, to: 'lead', text: prompt(items, why, channel) });
   stuck.told(channel, items);
+  note(channel, signature(channel));
   return true;
 }
 
 function sweep() {
-  for (const channel of tasks.channels()) if (!forLead(channel).length && !failureOpen(channel) && waiting(channel)) delivery.drop(channel, KEY);
+  for (const channel of tasks.channels()) {
+    if (forLead(channel).length || failureOpen(channel)) continue;
+    seen.delete(channel);
+    if (waiting(channel)) delivery.drop(channel, KEY);
+  }
 }
 const wake = (channel) => send(channel, waiting(channel) ? forLead(channel) : stuck.toTell(channel), 'something new is stuck', true);
 function heartbeat() {
   sweep();
-  for (const channel of tasks.channels()) send(channel, forLead(channel), 'the heartbeat, every ' + every());
+  for (const channel of tasks.channels()) {
+    const was = seen.get(channel);
+    if (was && was.skip > 0 && was.sig === signature(channel)) { was.skip--; continue; }
+    send(channel, forLead(channel), 'the heartbeat, every ' + every());
+  }
 }
 function every() {
   const m = config.get('leadCheckMinutes');
@@ -62,4 +82,5 @@ function begin() {
   tasks.events.on('state', () => sweep());
 }
 
-export { begin, prompt, wake, heartbeat, sweep, every, KEY };
+const reset = () => seen.clear();
+export { reset, begin, prompt, wake, heartbeat, sweep, every, KEY };
