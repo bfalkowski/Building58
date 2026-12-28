@@ -49,7 +49,7 @@ let lastHeld: Row[] = [];
 let running: Promise<Result> | null = null;
 
 async function look(c: Candidate, merged: boolean): Promise<string | null> {
-  const dirty = await git(c.worktree, ['status', '--porcelain', '--untracked-files=normal']);
+  const dirty = await git(c.worktree, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal']);
   if (dirty) return 'it has ' + dirty.split('\n').length + ' uncommitted change' + (dirty.includes('\n') ? 's' : '');
   const ahead = Number(await git(c.worktree, ['rev-list', '--count', 'HEAD', c.branch, '--not', '--remotes']));
   if (!ahead) return null;
