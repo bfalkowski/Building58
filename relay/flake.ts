@@ -6,7 +6,11 @@
 // run that was not red, the PR goes to the shared failure channel (relay/failures.ts) while Let the Lead unstick the
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again. When no flaky ticket names the test but the newest commit is a merge commit (two parents) and the PR does not change the failing test file, it is rerun once too, with no ticket note. A log that names no test file is checked against the changed test files the ticket names, so a timeout log still gets its rerun. The records are kept in RELAY_FLAKE_FILE
-// (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
+// (flake-reruns.json in the state folder), so a restart does not rerun a head again.
+// The Dev of a red head is told once for each head, with the PR watch off or on (tell, kept as 'told <pr>' in the same file): at once when
+// the head is not a rerun candidate, and for a rerun candidate only after its one rerun is red again or gh refused it, so the rerun
+// comes before the tell. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
+// read (gh failed) tells nothing and is read again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
 import * as plan from './flake-plan.ts';
@@ -19,6 +23,9 @@ import * as jams from './jams.ts';
 import * as pipeline from './pipeline.ts';
 import * as failures from './failures.ts';
 import * as ticketsModule from './tickets.ts';
+import * as terminal from './terminal.ts';
+import * as delivery from './delivery.ts';
+import * as reviews from './reviews.ts';
 import { settled } from './settled.ts';
 
 const FILE = state.file('flake-reruns.json', 'RELAY_FLAKE_FILE');
@@ -51,7 +58,7 @@ async function knownTicket(channel, pr, p) {
     if (found) return { id: found.id, tests: tests.names.slice(0, 3) };
     const commit = JSON.parse(await gh.run(['api', 'repos/' + repoOf(pr) + '/commits/' + p.head], { timeout: 30000 }));
     return plan.mergeOnly(commit) ? { id: null, tests: tests.names.slice(0, 3) } : null;
-  })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return null; });
+  })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return undefined; });
   checked.set(key, asked);
   return asked;
 }
@@ -87,15 +94,31 @@ async function second(channel, pr, p, rec) {
   chat.announce(channel, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after one rerun: ' + checks + '. ' + (rec.shared ? 'It went to the shared failure channel.' : 'It is on Needs you.'));
 }
 
+const KEEP = 12 * 60 * 60 * 1000;
+function tell(channel, task, p) {
+  const pr = task.pr, key = 'told ' + pr;
+  if (!p || p.state !== 'red' || (recs[key] && recs[key].head === p.head)) return;
+  const dev = terminal.find(channel, task.owner && task.owner.terminal), seen = reviews.stateOf(channel, pr);
+  if (!(seen && seen.red === p.head)) {
+    if (!dev) return;
+    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + KEEP, text: plan.redText(pr, p.head) });
+  }
+  recs[key] = { head: p.head, at: new Date().toISOString() };
+  save();
+}
+
 async function look(channel, task) {
   const pr = task.pr, p = pipeline.of(pr), rec = recs[pr];
   const call = plan.decide({ p, rec });
+  if (recs['told ' + pr] && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
   if (call.act === 'forget') { delete recs[pr]; save(); return; }
   if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
-  if (call.act === 'second') { await second(channel, pr, p, rec); return; }
+  if (call.act === 'second') { await second(channel, pr, p, rec); tell(channel, task, p); return; }
+  if (call.act === 'tell') { tell(channel, task, p); return; }
   if (call.act !== 'check') return;
   const found = await knownTicket(channel, pr, p);
   if (found) await rerun(channel, pr, p, found);
+  else if (found === null) tell(channel, task, p);
 }
 
 let sweeping = false;

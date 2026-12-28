@@ -2,6 +2,7 @@
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.
+# postgresql-client-17 gives pg_dump and pg_restore at the version of the postgres service, for the daily backup (relay/backup.ts).
 # The room runs on Bun, and Claude Code is its own native build, so the image has no Node and no npm: the
 # repos the sessions work on (Building58 and Exhibit) run on Bun too. The base is plain Debian. The user is
 # still called node, with uid 1000, because the volumes, docker/start.sh and setup.sh's helper name
@@ -21,8 +22,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git gnupg procps python3 tini \
  && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+ && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql-archive-keyring.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/postgresql-archive-keyring.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
- && apt-get install -y --no-install-recommends gh \
+ && apt-get install -y --no-install-recommends gh postgresql-client-17 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 node \
  && useradd --uid 1000 --gid node --create-home --shell /bin/bash node \

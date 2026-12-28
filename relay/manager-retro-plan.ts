@@ -3,9 +3,11 @@
 // and says which proposals become tickets in Triage (at most MAX_FILE, each with a Moves line that names a number
 // of the Improving card), which are a note on a ticket that is open, or done in the last 30 days, and which are
 // refused. followUps() sorts the open "Follow-ups of PR N" tickets. outcomes() says whether the change of an
-// earlier retro moved its number. noteText() is the retro note for #office.
+// earlier retro moved its number. noteText() is the retro note for #office, with the PRs that were rewritten soon and why
+// (given by the retro, from relay/rework-plan.ts).
 import { oneLine, keepLines } from './clean.ts';
 import { MEASURES } from './improving-plan.ts';
+import { CAUSES as REWORK_CAUSES } from './rework-plan.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -117,7 +119,13 @@ function outcomes(past, measures) {
 }
 
 const list = (items) => items.slice(0, SHOWN).join(', ') + (items.length > SHOWN ? ' and ' + (items.length - SHOWN) + ' more' : '');
-function noteText({ looked, problems, filed, notes, over, refused, sorted, results }) {
+function reworkLine(r) {
+  if (!r) return '';
+  if (!r.ok) return 'Rewritten soon: could not check (' + oneLine(r.why, 80) + ').';
+  if (!r.pairs.length) return '';
+  return 'Rewritten soon: ' + r.pairs.map((p) => 'PR ' + p.later + ' replaced ' + p.replaced + ' of ' + p.of + ' lines of PR ' + p.earlier + ' (' + (p.cause ? REWORK_CAUSES[p.cause] : 'no cause given') + ')').join('; ') + '.' + (r.again && r.again.length ? ' Seen before: ' + r.again.map((c) => REWORK_CAUSES[c]).join(', ') + '.' : '');
+}
+function noteText({ looked, problems, filed, notes, over, refused, sorted, results, rework }) {
   const lines = ['Weekly retro. Looked at: ' + looked + '.'];
   if (problems && problems.length) lines.push('Top problems: ' + problems.map((p) => oneLine(p, 120)).join('; ') + '.');
   lines.push('Proposed (in Triage, for you to approve): ' + (filed.length ? filed.map((f) => 'ticket ' + f.id + ' "' + oneLine(f.title, 60) + '" moves ' + f.name).join('; ') : 'nothing') + '.');
@@ -125,6 +133,8 @@ function noteText({ looked, problems, filed, notes, over, refused, sorted, resul
   if (over.length) lines.push('Left out, over the cap of ' + MAX_FILE + ': ' + over.map((o) => '"' + oneLine(o.title, 60) + '"').join('; ') + '.');
   if (refused.length) lines.push('Refused: ' + refused.map((r) => '"' + oneLine(r.title, 40) + '" (' + oneLine(r.why, 80) + ')').join('; ') + '.');
   if (sorted) lines.push('Follow-ups of PRs. Kept: ' + (list(sorted.keep) || 'none') + '. Merged into another: ' + (list(sorted.merge) || 'none') + '. Ready to close, for you: ' + (list(sorted.close) || 'none') + '. Made a ticket of their own: ' + (list(sorted.promote) || 'none') + '.');
+  const rl = reworkLine(rework);
+  if (rl) lines.push(rl);
   lines.push(results.length ? 'Earlier retros: ' + results.map((r) => 'ticket ' + r.ticket + ' ' + r.outcome + ' (' + r.name + ' ' + r.was + ' then, ' + r.now + ' now)').join('; ') + '.' : 'Earlier retros: no change to report yet.');
   return keepLines(lines.join('\n'), NOTE_MAX);
 }
