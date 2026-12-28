@@ -48,6 +48,7 @@ import { claim } from './lockfile.ts';
 import * as hooks from './hooks.ts';
 import { localOnly } from './local-only.ts';
 import { git, linkModules, writeStubEnv, mainCheckout } from './tasks.ts';
+import * as reviewerLogin from './reviewer-login.ts';
 
 const FILE = state.file('checkouts.json', 'RELAY_CHECKOUTS_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
@@ -304,6 +305,7 @@ async function make(channel, body, ctx, ask?) {
   listOf(channel).push(c);
   save();
   if (pr && hooks.reviewSeen.fn) hooks.reviewSeen.fn(channel, pr, c.commit, started.body.id);
+  if (pr) { const noLogin = reviewerLogin.check(channel); if (noLogin) ctx.log('The review of ' + pr + ' started, but ' + noLogin); }
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
   const first = pr ? skills.start('reviewer', { repo: top, any: true }) : null;

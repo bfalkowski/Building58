@@ -12,7 +12,7 @@
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
 //
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
-// startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), kind start-check.
+// startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), and the reviewer's gh login (relay/reviewer-login.ts), kind start-check.
 // reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
 // strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
@@ -267,7 +267,7 @@ const WHY = {
   'push-channel': 'Only you can set the push channel in .env.',
   'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
-  'start-check': 'Only you can fix the checkout\'s git identity or the remote\'s credentials.',
+  'start-check': 'Only you can fix the checkout\'s git identity, the remote\'s credentials or the reviewer\'s gh login.',
   'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
   'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
   undone: 'Only you can say whether the undone change should come back.',
