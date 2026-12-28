@@ -151,7 +151,8 @@ async function sendRetry(what, env?, waits = [2000, 10000], opts?) {
   return logged(env, what, opts, false);
 }
 
-const pushOf = (p) => (p.why === 'manager' ? { title: 'manager paused the room', body: 'Open the room: the manager says ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '.' }
+const pastOf = (g) => (!g || !g.total ? ' This is its first pause.' : ' Of its ' + g.total + ' past pause' + (g.total === 1 ? '' : 's') + ', ' + g.needed + ' ' + (g.needed === 1 ? 'was' : 'were') + ' judged needed.');
+const pushOf = (p) => (p.why === 'manager' ? { title: 'manager paused the room', body: 'Open the room: the manager says ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '.' + pastOf(p.past) }
   : p.why === 'usage-limit' ? { title: 'usage limit, room paused', body: 'Nothing to do: it resumes by itself when the limit ends.' }
     : { title: 'sign-in rejected, paused', body: 'Run claude setup-token, put it in .env, restart, resume.' });
 

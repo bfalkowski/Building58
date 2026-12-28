@@ -94,3 +94,24 @@ test('slot: the sweep marks the PR of the open slot ready and pushes at once, wi
   assert.match(sent[0].what, /Merge PR #6/, 'the other gate keeps its short line');
   delete process.env.RELAY_ALERT_URL;
 });
+
+test('the relay: the safe default parks the ticket once at its limit, with the fake clock and no wait, and not when the setting is 0', async () => {
+  const config = require('../config.ts');
+  const items = [{ id: 'ticket-changed 7', kind: 'ticket-changed', line: 'Ticket 7 changed.', ticket: '7', link: { ticket: '7' } }, mergeItem(3)];
+  const parked = [];
+  const push = async () => true;
+  const run = (at) => gates.sweep(T0 + 300 * HOUR + at, push, () => ['c'], () => items, async (channel, id) => { parked.push(channel + ' ' + id); return { ok: true }; });
+  config.set({ values: { gateDefaultHours: 24 } });
+  await run(0);
+  await run(24 * HOUR - 1);
+  assert.deepStrictEqual(parked, []);
+  await run(24 * HOUR);
+  await run(30 * HOUR);
+  assert.deepStrictEqual(parked, ['c 7']);
+  parked.length = 0;
+  config.set({ values: { gateDefaultHours: 0 } });
+  items.push({ id: 'ticket-changed 8', kind: 'ticket-changed', line: 'Ticket 8 changed.', ticket: '8', link: { ticket: '8' } });
+  await run(40 * HOUR);
+  await run(900 * HOUR);
+  assert.deepStrictEqual(parked, []);
+});

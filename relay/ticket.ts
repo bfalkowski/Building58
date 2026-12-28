@@ -58,6 +58,8 @@
 //   split by a line of only ---; or manager retro --none)
 //   bun relay/ticket.ts pause --why 'what you saw, in one line' [--evidence 'the numbers or ids']   (only while the person allows it with Let the manager pause the room;
 //   at most 3 in 24 hours; it never resumes, and never uses Pause now)
+//   bun relay/ticket.ts incidents pauses   (the last 20 pauses: id, reason, evidence, the person's verdict and your retro; the person's verdict counts)
+//   bun relay/ticket.ts retro pause ID --needed yes|no|partly --why 'one line'   (your retro on a pause after the person resumed it; kept beside the verdict, never over it)
 //   bun relay/ticket.ts jams [1d|7d|30d]
 //   bun relay/ticket.ts metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
@@ -457,6 +459,26 @@ async function main() {
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause'), { method: 'POST', headers, body: JSON.stringify({ why: f.why, evidence: f.evidence }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.reason + ' Only the person resumes.');
+    return 0;
+  }
+  if (cmd === 'incidents') {
+    if (args[0] !== 'pauses') { console.error('Use: ticket.ts incidents pauses'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause/past'), { headers })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    if (!r.pauses.length) console.log('The manager has not paused the room yet.');
+    for (const p of r.pauses) {
+      console.log(p.id + '  ' + p.at.slice(0, 16).replace('T', ' ') + ' UTC  ' + (p.resumedAt ? 'resumed by ' + p.resumedBy + ' after ' + p.minutes + ' min' : 'still paused') + '  ' + p.reason + (p.evidence ? ' (evidence: ' + p.evidence + ')' : ''));
+      console.log('    person: ' + (p.verdict ? p.verdict.needed + (p.verdict.why ? ': ' + p.verdict.why : '') : 'no answer yet') + '   your retro: ' + (p.retro ? p.retro.needed + (p.retro.why ? ': ' + p.retro.why : '') : 'none') + '   counts: ' + (p.counted || 'nothing yet'));
+    }
+    console.log(r.count.needed + ' of ' + r.count.judged + ' judged pauses were needed (' + r.count.total + ' in all).');
+    return 0;
+  }
+  if (cmd === 'retro') {
+    const f = flags(args.slice(2));
+    if (args[0] !== 'pause' || !args[1] || !f.needed) { console.error('Use: ticket.ts retro pause ID --needed yes|no|partly --why \'one line\''); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause/retro'), { method: 'POST', headers, body: JSON.stringify({ id: args[1], needed: f.needed, why: f.why }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
     return 0;
   }
   if (cmd === 'rules') {

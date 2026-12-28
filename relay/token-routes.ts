@@ -4,8 +4,8 @@
 // such as a priority without its switch. rest is the path under /channels/{channel}, and seat is true
 // for a session that is a seat in a game round.
 
-const MANAGER_READS = /^\/(manager|waits|jams|jams\/kinds|metrics|tickets|rules|lessons|chat(\/[\w-]{1,64})?)$/;
-const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|pause|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
+const MANAGER_READS = /^\/(manager|waits|jams|jams\/kinds|metrics|tickets|rules|lessons|pause\/past|chat(\/[\w-]{1,64})?)$/;
+const MANAGER_WRITES = /^\/(manager\/(lower|note|retro)|pause|pause\/retro|tickets|chat(\/[\w-]{1,64})?|tickets\/[\w-]{1,64}\/note|commands|terminals\/context)$/;
 function managerReaches(method, rest) {
   return method === 'GET' ? MANAGER_READS.test(rest) || /^\/tickets\/[\w-]{1,64}$/.test(rest) : method === 'POST' && MANAGER_WRITES.test(rest);
 }

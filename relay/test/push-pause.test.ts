@@ -45,7 +45,7 @@ test('one post for a pause and one for a resume, with the title, priority, tags 
     const p = ntfy.got[0];
     assert.deepStrictEqual([p.method, p.auth], [POST, 'Bearer ' + SECRET]);
     assert.deepStrictEqual([p.body.topic, p.body.title, p.body.priority, p.body.tags], ['room-topic', 'B58: manager paused the room', 4, ['stop_sign']]);
-    assert.strictEqual(p.body.message, 'Open the room: the manager says Main red for 70 minutes.');
+    assert.strictEqual(p.body.message, 'Open the room: the manager says Main red for 70 minutes. This is its first pause.');
     assert.ok(!p.text.includes(SECRET) && !/sk-ant|RELAY_KEY/.test(p.text), 'a key in the body');
   });
 
