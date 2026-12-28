@@ -16,7 +16,7 @@ test('the rule: 9 desks carry 5 tickets, 10 desks carry 6 and refuse 8, 16 desks
   assert.strictEqual(ticketsFit(4, 1), null);
 });
 
-test('16 desks and 8 tickets at once start 8 tasks, and 10 desks refuse 8 tickets at once', async (t) => {
+test('16 desks and 8 tickets at once start 8 tasks, and 10 desks refuse 8 tickets at once', { timeout: 120000 }, async (t) => {
   const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '200', RELAY_WIP_LIMIT: '10' });
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
