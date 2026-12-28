@@ -127,6 +127,7 @@
 //   bun relay/ticket.ts advise T-5 not-needed --why 'PR 376 put all of it on main'
 //   bun relay/ticket.ts advise T-5 duplicate --of T-3 --why 'Same work as T-3'
 //   bun relay/ticket.ts advise T-5 part-of --of T-8 --why 'It is one step of T-8'
+//   bun relay/ticket.ts advise T-5 later --of T-8 --why 'Part 3 waits for the merge of part 1 in T-8'   (T-5 is blocked by T-8, not rejected, and starts by itself when T-8 is done)
 // Only the PM, and only for the kinds the person lists in The PM may approve (empty until they set it), can move a ticket
 // from Triage to Ready with the person's approval. The PM says why it is needed, and --checked says it is not already done
 // on main, not a duplicate and not part of another ticket. The relay refuses kind feature, a manager proposal and a ticket

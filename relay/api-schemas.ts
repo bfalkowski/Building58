@@ -47,6 +47,7 @@ const SCHEMAS = {
     blockedBy: list(S()),
     waitingFor: list(S()),
     rejectedBlockers: list(S()),
+    codeOnMain: B,
     approved: B,
     approvedBy: orNull(S()),
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself.' })),

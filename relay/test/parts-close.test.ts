@@ -9,10 +9,10 @@ import { relay, until, makeRepo, removeDir, writeAnswers } from './helpers.ts';
 
 const PR = 'https://github.com/o/r/pull/7';
 
-async function merged(t, title) {
+async function merged(t, title, env = {}) {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   writeAnswers(gh, JSON.stringify({ prs: { [PR]: { state: 'MERGED', title, body: 'Does the first part.' } } }));
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(gh); } });
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Big work', repo })).body.ticket;
@@ -37,5 +37,22 @@ test('part 1 of 2 stays started until the later part is filed, blocked by it', a
 
 test('a PR that says no part closes its ticket as before', async (t) => {
   const { one } = await merged(t, '2: Whole work');
+  await until(async () => (await one()).status === 'done', 'the ticket to close');
+});
+
+test('part 1 of 3 with part 3 never filed still frees part 2, and closes when part 3 is filed', async (t) => {
+  const { R, ticket, repo, one } = await merged(t, '3: Big work, part 1 of 3', { RELAY_PROPOSALS: '1' });
+  const two = (await R.call('POST', '/tickets', { title: 'Big work, part 2', repo, blockedBy: [ticket.id] })).body.ticket;
+  const held = await until(async () => { const x = await one(); return x.heldBack && x; }, 'the hold');
+  assert.match(held.heldBack, /1 of the 2 later parts is not on the Board/);
+  assert.strictEqual(held.status, 'started');
+  const freed = await until(async () => { const x = (await R.call('GET', '/tickets/' + two.id)).body.ticket; return x.waitingFor.length === 0 && x; }, 'part 2 to be freed');
+  assert.strictEqual((await one()).codeOnMain, true);
+  const asks = (await R.call('GET', '/proposals')).body.proposals;
+  assert.strictEqual(asks.length, 1, JSON.stringify(asks));
+  assert.match(asks[0].title, /File the missing later parts of .* \(part 1 of 3\)/);
+  assert.deepStrictEqual(freed.blockedBy, [ticket.id]);
+  const three = await R.call('POST', '/tickets', { title: 'Big work, part 3', repo, blockedBy: [two.id], status: 'ready' });
+  assert.strictEqual(three.status, 201, JSON.stringify(three.body));
   await until(async () => (await one()).status === 'done', 'the ticket to close');
 });
