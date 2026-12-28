@@ -124,7 +124,7 @@ test('the relay reads the transcript of a past Dev session once, from the ticket
   t.after(async () => { await R.kill(); await R.remove(); });
   const got = await until(async () => { const b = (await R.call('GET', '/metrics')).body; return b.traces.sessions === 1 ? b.traces : null; }, 'the past session in the answer');
   assert.deepStrictEqual([got.totals.npmInstalls.count, got.totals.monitorNoSchema.sessions, got.totals.monitorNoSchema.share], [1, 1, 100]);
-  const store = JSON.parse(fs.readFileSync(path.join(dir, 'metrics.json'), 'utf8'));
+  const store = await until(async () => { const s = JSON.parse(fs.readFileSync(path.join(dir, 'metrics.json'), 'utf8')); return s.traces && s.traces[0] ? s : null; }, 'the trace saved in metrics.json');
   assert.deepStrictEqual([store.traces[0].id, store.traces[0].ticket, store.traces[0].task], [ID, 'T-9', 'a1b2c3']);
   assert.ok(!JSON.stringify(got).includes('BRIEF'), 'counts only, no words of the session');
   const again = await R.call('GET', '/metrics');
