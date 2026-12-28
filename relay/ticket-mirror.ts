@@ -1,0 +1,163 @@
+// The ticket mirror (ticket 2150, part 1 of 3): while the room works from one ticket store (GitHub), each write to it is also
+// written to a second store (Jira) through the same store contract (relay/ticket-stores/local.ts). The room reads only from the
+// first store. Off by default; RELAY_TICKET_MIRROR=jira turns it on (relay/ticket-stores/jira.ts), and a path names another store
+// module, as RELAY_TICKET_STORE does. When the named store cannot be loaded the relay logs why and runs without the mirror.
+//
+// attach(store, mirror, options) replaces store.create and store.update, and store.addNote when the store has it (the GitHub store keeps notes
+// as comments; the write queued is the ticket's whole notes list as the store answered it). The room's own write runs first and its answer, or its
+// error, is the room's alone. Then the write is added to a queue and the call returns: a slow, down or failing mirror never slows
+// or fails it, and a failure to save the queue is only logged.
+//   queue   a list of writes in the order they were made, kept in ticket-mirror.json (RELAY_TICKET_MIRROR_FILE) with the map. One
+//           write is sent at a time, oldest first, so the mirror sees them in order. A write that fails stays at the head and is
+//           tried again after a wait that doubles from 1 second to 5 minutes (retryMs, maxRetryMs). retry() tries at once.
+//   map     { channel: { roomId: mirrorId } } in the same file. A ticket is made in the mirror once: a create (or the first update
+//           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
+//           the mirror's answer and that save is the one way a ticket could be made twice.
+//   ids     blockedBy of a write is turned to mirror ids when it is sent; a blocker not in the map keeps its room id.
+//   fill    fill(channel, { done }) queues a create for each open ticket (with done, each ticket) not in the map yet.
+//   drained drained() resolves when the queue is empty.
+//   idle    idle() resolves when a pass over the queue ends: the queue is empty, or its head failed and waits to be tried again.
+// An edit made in the mirror is never read back: the room does not change. The compare tool (ticket 2159) lists such edits, and the
+// cutover (ticket 2160) refuses to run while the queue is not empty. See relay/test/ticket-mirror.test.ts.
+import * as state from './state.ts';
+import * as files from './store.ts';
+import { claim } from './lockfile.ts';
+import { realClock } from './clock.ts';
+import type { Clock, Timer } from './clock.ts';
+
+type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update'; fields: Record<string, any>; at: string; tries: number; error: string | null };
+type Saved = { next: number; map: Record<string, Record<string, string>>; queue: Write[] };
+type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
+
+const PRIVATE = ['id', 'createdAt', 'updatedAt'];
+const without = (fields: Record<string, any>) => Object.fromEntries(Object.entries(fields).filter(([k]) => !PRIVATE.includes(k)));
+
+function attach(store: any, mirror: any, options: Options = {}) {
+  const file = options.file || state.file('ticket-mirror.json', 'RELAY_TICKET_MIRROR_FILE');
+  const clock = options.clock || realClock;
+  const base = options.retryMs || 1000, cap = options.maxRetryMs || 5 * 60000;
+  const owns = claim(file);
+  const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
+  const saved: Saved = { next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [] };
+  let timer: Timer | null = null, running: Promise<void> | null = null, idleWaiters: Array<() => void> = [], emptyWaiters: Array<() => void> = [];
+
+  function save() {
+    if (!owns) return;
+    try { files.save(file, saved); } catch (e) { console.error('Could not save the ticket mirror to ' + file + ': ' + e.message); }
+  }
+  const mapOf = (channel: string) => (saved.map[channel] = saved.map[channel] || {});
+  function push(channel: string, id: string, kind: Write['kind'], fields: Record<string, any>) {
+    saved.queue.push({ seq: saved.next++, channel, id, kind, fields: JSON.parse(JSON.stringify(without(fields))), at: new Date(clock.now()).toISOString(), tries: 0, error: null });
+    save();
+    kick();
+  }
+  const toMirrorIds = (channel: string, fields: Record<string, any>) => {
+    if (!Array.isArray(fields.blockedBy)) return fields;
+    const map = mapOf(channel);
+    return { ...fields, blockedBy: fields.blockedBy.map((b: string) => map[b] || b) };
+  };
+  async function make(w: Write, fields: Record<string, any>) {
+    const map = mapOf(w.channel);
+    if (map[w.id]) return map[w.id];
+    const made = await mirror.create(w.channel, toMirrorIds(w.channel, without(fields)));
+    map[w.id] = made.id;
+    save();
+    return made.id;
+  }
+  async function send(w: Write) {
+    const map = mapOf(w.channel);
+    if (w.kind === 'create' || !map[w.id]) {
+      if (w.kind === 'create') { await make(w, w.fields); return; }
+      const now = await store.get(w.channel, w.id);
+      if (now) await make(w, now);
+      return;
+    }
+    const sent = await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, w.fields));
+    if (sent === null) {
+      delete map[w.id];
+      const now = await store.get(w.channel, w.id);
+      if (now) await make(w, now);
+    }
+  }
+  async function pass() {
+    while (saved.queue.length) {
+      const head = saved.queue[0];
+      try {
+        await send(head);
+      } catch (e) {
+        head.tries++;
+        head.error = String((e && e.message) || e).slice(0, 200);
+        save();
+        const wait = Math.min(cap, base * 2 ** Math.min(head.tries - 1, 20));
+        if (timer) clock.clear(timer);
+        timer = clock.setTimeout(() => { timer = null; kick(); }, wait);
+        timer.unref();
+        return;
+      }
+      saved.queue.shift();
+      save();
+    }
+    const empty = emptyWaiters;
+    emptyWaiters = [];
+    for (const fn of empty) fn();
+  }
+  function kick() {
+    if (running) return running;
+    if (timer) { clock.clear(timer); timer = null; }
+    running = pass().catch((e) => console.error('The ticket mirror stopped a pass: ' + e.message)).then(() => {
+      running = null;
+      const waiters = idleWaiters;
+      idleWaiters = [];
+      for (const fn of waiters) fn();
+    });
+    return running;
+  }
+
+  const create = store.create.bind(store), update = store.update.bind(store);
+  store.create = async (project: string, fields: any, ...rest: any[]) => {
+    const made = await create(project, fields, ...rest);
+    try { if (made) push(project, made.id, 'create', made); } catch (e) { console.error('The ticket mirror could not queue a create: ' + e.message); }
+    return made;
+  };
+  store.update = async (project: string, id: string, changes: any, ...rest: any[]) => {
+    const now = await update(project, id, changes, ...rest);
+    try { if (now && changes && Object.keys(without(changes)).length) push(project, id, 'update', changes); } catch (e) { console.error('The ticket mirror could not queue a write: ' + e.message); }
+    return now;
+  };
+
+  if (typeof store.addNote === 'function') {
+    const addNote = store.addNote.bind(store);
+    store.addNote = async (project: string, id: string, note: any, ...rest: any[]) => {
+      const noted = await addNote(project, id, note, ...rest);
+      try { if (noted && Array.isArray(noted.notes)) push(project, id, 'update', { notes: noted.notes }); } catch (e) { console.error('The ticket mirror could not queue a note: ' + e.message); }
+      return noted;
+    };
+  }
+
+  return {
+    kick,
+    retry: () => kick(),
+    idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),
+    drained: (): Promise<void> => (saved.queue.length ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),
+    length: () => saved.queue.length,
+    oldest: (): string | null => (saved.queue.length ? saved.queue[0].at : null),
+    mapped: (channel: string): number => Object.keys(mapOf(channel)).length,
+    mirrorId: (channel: string, id: string): string | null => mapOf(channel)[id] || null,
+    async fill(channel: string, fill: { done?: boolean } = {}): Promise<number> {
+      const map = mapOf(channel), queued = new Set(saved.queue.filter((w) => w.channel === channel).map((w) => w.id));
+      const wanted = (await store.list(channel)).filter((t: any) => !map[t.id] && !queued.has(t.id) && (fill.done || (t.status !== 'done' && t.status !== 'rejected')));
+      for (const t of wanted) push(channel, t.id, 'create', t);
+      return wanted.length;
+    }
+  };
+}
+
+function open(spec: string | undefined, loader: any): any {
+  if (!spec) return null;
+  try { return loader.load(spec === 'jira' ? new URL('./ticket-stores/jira.ts', import.meta.url).pathname : loader.resolve(spec)).open(); } catch (e) {
+    console.error('RELAY_TICKET_MIRROR=' + spec + ' is off: ' + e.message);
+    return null;
+  }
+}
+
+export { attach, open };
