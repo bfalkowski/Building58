@@ -41,7 +41,7 @@
 // row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_MECHANIC_FILE).
 // jamOf(row) is the jam kind the loop logs, by 'the relay', when it acts.
 const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'stalled-gone', 'no-pr-gone', 'silent-ended', 'red-hold', 'no-new-commit', 'told-again'];
-const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'stalled-gone': 'dev-idle', 'no-pr-gone': 'dev-idle', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle', 'pr-create-refused': 'pr-create-refused' };
+const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'stalled-gone': 'dev-idle', 'no-pr-gone': 'dev-idle', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle', 'red-idle': 'dev-idle', 'pr-create-refused': 'pr-create-refused' };
 const TELLS = ['conflict', 'red', 'fix'];
 const jamOf = (row) => JAM_OF[row] || 'other';
 const short = (sha) => String(sha || '').slice(0, 7);

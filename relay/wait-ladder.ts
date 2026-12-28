@@ -9,9 +9,10 @@
 // WAITS is the table: id, who is waited on, why, the limit (a function of the room's limits, so a setting moves it),
 // whether a fresh session is asked, and the safe default, or null when only the person can decide.
 // stepOf is a pure function: it reads the facts it is handed and a time, no clock and no reads, so a test moves time
-// by hand (relay/test/fake-clock.ts). ASK_MS can be set with RELAY_ASK_LIMIT_MS. The proposal row runs: sweepProposals in
+// by hand (relay/test/fake-clock.ts). ASK_MS can be set with RELAY_ASK_LIMIT_MS, and the red-idle limit with RELAY_RED_IDLE_LIMIT_MS (for a test relay). The proposal row runs: sweepProposals in
 // relay/tickets.ts calls stepOf on each tick of Autopilot. The other rows are listed, not run: relay/pm-check.ts,
 // relay/round-gate.ts, relay/lead-stuck.ts and relay/reviews.ts keep their own waits until each is moved onto this table.
+// The red-idle row (ticket 2084, part 2) runs: the mechanic's red-idle row (relay/rule-table.ts) asks stepOf when the newest commit has been red and its Dev idle since, and the PR goes to the person at the limit. It asks no session and has no default: the Dev was already told and the rerun already ran (2084).
 // The PM check and the review skip the ask on purpose: the PM check already ends at its own limit with no PM, and a review
 // that never posts is replaced by a new reviewer, so asking the same seat again adds a wait.
 // See relay/test/wait-ladder.test.ts.
@@ -25,10 +26,11 @@ const WAITS = [
   { id: 'round-gate', on: 'lead-or-pm', why: 'the Lead or the PM decides a finding from round 3', limit: (l) => l.gateMs, ask: true, fallback: 'follow-up-if-not-blocking' },
   { id: 'lead-stuck', on: 'lead', why: 'the Lead acts on a stuck item', limit: (l) => l.leadMs, ask: true, fallback: null },
   { id: 'review', on: 'reviewer', why: 'a reviewer posts the review of a PR', limit: (l) => l.reviewMs, ask: false, fallback: 'start-new-reviewer' },
+  { id: 'red-idle', on: 'dev', why: 'the Dev of a PR with a red pipeline is idle', limit: (l) => l.redIdleMs, ask: false, fallback: null },
   { id: 'manager-sign', on: 'manager', why: 'the manager acts on a sign it raised', limit: (l) => l.managerMs, ask: true, fallback: null },
 ];
 
-const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 30 * MIN, managerMs: 60 * MIN };
+const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 30 * MIN, managerMs: 60 * MIN, redIdleMs: Number(process.env.RELAY_RED_IDLE_LIMIT_MS) > 0 ? Number(process.env.RELAY_RED_IDLE_LIMIT_MS) : 30 * MIN };
 const rowOf = (id) => WAITS.find((w) => w.id === id) || null;
 
 function stepOf(wait, f, limits: Partial<typeof LIMITS> = LIMITS) {

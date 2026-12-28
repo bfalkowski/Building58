@@ -17,9 +17,9 @@ const PR = 'https://github.com/acme/widgets/pull/7';
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const GH = path.join(import.meta.dirname, 'fake-gh.ts');
 
-async function office(t) {
+async function office(t, extra: Record<string, string> = {}) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
-  const env = () => ({ GH_CMD: GH, FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1' });
+  const env = () => ({ GH_CMD: GH, FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_RESUME: '1', ...extra });
   const o: Record<string, any> = { ghDir };
   o.R = await relay(env(), undefined, { autoReview: false, mechanic: true });
   t.after(async () => { try { await o.R.kill().catch(() => {}); await o.R.remove(); } finally { removeDir(ghDir); } });
@@ -110,4 +110,21 @@ test('worker controls: a PR no review read gets its first review, and the same f
   assert.deepStrictEqual(await o.jams(), [], 'negative: no first review for a task at changes requested');
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'in_review' })).status, 200);
   await o.waitFor(async () => (await o.jams()).some((j) => j.kind === 'no-first-review' && j.by === 'the relay'), 'positive: the jam for the first review');
+});
+
+const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/acme/widgets/actions/runs/1/job/1' }];
+test('a red newest commit with an idle Dev gets one dev-idle jam by the relay and one Needs you item naming the PR once the limit passes, and a green one gets none', async (t) => {
+  const o = await office(t, { RELAY_RED_IDLE_LIMIT_MS: '2000' });
+  const items = async () => (await o.R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'handed-over' && i.line.includes('PR #7'));
+  o.answer({ headRefOid: o.head, statusCheckRollup: GREEN });
+  await o.looked();
+  assert.strictEqual((await items()).length, 0);
+  assert.deepStrictEqual(await o.jams(), [], 'green: none');
+  o.answer({ headRefOid: o.head, statusCheckRollup: RED });
+  await o.waitFor(async () => (await o.jams()).length === 1, 'the jam for the red idle PR');
+  const jam = (await o.jams())[0];
+  assert.deepStrictEqual([jam.kind, jam.by], ['dev-idle', 'the relay']);
+  await o.looked();
+  assert.strictEqual((await o.jams()).length, 1, 'one jam');
+  assert.strictEqual((await items()).length, 1, 'one Needs you item names the PR');
 });

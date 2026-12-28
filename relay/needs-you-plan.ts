@@ -13,6 +13,7 @@
 //
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
 // startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), and the reviewer's gh login (relay/reviewer-login.ts), kind start-check.
+// redIdle is [{ id, line, pr }] from relay/mechanic.ts: one handed-over item for each PR whose newest commit stayed red with its Dev idle for the limit of the red-idle row (relay/wait-ladder.ts, 30 minutes).
 // reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
 // strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
@@ -424,6 +425,9 @@ function listOf(input) {
   }
   for (const n of (input && input.reviewStuck) || []) {
     if (n && n.id && n.line) items.push({ kind: 'review-stuck', who: 'the relay', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.redIdle) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'handed-over', who: 'the relay', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });

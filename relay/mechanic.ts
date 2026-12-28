@@ -15,6 +15,7 @@
 //      A task handed over as stalled whose Dev's session ended, with restarts left, brings its Dev back (stalled-gone, autopilot.restartHanded, which logs the dev-idle jam by the relay itself).
 //      A task with no PR that was handed over because nothing moved, with its Dev gone, goes back to building when Autopilot can revive the Dev or start the ticket over (no-pr-gone, autopilot.backNoPr); it is tried again after a relay restart and every 6 hours.
 //      A silent Dev whose transcript or screen shows its turn ended is marked idle and its task goes back (silent-ended).
+//      A PR whose newest commit has been red while its Dev is idle, both for 30 minutes (the red-idle row of relay/wait-ladder.ts), goes to the person: one Needs you item naming the PR, and a dev-idle jam (red-idle). The time red is kept as redAt in the PR's record and restarts with a new head.
 //   3. An action logs a jam by 'the relay' (relay/jams.ts), so the Metrics page counts it as fixed by the relay. A row
 //      that is not safe, a protected file or a Dev at a question, is only listed on Needs you, as today, and the item
 //      goes when the cause does.
@@ -42,6 +43,7 @@ import * as jams from './jams.ts';
 import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
+import * as wait from './wait-ladder.ts';
 import { settled } from './settled.ts';
 import { realClock } from './clock.ts';
 import * as prComments from './pr-comments.ts';
@@ -142,10 +144,10 @@ async function factsOf(channel, task, now) {
     task: { state: task.state, handedReason: autopilot.handedReasonFor(channel, task) },
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
-    dev: dev ? { state: lv.state, cause: lv.cause, toldAt: dev.toldAt || 0, turnAt: dev.turnAt || 0 } : null,
+    dev: dev ? { state: lv.state, cause: lv.cause, since: lv.since, toldAt: dev.toldAt || 0, turnAt: dev.turnAt || 0 } : null,
     hold: pushHold.held(task), locked: changed ? lockedOf(changed, setupFiles.ownRepo(task.repo)) : [],
     devWait: move && move.owner === 'Dev' && move.act === 'tell-dev' ? move.cause : null,
-    done: recOf(channel, task.pr).done, now, wait: WAIT,
+    done: recOf(channel, task.pr).done, now, wait: WAIT, redSince: null as number | null,
   };
 }
 const EDITED = 'query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){lastEditedAt}}}';
@@ -171,7 +173,9 @@ async function lookAt(channel, task, now) {
   const f = await factsOf(channel, task, now);
   const rec = recOf(channel, task.pr);
   const head = f.pr.headRefOid;
-  if (rec.head !== head) { rec.head = head; rec.done = {}; f.done = rec.done; }
+  if (rec.head !== head) { rec.head = head; rec.done = {}; rec.redAt = null; f.done = rec.done; }
+  if (f.ci === 'red') rec.redAt = rec.redAt || now; else rec.redAt = null;
+  f.redSince = rec.redAt;
   const move = TABLE() ? table.nextMove(f) : plan.nextFix(f);
   const id = listId(task);
   if (move && move.act === 'list') {
@@ -222,6 +226,7 @@ async function act(channel, task, move, f) {
     tellDev(channel, task, 'mechanic-again ' + pr, prWatch.TEXT[f.devWait](pr, head));
     return true;
   }
+  if (move.act === 'red-idle') return true;
   if (move.act === 'hand-over') {
     stuck.raise(channel, { kind: 'handed-over', id: 'pr ' + pr, text: 'PR ' + number(pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ' waits on you: ' + move.why });
     return true;
@@ -234,4 +239,13 @@ function begin(relayCtx, clock = realClock) {
   config.every('prWatchSeconds', tick, 5000, 1000, clock);
 }
 
-export { begin, tick, lookTask };
+function redIdleItems(channel) {
+  const out = [];
+  for (const [pr, rec] of Object.entries(((store[channel] || { prs: {} }).prs) as Record<string, any>)) {
+    if (!rec.redAt || !rec.head || !rec.done['red-idle red idle ' + rec.head]) continue;
+    out.push({ id: 'red-idle|' + pr + '|' + rec.head, pr, line: oneLine('The pipeline of PR ' + number(pr) + ' is red and its Dev has been idle for ' + Math.round(wait.LIMITS.redIdleMs / 60000) + ' minutes. Open its session and tell it to fix the PR, or take it over.', 400) });
+  }
+  return out;
+}
+
+export { begin, tick, lookTask, redIdleItems };
