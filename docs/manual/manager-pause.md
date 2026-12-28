@@ -19,3 +19,7 @@ The ntfy message for a manager pause ends with "This is its first pause." or "Of
 ## The routes
 
 `GET /pause/past` (the person and the manager) and `POST /pause/retro` (the manager only), in `relay/api-routes.json`. The manager's token reaches no other new route (`relay/token-routes.ts`, `relay/test/manager-token.test.ts`). The tests are `relay/test/pause-retro.test.ts`.
+
+## The Metrics card
+
+On the Health floor of Metrics, the card "Pauses by the manager" shows the manager's pauses by month (UTC, by the month the pause started). Each row counts the pauses, how many were judged yes, partly, no, or have no answer yet, and the time the room was paused. A last row adds up all months. The verdict is the person's answer, else the manager's retro. A pause still on counts as a pause with no answer and adds no time. The card reads the 90 days of incidents the relay keeps, and its info text has the four parts. The plan is `relay/pause-months-plan.ts` and the tests are `relay/test/pause-months.test.ts`.

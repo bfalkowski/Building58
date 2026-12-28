@@ -386,6 +386,12 @@
       good: 'No rows, or only restarts you asked for. The first run on a computer is not a restart.',
       bad: 'Out of memory means the room ran too many programs: see Memory used and Processes. Unknown means a crash or a power cut, so check the container log and the host.'
     },
+    'card:health-pauses': {
+      measures: 'How many times the manager paused the room in each month, how many of those were judged needed, and how long the room stood paused.',
+      counted: 'From the manager pauses kept as incidents for 90 days (relay/incidents.ts, relay/pause-months-plan.ts). A pause counts in the month it started, in UTC. The verdict is the person\'s answer to "Was this pause needed?", else the manager\'s retro, else no answer. Time paused is the minutes between the pause and the resume, and a pause still on adds none.',
+      good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
+      bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
+    },
     'card:usd-day': {
       measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',
       counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf, and relay/prices.ts for the price table). A session counts on the day it was first seen, priced by the model of each turn. The merged count is the PRs merged that day. A day with no merge has no value. A plan with a flat fee is not a bill.',
