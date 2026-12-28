@@ -7,6 +7,7 @@ While the ticket mirror is on (`RELAY_TICKET_MIRROR=jira`), the room writes each
 For each ticket the mirror holds, the compare reads both stores and lists each difference in title, body, status, priority, notes (author and text) and blockers (by room id). Each difference says the channel, the ticket, the field, and the value in the room and in the mirror.
 
 - An open ticket the mirror does not hold is listed (field `ticket`, mirror `missing`). So is a mirror ticket the room does not know (room `missing`).
+- It walks only the channels the mirror already holds a ticket for. Before the first fill (ticket 2123) a channel shows no difference, so "0 differences" does not mean the mirror is full.
 - A ticket with a write still in the queue is skipped: its difference is the write on its way.
 - The compare only reads. It changes neither store.
 
