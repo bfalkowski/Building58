@@ -16,6 +16,7 @@
 //     second  it was rerun, a run since was not red, and it is red again: no second rerun
 //     check   red, never rerun: read the logs, and rerun once if every failed test is a known flake
 //     wait    nothing to do: not red, refused, or rerun and nothing new shows yet
+//   mergeOnly(commit)   true when the newest commit has two parents: a merge of the base. With a failing test the PR does not change, it is rerun once with no flaky ticket
 //   ownFailure(tests, changed)   true when the PR changes a test file that failed: the failure is its own
 
 const OPEN = ['triage', 'ready', 'started'];
@@ -94,4 +95,6 @@ function decide({ p, rec }) {
 
 const ownFailure = (tests, changed) => tests.files.some((f) => (changed || []).map((c) => c.split('/').pop()).includes(f));
 
-export { testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
+const mergeOnly = (commit) => !!commit && Array.isArray(commit.parents) && commit.parents.length === 2;
+
+export { mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
