@@ -44,7 +44,7 @@ test('a fake run of calls shows the right count for each kind and hour, and it s
   gh.count(['api', 'repos/o/r/issues/8/comments']);
   mock.timers.reset();
   metrics.saveGithub();
-  const probe = {};
+  const probe: Record<string, any> = {};
   store.save(path.join(scratch, 'probe.json'), { a: 1 });
   fs.writeFileSync(path.join(scratch, 'probe.txt'), 'x');
   Object.assign(probe, { json: fs.existsSync(path.join(scratch, 'probe.json')), txt: fs.existsSync(path.join(scratch, 'probe.txt')), main: fs.existsSync(metrics.FILE), saveFn: String(store.inUse().save).slice(0, 160), dir: fs.readdirSync(scratch).filter((n) => !n.endsWith('.lock')) });
