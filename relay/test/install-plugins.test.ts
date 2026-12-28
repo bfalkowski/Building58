@@ -17,6 +17,7 @@ function fake() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'install-plugins-')), bin = path.join(d, 'claude'), log = path.join(d, 'log');
   fs.writeFileSync(bin, `#!/bin/sh
 echo "$CLAUDE_CONFIG_DIR $*" >> ${log}
+[ "$2" = marketplace ] && [ -n "$FAKE_CLONE_FAILS" ] && [ "$(cat ${d}/tries 2>/dev/null || echo 0)" -lt "$FAKE_CLONE_FAILS" ] && { echo $(( $(cat ${d}/tries 2>/dev/null || echo 0) + 1 )) > ${d}/tries; echo "Cloning timed out" >&2; exit 1; }
 [ "$2" = marketplace ] && { mkdir -p "$CLAUDE_CODE_PLUGIN_CACHE_DIR/marketplaces/$3"; exit 0; }
 [ "$3" = "$FAKE_SKIP" ] && exit 0
 bun -e '
@@ -70,4 +71,20 @@ test('the script as the build runs it exits 1 and says why when the pin is not m
   const ok = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: d, CLAUDE_BIN: bin, CLAUDE_CODE_PLUGIN_CACHE_DIR: path.join(d, 'store2') } });
   assert.strictEqual(ok.status, 0, ok.stderr);
   fs.rmSync(d, { recursive: true });
+});
+
+test('a clone that fails once is tried again and the build passes, and one that always fails still fails the build', () => {
+  const again = { attempts: 3, waitMs: 0 };
+  process.env.FAKE_CLONE_FAILS = '1';
+  const a = fake();
+  try {
+    assert.deepStrictEqual(install(path.join(a.d, 'store'), a.bin, again), []);
+    assert.strictEqual(fs.readFileSync(path.join(a.d, 'tries'), 'utf8').trim(), '1');
+  } finally { fs.rmSync(a.d, { recursive: true }); }
+  process.env.FAKE_CLONE_FAILS = '99';
+  const b = fake();
+  try {
+    assert.throws(() => install(path.join(b.d, 'store'), b.bin, again));
+    assert.strictEqual(fs.readFileSync(path.join(b.d, 'tries'), 'utf8').trim(), String(again.attempts));
+  } finally { delete process.env.FAKE_CLONE_FAILS; fs.rmSync(b.d, { recursive: true }); }
 });
