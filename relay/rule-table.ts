@@ -2,6 +2,7 @@
 // reason and a time to look again, and when that time passes it moves one step up the ladder (relay/waits.ts: 1 a relay rule, 2 a
 // relay retry, 3 a session, 4 the person). A new kind of jam is a new row here, never a new watcher.
 // A row: { id, jam, owner, step, pr, next, check }.
+//   pr-create-refused (ticket 2018) is the one row the PR watch acts on, not the mechanic loop: relay/pr-watch.ts opens the PR (relay/pr-open.ts) and logs the jam.
 //   id     the row's name, kept in the mechanic's key of what it did.
 //   jam    the jam kind the loop logs when the row acts, so the jam log and Metrics count it as before.
 //   owner  who acts, and step the rung of the ladder the row is on (1 a known fix, 2 a retry).
@@ -18,6 +19,7 @@
 type Hit = { act: string, why: string, cause?: string, list?: boolean, since?: number, key?: string };
 const TELLS = ['conflict', 'red', 'fix'];
 const short = (sha) => String(sha || '').slice(0, 7);
+const REFUSED_CREATE = /(^|[\s;&|(])gh\s+pr\s+create(\s|$)/;
 const RETRY_NO_PR_MS = 6 * 60 * 60 * 1000;
 
 const ctxOf = (f) => {
@@ -73,6 +75,13 @@ const ROWS = [
       if (!f.revivesLeft && !f.startsOver) return null;
       const how = f.revivesLeft ? 'Autopilot brings the Dev back' : 'its checkout has no work, so Autopilot starts the ticket over';
       return { act: 'back-to-building', cause: '', key: 'no-pr-gone ' + f.task.id, why: 'Its task has no PR, was handed over because nothing moved, and its Dev\'s session has ended, so it goes back to building and ' + how + '.' };
+    } },
+  { id: 'pr-create-refused', jam: 'pr-create-refused', owner: 'relay', step: 1, pr: 'none',
+    check: (f) => {
+      const d = f.denied;
+      if (!d || !REFUSED_CREATE.test(String(d.command || '')) || !['building', 'changes_requested', 'waiting_on_you'].includes(f.task.state)) return null;
+      if (f.dev && !['idle', 'gone'].includes(f.dev.state)) return null;
+      return { act: 'open-pr', cause: String(d.at || ''), why: 'Auto mode refused its Dev\'s gh pr create and the Dev ended with no PR, so the relay opens the PR from the Dev\'s body file.' };
     } },
 ];
 

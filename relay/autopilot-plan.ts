@@ -3,6 +3,7 @@
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
 // Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
 // A reviewer idle past IDLE_TELL_MS with no review posted is told once (idleTell) to post it or say why it cannot; a relay jam, no-first-review, logs the tell.
+// A reviewed PR whose newest commit has a red pipeline and a Dev that runs waits with a line that names the red pipeline, not a wait for a follow-up review (redWait).
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
 // can load them without starting a relay.
 // A review counts only if its comment has a verdict line and words on what was checked. The verdict is
@@ -113,6 +114,9 @@ function heldWhy(pr) {
 const redFor = (pr, devGone) => (devGone && ciOf(pr.statusCheckRollup) === 'red'
   ? { act: 'bring-back', for: 'red', cond: 'ci-red', why: 'A check failed on the PR (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '), but its Dev is not running, so Autopilot brings it back to fix it.' }
   : null);
+const redWait = (pr) => (ciOf(pr.statusCheckRollup) === 'red'
+  ? { act: 'wait', cond: 'review-not-on-head', why: 'The pipeline is red on the newest commit (' + heldWhy(pr).replace(/^held: /, '').replace(/\.$/, '') + '). The PR waits on the pipeline, not on a review.' }
+  : null);
 const conflictFor = (base, devGone, owed) => devGone
   ? { act: 'bring-back', for: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + ', but its Dev is not running, so Autopilot brings it back to merge ' + base + '.' }
   : { act: 'conflict', cond: 'conflict', why: 'It conflicts with ' + base + owed + '.' };
@@ -130,7 +134,7 @@ function forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit?, noReview
   }
   if (verdict.commit !== pr.headRefOid && pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, ', so no follow-up review starts until it is merged');
   if (verdict.commit !== pr.headRefOid && noReview) return { act: 'person', reason: 'rounds', cond: 'review-not-on-head', why: 'There are commits after the review said merge, but ' + noReview + NEXT };
-  if (verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || { act: 'wait', cond: 'review-not-on-head', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
+  if (verdict.commit !== pr.headRefOid) return redFor(pr, devGone) || redWait(pr) || { act: 'wait', cond: 'review-not-on-head', why: 'There are commits after the review said merge, so a follow-up review checks them first.' };
   if (pr.mergeStateStatus === 'DIRTY') return conflictFor(base || 'main', devGone, '');
   const ci = ciOf(pr.statusCheckRollup);
   if (ci === 'red') return redFor(pr, devGone) || { act: 'person', reason: 'ci-red', cond: 'ci-red', why: 'CI failed on the reviewed commit.' };

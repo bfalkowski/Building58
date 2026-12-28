@@ -14,6 +14,7 @@
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
 // startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), kind start-check.
 // reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
+// strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
@@ -402,6 +403,12 @@ function listOf(input) {
   for (const n of (input && input.lateProposals) || []) {
     if (n && n.id && n.line) items.push({ kind: 'proposal-late', who: 'the PM', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
+  for (const w of (input && input.strays) || []) {
+    if (!w || !w.branch || !w.command) continue;
+    const n = (w.commits || []).length;
+    const line = 'Push this as you: the branch ' + oneLine(w.branch, 120) + ' in ' + oneLine(w.cwd, 200) + ' has ' + n + (n === 1 ? ' commit' : ' commits') + ' that GitHub does not have, because GitHub refuses the room\'s App a push of a workflow file. No open task holds it. On your own computer, run ' + oneLine(w.command, 400) + '. This line clears when GitHub has the commit.';
+    items.push({ kind: 'workflow-push', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line, link: {}, id: 'workflow-push ' + oneLine(w.task, 300), branch: oneLine(w.branch, 120), commits: (w.commits || []).map((c) => ({ sha: oneLine(c.sha, 12), subject: oneLine(c.subject, 200) })), files: (w.files || []).map((f) => ({ file: oneLine(f.file, 200), diff: keepLines(f.diff, DIFF_LIMIT) })), command: oneLine(w.command, 400) });
+  }
   for (const n of (input && input.startCheck) || []) {
     if (n && n.id && n.line) items.push({ kind: 'start-check', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
@@ -422,7 +429,7 @@ function listOf(input) {
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;
-    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
+    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = f.ticket && /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
     items.push({ kind: 'flake', who: 'the relay', terminal: null, task: null, ticket: null, pr: f.pr, line: 'Look at PR ' + n + ': the check ' + checks + ' failed again on the same commit after the relay reran it once, so it does not rerun it again.' + (ticket ? ' It matches the known flake on ticket ' + ticket + '.' : '') + ' Rerun the job yourself, or fix the flake.', link: { url: f.pr } });
   }
   const changedIds = new Set(((input && input.changed) || []).map((c) => c && String(c.id)));
