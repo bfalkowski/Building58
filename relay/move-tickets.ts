@@ -44,6 +44,7 @@ import * as githubModule from './ticket-stores/github.ts';
 import * as jiraModule from './ticket-stores/jira.ts';
 import * as copyTickets from './copy-tickets.ts';
 import { claim } from './lockfile.ts';
+import * as state from './state.ts';
 import { checkLine } from '../.githooks/check-secrets.js';
 
 const OPEN = ['triage', 'ready', 'started'];
@@ -114,7 +115,8 @@ async function fetchTickets(url, key) {
 function copyCli(argv, opt) {
   const from = opt('--from'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
   if (opt('--copy-to') !== 'jira' || !from || !/^[\w.-]+\/[\w.-]+$/.test(from)) { console.error('Usage: bun relay/move-tickets.ts --copy-to jira --from owner/repo [--apply] [--done] [--allow-tasks] [--state <folder>] [--channel office]'); process.exit(2); }
-  const apply = argv.includes('--apply'), tasksFile = process.env.RELAY_TASKS_FILE || path.join(stateDir, 'tasks.json'), mirrorFile = process.env.RELAY_TICKET_MIRROR_FILE || path.join(stateDir, 'ticket-mirror.json');
+  process.env.RELAY_STATE_DIR = stateDir;
+  const apply = argv.includes('--apply'), tasksFile = state.file('tasks.json', 'RELAY_TASKS_FILE'), mirrorFile = state.file('ticket-mirror.json', 'RELAY_TICKET_MIRROR_FILE');
   const taskLists = () => (fs.existsSync(tasksFile) ? JSON.parse(fs.readFileSync(tasksFile, 'utf8')) : {});
   const tasks = {
     list: async () => taskLists()[channel] || [],
