@@ -13,6 +13,10 @@ import { execFileSync } from 'child_process';
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-workflow-push-')));
 process.env.RELAY_STATE_DIR = path.join(home, 'state');
+process.env.RELAY_TICKET_STORE = 'local';
+const ticketRepo = path.join(home, 'ticket-repo');
+fs.mkdirSync(process.env.RELAY_STATE_DIR, { recursive: true });
+fs.writeFileSync(path.join(process.env.RELAY_STATE_DIR, 'tickets.json'), JSON.stringify({ office: { next: 2, tickets: [{ id: 'T-1', title: 'Held by no task', body: '', status: 'ready', priority: 'normal', repo: ticketRepo, base: 'main', blockedBy: [], createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }] } }));
 const wp = require('../workflow-push.ts');
 const { listOf } = require('../needs-you-plan.ts');
 const { summarize } = require('../office-hook.ts');
@@ -21,8 +25,8 @@ const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'us
 const REFUSAL = "! [remote rejected] HEAD -> task/x (refusing to allow a GitHub App to create or update workflow `.github/workflows/exhibit.yml` without `workflows` permission)";
 const PR = 'https://github.com/o/r/pull/12';
 
-function rig() {
-  const origin = path.join(home, 'origin-' + Math.random().toString(36).slice(2) + '.git'), dev = origin.replace('.git', '-dev');
+function rig(at = null) {
+  const origin = path.join(home, 'origin-' + Math.random().toString(36).slice(2) + '.git'), dev = at || origin.replace('.git', '-dev');
   sh(home, 'init', '-q', '--bare', origin);
   sh(home, 'clone', '-q', origin, dev);
   sh(dev, 'checkout', '-q', '-b', 'task/x');
@@ -268,4 +272,18 @@ test('a repo no task holds, but a ticket or the room knows, is scanned too, and 
   assert.deepStrictEqual(found.map((s: any) => s.branch).sort(), ['task/orphan', 'task/x']);
   assert.strictEqual(wp.strays('office').filter((s: any) => s.cwd === other.dev).length, 0, 'a repo the room does not know gets no item');
   wp.use({ repos: () => [] });
+});
+
+test('without an override, the repos are those of tasks, of every ticket and the room\'s own, and the sweep scans a repo only a ticket names', async () => {
+  const { mainCheckout } = require('../tasks.ts');
+  const own = await mainCheckout(path.join(import.meta.dirname, '..', '..'));
+  const r = rig(ticketRepo);
+  sh(r.dev, 'checkout', '-q', '-b', 'task/ticket-only');
+  wp.use({ repos: null });
+  try {
+    const known = await wp.knownRepos('office', [{ repo: '/elsewhere/task-repo' }]);
+    assert.deepStrictEqual([...known].sort(), ['/elsewhere/task-repo', own, ticketRepo].sort());
+    await wp.sweepBranches('office', [], known.filter((x) => x === ticketRepo));
+    assert.deepStrictEqual(wp.strays('office').filter((s: any) => s.cwd === ticketRepo).map((s: any) => s.branch).sort(), ['task/ticket-only', 'task/x']);
+  } finally { wp.use({ repos: () => [] }); }
 });

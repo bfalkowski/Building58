@@ -181,11 +181,11 @@ async function sweep(channel, list = tasksModule.list(channel)) {
 
 const STRAY = 'branch:';
 const isStray = (id) => String(id).startsWith(STRAY);
-async function sweepBranches(channel, list = tasksModule.list(channel)) {
+async function sweepBranches(channel, list = tasksModule.list(channel), repos = null) {
   const ofOpenTask = new Set();
   for (const t of list) if (t.state !== 'done' && t.branch) { ofOpenTask.add(t.branch); ofOpenTask.add(t.branch + '-workflow'); }
   const c = chOf(channel);
-  for (const repo of await knownRepos(channel, list)) {
+  for (const repo of repos || await knownRepos(channel, list)) {
     const names = (await git(repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])) || '';
     for (const branch of names.split('\n').filter(Boolean)) {
       const id = STRAY + repo + ':' + branch;
@@ -224,4 +224,4 @@ function begin() {
 }
 
 const reasonOfExport = () => WAITS;
-export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
+export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, knownRepos, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
