@@ -1,7 +1,5 @@
 // Requests to GitHub by hour and kind (T-1951 part 3): relay/gh.ts sorts each call (list, comments, read, write, merge), the metrics
 // store counts it in its hour and saves it, a restart reads it back, and Metrics answers the counts. A fake run of calls, no sleep.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -12,7 +10,7 @@ import { removeDir } from './helpers.ts';
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-metrics-'));
 process.env.RELAY_STATE_DIR = scratch;
 process.env.RELAY_GH_BUDGET = 'off';
-const gh = require('../gh.ts'), plan = require('../metrics-plan.ts'), metrics = require('../metrics.ts');
+const gh = await import('../gh.ts'), plan = await import('../metrics-plan.ts'), metrics = await import('../metrics.ts');
 test.after(() => removeDir(scratch));
 
 test('each call is sorted by what it does, and a read is not taken for a write', () => {
