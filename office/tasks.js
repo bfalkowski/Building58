@@ -50,7 +50,7 @@
       const w = workerOf(task);
       const title = document.createElement('b'); title.textContent = task.title;
       const meta = document.createElement('small');
-      meta.textContent = (w ? w.name + ' · ' + w.status : 'no worker') + ' · ' + task.branch + (task.round ? ' · round ' + task.round : '') + (task.briefed === false ? ' · brief not in yet' : '');
+      meta.textContent = (w ? w.name + ' · ' + w.status : 'no worker') + ' · ' + task.branch + (task.desk && task.desk.name ? ' · desk ' + task.desk.name : '') + (task.round ? ' · round ' + task.round : '') + (task.briefed === false ? ' · brief not in yet' : '');
       main.append(title, meta);
       const review = reviewLine(task);
       if (review) { const r = document.createElement('small'); r.className = 'task-review'; r.textContent = review; main.append(r); }

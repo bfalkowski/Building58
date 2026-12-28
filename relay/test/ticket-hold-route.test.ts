@@ -77,3 +77,28 @@ test('holds with a date, the PM clearing them, and containers', async (t) => {
     assert.strictEqual((await get('T-4')).container, false);
   });
 });
+
+test('a failed note write leaves the hold in place, and the clear goes through once the note can be written', async (t) => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
+  const repo = makeRepo(home), at = '2026-01-01T00:00:00.000Z', flag = path.join(home, 'fail-note');
+  const ticket = { id: 'T-1', title: 'T 1', body: '', priority: 'normal', repo, status: 'ready', createdBy: 'you', approvedBy: 'you', createdAt: at, updatedAt: at, blockedBy: [], mark: 'hold', holdReason: 'waits on the release', holdUntil: '2020-01-01' };
+  fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 3, tickets: [ticket] } }));
+  fs.writeFileSync(flag, '');
+  const R = await relay({ RELAY_TICKET_STORE: path.join(import.meta.dirname, 'fail-note-store.ts'), FAIL_NOTE_FLAG: flag }, home);
+  t.after(R.stop);
+  const get = async () => (await R.call('GET', '/tickets/T-1')).body.ticket;
+  const pm = (await R.call('POST', '/terminals', { cwd: repo, role: 'pm', title: 'PM: an idea' })).body;
+  const pmT = await until(() => { try { return { 'X-Office-Token': sessionToken(pm.sessionId) }; } catch (e) { return null; } }, 'the token');
+  const clear = () => R.call('POST', '/tickets/T-1/edit', { mark: null, why: 'the release shipped' }, pmT);
+  const failed = await clear();
+  assert.ok(failed.status >= 500, 'the failed note is an error: ' + failed.status);
+  const held = await get();
+  assert.deepStrictEqual([held.mark, held.holdReason, held.holdUntil], ['hold', 'waits on the release', '2020-01-01'], 'no note, so the hold stays');
+  assert.deepStrictEqual(held.notes || [], []);
+  fs.rmSync(flag);
+  assert.strictEqual((await clear()).status, 200);
+  const cleared = await get();
+  assert.strictEqual(cleared.mark, null);
+  assert.match(cleared.notes.at(-1).text, /the release shipped/);
+});
