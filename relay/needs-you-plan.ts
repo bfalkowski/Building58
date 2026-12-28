@@ -17,6 +17,7 @@
 // strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
+// holdLook is [{ id, ticket, line }] from relay/ticket-hold.ts: one item for each held ticket whose look again day has come, kind hold-look.
 // storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
@@ -426,6 +427,10 @@ function listOf(input) {
   }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.holdLook) || []) {
+    const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;
+    if (n && n.id && n.line && ticket) items.push({ kind: 'hold-look', who: 'the PM', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.storeHealth) || []) {
     if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });

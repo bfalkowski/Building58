@@ -21,7 +21,8 @@ test('ci-red clears when CI is green on a newer head, not on the same head or a 
   assert.match(check('ci-red', pr({ headRefOid: NEW })), /^CI is green on bbbbbbb/);
   assert.strictEqual(check('ci-red', pr()), null);
   assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: red })), null);
-  assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: [] })), null, 'CI still pending');
+  assert.match(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: [] })), /^CI is running on bbbbbbb, a newer commit than the one that failed$/, 'a newer commit in CI');
+  assert.strictEqual(check('ci-red', pr({ headRefOid: OLD, statusCheckRollup: [] })), null, 'the same commit, CI running again');
 });
 test('conflict-dropped clears when the conflict is gone', () => {
   assert.match(check('conflict-dropped', pr()), /^PR 7 no longer conflicts with main$/);
@@ -36,4 +37,21 @@ test('rounds, protected-file and pr-closed stay with the person', () => {
   const fixed = pr({ headRefOid: NEW });
   for (const reason of ['rounds', 'protected-file', 'pr-closed', 'merge-failed']) assert.strictEqual(check(reason, fixed, { devRunning: true }), null, reason);
   assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, state: 'CLOSED' })), null);
+});
+
+const RED_MAIN = 'Nothing moved it for 30 minutes (Waiting: main is red (CI https://x/1)).';
+test('2116: stalled on a red main clears when main is green, not while it is red, unknown or has no run', () => {
+  assert.strictEqual(check('stalled', pr(), { why: RED_MAIN, main: 'green' }), 'main is green again');
+  for (const main of ['red', 'unknown', 'none', null]) assert.strictEqual(check('stalled', pr(), { why: RED_MAIN, main }), null, String(main));
+  assert.strictEqual(check('stalled', pr(), { why: 'Nothing moved it for 30 minutes (Waiting for CI).', main: 'green' }), null, 'a stall that was not about main stays');
+});
+test('2116: work left out clears when the checkout has no tracked change, not while it has one', () => {
+  const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';
+  assert.match(check('work-left-out', pr(), { why, checkout: 'clean' }), /no uncommitted change to a tracked file/);
+  for (const checkout of ['dirty', 'unknown', null]) assert.strictEqual(check('work-left-out', pr(), { why, checkout }), null, String(checkout));
+});
+test('2116: a closed PR clears none of them', () => {
+  const closed = pr({ state: 'CLOSED', headRefOid: NEW });
+  assert.strictEqual(check('stalled', closed, { why: RED_MAIN, main: 'green' }), null);
+  assert.strictEqual(check('work-left-out', closed, { why: 'x', checkout: 'clean' }), null);
 });

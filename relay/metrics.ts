@@ -141,7 +141,7 @@ function desksOf(channel, now) {
     if (s === 'waiting') row.waiting++; else if (s === 'idle') row.idle++; else if (s === 'stuck') row.stuck++; else row.working++;
   }
   const taken = row.working + row.idle + row.waiting + row.stuck;
-  return [row.working, row.idle, row.waiting, row.stuck, Math.max(0, terminal.DESKS - taken), mainCi.redOf(channel).length];
+  return [row.working, row.idle, row.waiting, row.stuck, Math.max(0, terminal.desks() - taken), mainCi.redOf(channel).length];
 }
 function tick(now) {
   const rows: Record<string, any> = {};

@@ -3,6 +3,7 @@ import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
 import * as skills from './skill-names.ts';
 import { realClock } from './clock.ts';
+import { desksFrom, ticketsFit, MIN_DESKS, MAX_DESKS } from './desks.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
 
@@ -87,8 +88,10 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'While Autopilot is on and not paused, each pass moves a Triage ticket to Ready with your approval, marked approved by itself, so the room keeps working when Ready runs empty. It never approves a ticket of kind feature, one on hold, one with a proposal that waits, a standing ticket (Follow-ups, Hand checks, Constitution catch-up), a manager proposal, one whose text names the constitution, CLAUDE.md, a workflow, settings, trust, permissions or keys, or a GitHub issue from a login that is not the owner of the repo or the App of the room. The PM check before a start still runs, and a PR that changes a protected file still waits for you. Turning this off, Autopilot off or a pause stops it at once, and tickets already approved stay approved.' },
   { name: 'autopilotMainMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges of main in a row', unit: 'merges', def: 4, min: 1, max: 20,
     what: 'A Dev that merges main as asked is not failing when main moves again and the PR conflicts again. Autopilot asks again. If this many merges of main in a row each conflicted again, it puts the task in Waiting on you and says main kept moving.' },
-  { name: 'autopilotAtOnce', group: 'Autopilot', tab: 'autopilot', label: 'Tickets at once', unit: 'tickets', env: 'RELAY_AUTOPILOT_AT_ONCE', def: 1, min: 1, max: 5,
-    what: 'How many tasks Autopilot works on at the same time. The WIP limit also applies.' },
+  { name: 'autopilotAtOnce', group: 'Autopilot', tab: 'autopilot', label: 'Tickets at once', unit: 'tickets', env: 'RELAY_AUTOPILOT_AT_ONCE', def: 1, min: 1, max: 10,
+    what: 'How many tasks Autopilot works on at the same time, from 1 to 10. The WIP limit also applies. The desks must carry it: each ticket needs a Dev, and one desk stays free for a review. So the most is the Devs and reviewers desks (Desks less 3) less 1: 5 with 9 desks, 6 with 10, 10 with 14 or more. A value or a Desks setting that breaks this is refused.' },
+  { name: 'desks', group: 'Work', tab: 'room', label: 'Desks', unit: 'desks', def: desksFrom(process.env.ROOM_DESKS, console.error), min: MIN_DESKS, max: MAX_DESKS,
+    what: 'How many sessions the room runs at once, from 4 to 20 (the variable ROOM_DESKS sets the first value). The Lead, the PM and the manager take 3, and the rest are for Devs and reviewers. A change applies at once to new starts and never stops a session that runs. Tickets at once must fit: each ticket needs a Dev and one desk stays free for a review, so lowering Desks under what Tickets at once needs is refused.' },
   { name: 'autopilotStallMinutes', group: 'Autopilot', tab: 'autopilot', label: 'Give you a stuck task after', unit: 'minutes', env: 'RELAY_AUTOPILOT_STALL_MS', scale: 1 / 60000, def: 30, min: 5, max: 1440,
     what: 'If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket. Stuck means its Dev or a reviewer is at a question, a reviewer never started, or nothing running could move it.' },
   { name: 'autopilotTickSeconds', group: 'Autopilot', tab: 'advanced', label: 'Check every', unit: 'seconds', env: 'RELAY_AUTOPILOT_TICK_MS', scale: 1 / 1000, def: 20, min: 5, max: 600,
@@ -266,6 +269,9 @@ function set(body) {
     if (!valid(s, v)) return [400, { ok: false, error: 'bad_value', message: s.label + (s.kind === 'bool' ? ' is on or off.' : ' is a whole number from ' + s.min + ' to ' + s.max + '.') }];
   }
   for (const k of reset) if (!BY_NAME.has(k)) return [400, { ok: false, error: 'unknown_setting', message: 'There is no setting ' + String(k).slice(0, 40) + '.' }];
+  const after = (name) => Object.prototype.hasOwnProperty.call(values, name) ? values[name] : reset.includes(name) ? (fromEnv(BY_NAME.get(name)) ?? defOf(BY_NAME.get(name))) : get(name);
+  const unfit = ticketsFit(after('desks'), after('autopilotAtOnce'));
+  if (unfit && (['desks', 'autopilotAtOnce'].some((k) => k in values || reset.includes(k)))) return [400, { ok: false, error: 'desks_too_few', message: unfit }];
   const changed = [];
   const derived = SETTINGS.filter((s) => s.defFor).map((s) => [s.name, get(s.name)]);
   for (const k of reset) if (Object.prototype.hasOwnProperty.call(saved, k)) { delete saved[k]; changed.push(k); }
