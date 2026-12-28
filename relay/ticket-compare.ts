@@ -52,7 +52,9 @@ function create(room: any, mirrorStore: any, mirror: any, options: { file?: stri
   async function pass() {
     const differences: Difference[] = [];
     for (const channel of mirror.channels()) {
-      differences.push(...diff(channel, await room.list(channel), await mirrorStore.list(channel), mirror.ids(channel), mirror.queued(channel)));
+      const ids = mirror.ids(channel), before = mirror.queued(channel);
+      const roomList = await room.list(channel), mirrorList = await mirrorStore.list(channel);
+      differences.push(...diff(channel, roomList, mirrorList, ids, new Set([...before, ...mirror.queued(channel)])));
     }
     last = { at: new Date(clock.now()).toISOString(), count: differences.length };
     try { files.save(file, last); } catch (e) { console.error('Could not save the ticket compare to ' + file + ': ' + e.message); }
