@@ -429,7 +429,7 @@ function listOf(input) {
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;
-    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
+    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = f.ticket && /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
     items.push({ kind: 'flake', who: 'the relay', terminal: null, task: null, ticket: null, pr: f.pr, line: 'Look at PR ' + n + ': the check ' + checks + ' failed again on the same commit after the relay reran it once, so it does not rerun it again.' + (ticket ? ' It matches the known flake on ticket ' + ticket + '.' : '') + ' Rerun the job yourself, or fix the flake.', link: { url: f.pr } });
   }
   const changedIds = new Set(((input && input.changed) || []).map((c) => c && String(c.id)));
