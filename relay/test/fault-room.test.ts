@@ -205,3 +205,10 @@ test('a lost Stop keeps the invariant on every seed, and a busy screen is not ta
   const busy = { ...realRules, idleFound: () => false };
   assert.strictEqual(runRoom({ seed: 3, rules: busy, faults: [{ kind: 'stop-hook-lost', at: 10 }] }).ok, false);
 });
+
+test('2102: a task waits on a red main whose fix PR waits for the person: the push for the fix tells the person, and the invariant holds', () => {
+  const faults = [{ kind: 'main-red-known-flaky', at: 24 }, { kind: 'protected-file-pr', at: 31 }];
+  const r = runRoom({ seed: 152, faults });
+  assert.strictEqual(r.ok, true, describe(r));
+  assert.ok(r.pushes.some((p) => p.key === 'task:103' && /CLAUDE\.md/.test(p.line)));
+});
