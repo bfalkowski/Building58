@@ -147,6 +147,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /terminals', await R.call('GET', '/terminals'));
   fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
   fit('GET /terminals/{id}/receipt', await R.call('GET', '/terminals/' + task.owner.terminal + '/receipt'));
+  fit('GET /terminals/usage', await R.call('GET', '/terminals/usage'));
   fit('GET /floor', await R.call('GET', '/floor'));
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));

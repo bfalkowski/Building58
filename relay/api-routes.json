@@ -543,7 +543,14 @@
   "name": "reportContext",
   "method": "POST",
   "path": "/channels/{channel}/terminals/context",
-  "about": "Only with a session's own token, as its status line (relay/status-line.ts) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is."
+  "about": "Only with a session's own token, as its status line (relay/status-line.ts) sends it: {\"session_id\", \"percent\", \"size\"}, how much of its context window that conversation has used.  It may also carry limits, the 5-hour and weekly limits Claude Code gives the status line (see getClaudeUsage); with limits and no percent the answer is {\"ok\": true}. A session_id that is not the session's conversation now is refused with 409, and the relay key with 403. See How tired the Lead is."
+ },
+ {
+  "section": "routes",
+  "name": "getClaudeUsage",
+  "method": "GET",
+  "path": "/channels/{channel}/terminals/usage",
+  "about": "Only with the relay key, and only from the room page on this computer: a session's token is refused. How much of the person's Claude subscription is left, as the line at the bottom of the room page shows it. Answers {\"ok\", \"readAt\", \"fiveHour\", \"sevenDay\"}. Each limit is {\"known\": false}, or {\"known\": true, \"leftPercent\", \"resetsAt\", \"readAt\"} with times as ISO strings. A limit is not known when no session has reported it, when the number is older than 15 minutes, or when its reset time has passed. readAt is the time of the newest number shown, or null. The numbers are the rate_limits that Claude Code gives a session's status line (relay/claude-usage.ts), sent with reportContext in its limits field ({\"five_hour\": {\"used_percentage\", \"resets_at\"}, \"seven_day\": ...}, resets_at in epoch seconds), so the read costs no model tokens. No key is in the answer."
  },
  {
   "section": "routes",
