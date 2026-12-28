@@ -38,6 +38,7 @@ import fs from 'fs';
 import path from 'path';
 import { heldBy } from './held-words.ts';
 import { boardOrder } from './ticket-order.ts';
+import { containerWhy } from './ticket-hold.ts';
 
 function ciOf(rollup) {
   const state = stateOf(rollup);
@@ -250,6 +251,7 @@ function approvalOld(t, now = Date.now()) {
 const RED_FILED = 'Filed by the red-main rule.';
 const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
 function heldBack(t, all, now = Date.now()) {
+  if (t.container === true) return containerWhy;
   if (redFiled(t)) return null;
   if (approvalOld(t, now)) return 'The approval is old: a low-priority ticket approved over ' + OLD_APPROVAL_DAYS + ' days ago needs a fresh yes. Nothing starts it by itself until you approve it again, or reject it.';
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
