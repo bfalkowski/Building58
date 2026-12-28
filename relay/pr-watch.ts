@@ -22,11 +22,13 @@
 // row pr-create-refused (relay/rule-table.ts, ticket 2018) logs a jam of kind pr-create-refused by 'the relay', worker mechanic, so Metrics counts it.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
+// For a head whose failed checks the pipeline read names (relay/pipeline.ts), the tell of a red head is the flake sweep's (relay/flake.ts), which reruns a red merge commit first, so the watch does not tell it.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. With RELAY_TEST_SETTLED=1 each look that ran ends with the settled line tick:pr-watch (relay/settled.ts). A task that Autopilot moves is left to it. The watch merges nothing.
 import * as state from './state.ts';
 import { ciOf } from './autopilot-plan.ts';
 import * as plan from './pr-watch-plan.ts';
+import * as flakePlan from './flake-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { claim } from './lockfile.ts';
 import * as files from './store.ts';
@@ -41,6 +43,7 @@ import * as chat from './chat.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as stuck from './stuck.ts';
+import * as pipeline from './pipeline.ts';
 import { openFor } from './pr-open.ts';
 import { TRIES } from './pr-open-plan.ts';
 import * as table from './rule-table.ts';
@@ -73,7 +76,7 @@ import { localOnly } from './local-only.ts';
 const TEXT = {
   push: (pr, n) => 'Your checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that your PR ' + pr + ' does not have. Push them with a plain git push, so the PR holds all your work and gets its review.',
   conflict: (pr) => conflictText.first(pr),
-  red: (pr, head) => 'A check failed on your PR ' + pr + ' at ' + head.slice(0, 7) + '. Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.',
+  red: (pr, head) => flakePlan.redText(pr, head),
   fix: (pr, head) => 'The review of your PR ' + pr + ' at ' + head.slice(0, 7) + ' has blocking or fix-now findings. Read it with gh pr view ' + pr + ' --comments, fix each blocking and fix-now finding on your branch, and push. Do not push for its follow-up findings.',
   ready: (pr, head, ticket) => 'PR ' + pr + (ticket ? ' (' + ticket + ')' : '') + ' is reviewed at its head ' + head.slice(0, 7) + ' with a merge verdict, its checks are green, and GitHub can merge it cleanly. Check it, and mark it with ticket.ts ready (run it bare to see how). If you may merge it and the merge conditions hold, merge it; if not, tell the person it is ready. This is from the relay\'s PR watch and grants nothing.',
 };
@@ -86,6 +89,7 @@ async function tick() {
     for (const channel of tasks.channels()) { await openMissing(channel); await look(channel); }
   } catch (e) { log(e.message); } finally { looking = false; settled('tick:pr-watch'); }
 }
+const sweepTells = (pr, head) => { const p = pipeline.on() && pipeline.of(pr); return !!(p && p.head === head && p.failed && p.failed.length); };
 const OPENS = ['building', 'changes_requested', 'waiting_on_you'];
 async function openMissing(channel) {
   const c = chOf(channel);
@@ -176,7 +180,7 @@ function act(channel, task, move, { head, dev, unpushed, review }) {
     const what = reviews.owe(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head });
     log('PR ' + number(pr) + ' had no review of ' + head.slice(0, 7) + ': ' + what + '.');
   } else if (move.act === 'tell-dev') {
-    if (move.cause === 'red' && review && review.red === head) return;
+    if (move.cause === 'red' && ((review && review.red === head) || sweepTells(pr, head))) return;
     const text = move.cause === 'push' ? TEXT.push(pr, unpushed.count) : TEXT[move.cause](pr, head);
     delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + KEEP, text });
     log('Told the Dev of PR ' + number(pr) + ': ' + move.why);

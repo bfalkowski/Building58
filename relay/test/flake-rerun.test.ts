@@ -85,12 +85,12 @@ test('decide: a red head is checked once, a second red after a not-red run is th
   assert.deepStrictEqual(plan.decide({ p: red('a', { state: 'running' }), rec }), { act: 'mark' });
   assert.deepStrictEqual(plan.decide({ p: red('a'), rec: Object.assign({}, rec, { seenNotRed: true }) }), { act: 'second' });
   assert.deepStrictEqual(plan.decide({ p: red('b'), rec }), { act: 'forget' }, 'a new head gets its own rerun');
-  assert.deepStrictEqual(plan.decide({ p: red('a'), rec: Object.assign({}, rec, { refused: true, seenNotRed: true }) }), { act: 'wait' }, 'a refused rerun is not tried again');
+  assert.deepStrictEqual(plan.decide({ p: red('a'), rec: Object.assign({}, rec, { refused: true, seenNotRed: true }) }), { act: 'tell' }, 'a refused rerun is not tried again, and its red head is told to the Dev');
 });
 
 test('decide: nothing to do for a PR that is not red, closed or has no head', () => {
   assert.deepStrictEqual(plan.decide({ p: red('a', { state: 'green' }), rec: undefined }), { act: 'wait' });
-  assert.deepStrictEqual(plan.decide({ p: red('a', { failed: [] }), rec: undefined }), { act: 'wait' });
+  assert.deepStrictEqual(plan.decide({ p: red('a', { failed: [] }), rec: undefined }), { act: 'tell' }, 'red with no failed check named has no rerun, so its Dev is told');
   assert.deepStrictEqual(plan.decide({ p: undefined, rec: undefined }), { act: 'wait' });
   assert.deepStrictEqual(plan.decide({ p: red('a', { open: false }), rec: { head: 'a' } }), { act: 'forget' });
   assert.deepStrictEqual(plan.decide({ p: red(''), rec: { head: 'a' } }), { act: 'forget' });
