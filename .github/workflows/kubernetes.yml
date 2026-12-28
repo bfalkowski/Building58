@@ -1,0 +1,127 @@
+name: Kubernetes
+
+# Installs the Helm chart (deploy/k8s) in a throwaway k3d cluster and checks the room (ticket 1961). k3d runs k3s, which
+# enforces NetworkPolicy, as docs/kubernetes.md asks of a cluster. The job builds the image from the Dockerfile,
+# installs the chart with test values (the fake claude of docker/smoke.sh and no plugins, so nothing needs a key),
+# waits for every pod to be Ready, checks that /health and the room page answer through the front, and runs the
+# live network test of relay/test/k8s-network.test.ts (ticket 1960). A pod that does not become Ready fails the job,
+# and the job prints each pod's description and log.
+# It runs only when a pull request or a push to main changes deploy/k8s/, compose.yaml, the Dockerfile or this
+# file, or by hand (Actions, Kubernetes, Run workflow). It is a workflow of its own, not a job of CI, so a pull
+# request that changes none of those paths does not run it. It is not a required check, since a required check
+# that a paths filter skips never reports. Compose stays the supported way to run a room.
+on:
+  pull_request:
+    paths:
+      - deploy/k8s/**
+      - compose.yaml
+      - Dockerfile
+      - .github/workflows/kubernetes.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/k8s/**
+      - compose.yaml
+      - Dockerfile
+      - .github/workflows/kubernetes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kubernetes-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  K3D_VERSION: v5.9.0
+  K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+  K3S_IMAGE: rancher/k3s:v1.33.13-k3s2
+  NAMESPACE: ci
+  IMAGE: building58:ci
+
+jobs:
+  chart:
+    name: install the chart and check the room
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - name: install k3d at a version and checksum
+        run: |
+          curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/$K3D_VERSION/k3d-linux-amd64"
+          echo "$K3D_SHA256  /tmp/k3d" | sha256sum -c -
+          sudo install -m 0755 /tmp/k3d /usr/local/bin/k3d
+      - name: build the image from the Dockerfile
+        run: docker build -t "$IMAGE" .
+      - name: start the cluster and load the image
+        run: |
+          k3d cluster create ci --image "$K3S_IMAGE" --wait --timeout 300s \
+            --k3s-arg "--disable=traefik@server:*" --k3s-arg "--kubelet-arg=pod-max-pids=4096@server:*"
+          k3d kubeconfig get ci > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+          k3d image import "$IMAGE" -c ci
+      - name: install the chart with test values
+        run: |
+          key=$(openssl rand -hex 16)
+          pg=$(openssl rand -hex 16)
+          echo "::add-mask::$key"
+          echo "::add-mask::$pg"
+          version=$(docker run --rm --entrypoint claude "$IMAGE" --version | cut -d' ' -f1)
+          umask 077
+          cat > "$RUNNER_TEMP/values.yaml" <<EOF
+          image:
+            repository: building58
+            tag: ci
+            pullPolicy: Never
+          config:
+            ROOM_PLUGINS: ""
+          secret:
+            values:
+              RELAY_KEY: $key
+              POSTGRES_PASSWORD: $pg
+              CLAUDE_CODE_OAUTH_TOKEN: not-a-real-token  # secret-check: allow
+          room:
+            env:
+              CLAUDE_CMD: /home/node/building58/relay/test/fake-claude.sh
+              CLAUDE_CODE_VERSION: "$version"
+          EOF
+          helm install room ./deploy/k8s -n "$NAMESPACE" --create-namespace -f "$RUNNER_TEMP/values.yaml"
+      - name: every pod gets Ready
+        run: |
+          kubectl -n "$NAMESPACE" wait --for=condition=Ready pod --all --timeout=600s
+          kubectl -n "$NAMESPACE" get pods
+      - name: the room page and /health answer through the front
+        run: |
+          kubectl -n "$NAMESPACE" port-forward svc/front 18787:8800 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          pf=$!
+          trap 'kill $pf' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 10 http://localhost:18787/health
+          echo
+          curl -fsS --max-time 10 http://localhost:18787/office/ | grep -qi '<html'
+          echo "the room page and /health answer through the front"
+      - name: the network test of ticket 1960, live
+        env:
+          K8S_LIVE: "1"
+          K8S_NAMESPACE: ${{ env.NAMESPACE }}
+        run: bun test --timeout 900000 relay/test/k8s-network.test.ts
+      - name: what each pod says
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp || true
+          for p in $(kubectl -n "$NAMESPACE" get pods -o name); do
+            echo "::group::$p"
+            kubectl -n "$NAMESPACE" describe "$p" || true
+            kubectl -n "$NAMESPACE" logs "$p" --all-containers --prefix --tail=300 || true
+            kubectl -n "$NAMESPACE" logs "$p" --all-containers --prefix --tail=300 --previous 2>/dev/null || true
+            echo "::endgroup::"
+          done
+          cat "$RUNNER_TEMP/port-forward.log" 2>/dev/null || true
+      - name: delete the cluster
+        if: always()
+        run: k3d cluster delete ci || true
