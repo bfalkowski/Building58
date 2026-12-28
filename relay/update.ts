@@ -7,6 +7,8 @@
 // in the session host, and the new relay takes each one back (relay/sessions.ts). When the session host's own code
 // changed, the supervisor hands the sessions to a new host at that restart, and the words it ends with say so, or ask
 // for a stop and start when the handoff failed (relay/loaded-once.ts, RELAY_HOST_HANDOFF).
+// Just before it exits for the restart it writes the mark a pod's liveness check reads (relay/restart-mark.ts), so Kubernetes does not
+// kill the relay in the restart or the rollback after it.
 // When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
 // An Update that waits has a row in the work table (relay/waits.ts, kind update, channel *, look again at the time it restarts anyway), written when it starts to wait and dropped when it restarts, is called off or ends. The job lives in memory, so a restart drops the row at start.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
@@ -62,6 +64,7 @@ import * as config from './config.ts';
 import * as workTable from './waits.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
+import * as restartMark from './restart-mark.ts';
 import * as files from './store.ts';
 import { livenessOf, jobsOf } from './liveness.ts';
 import { localOnly } from './local-only.ts';
@@ -257,6 +260,7 @@ function restartNow(ctx, channel, forced) {
     }
     if (job.steps) saveLoop(ctx);
     else await logUpdate({ startedAt: Date.parse(job.startedAt), from: job.from, to, waitedMs: waited, result: 'done' });
+    const unmarked = restartMark.set(); if (unmarked) ctx.log('Could not mark the restart for the pod health check: ' + unmarked);
     terminal.close(); process.exit(RESTART);
   }, 300);
 }

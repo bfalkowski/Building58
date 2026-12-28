@@ -67,6 +67,10 @@ spec:
             exec:
               command: {{ toJson .Values.room.healthCommand }}
             {{- toYaml .Values.room.readinessProbe | nindent 12 }}
+          livenessProbe:
+            exec:
+              command: {{ toJson .Values.room.livenessCommand }}
+            {{- toYaml .Values.room.livenessProbe | nindent 12 }}
           volumeMounts:
             - {name: egress, mountPath: /home/node/egress, readOnly: true}
             - {name: building58, mountPath: /home/node/building58}
