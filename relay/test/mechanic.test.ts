@@ -1,7 +1,7 @@
 // The relay mechanic through a real relay, with a fake gh (relay/mechanic.ts): on by default, and while the person turns the switch off it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
 // kept in mechanic.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
-// The mechanic's own SETTLED tick:mechanic line (relay/settled.ts) is what each test waits on, so none polls the fake gh's looks. The relay is a child process, so a fake clock cannot reach its timer; RELAY_PR_WATCH_SECONDS=1 only sets how soon the next tick comes. A negative case waits for two ticks that end after the change, the second so that no tick that began before it counts.
+// The mechanic's own SETTLED tick:mechanic line (relay/settled.ts) is what each test waits on, so none polls the fake gh's looks. The relay is a child process, so a fake clock cannot reach its timer; RELAY_PR_WATCH_SECONDS=1 only sets how soon the next tick comes. The tick on a fake clock is tested in process in relay/test/mechanic-clock.test.ts. A negative case waits for two ticks that end after the change, the second so that no tick that began before it counts.
 // Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
 // the mechanic misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
