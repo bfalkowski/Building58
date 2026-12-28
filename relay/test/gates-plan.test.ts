@@ -127,3 +127,58 @@ test('slot: a gate without a link or a PR gets an empty link and no PR', () => {
   assert.deepStrictEqual(g.link, {});
   assert.strictEqual(g.pr, null);
 });
+
+const workflowItem = { id: 'workflow-push t1', kind: 'workflow-push', line: 'Push this as you.', pr: 'https://github.com/o/r/pull/8', link: {} };
+const changedItem = { id: 'ticket-changed 7', kind: 'ticket-changed', line: 'Ticket 7 changed.', ticket: '7', link: { ticket: '7' } };
+const rollbackItem = { id: 'rollback-signal r1', kind: 'rollback-signal', line: 'Roll back?', pr: 'https://github.com/o/r/pull/9', link: {} };
+const LIMIT = 24 * HOUR;
+const defaults = (state, items, now, limitMs = LIMIT) => plan.defaultsOf({ gates: plan.gatesOf(items, 'c'), state, now: T0 + now, limitMs });
+
+test('the plan: the added gates join the digest, and a gate that was answered leaves it', () => {
+  const all = [workflowItem, changedItem, rollbackItem, { id: 'x', kind: 'stuck', line: 'x' }];
+  let r = step(null, all, 0);
+  r = step(r.state, all, COLLECT);
+  assert.deepStrictEqual(r.send.gates.map((g) => g.kind), ['workflow-push', 'ticket-changed', 'rollback-signal']);
+  assert.strictEqual(plan.digestOf(r.send.gates, 'h').body, 'Push a workflow commit for PR #8; Decide ticket 7 that changed on GitHub; Decide on a rollback of PR #9');
+  const state = plan.sent(r.state, r.send.gates, T0 + COLLECT);
+  r = step(state, [workflowItem, rollbackItem], COLLECT + REMIND);
+  assert.deepStrictEqual(r.send.gates.map((g) => g.kind), ['workflow-push', 'rollback-signal']);
+  assert.strictEqual(step(state, [], COLLECT + REMIND).send, null);
+});
+
+test('the plan: a safe default runs once at its limit and not before, and a gate with none never runs one', () => {
+  const items = [workflowItem, changedItem, rollbackItem];
+  let r = defaults(null, items, 0);
+  assert.deepStrictEqual(r.run, []);
+  r = defaults(r.state, items, LIMIT - 1);
+  assert.deepStrictEqual(r.run, []);
+  r = defaults(r.state, items, LIMIT);
+  assert.deepStrictEqual(r.run.map((g) => g.kind), ['ticket-changed']);
+  r = defaults(plan.defaultRan(r.state, r.run[0].id), items, LIMIT + HOUR);
+  assert.deepStrictEqual(r.run, []);
+  assert.deepStrictEqual(defaults(null, items, 100 * HOUR).run, []);
+  assert.deepStrictEqual(defaults(defaults(null, items, 0).state, items, 100 * HOUR, 0).run, []);
+});
+
+test('the plan: a failed default is tried again, and a gate that left the list is forgotten so a new one starts its limit afresh', () => {
+  let r = defaults(null, [changedItem], 0);
+  r = defaults(r.state, [changedItem], LIMIT);
+  assert.strictEqual(r.run.length, 1);
+  r = defaults(r.state, [changedItem], LIMIT + MIN);
+  assert.strictEqual(r.run.length, 1);
+  r = defaults(plan.defaultRan(r.state, r.run[0].id), [], LIMIT + 2 * MIN);
+  r = defaults(r.state, [changedItem], LIMIT + 3 * MIN);
+  assert.deepStrictEqual(r.run, []);
+  assert.strictEqual(defaults(r.state, [changedItem], 2 * LIMIT + 3 * MIN).run.length, 1);
+});
+
+test('the plan: a gate with no safe default keeps reminding and is never dropped', () => {
+  let r = step(null, [workflowItem], 0);
+  r = step(r.state, [workflowItem], COLLECT);
+  let state = plan.sent(r.state, r.send.gates, T0 + COLLECT);
+  for (let k = 1; k <= 3; k++) {
+    r = step(state, [workflowItem], COLLECT + k * REMIND);
+    assert.strictEqual(r.send.gates.length, 1);
+    state = plan.sent(r.state, r.send.gates, T0 + COLLECT + k * REMIND);
+  }
+});
