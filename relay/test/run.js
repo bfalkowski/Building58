@@ -37,8 +37,11 @@
 // turns the limit off, and a value that is not a whole number counts as the default. Test files of
 // other repos that sessions of the room run take the same slots, through relay/test/slot-gate.js. Each file runs with
 // TEST_SLOTS=0, so a run inside a test never waits behind its own parent. TEST_SLOTS_DIR moves the slots' folder, for the runner's own tests.
+// When every file is done, the run lists the processes that still carry its TEST_RUN_ID (relay/test/leaks.ts): a relay or other child a
+// test left running, even in a group of its own. It stops them, prints them and fails the run (ticket 2163).
 // The files keep node:test's test() and node:assert, which bun test runs. bun test ends a file when its tests end,
 // even with a child it started still running, and this run then stops what was left in the file's group.
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -46,6 +49,7 @@ import { spawn } from 'child_process';
 import { slots, sizeOf } from './slots.js';
 import { withoutRoom, bun } from './helpers.ts';
 import * as browserSlots from './browser/budget.js';
+import { survivors } from './leaks.ts';
 
 const RUNNER = process.versions.bun ? process.execPath : bun();
 const asked = process.argv.slice(2);
@@ -57,6 +61,7 @@ const BROWSER_SLOTS = browserSlots.sizeOf(process.env);
 const JOBS = browserSlots.jobsOf(process.env, everyBrowser);
 const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600);
 const HELD_SECONDS = 5;
+const RUN_ID = process.pid + '-' + crypto.randomBytes(4).toString('hex');
 const SLOTS = sizeOf(process.env.TEST_SLOTS);
 const pool = SLOTS ? slots({ dir: process.env.TEST_SLOTS_DIR || undefined, size: SLOTS }) : null;
 // Playwright looks for its browser under HOME, so the browser tests are told where it is under yours.
@@ -81,7 +86,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, TEST_RUN_ID: RUN_ID, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });
@@ -134,6 +139,12 @@ function runOne(file) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(JOBS, files.length) }, worker));
+  const left = survivors(RUN_ID);
+  if (left.length) {
+    for (const x of left) { try { process.kill(x.pid, 'SIGKILL'); } catch (e) { /* gone */ } }
+    process.stdout.write('\n# LEAK: ' + left.length + ' process' + (left.length === 1 ? '' : 'es') + ' a test started still ran when the run ended, and were stopped: ' + left.map((x) => x.pid + ' ' + x.command).join('; ') + '\n');
+    failed.push('leaked processes');
+  }
   console.log('\n# ' + files.length + ' test files, ' + (files.length - failed.length) + ' passed' + (failed.length ? ', failed: ' + failed.join(', ') : ''));
   process.exitCode = failed.length ? 1 : 0;
 })();
