@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.ts');
 const flakePlan = require('../flake-plan.ts');
+const watch = require('../pr-watch-plan.ts');
 
 const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
 const run = (n) => 'https://github.com/acme/widgets/actions/runs/' + n + '/job/1';
@@ -72,4 +73,12 @@ test('decide tells at once a red head with no failed check named, and one that w
   const p = { open: true, head: head('b'), state: 'red', failed: [] };
   assert.strictEqual(flakePlan.decide({ p, rec: null }).act, 'tell');
   assert.strictEqual(flakePlan.decide({ p, rec: { head: head('b'), seenNotRed: false } }).act, 'wait');
+});
+
+test('the PR watch leaves a red head to the flake sweep only when the pipeline read names its failed checks', () => {
+  const p = { head: head('b'), state: 'red', failed: [{ name: 'unit' }] };
+  assert.strictEqual(watch.sweepTells(p, head('b')), true);
+  assert.strictEqual(watch.sweepTells(null, head('b')), false, 'no pipeline data: the watch tells');
+  assert.strictEqual(watch.sweepTells(Object.assign({}, p, { failed: [] }), head('b')), false, 'no failed check named: the watch tells');
+  assert.strictEqual(watch.sweepTells(p, head('c')), false, 'another head: the watch tells');
 });

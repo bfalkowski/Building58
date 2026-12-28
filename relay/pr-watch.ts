@@ -89,7 +89,7 @@ async function tick() {
     for (const channel of tasks.channels()) { await openMissing(channel); await look(channel); }
   } catch (e) { log(e.message); } finally { looking = false; settled('tick:pr-watch'); }
 }
-const sweepTells = (pr, head) => { const p = pipeline.on() && pipeline.of(pr); return !!(p && p.head === head && p.failed && p.failed.length); };
+const sweepTells = (pr, head) => plan.sweepTells(pipeline.on() ? pipeline.of(pr) : null, head);
 const OPENS = ['building', 'changes_requested', 'waiting_on_you'];
 async function openMissing(channel) {
   const c = chOf(channel);

@@ -10,6 +10,7 @@
 //   keyOf / lateKeyOf / kept              the key an action is kept under (head and cause; a push also holds the commit the checkout is at),
 //                                         and the drop of keys of an older head.
 //   ciKept(history, head, result)         a pipeline result for a head is kept once, in order; a pending one never.
+//   sweepTells(p, head)                   true when the pipeline read p names the failed checks of this head: the flake sweep (relay/flake.ts) tells its Dev, not the watch.
 //   byBranch(list, branch)                the open PR of a task with none: head is its branch, same repo, a PR link.
 import { ciOf, lockedOf } from './autopilot-plan.ts';
 import * as setupFiles from './setup-files.ts';
@@ -93,7 +94,9 @@ function ciKept(history, head, result) {
   return !(last && last.head === head && last.result === result);
 }
 
+const sweepTells = (p, head) => !!(p && p.head === head && p.failed && p.failed.length);
+
 const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const byBranch = (list, branch) => (list || []).find((p) => p.headRefName === branch && !p.isCrossRepository && PR_LINK.test(p.url)) || null;
 
-export { nextMove, lateness, lineOf, track, keyOf, lateKeyOf, kept, ciKept, byBranch, CLEAN };
+export { nextMove, lateness, lineOf, track, keyOf, lateKeyOf, kept, ciKept, sweepTells, byBranch, CLEAN };
