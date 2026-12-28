@@ -3,9 +3,9 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import test, { mock } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert';
-import * as store from '../store.ts';
+import { spawnSync } from 'node:child_process';
 import { removeDir } from './helpers.ts';
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-metrics-'));
@@ -31,45 +31,37 @@ test('each call is sorted by what it does, and a read is not taken for a write',
   assert.strictEqual(sort(['pr', 'view', '7']), 'read');
 });
 
-test('a fake run of calls shows the right count for each kind and hour, and it survives a restart', () => {
-  const HOUR = 3600000;
-  const NOW = Math.floor((Date.now() - 5 * HOUR) / HOUR) * HOUR + HOUR / 2, hourOf = (at) => new Date(Math.floor(at / HOUR) * HOUR).toISOString();
-  mock.timers.enable({ apis: ['Date'], now: NOW - HOUR });
-  for (let i = 0; i < 3; i++) gh.count(['pr', 'list']);
-  gh.count(['pr', 'merge', '7']);
-  mock.timers.setTime(NOW);
-  gh.count(['pr', 'view', '7']);
-  gh.count(['pr', 'view', '8']);
-  gh.count(['pr', 'comment', '8', '--body', 'x']);
-  gh.count(['api', 'repos/o/r/issues/8/comments']);
-  mock.timers.reset();
-  const opened = [], realOpen = fs.openSync, realRename = fs.renameSync;
-  fs.openSync = (...a) => { opened.push('open ' + String(a[0])); return realOpen(...(a as [any, any, any])); };
-  fs.renameSync = (...a) => { opened.push('rename ' + String(a[0]) + ' -> ' + String(a[1])); return realRename(...a); };
-  metrics.saveGithub();
-  fs.openSync = realOpen;
-  fs.renameSync = realRename;
-  const probe: Record<string, any> = { first: fs.existsSync(metrics.FILE), opened };
-  store.save(metrics.FILE, { x: 1 }, { compact: true });
-  probe.direct = fs.existsSync(metrics.FILE);
-  fs.rmSync(metrics.FILE, { force: true });
-  gh.count(['pr', 'view', '9']);
-  metrics.saveGithub();
-  probe.again = fs.existsSync(metrics.FILE);
-  probe.tmps = fs.readdirSync(scratch).filter((n) => /tmp$/.test(n));
-  store.save(path.join(scratch, 'probe.json'), { a: 1 });
-  fs.writeFileSync(path.join(scratch, 'probe.txt'), 'x');
-  Object.assign(probe, { json: fs.existsSync(path.join(scratch, 'probe.json')), txt: fs.existsSync(path.join(scratch, 'probe.txt')), main: fs.existsSync(metrics.FILE), saveFn: String(store.inUse().save).slice(0, 160), dir: fs.readdirSync(scratch).filter((n) => !n.endsWith('.lock')) });
-  const saved = plan.shape(store.load(metrics.FILE, null));
-  assert.ok(probe.direct && probe.again && probe.first, JSON.stringify(probe));
-  const mine = saved.github.filter((x) => x.at <= NOW);
-  const view = plan.githubOf(mine, NOW - 24 * HOUR);
-  assert.deepStrictEqual(view.hours.map((h) => [h.hour, h.list, h.comments, h.read, h.write, h.merge]), [
-    [hourOf(NOW - HOUR), 3, 0, 0, 0, 1],
-    [hourOf(NOW), 0, 1, 2, 1, 0],
-  ]);
+const HOUR = 3600000;
+const AT = Date.parse('2026-11-24T12:30:00.000Z');
+const rows = (view) => view.hours.map((h) => [h.hour, h.list, h.comments, h.read, h.write, h.merge]);
+
+test('the plan counts each kind in its own hour, leaves hours out of the range, and a saved store reads back the same', () => {
+  const hourOf = (at) => new Date(Math.floor(at / HOUR) * HOUR).toISOString();
+  const store = plan.blank();
+  for (let i = 0; i < 3; i++) plan.noteGithub(store, 'list', AT - HOUR);
+  plan.noteGithub(store, 'merge', AT - HOUR);
+  plan.noteGithub(store, 'read', AT);
+  plan.noteGithub(store, 'read', AT);
+  plan.noteGithub(store, 'write', AT);
+  plan.noteGithub(store, 'comments', AT);
+  assert.strictEqual(plan.noteGithub(store, 'bogus', AT), false);
+  assert.strictEqual(plan.noteGithub(store, 'read', NaN), false);
+  const back = plan.shape(JSON.parse(JSON.stringify(store)));
+  const view = plan.githubOf(back.github, AT - 24 * HOUR);
+  assert.deepStrictEqual(rows(view), [[hourOf(AT - HOUR), 3, 0, 0, 0, 1], [hourOf(AT), 0, 1, 2, 1, 0]]);
   assert.strictEqual(view.total, 8);
-  assert.strictEqual(plan.githubOf(mine, NOW + HOUR).total, 0, 'hours before the range are left out');
-  assert.strictEqual(metrics.inputOf('c', '1d', NOW).github.filter((x) => x.at <= NOW).length, 2);
-  assert.ok(plan.csv(plan.build({ ...metrics.inputOf('c', '1d', NOW), now: NOW, range: '1d' })).includes('github_requests'));
+  assert.strictEqual(plan.githubOf(back.github, AT + HOUR).total, 0, 'hours before the range are left out');
+  assert.ok(plan.csv(plan.build({ ...metrics.inputOf('c', '1d', AT), github: back.github, now: AT, range: '1d' })).includes('github_requests'));
+});
+
+test('a fake run of calls through the relay is counted by kind, and a restart on the same folder reads the same counts', () => {
+  const run = (mode) => spawnSync(process.execPath, [path.join(import.meta.dirname, 'gh-requests-metrics.fixture.ts'), mode], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, RELAY_STATE_DIR: scratch, RELAY_GH_BUDGET: 'off' } });
+  const first = run('count');
+  assert.strictEqual(first.status, 0, first.stderr);
+  const second = run('read');
+  assert.strictEqual(second.status, 0, second.stderr);
+  const github = JSON.parse(second.stdout.trim().split('\n').pop());
+  const sum = (k) => github.reduce((n, x) => n + x[k], 0);
+  assert.deepStrictEqual(['list', 'comments', 'read', 'write', 'merge'].map(sum), [3, 1, 2, 1, 1]);
+  assert.ok(github.every((x) => x.at % HOUR === 0), 'each row is one whole hour');
 });
