@@ -1,6 +1,6 @@
 # The manager's pause: past pauses and the retro
 
-The manager may pause the room while the person allows it (**Let the manager pause the room**). Each such pause is an incident in `incidents.json` (`relay/incidents.ts`). After the person resumes, Needs you asks "Was this pause needed?" and keeps the answer as the person's verdict.
+The manager may pause the room while the person allows it (**Let the manager pause the room**). Each such pause is an incident in the room's incidents record (`relay/incidents.ts`; read it through the room page or the API, not the state folder, which a Postgres room does not keep current). After the person resumes, Needs you asks "Was this pause needed?" and keeps the answer as the person's verdict.
 
 ## Commands (the manager's session)
 
