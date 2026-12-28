@@ -18,7 +18,7 @@ room runs. One release is one room: install it once for each namespace.
 | `depends_on` | init containers that wait for the egress proxy and Postgres |
 | the `inside` network | NetworkPolicies: the room reaches only egress, Postgres and DNS, and only the front reaches the room |
 | `.env` | one ConfigMap (`config:`) and one Secret (`secret:`) |
-| the port on 127.0.0.1 | a ClusterIP Service, reached with `kubectl port-forward`, which listens on 127.0.0.1 only |
+| the port on 127.0.0.1 | a ClusterIP Service, reached with `kubectl port-forward`, which listens on 127.0.0.1 only. The front's NetworkPolicy lets in only pods of the room's own namespace (`networkPolicy.frontFrom`) |
 
 A pod cannot set a limit on its processes. The kubelet sets one for every pod, so the install below starts k3s with
 `--kubelet-arg=pod-max-pids=4096`, the room's `pids_limit`.

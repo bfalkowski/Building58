@@ -31,6 +31,9 @@ secret:
 
 networkPolicy:
   enabled: true
+  # Who may reach the front: by default only pods of the room's own namespace (an empty podSelector). kubectl port-forward is not a pod.
+  frontFrom:
+    - podSelector: {}
 
 persistence:
   building58: {size: 5Gi, storageClass: ""}

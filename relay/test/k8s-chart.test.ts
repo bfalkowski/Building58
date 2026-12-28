@@ -100,3 +100,10 @@ test('docs/kubernetes.md names the k3s install, the kubelet limit that stands fo
   assert.match(doc, /helm install/);
   assert.match(doc, /image\.digest/);
 });
+
+test('the front policy lets in only the room\'s own namespace by default, and what the person names when set', needHelm, () => {
+  const from = (docs: any[]) => docs.find((d) => d.kind === 'NetworkPolicy' && d.metadata.name === 'front').spec.ingress[0].from;
+  assert.deepStrictEqual(from(render(bin!)), [{ podSelector: {} }]);
+  assert.ok(from(render(bin!)).every((f: any) => !f.namespaceSelector && !f.ipBlock), 'no other namespace, no address');
+  assert.deepStrictEqual(from(render(bin!, ['networkPolicy.frontFrom[0].ipBlock.cidr=10.0.0.0/8'])), [{ ipBlock: { cidr: '10.0.0.0/8' } }]);
+});

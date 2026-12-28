@@ -75,7 +75,9 @@ spec:
       {{- include "b58.selector" "front" | nindent 6 }}
   policyTypes: [Ingress, Egress]
   ingress:
-    - ports:
+    - from:
+        {{- toYaml .Values.networkPolicy.frontFrom | nindent 8 }}
+      ports:
         - {port: 8800, protocol: TCP}
   egress:
     - to:
