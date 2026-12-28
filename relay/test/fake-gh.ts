@@ -19,7 +19,8 @@
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "merged": [...] }                 what `gh pr list --state merged` prints. Without it, [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
-//   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
+//   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone),
+//                                          and writes the file's name + '.held' when it starts to wait, so a test knows a look is held and does not count calls
 //   { "failPrView": "message" }         `gh pr view` fails with that message, after any gate. A call that began before it was written still answers.
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 //   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
@@ -91,6 +92,7 @@ if (verb === 'pr' && (sub === 'view' || sub === 'list') && process.argv.includes
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
   const gate = answers.gatePrView;
+  if (fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.held', '');
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
 if (verb === 'pr' && sub === 'view' && answers.failPrView) { console.error(answers.failPrView); process.exit(1); }
