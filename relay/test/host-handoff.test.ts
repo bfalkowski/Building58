@@ -83,6 +83,7 @@ test('a handoff keeps both sessions: input, output so far, and an exit code', as
   n.send({ op: 'resize', id: A, cols: 100, rows: 30 });
   n.send(spawnMsg('cccccccccccc', 'echo fresh'));
   await until(() => /fresh/.test(n.output('cccccccccccc')), 'a session the new host starts');
+  await until(() => n.got.find((m) => m.op === 'exit' && m.id === 'cccccccccccc'), 'its exit, told while this connection is the client');
   await n.close();
 
   const again = await host.handoff();
