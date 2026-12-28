@@ -1,0 +1,57 @@
+// The store line on Health and the store watch (ticket 1977, part 2 of 1944). Each minute (RELAY_STORE_HEALTH_TICK_MS for a test) it reads
+// the store in use (relay/store.ts status), the last backup (relay/backup.ts) and, through relay/store-health-plan.ts, judges two things:
+// a save queue that has not drained for 5 minutes, and a backup older than 36 hours (Postgres only). Each is one Needs you item (kinds
+// store-queue and store-backup) while it holds, and one push through relay/alert.ts, the push module, for each time it starts to hold.
+//
+//   view(now)       the answer's health.store, and GET /health with the key: { store, lastSaveAt, queue, backup: { at, ok, error } | null }.
+//                   store is files or postgres, lastSaveAt a time as text or null, queue the saves waiting. backup is null for the files store;
+//                   for postgres its at is the newest good dump (null when none), ok and error say whether the last try worked.
+//   sweep(now, push, look)  one pass, with the push and the facts handed in so a test runs it on a fake clock. needsOf() is the items.
+import * as store from './store.ts';
+import * as alert from './alert.ts';
+import * as backup from './backup.ts';
+import { storeName } from './store-start.ts';
+import { planOf, sent } from './store-health-plan.ts';
+
+const EVERY_MS = Number(process.env.RELAY_STORE_HEALTH_TICK_MS) > 0 ? Number(process.env.RELAY_STORE_HEALTH_TICK_MS) : 60 * 1000;
+const BOOT = Date.now();
+let track: Record<string, any> | null = null;
+let shown: { id: string; kind: string; line: string }[] = [];
+let sweeping = false;
+
+const iso = (at) => (Number.isFinite(at) ? new Date(at).toISOString() : null);
+
+function look() {
+  const s = store.inUse().status ? store.inUse().status() : { queue: 0, lastSaveAt: null };
+  const name = storeName();
+  let tried = null, good = null, known = true;
+  if (name === 'postgres') {
+    try { tried = backup.last(); good = backup.newestDump(); } catch (e) { known = false; console.error('Store watch: could not read the backup folder: ' + e.message); }
+  }
+  return { store: name, queue: s.queue, lastSaveAt: s.lastSaveAt, lastBackupAt: good, backupKnown: known, tried };
+}
+
+function view() {
+  const f = look();
+  return {
+    store: f.store, lastSaveAt: iso(f.lastSaveAt), queue: f.queue,
+    backup: f.store === 'postgres' ? { at: iso(f.lastBackupAt), ok: f.tried ? f.tried.ok === true : null, error: f.tried && f.tried.error ? String(f.tried.error) : null } : null
+  };
+}
+
+async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(body, undefined, undefined, { title }), facts = look) {
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    const f = facts();
+    const plan = planOf({ now, store: f.store, queue: f.queue, lastSaveAt: f.lastSaveAt, lastBackupAt: f.lastBackupAt, backupKnown: f.backupKnown, since: BOOT, canPush: alert.configured(), track });
+    track = plan.track;
+    shown = plan.items;
+    for (const p of plan.pushes) if (await push(p.line, p.title)) track = sent(track, p.kind);
+  } catch (e) { console.error('Store watch: ' + e.message); } finally { sweeping = false; }
+}
+
+const needsOf = () => shown;
+function begin() { setInterval(() => sweep(), EVERY_MS).unref(); }
+
+export { begin, sweep, needsOf, view, EVERY_MS };

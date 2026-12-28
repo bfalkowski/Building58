@@ -27,6 +27,8 @@
 // With a session user (relay/session-user.ts) the folder is 0711 instead: a session can pass through it to its
 // own folders in it (docker/start.sh), but cannot list it, and its files stay 0600.
 // flushWithin(store, ms): waits for a store's flush for at most ms (the worker uses it at shutdown, 5 seconds).
+// status() (a store may have it): { queue, lastSaveAt }, the saves waiting to be written and when one was last written (ms, or null).
+// The files store writes at once, so its queue is always 0. inUse().status() feeds the store line on Health (relay/store-health.ts).
 // A later move to another kind of store changes only this file.
 import fs from 'fs';
 import path from 'path';
@@ -55,6 +57,8 @@ function syncFolder(dir) {
   fs.closeSync(fd);
 }
 
+let wroteAt: number | null = null;
+
 function writeFile(file, text) {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -68,6 +72,7 @@ function writeFile(file, text) {
     throw failed;
   }
   quietly(() => syncFolder(dir));
+  wroteAt = Date.now();
 }
 
 function saveFile(file, value, options?) {
@@ -90,6 +95,7 @@ async function writeFileAsync(file, text) {
     await fs.promises.unlink(tmp).catch(() => {});
     throw e;
   }
+  wroteAt = Date.now();
   try {
     const fd = await fs.promises.open(dir, 'r');
     try { await fd.sync(); } finally { await fd.close(); }
@@ -145,9 +151,10 @@ function appendFile(file, line) {
   fs.appendFileSync(file, line + '\n', { mode: 0o600 });
 }
 
-type Store = { load: typeof loadFile; save: typeof saveFile; saveAsync?: typeof saveFileAsync; flush?: () => Promise<void>; write: typeof writeFile; secure: typeof secureDir; read: typeof readFile; append: typeof appendFile };
+type Status = { queue: number; lastSaveAt: number | null };
+type Store = { status?: () => Status; load: typeof loadFile; save: typeof saveFile; saveAsync?: typeof saveFileAsync; flush?: () => Promise<void>; write: typeof writeFile; secure: typeof secureDir; read: typeof readFile; append: typeof appendFile };
 
-const files = (): Store => ({ load: loadFile, save: saveFile, saveAsync: saveFileAsync, flush: settled, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
+const files = (): Store => ({ status: () => ({ queue: 0, lastSaveAt: wroteAt }), load: loadFile, save: saveFile, saveAsync: saveFileAsync, flush: settled, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
 let current: Store = files();
 const inUse = (): Store => current;
 async function flushWithin(kept: Store & { flush?: () => Promise<void> }, ms: number): Promise<boolean> {
@@ -173,5 +180,5 @@ const isRecordOf = (isEntry) => (v) => isRecord(v) && Object.values(v).every(isE
 const isRecordOfRecords = isRecordOf(isRecord);
 const isListOfRecords = (v) => Array.isArray(v) && v.every(isRecord);
 const isRecordOfLists = isRecordOf(isListOfRecords);
-export type { Store };
+export type { Store, Status };
 export { saveAsync, flushWithin, isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };

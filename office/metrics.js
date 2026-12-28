@@ -640,12 +640,18 @@
   function whenText(at) { return at ? at.slice(0, 10) + ' ' + at.slice(11, 16) + ' UTC' : 'unknown'; }
   function drawHealthUptime(d) {
     var u = d.health.uptime, h = d.health.host;
-    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back.');
+    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back. Store is where the room keeps its state (files or postgres), with when it last wrote a save, how many saves wait to be written, and, for postgres, when the last backup ran. Saves that wait for 5 minutes, or a backup older than 36 hours, are on Needs you.');
     var rows = [['Container started', whenText(u.containerSince)], ['Session host started', whenText(u.hostSince)], ['Relay started', whenText(u.relaySince)], ['Relay reloads since the container started', u.reloads], ['Message version, relay and host', u.versions.relay + ' and ' + (u.versions.host === null ? 'none yet' : u.versions.host), u.versions.differs]];
     if (h) {
       var restore = h.restore.done ? h.restore.back + ' of ' + h.restore.saved + ' brought back' + (h.restore.failed ? ', ' + h.restore.failed + ' failed' : '') : 'still running';
       rows = rows.concat([['Session host memory', h.memoryMb + ' MB' + (h.peakMb === null ? '' : ' (peak ' + h.peakMb + ' MB)')], ['Session host CPU time', h.cpuSeconds === null ? 'n/a' : Math.round(h.cpuSeconds / 6) / 10 + ' min'], ['Sessions held, against the relay', h.held + ' of ' + h.relayHolds, h.held !== h.relayHolds], ['Zombies', h.zombies], ['Open files', h.openFiles === null ? 'n/a' : h.openFiles], ['Socket answers', h.socketAnswers ? 'yes' : 'no', !h.socketAnswers], ['Restore after the last start', restore, h.restore.failed > 0]]);
     } else rows.push(['Session host', 'not running']);
+    var st = d.health.store;
+    if (st) {
+      var b = st.backup;
+      rows = rows.concat([['Store', st.store], ['Last save written', whenText(st.lastSaveAt)], ['Saves waiting', st.queue, st.queue > 0]]);
+      if (b) rows.push(['Last backup', b.at === null ? 'none yet' : whenText(b.at) + (b.ok === false ? ', and the last try failed' : ''), b.ok === false]);
+    }
     facts(c, rows);
     table(c, ['Measure', 'Value'], rows);
     var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
