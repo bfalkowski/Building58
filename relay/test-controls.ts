@@ -88,11 +88,13 @@ function closeOf(text: string, open: number) {
   const pair = { '(': ')', '{': '}' }[text[open]];
   let depth = 0;
   for (let i = open; i < text.length; i++) {
-    const c = text[i];
+    const c = text[i], two = text.slice(i, i + 2);
+    if (two === '//') { const n = text.indexOf('\n', i); if (n < 0) break; i = n; continue; }
+    if (two === '/*') { const n = text.indexOf('*/', i + 2); if (n < 0) break; i = n + 1; continue; }
     if (c === '"' || c === "'" || c === '`') {
-      STRING.lastIndex = i;
-      const m = STRING.exec(text);
-      if (m && m.index === i) { i += m[0].length - 1; continue; }
+      const quote = c;
+      for (i++; i < text.length && text[i] !== quote; i++) if (text[i] === '\\') i++;
+      continue;
     }
     if (c === text[open]) depth++;
     else if (c === pair && --depth === 0) return i;
@@ -112,7 +114,7 @@ function testsIn(text: string) {
   }
   for (const m of text.matchAll(DESCRIBE_CALL)) calls.push({ index: m.index, flag: m[1], title: m[3], describe: true });
   calls.sort((x, y) => x.index - y.index);
-  const skippedGroups: [number, number][] = [];
+  const groups: { from: number; to: number; state: string; only: boolean }[] = [];
   const found = calls.map((m, i) => {
     const segment = text.slice(m.index, i + 1 < calls.length ? calls[i + 1].index : text.length);
     const cut = ['=>', 'function'].map((k) => segment.indexOf(k)).filter((n) => n >= 0);
@@ -122,14 +124,16 @@ function testsIn(text: string) {
     if (m.flag === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || (!m.describe && /\bt\.skip\s*\(/.test(code))) state = 'skipped';
     else if (m.flag === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || (!m.describe && /\bt\.todo\s*\(/.test(code))) state = 'todo';
     const only = m.flag === 'only' || /\{[^}]*\bonly\s*:\s*true/.test(header);
-    if (m.describe && state) {
-      const open = text.indexOf('(', m.index);
-      skippedGroups.push([m.index, closeOf(text, open)]);
-    }
+    if (m.describe && (state || only)) groups.push({ from: m.index, to: closeOf(text, text.indexOf('(', m.index)), state, only });
     return { index: m.index, describe: m.describe, name: oneLine(m.title, 200), state, only };
   });
-  const tests = found.filter((t) => !t.describe).map((t) => (t.state ? t : { ...t, state: skippedGroups.some(([from, to]) => t.index > from && t.index < to) ? 'skipped' : '' }));
-  const anyOnly = tests.some((t) => t.only);
+  const within = (t: { index: number }) => groups.filter((g) => t.index > g.from && t.index < g.to);
+  const tests = found.filter((t) => !t.describe).map((t) => {
+    const inside = within(t);
+    const group = inside.find((g) => g.state === 'skipped') || inside.find((g) => g.state);
+    return { ...t, state: t.state || (group ? group.state : ''), only: t.only || inside.some((g) => g.only) };
+  });
+  const anyOnly = tests.some((t) => t.only) || groups.some((g) => g.only);
   return tests.map((t) => ({ name: t.name, state: t.state || (anyOnly && !t.only ? 'left out by only' : '') }));
 }
 

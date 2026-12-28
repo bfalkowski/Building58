@@ -241,7 +241,7 @@ test('on a real repo: a deleted file, a deleted test and a new skip are refused 
 
 test('a skipped describe skips every test inside it, and test.each is read (2051)', () => {
   const group = (head, ...names) => head + "('group', () => {\n" + names.map((n) => "  test('" + n + "', () => { assert.ok(\"}\"); });\n").join('') + "});\n";
-  const live = T('after') ;
+  const live = T('after');
   assert.deepStrictEqual(testsIn(group('describe.skip', 'a', 'b') + live).map((t) => [t.name, t.state]), [['a', 'skipped'], ['b', 'skipped'], ['after', '']]);
   assert.deepStrictEqual(testsIn(group('describe', 'a', 'b') + live).map((t) => t.state), ['', '', '']);
   assert.deepStrictEqual(testsIn("describe('g', { skip: true }, () => {\n  test('a', () => {});\n});\n").map((t) => t.state), ['skipped']);
@@ -253,6 +253,15 @@ test('a skipped describe skips every test inside it, and test.each is read (2051
   assert.deepStrictEqual(lostTests(testsIn(each('test.each')), testsIn(T('other'))), ['case %s (gone)']);
   assert.deepStrictEqual(lostTests(testsIn(each('test.each')), testsIn(each('test.each'))), []);
   assert.deepStrictEqual(testsIn('const s = "describe.skip(\'g\', () => {";\n' + T('real')).map((t) => t.state), [''], 'a skip inside a string is not read');
+});
+
+test('describe.only, describe.todo, and a skipped body with a comment or a template read right (2051)', () => {
+  const only = "describe.only('g', () => {\n  test('a', () => {});\n});\n" + T('b');
+  assert.deepStrictEqual(testsIn(only).map((t) => [t.name, t.state]), [['a', ''], ['b', 'left out by only']]);
+  assert.deepStrictEqual(testsIn("describe.todo('g', () => {\n  test('a', () => {});\n});\n").map((t) => t.state), ['todo']);
+  const tricky = "describe.skip('g', () => {\n  // a ) in a comment\n  const x = `{\n(`;\n  test('a', () => {});\n});\n" + T('after');
+  assert.deepStrictEqual(testsIn(tricky).map((t) => t.state), ['skipped', '']);
+  assert.deepStrictEqual(testsIn("describe.skip('g', () => {\n  describe('inner', () => {\n    test('a', () => {});\n  });\n});\n" + T('after')).map((t) => t.state), ['skipped', '']);
 });
 
 test('a title inside a string, and a call that does not start a line, are not read as a test (1893)', () => {
