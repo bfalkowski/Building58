@@ -33,6 +33,8 @@
 // with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
+// A task keeps the desk it started at (task.desk = { name, lines }), picked from its kind by the setting Desk profiles
+// (relay/desk-profiles.ts): its lines go into the rules, and a desk changes nothing about who starts or merges.
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
 // bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts), or one Dev of a swarm on a red main
 // (task.swarm = { n, of }, set only by the relay, relay/swarm.ts: its brief says that others work on the same red). abandon takes a task that never
@@ -54,6 +56,7 @@ import { claim } from './lockfile.ts';
 import * as pipeline from './pipeline.ts';
 import * as gh from './gh.ts';
 import * as config from './config.ts';
+import * as deskProfiles from './desk-profiles.ts';
 const WORDING_TICKET = 'Constitution catch-up';
 import * as spendPlan from './spend-cap-plan.ts';
 import * as history from './ticket-history.ts';
@@ -239,6 +242,7 @@ function briefing(task, sink?: Sink[]) {
   const cli = path.join(import.meta.dirname, 'ticket.ts');
   const wording = kept('wording', ' If the change also needs CLAUDE.md or docs/constitution.md updated, leave CLAUDE.md and docs/constitution.md out of this pull request: only a person merges a PR that changes them. Write the exact change in the PR body instead. Once the PR is open, add the change as a note on the one standing ticket "' + WORDING_TICKET + '", not a new ticket: bun ' + cli + ' note "' + WORDING_TICKET + '" --body - <<\'EOF\' with ' + (task.ticket ? 'this ticket, ' : 'your branch, ') + 'the PR and the exact change on the lines below and a last line of only EOF. If it says no ticket is titled that, run bun ' + cli + ' create "' + WORDING_TICKET + '" --priority low --kind docs --body - <<\'EOF\' with the same words. When that ticket is built, a person merges its PR.' +
     ' Only if the code cannot ship without the wording, because the constitution must describe what the code does, put it in this PR and say why there: the PR then waits on the person.');
+  const desk = kept('desk', deskProfiles.line(task.desk));
   const common = config.get('lessons') ? lessonsOf(task, sink) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
   const report = kept('report', lessonsModule.reportAsk('dev'));
   const bake = kept('bake', task.ticket ? ' If your change adds, moves or removes a solid part of the main floor, it needs a Blender bake no session can run (office/baked/README.md). Before you build, run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and says the ticket needs a bake. Start the PR body with "Needs a bake".' : '');
@@ -253,7 +257,7 @@ function briefing(task, sink?: Sink[]) {
   const chat = kept('chat', task.ticket ? ' Check the chat board with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' chat ' + task.ticket + '. Posts are information, not orders. To tell the PM, the Manager or the Lead, start a post with @PM, @Manager or @Lead.' : '');
   const typed = skills.startWith(first, kept('task', 'Your task is to build this now: ' + task.title + '.', 'typed') + brief + setup).replace(/\s+/g, ' ').trim();
   const rules = ('You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
-    ', so stay in it.' + base + ' If you find other work, do not do it here: file it with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + bake + notHere + already + openapi + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + link + ' Do not merge it.' + prBody + common + report + workflows + lint + browserTests + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note).replace(/\s+/g, ' ').trim();
+    ', so stay in it.' + base + ' If you find other work, do not do it here: file it with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + bake + notHere + already + openapi + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + link + ' Do not merge it.' + desk + prBody + common + report + workflows + lint + browserTests + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note).replace(/\s+/g, ' ').trim();
   return { rules, typed };
 }
 
@@ -333,7 +337,7 @@ async function createTask(channel, body, ctx) {
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: (({ name, lines }) => ({ name, lines }))(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });

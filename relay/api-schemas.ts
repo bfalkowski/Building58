@@ -117,6 +117,7 @@ const SCHEMAS = {
     repo: S(),
     base: orNull(S()),
     worktree: orNull(S()),
+    desk: { type: ['object', 'null'] },
     briefed: B,
     devStopped: B,
     spendHold: { type: ['object', 'null'] },
