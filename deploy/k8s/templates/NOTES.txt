@@ -1,0 +1,11 @@
+The room is installed in namespace {{ .Release.Namespace }}. Open its page on this computer only:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/front {{ .Values.config.ROOM_PORT }}:8800
+  http://localhost:{{ .Values.config.ROOM_PORT }}/office/?channel=office&key=<your RELAY_KEY>
+{{- if not .Values.image.digest }}
+
+The room image is not pinned by a digest. Set image.digest (docs/kubernetes.md).
+{{- end }}
+{{- if not .Values.secret.existingSecret }}{{ if not .Values.secret.values }}
+
+No keys were given: the room cannot start until the Secret holds RELAY_KEY and a Claude token (docs/kubernetes.md).
+{{- end }}{{ end }}

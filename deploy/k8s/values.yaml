@@ -1,0 +1,129 @@
+# One release is one room, and one room is one namespace: helm install room ./deploy/k8s -n <room> --create-namespace.
+# The services keep the names of compose.yaml (room, egress, postgres, front), since the room's settings name them.
+# Keep keys out of this file and out of git. Give them in a file of your own: helm install ... -f secrets.yaml (docs/kubernetes.md).
+
+# The room, the egress proxy and the front run this image (compose.yaml: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}).
+# A digest, when set, pins the image and the tag is only a label. Set one for every real room: docker buildx imagetools inspect <image>:<tag>.
+image:
+  repository: ghcr.io/bfalkowski/building58
+  tag: latest
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The settings of .env that hold no key, as one ConfigMap read by the room (and by the egress proxy for EGRESS_MODE).
+# Every value is a string. Add any other setting of .env.example that holds no key.
+config:
+  ROOM_PORT: "8787"
+  ROOM_DESKS: "9"
+  RELAY_ROLLBACK: "1"
+  RELAY_ROLLBACK_SECONDS: "60"
+  EGRESS_MODE: enforce
+  RELAY_ACCESS_TEAM: ""
+  ROOM_REPOS: ""
+  ROOM_PLUGINS: "mattpocock-skills@claude-plugins-official, pstack@cursor-plugins"
+
+# The keys of .env as one Secret: RELAY_KEY, CLAUDE_CODE_OAUTH_TOKEN, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, POSTGRES_PASSWORD and the rest.
+# The chart holds none. Either give existingSecret, the name of a Secret you made, or give the values in a file of your own.
+secret:
+  existingSecret: ""
+  values: {}
+
+networkPolicy:
+  enabled: true
+  # Who may reach the front: by default only pods of the room's own namespace (an empty podSelector). kubectl port-forward is not a pod.
+  frontFrom:
+    - podSelector: {}
+
+persistence:
+  building58: {size: 5Gi, storageClass: ""}
+  state: {size: 20Gi, storageClass: ""}
+  claude: {size: 2Gi, storageClass: ""}
+  repos: {size: 20Gi, storageClass: ""}
+  egress: {size: 1Gi, storageClass: ""}
+  postgres: {size: 10Gi, storageClass: ""}
+
+room:
+  env:
+    RELAY_IN_CONTAINER: "1"
+    HTTPS_PROXY: http://egress:3128
+    https_proxy: http://egress:3128
+    NO_PROXY: localhost,127.0.0.1,::1
+    no_proxy: localhost,127.0.0.1,::1
+    NODE_USE_ENV_PROXY: "1"
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+    EGRESS_LOG: /home/node/egress/refused.log
+  resources:
+    limits:
+      cpu: "4"
+      memory: 8Gi
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+      add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
+  startupProbe:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+  readinessProbe:
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 3
+  healthCommand:
+    - bun
+    - -e
+    - "fetch('http://127.0.0.1:' + process.env.FORWARD_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+
+egress:
+  env:
+    EGRESS_LOG: /home/node/egress/refused.log
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    capabilities:
+      drop: [ALL]
+  readinessProbe:
+    exec:
+      command:
+        - bun
+        - -e
+        - "require('net').connect(3128, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 17.6-bookworm
+    digest: sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+  env:
+    POSTGRES_USER: building58
+    POSTGRES_DB: building58
+    PGDATA: /var/lib/postgresql/data/pgdata
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+      add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+  readinessProbe:
+    exec:
+      command: [sh, -c, "pg_isready -U building58 -d building58"]
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 12
+
+front:
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    capabilities:
+      drop: [ALL]
