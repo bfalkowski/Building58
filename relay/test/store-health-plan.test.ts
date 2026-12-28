@@ -1,0 +1,133 @@
+// The store watch's rule (relay/store-health-plan.ts) on a fake clock: a stuck queue and an old backup each give one item and one
+// push, and a queue that drains or a backup of 35 hours give none.
+import { createRequire } from 'node:module';
+import test from 'node:test';
+const require = createRequire(import.meta.url);
+const assert = require('node:assert');
+const { planOf, sent, QUEUE_MS, BACKUP_MS } = require('../store-health-plan.ts');
+
+const MIN = 60000, HOUR = 60 * MIN;
+const T0 = Date.UTC(2026, 11, 28, 8, 0);
+const base = (o?) => Object.assign({ now: T0, store: 'postgres', queue: 0, lastSaveAt: T0, lastBackupAt: T0 - HOUR, since: T0 - 100 * HOUR, canPush: true, track: null }, o);
+
+function run(steps, first?) {
+  const all = [];
+  let track = null, items = [], pushes = [];
+  for (const s of steps) {
+    const p = planOf(base({ ...(first || {}), ...s, track }));
+    track = p.track; items = p.items; pushes = p.pushes;
+    for (const x of p.pushes) { all.push(x); track = sent(track, x.kind); }
+  }
+  return { track, items, pushes, all };
+}
+
+test('a queue that does not drain for 5 minutes shows one item and sends one push; one that drains does neither', () => {
+  const stuck = run([0, 1, 2, 3, 4, 5, 6, 7].map((m) => ({ now: T0 + m * MIN, queue: 3 })));
+  assert.strictEqual(stuck.items.length, 1);
+  assert.strictEqual(stuck.items[0].kind, 'store-queue');
+  assert.strictEqual(stuck.all.length, 1, 'one push, not one for each pass');
+  assert.match(stuck.all[0].line, /3 unwritten saves/);
+  const early = run([0, 4].map((m) => ({ now: T0 + m * MIN, queue: 3 })));
+  assert.deepStrictEqual(early.items, []);
+  assert.strictEqual(early.all.length, 0);
+  assert.strictEqual(QUEUE_MS, 5 * MIN);
+  const drains = run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => ({ now: T0 + m * MIN, queue: m % 2 ? 2 : 1, lastSaveAt: T0 + m * MIN })));
+  assert.deepStrictEqual(drains.items, []);
+  assert.strictEqual(drains.all.length, 0);
+  const empties = run([0, 6, 12].map((m) => ({ now: T0 + m * MIN, queue: m === 6 ? 0 : 2 })));
+  assert.deepStrictEqual(empties.items, []);
+});
+
+test('an item clears when the queue empties, and a later stuck queue pushes again', () => {
+  const steps = [0, 5, 6, 7, 8, 9, 15].map((m) => ({ now: T0 + m * MIN, queue: m === 7 ? 0 : 2 }));
+  const r = run(steps.slice(0, 3));
+  assert.strictEqual(r.items.length, 1);
+  const cleared = run(steps.slice(0, 4));
+  assert.deepStrictEqual(cleared.items, []);
+  const again = run(steps);
+  assert.strictEqual(again.all.length, 2);
+});
+
+test('a push that did not take is offered again, and no push without a channel', () => {
+  let track = null;
+  const at = (m, o?) => planOf(base({ now: T0 + m * MIN, queue: 1, track, ...o }));
+  track = at(0).track;
+  const first = at(6); track = first.track;
+  assert.strictEqual(first.pushes.length, 1);
+  assert.strictEqual(at(7).pushes.length, 1, 'not sent, so offered again');
+  assert.strictEqual(at(7, { canPush: false }).pushes.length, 0);
+  assert.strictEqual(at(7, { canPush: false }).items.length, 1, 'the item shows without a channel');
+});
+
+test('a backup older than 36 hours shows one item and one push; 35 hours does not', () => {
+  const old = run([{ now: T0, lastBackupAt: T0 - 37 * HOUR }, { now: T0 + MIN, lastBackupAt: T0 - 37 * HOUR }]);
+  assert.strictEqual(old.items.length, 1);
+  assert.strictEqual(old.items[0].kind, 'store-backup');
+  assert.strictEqual(old.all.length, 1);
+  const fine = run([{ now: T0, lastBackupAt: T0 - 35 * HOUR }, { now: T0 + MIN, lastBackupAt: T0 - 35 * HOUR }]);
+  assert.deepStrictEqual(fine.items, []);
+  assert.strictEqual(fine.all.length, 0);
+  assert.strictEqual(planOf(base({ lastBackupAt: T0 - BACKUP_MS })).items.length, 0, '36 hours exactly is not old');
+  assert.strictEqual(planOf(base({ lastBackupAt: T0 - BACKUP_MS - 1 })).items.length, 1);
+});
+
+test('the files store has no backup rule, and no dump at all counts from the relay start', () => {
+  assert.deepStrictEqual(planOf(base({ store: 'files', lastBackupAt: null, since: T0 - 100 * HOUR })).items, []);
+  assert.strictEqual(planOf(base({ lastBackupAt: null, since: T0 - 100 * HOUR })).items.length, 1);
+  assert.deepStrictEqual(planOf(base({ lastBackupAt: null, since: T0 - HOUR })).items, []);
+});
+
+test('the words of each item and push are exact, with the singular and the plural', () => {
+  const at = (o) => planOf(base(o));
+  const q = (n, saved) => run([{ now: T0, queue: n, lastSaveAt: saved }, { now: T0 + 6 * MIN, queue: n, lastSaveAt: saved }]);
+  assert.strictEqual(q(1, T0 - HOUR).items[0].line, 'The postgres store has not written for 6 minutes: 1 save waits, the last written at 2026-12-28 07:00 UTC. A restart now loses them. Check the database. See Health on the Metrics page.');
+  assert.strictEqual(q(2, null).items[0].line, 'The postgres store has not written for 6 minutes: 2 saves wait, the last written at no time known. A restart now loses them. Check the database. See Health on the Metrics page.');
+  assert.strictEqual(q(1, T0 - HOUR).all[0].line, 'The store holds 1 unwritten save. Check the database.');
+  assert.strictEqual(q(1, T0 - HOUR).items[0].id, 'store-queue|' + T0);
+  const old = at({ lastBackupAt: T0 - 40 * HOUR });
+  assert.strictEqual(old.items[0].line, 'The last database backup was taken at 2026-12-26 16:00 UTC, over 40 hours ago. The daily backup is failing. See Health on the Metrics page and docs/postgres.md.');
+  assert.strictEqual(old.items[0].id, 'store-backup|' + (T0 - 40 * HOUR));
+  assert.strictEqual(old.pushes[0].line, 'No good database backup for 40 hours. Check the backup.');
+  const none = at({ lastBackupAt: null, since: T0 - 50 * HOUR });
+  assert.strictEqual(none.items[0].line, 'The last database backup was never taken since the relay started, over 50 hours ago. The daily backup is failing. See Health on the Metrics page and docs/postgres.md.');
+  assert.strictEqual(none.items[0].id, 'store-backup|none');
+});
+
+test('a backup that comes back and goes old again pushes again; a good one in between forgets the push', () => {
+  let p = planOf(base({ lastBackupAt: T0 - 40 * HOUR }));
+  p = planOf(base({ lastBackupAt: T0 - 40 * HOUR, track: sent(p.track, 'backup') }));
+  assert.strictEqual(p.pushes.length, 0, 'sent once');
+  p = planOf(base({ lastBackupAt: T0 - HOUR, track: p.track }));
+  assert.strictEqual(p.track.backupPushed, false);
+  assert.strictEqual(planOf(base({ lastBackupAt: T0 - 40 * HOUR, track: p.track })).pushes.length, 1);
+  assert.strictEqual(planOf(base({ store: 'files', lastBackupAt: T0 - 40 * HOUR, track: { backupPushed: true } })).track.backupPushed, false);
+});
+
+test('5 minutes exactly is stuck, and a second short of it is not', () => {
+  const first = planOf(base({ queue: 1 }));
+  assert.strictEqual(planOf(base({ now: T0 + QUEUE_MS - 1000, queue: 1, track: first.track })).items.length, 0);
+  assert.strictEqual(planOf(base({ now: T0 + QUEUE_MS, queue: 1, track: first.track })).items.length, 1);
+  const emptied = planOf(base({ now: T0 + 1, queue: 0, track: first.track }));
+  assert.deepStrictEqual(emptied.track, { queueSince: null, mark: null, queuePushed: false, backupPushed: false });
+});
+
+test('an unreadable backup folder says nothing about the backup, where an old one does', () => {
+  assert.strictEqual(planOf(base({ lastBackupAt: null, since: T0 - 100 * HOUR, backupKnown: false })).items.length, 0);
+  assert.strictEqual(planOf(base({ lastBackupAt: null, since: T0 - 100 * HOUR, backupKnown: true })).items.length, 1);
+});
+
+test('a save that is written starts the count again and the push with it; a save time that is not a number counts as none', () => {
+  let p = planOf(base({ queue: 2, lastSaveAt: T0 }));
+  p = planOf(base({ now: T0 + 6 * MIN, queue: 2, lastSaveAt: T0, track: p.track }));
+  p = planOf(base({ now: T0 + 7 * MIN, queue: 2, lastSaveAt: T0, track: sent(p.track, 'queue') }));
+  assert.strictEqual(p.track.queuePushed, true);
+  p = planOf(base({ now: T0 + 8 * MIN, queue: 2, lastSaveAt: T0 + 8 * MIN, track: p.track }));
+  assert.strictEqual(p.track.queuePushed, false);
+  assert.strictEqual(p.track.queueSince, T0 + 8 * MIN);
+  assert.strictEqual(p.items.length, 0);
+  let q = planOf(base({ queue: 1, lastSaveAt: undefined }));
+  q = planOf(base({ now: T0 + 6 * MIN, queue: 1, lastSaveAt: undefined, track: q.track }));
+  assert.match(q.items[0].line, /the last written at no time known/);
+  const emptied = planOf(base({ now: T0 + 9 * MIN, queue: 0, track: sent(p.track, 'queue') }));
+  assert.strictEqual(emptied.track.queuePushed, false);
+});
