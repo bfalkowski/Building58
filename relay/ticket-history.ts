@@ -141,6 +141,9 @@ function advice(channel, ticket) {
   if (after.some((x) => CHANGES.includes(x.stage))) return null;
   return { answer: e.answer, of: e.of || null, why: e.why, rung: e.rung, at: e.at, proposed: after.some((x) => x.stage === 'proposal') };
 }
+function answeredOf(channel, ticket) {
+  return [...new Set<string>(entriesOf(channel, ticket.id, ticket.createdAt).filter((e) => e.stage === 'pm-advice' && e.of).map((e) => String(e.of)))];
+}
 function changedSince(channel, ticket, at) {
   return entriesOf(channel, ticket.id, ticket.createdAt).some((x) => CHANGES.includes(x.stage) && x.at > at);
 }
@@ -171,4 +174,4 @@ function allOf(channel) {
   return Object.entries<any>(chOf(channel).tickets).map(([key, entries]) => ({ id: key.slice(0, key.indexOf(' ')), entries }));
 }
 
-export { add, allOf, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };
+export { add, allOf, devSessions, view, advice, answeredOf, changedSince, roleOf, ticketOfPr, FILE };

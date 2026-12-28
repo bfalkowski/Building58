@@ -78,3 +78,12 @@ test('1840: a done twin is held as a proposal only; an open twin is not', () => 
   assert.strictEqual((run({ tickets: [T, { ...twin, status: 'started' }] }) as any).proposeOnly, false);
   assert.strictEqual((run({ tickets: [T, twin] }) as any).proposeOnly, false);
 });
+
+test('2117: a twin the PM answered for this ticket is not proposed again, and another twin still is', () => {
+  const twin = { ...T, id: '1700', title: 'PM check before a start: code checks first, then the PM', createdAt: '2026-12-01T00:00:00Z' };
+  const other = { ...twin, id: '1701' };
+  assert.strictEqual(run({ tickets: [T, twin] }).do, 'hold');
+  assert.strictEqual(run({ tickets: [T, twin], settled: ['1700'] }).do, 'ask-pm');
+  const next = run({ tickets: [T, twin, other], settled: ['1700'] }) as any;
+  assert.deepStrictEqual([next.do, next.ids], ['hold', ['1701']]);
+});

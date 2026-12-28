@@ -25,6 +25,8 @@ The write happens in the same call that sets the state, and the call that ends t
 | An Update that waits for a quiet moment | update | `relay/update.ts` | `update-wait` | relay (1) | it restarts, is called off or ends |
 | A paused room | room | `relay/pause.ts` | `pause-person`, `pause-manager`, `pause-usage-limit`, `pause-sign-in` | you (4), or relay (1) for a usage limit | the room resumes |
 
+A merge proposal the relay makes ("same work as N", `pm-check-held`) is made once for a pair of tickets. When the PM has answered a ticket with a ticket named (`--of N`), that pair is settled: the relay does not propose N for it again, even after the ticket is edited or moved. A different twin is still proposed (ticket 2117, `relay/test/pm-check-plan.test.ts`).
+
 A task in building or done does not wait, so it has no row. A task found at start in a waiting state with no row gets one, and a row whose
 work no longer waits is dropped. The tests are `relay/test/waits.test.ts`, `relay/test/waits-states.test.ts` and
 `relay/test/waits-states-relay.test.ts`; the walk in the second fails when a task state or a hand-over reason can wait with no row or no look again time.
