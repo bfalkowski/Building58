@@ -7,6 +7,9 @@
 //   asksPermission(ev) -> true when a Notification hook event says the session waits at a permission prompt
 //   due(desk, now, { on, minutes }) -> true when that desk has waited at a permission prompt for the limit, and the relay
 //     has not refused this wait yet
+//   noteWait(desk, ev, now) records a Notification that asks a question; a new kind of wait restarts the clock
+//   refuse(desk, now, tell) writes Escape to the desk, and calls tell(REFUSAL)
+//   A tool that ends (PostToolUse) or a person who answers (answeredAt) ends the wait.
 //   refuseAll(desks, now, settings, refuse) calls refuse(desk) for each due desk and returns them
 //   begin({ channels, all, refuse }) looks every 30 s (RELAY_PROMPT_LIMIT_MS) at every desk of every channel
 //
@@ -23,8 +26,20 @@ const asksPermission = (ev) => (ev.notification_type ? ev.notification_type === 
 function due(t, now, { on, minutes }) {
   if (!on || !(minutes > 0)) return false;
   if (!t || t.exited || t.stopped || t.state !== 'waiting' || t.waitKind !== 'permission') return false;
-  if (!t.waitingAt || (t.refusedAt || 0) >= t.waitingAt) return false;
+  if (!t.waitingAt || (t.refusedAt || 0) >= t.waitingAt || (t.answeredAt || 0) >= t.waitingAt) return false;
   return now - t.waitingAt >= minutes * 60 * 1000;
+}
+
+function noteWait(t, ev, now) {
+  const kind = asksPermission(ev) ? 'permission' : 'question';
+  if (t.state !== 'waiting' || t.waitKind !== kind) t.waitingAt = now;
+  t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; t.waitKind = kind;
+}
+
+function refuse(t, now, tell) {
+  t.refusedAt = now;
+  t.io.write(ESCAPE);
+  tell(REFUSAL);
 }
 
 function refuseAll(desks, now, settings, refuse) {
@@ -42,4 +57,4 @@ function begin({ channels, all, refuse }) {
   }, EVERY()).unref();
 }
 
-export { REFUSAL, ESCAPE, asksPermission, due, refuseAll, begin };
+export { REFUSAL, ESCAPE, asksPermission, due, noteWait, refuse, refuseAll, begin };

@@ -793,7 +793,8 @@ function noteHook(channel, ev) {
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
   else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
-  else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; t.waitKind = promptLimit.asksPermission(ev) ? 'permission' : 'question'; }
+  else if (name === 'Notification' && asksQuestion(ev)) promptLimit.noteWait(t, ev, Date.now());
+  if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.waitKind = null;
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
   if (t.lead) keepLeadSaved(channel, t);
@@ -977,10 +978,8 @@ function startPrompted(channel, body, ctx) {
 }
 
 function refusePermission(channel, t) {
-  t.refusedAt = Date.now();
-  t.io.write(promptLimit.ESCAPE);
+  promptLimit.refuse(t, Date.now(), (text) => delivery().save(channel, { key: 'permission-refused ' + t.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 }));
   console.log('A session in ' + t.cwd + ' waited at a permission prompt past the limit, so the relay refused it.');
-  delivery().save(channel, { key: 'permission-refused ' + t.id, terminal: t.id, sessionId: t.sessionId, text: promptLimit.REFUSAL, expiresAt: Date.now() + 60 * 60 * 1000 });
 }
 
 function typeInto(t, data) {
