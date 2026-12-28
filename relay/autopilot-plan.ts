@@ -22,6 +22,7 @@
 // and the stall check hands the task over with that reason if the Dev does not fix it. A person's merge is not held.
 // At level 6 an Exhibit verdict of inconclusive (a run that could not tell) is a wait for the next nightly run, not a hand-over: inconclusiveNights counts the distinct run times the stored exhibit carries (ranAt), or the days it was seen when the file has none, for the same head (rec.exhibitNights), and at INCONCLUSIVE_NIGHTS (2) the PR goes to the person. A count that is not known (a revert PR) goes to the person too.
 // A PR with a merge verdict that waits only on a red main (waitsOnRedMain, the mergeGate line) is not stalled: it merges by itself when main is green, so the stall check leaves it. A PR that waits on anything else still is.
+// A ticket the relay filed for a red main (its body starts "Filed by the red-main rule.") is never held back (heldBack), and canStart(t, all) tells whether a ticket can start at all (ticket 2060).
 // A fix ticket of a red main starts whatever the only filter says (fixTicket): the relay filed it, so it is allowed. Another ticket still obeys only.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
@@ -242,7 +243,10 @@ function approvalOld(t, now = Date.now()) {
   const since = Date.parse(t.approvedAt || t.createdAt);
   return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
 }
+const RED_FILED = 'Filed by the red-main rule.';
+const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
 function heldBack(t, all, now = Date.now()) {
+  if (redFiled(t)) return null;
   if (approvalOld(t, now)) return 'The approval is old: a low-priority ticket approved over ' + OLD_APPROVAL_DAYS + ' days ago needs a fresh yes. Nothing starts it by itself until you approve it again, or reject it.';
   if (t.proposal) return 'A proposal to ' + proposalWords(t.proposal, t.id) + ' waits on you. Nothing starts it by itself until you approve or decline it.';
   const after = ' Nothing starts it by itself until you clear the mark.';
@@ -272,6 +276,7 @@ function nextTicket(all, hasTask, only, prefer?, now = Date.now()) {
   const startable = startableOf(all, hasTask, only, now);
   return (prefer && startable.find((t) => t.id === prefer)) || startable[0] || null;
 }
+const canStart = (t, all, now = Date.now()) => t.status === 'ready' && !!t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all, now);
 function fixTicket(all, hasTask, _only, fixes) {
   if (all.some((t) => hasTask(t) && fixes(t))) return null;
   return startableOf(all, hasTask, null).find(fixes) || null;
@@ -372,4 +377,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };

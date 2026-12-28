@@ -39,7 +39,7 @@ test('the ticket filed for a red names the run and the test, is high, and is a b
   assert.strictEqual(bug.title, 'Main is red on ' + TEST);
   assert.ok(bug.text.includes(RUN) && bug.text.includes('- ' + TEST), bug.text);
   assert.ok(plan.fixes({ status: 'ready', title: bug.title, body: bug.text }, red), 'the filed ticket is the fix');
-  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI: the relay could not read which test failed');
+  assert.strictEqual(plan.filing(Object.assign({}, red, { tests: { names: [], files: [] } }), false).title, 'Main is red on CI (run 42): the relay could not read which test failed', 'a red with no test named gets a title of its own for each run, so it is never filed as a note on an older ticket');
 });
 
 test('Needs you says the test, since when, the fix and the run', () => {
