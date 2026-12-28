@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import test, { mock } from 'node:test';
 import assert from 'node:assert';
+import * as store from '../store.ts';
 import { removeDir } from './helpers.ts';
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-metrics-'));
@@ -33,9 +34,6 @@ test('each call is sorted by what it does, and a read is not taken for a write',
 test('a fake run of calls shows the right count for each kind and hour, and it survives a restart', () => {
   const HOUR = 3600000;
   const NOW = Math.floor((Date.now() - 5 * HOUR) / HOUR) * HOUR + HOUR / 2, hourOf = (at) => new Date(Math.floor(at / HOUR) * HOUR).toISOString();
-  const seen = [], said = [], was = console.error;
-  console.error = (...a) => { said.push(a.join(' ')); };
-  gh.tap((sort, at) => seen.push([sort, at, plan.noteGithub(plan.blank(), sort, at)]));
   mock.timers.enable({ apis: ['Date'], now: NOW - HOUR });
   for (let i = 0; i < 3; i++) gh.count(['pr', 'list']);
   gh.count(['pr', 'merge', '7']);
@@ -45,11 +43,8 @@ test('a fake run of calls shows the right count for each kind and hour, and it s
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
   mock.timers.reset();
-  const before = metrics.githubState();
   metrics.saveGithub();
-  console.error = was;
-  assert.ok(fs.existsSync(metrics.FILE), 'the metrics file is saved: ' + JSON.stringify({ made: gh.made(), tapped: gh.tapped(), before, after: metrics.githubState(), said, seen, now: NOW, folder: fs.readdirSync(path.dirname(metrics.FILE)), file: metrics.FILE }));
-  const saved = plan.shape(JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')));
+  const saved = plan.shape(store.load(metrics.FILE, null));
   const mine = saved.github.filter((x) => x.at <= NOW);
   const view = plan.githubOf(mine, NOW - 24 * HOUR);
   assert.deepStrictEqual(view.hours.map((h) => [h.hour, h.list, h.comments, h.read, h.write, h.merge]), [
