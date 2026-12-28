@@ -3,6 +3,7 @@ import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
 import * as skills from './skill-names.ts';
 import { realClock } from './clock.ts';
+import * as deskProfiles from './desk-profiles.ts';
 import { desksFrom, ticketsFit, MIN_DESKS, MAX_DESKS } from './desks.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
@@ -176,6 +177,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How much the PM may do about the ticket Autopilot is about to start. Each rung does everything the rungs below it do. 0 Off: no check. 1 Advise: the PM checks each ticket and writes its view on the ticket, and Autopilot starts it anyway. 2 Hold and propose: when the PM says not needed, duplicate or part of another ticket, the ticket does not start and the PM files a proposal for you to approve; when it says another first, Autopilot checks that ticket next. 3 Order: the PM may also set the priority and place of tickets in Triage or Ready, with ticket.ts priority and ticket.ts order. 4 Close and merge: the PM carries out its own close, replace and merge, and writes on the ticket what it did and why. Only you change the rung, and your change to a ticket wins. If more than one PM is running, only the newest counts.' },
   { name: 'pmMayApprove', group: 'COO and PM', tab: 'trust', label: 'The PM may approve', kind: 'text', def: '', check: (v) => kindsOk(v), rule: 'is empty, or up to 8 ticket kinds such as tests, bug or jam, split by commas or spaces.',
     what: 'The kinds of ticket the PM may move from Triage to Ready, with the approval you give: Autopilot reads it as approved, and the Board says approved by the PM. The PM says in a note why the ticket is needed and that it is not done on main, not a duplicate and not part of another ticket. Empty: the PM approves nothing. Never, whatever is listed: kind feature, a manager proposal, a ticket that is started, done or rejected, and a ticket whose title or body names docs/constitution.md, CLAUDE.md, .github/workflows, settings, trust, permissions or keys. You can send any such ticket back to Triage.' },
+  { name: 'deskProfiles', group: 'Work', tab: 'roles', label: 'Desk profiles', kind: 'text', def: '', check: (v) => deskProfiles.ok(v), rule: deskProfiles.RULE,
+    what: 'Named profiles for a Dev. A ticket starts at the desk whose kinds list its kind, else at the default desk (the one with no kinds), else at general. The desk\'s lines go into the Dev\'s brief and the task shows the desk. A desk only adds lines to the brief: it never changes who starts, moves or merges. Written name = kinds = lines, split by |. Empty: every ticket starts at general, with no extra lines.' },
   { name: 'pmCheckMinutes', group: 'COO and PM', tab: 'roles', label: 'Wait for the PM\'s check for', unit: 'minutes', env: 'RELAY_PM_CHECK_MS', scale: 1 / 60000, def: 10, min: 1, max: 120,
     what: 'How long Autopilot waits for the PM to answer its check of a ticket. If the PM does not answer in time, or no PM is running, Autopilot starts the ticket and says so in its notes.' },
   { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => (get('pmTrust') >= 3 ? 6 : 0), min: 0, max: 168, zero: true,
