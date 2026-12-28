@@ -96,7 +96,7 @@ allowed host succeeds, and a pod of another namespace cannot reach the room or P
 Update works as in compose: it pulls new relay code into the Building58 volume (`/home/node/building58`, the `building58` claim) and
 restarts the relay, which the container's first process (`relay/container-forward.ts`) starts again. The container and the pod do not
 restart. If the new relay does not answer its check within `RELAY_ROLLBACK_SECONDS`, the supervisor checks out the last good commit
-(`good-commit.json` in the state volume) and starts the relay on it. What differs from compose:
+(the relay's record of the last commit that passed its check) and starts the relay on it. What differs from compose:
 
 - **The liveness probe.** The room has a liveness probe next to its startup and readiness probes (`room.livenessProbe`,
   `room.livenessCommand`). A relay that is down for a moment is the normal middle of an Update, so before it exits for a restart the
