@@ -16,6 +16,8 @@
 // The item keeps its branch: a Dev who switches back to the task branch leaves the -workflow branch's commit in it.
 // While an item is open its task is not marked done when its PR merges (relay/autopilot.ts markDone), so the
 // ticket stays open until GitHub has the commit or a person says it is not needed (1863).
+//   branchesWithWorkflow(repo)  the local branches that hold a workflow commit no remote has, from one git log over all branches and one
+//                               for-each-ref for each such commit, so a repo with 700 branches and no such commit costs one git call, not 700
 //   sweepBranches(channel)      one item for each local branch in a repo of any task, any ticket or the room's own, held by a task or not, of a done or no task, that holds a workflow commit GitHub lacks (no ticket): keyed by repo and branch, kept apart from tasks (strays(channel)), cleared by check
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 import { execFile } from 'child_process';
@@ -166,6 +168,14 @@ async function holdsWorkflow(cwd, branch) {
   const out = await git(cwd, ['log', '-n', '1', '--format=%h', 'refs/heads/' + branch, '--not', '--remotes', '--', '.github/workflows']);
   return !!out;
 }
+async function branchesWithWorkflow(repo) {
+  const lines = (list) => String(list || '').split('\n').filter(Boolean);
+  const found = new Set();
+  for (const commit of lines(await git(repo, ['log', '--branches', '--not', '--remotes', '--format=%H', '--', '.github/workflows']))) {
+    for (const branch of lines(await git(repo, ['for-each-ref', '--format=%(refname:short)', '--contains', commit, 'refs/heads']))) found.add(branch);
+  }
+  return [...found].sort();
+}
 async function sweep(channel, list = tasksModule.list(channel)) {
   for (const task of list) {
     const cwd = task.worktree || task.repo;
@@ -186,10 +196,9 @@ async function sweepBranches(channel, list = tasksModule.list(channel), repos = 
   for (const t of list) if (t.state !== 'done' && t.branch) { ofOpenTask.add(t.branch); ofOpenTask.add(t.branch + '-workflow'); }
   const c = chOf(channel);
   for (const repo of repos || await knownRepos(channel, list)) {
-    const names = (await git(repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])) || '';
-    for (const branch of names.split('\n').filter(Boolean)) {
+    for (const branch of await branchesWithWorkflow(repo)) {
       const id = STRAY + repo + ':' + branch;
-      if (c[id] || ofOpenTask.has(branch) || !(await holdsWorkflow(repo, branch))) continue;
+      if (c[id] || ofOpenTask.has(branch)) continue;
       const seen = await inspect(repo, branch);
       if (!seen || !seen.files.length) continue;
       c[id] = Object.assign({ task: id, ticket: null, pr: null, title: null, terminal: null, sessionId: null, cwd: repo, base: null, since: new Date().toISOString() }, seen, { command: commandOf(repo, seen.branch) });
@@ -224,4 +233,4 @@ function begin() {
 }
 
 const reasonOfExport = () => WAITS;
-export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, knownRepos, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
+export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, branchesWithWorkflow, knownRepos, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
