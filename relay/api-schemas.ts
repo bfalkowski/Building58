@@ -141,6 +141,8 @@ const SCHEMAS = {
   KeysTicket: okWith({ ticket: S({ description: 'Open /terminals/{id}/keys?ticket= with it, once, within seconds.' }), seconds: N() }, ['ticket', 'seconds']),
   ReceiptPart: obj({ kind: S(), name: S(), bytes: N(), sha256: S(), how: S(), loaded: B, why: orNull(S()) }, ['kind', 'name', 'bytes', 'sha256', 'how', 'loaded']),
   Receipt: okWith({ receipt: obj({ sessionId: S(), role: orNull(S()), model: S(), claudeVersion: orNull(S()), at: S(), parts: list(ref('ReceiptPart')) }, ['sessionId', 'model', 'at', 'parts']) }, ['receipt']),
+  UsageWindow: obj({ known: B, leftPercent: N(), resetsAt: S(), readAt: S() }, ['known']),
+  ClaudeUsage: okWith({ readAt: orNull(S()), fiveHour: ref('UsageWindow'), sevenDay: ref('UsageWindow') }, ['readAt', 'fiveHour', 'sevenDay']),
   SessionList: okWith({ enabled: B, desks: N(), workerDesks: N(), home: S(), cwd: S(), terminals: list(ref('Session')), lead: { type: ['object', 'null'] }, wipLimit: N() }, ['enabled', 'terminals']),
   FloorRow: obj({
     terminal: S(),
@@ -323,6 +325,7 @@ const RESPONSES = {
   'GET /tasks/{id}': 'TaskOne',
   'POST /tasks/{id}/move': 'TaskOne',
   'GET /terminals': 'SessionList',
+  'GET /terminals/usage': 'ClaudeUsage',
   'POST /terminals/{id}/keys-ticket': 'KeysTicket',
   'GET /terminals/{id}/receipt': 'Receipt',
   'GET /floor': 'Floor',
