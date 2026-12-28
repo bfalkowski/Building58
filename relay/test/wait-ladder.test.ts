@@ -7,7 +7,7 @@ import { fakeClock } from './fake-clock.ts';
 const T0 = 1_000_000;
 
 test('the table lists the PM check, a proposal, the round-3 gate, a Lead stuck item, a review and a manager sign', () => {
-  assert.deepStrictEqual(WAITS.map((w) => w.id), ['pm-check', 'proposal', 'round-gate', 'lead-stuck', 'review', 'manager-sign']);
+  assert.deepStrictEqual(WAITS.map((w) => w.id), ['pm-check', 'proposal', 'round-gate', 'lead-stuck', 'review', 'red-idle', 'manager-sign']);
   assert.ok(WAITS.every((w) => w.why && w.on && w.limit(LIMITS) > 0));
 });
 
@@ -43,6 +43,11 @@ for (const w of WAITS.filter((x) => x.fallback)) {
 for (const w of WAITS.filter((x) => !x.fallback)) {
   test(w.id + ': with no safe default the person comes after the fresh session had its time, and not before', () => {
     const limit = w.limit(LIMITS), askedAt = T0 + limit;
+    if (!w.ask) {
+      assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt - 1 }).step, 'wait');
+      assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt }).push, true, 'no session is asked, so the person comes at the limit');
+      return;
+    }
     assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt + ASK_MS - 1, askedAt }).step, 'wait');
     assert.deepStrictEqual(stepOf(w.id, { since: T0, now: askedAt + ASK_MS, askedAt }).push, true);
   });
@@ -52,4 +57,13 @@ test('a limit from the room settings moves the step, and an unknown wait runs no
   assert.strictEqual(stepOf('pm-check', { since: T0, now: T0 + 60000 }, { pmCheckMs: 60000 }).step, 'relay-default');
   assert.strictEqual(stepOf('pm-check', { since: T0, now: T0 + 60000 }).step, 'wait');
   assert.strictEqual(stepOf('nope', { since: T0, now: T0 }).step, 'none');
+});
+
+test('red-idle: no session is asked and no default runs, so the person is told once at the limit and not before', () => {
+  const clock = fakeClock(T0), limit = LIMITS.redIdleMs;
+  clock.advance(limit - 1);
+  assert.strictEqual(stepOf('red-idle', { since: T0, now: clock.now() }).step, 'wait');
+  clock.advance(1);
+  const s = stepOf('red-idle', { since: T0, now: clock.now() });
+  assert.deepStrictEqual([s.step, s.push], ['person', true]);
 });

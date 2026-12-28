@@ -7,6 +7,8 @@ import { nextMove, jamOf, ROWS } from '../rule-table.ts';
 import * as old from '../mechanic-plan.ts';
 import * as jams from '../jams.ts';
 import * as config from '../config.ts';
+import { LIMITS } from '../wait-ladder.ts';
+import { fakeClock } from './fake-clock.ts';
 
 const H = 'a'.repeat(40), T0 = 10_000_000, WAIT = 180000;
 const base = (o?) => Object.assign({
@@ -36,7 +38,7 @@ test('every row names an owner, a rung and a jam kind the jam log counts, and on
     assert.ok([1, 2].includes(r.step), r.id);
     assert.ok(['open', 'merged', 'none'].includes(r.pr), r.id);
     assert.ok(kinds.includes(r.jam), r.id + ' jam kind ' + r.jam);
-    assert.strictEqual(jamOf(r.id), old.jamOf(r.id), r.id);
+    assert.strictEqual(jamOf(r.id), r.id === 'red-idle' ? 'dev-idle' : old.jamOf(r.id), r.id);
   }
   assert.deepStrictEqual(ROWS.filter((r) => r.pr === 'none').map((r) => r.id), ['no-pr-gone', 'pr-create-refused']);
   assert.strictEqual(jamOf('nothing'), 'other');
@@ -62,7 +64,7 @@ test('the table gives the same move as the older plan on each combination of fac
     n++;
   }
   assert.ok(n > 10000);
-  for (const r of ROWS.filter((x) => x.pr !== 'none')) assert.ok([...acted].some((x) => x.startsWith(r.id + ' ')), r.id + ' never acted in the sweep');
+  for (const r of ROWS.filter((x) => x.pr !== 'none' && x.id !== 'red-idle')) assert.ok([...acted].some((x) => x.startsWith(r.id + ' ')), r.id + ' never acted in the sweep');
   assert.ok(acted.has('told-again tell-again') && acted.has('told-again hand-over') && acted.has('told-again list') && acted.has('waits-on-state list'));
 });
 
@@ -103,4 +105,21 @@ test('pr-create-refused: a refused gh pr create with a Dev that ended and no PR 
   assert.strictEqual(row(at({ dev: { state: 'working' } })), null);
   assert.strictEqual(row(at({ pr: { state: 'OPEN', headRefOid: H } })) === null || row(at({ pr: { state: 'OPEN', headRefOid: H } }))[0] !== 'pr-create-refused', true);
   assert.strictEqual(jamOf('pr-create-refused'), 'pr-create-refused');
+});
+
+test('red-idle: a red newest commit with an idle Dev gets one hand-over at 30 minutes and not before; a working Dev or a green pipeline gets none', () => {
+  const clock = fakeClock(T0);
+  const red = (o?) => base({ ci: 'red', verdict: null, task: { id: 't1', state: 'changes_requested', handedReason: null }, redSince: T0, dev: { state: 'idle', cause: null, toldAt: 0, turnAt: 0, since: T0 }, ...o });
+  assert.strictEqual(LIMITS.redIdleMs, 30 * 60 * 1000);
+  clock.advance(LIMITS.redIdleMs - 1);
+  assert.strictEqual(row(red({ now: clock.now() })), null, 'one millisecond before the limit');
+  clock.advance(1);
+  const m = nextMove(red({ now: clock.now() }));
+  assert.deepStrictEqual([m.row, m.act, jamOf(m.row)], ['red-idle', 'red-idle', 'dev-idle']);
+  assert.ok(m.key.endsWith(H) && m.why.includes('aaaaaaa'));
+  assert.strictEqual(nextMove(red({ now: clock.now(), done: { [m.key]: 'x' } })), null, 'once for each PR and head');
+  assert.strictEqual(row(red({ now: clock.now(), dev: { state: 'stuck', since: T0 } })), null, 'a working Dev');
+  assert.strictEqual(row(red({ now: clock.now(), dev: { state: 'idle', toldAt: 0, turnAt: 0, since: clock.now() - 1000 } })), null, 'a Dev idle for a second');
+  assert.strictEqual(row(red({ now: clock.now(), ci: 'green' })), null, 'a green pipeline');
+  assert.strictEqual(row(red({ now: clock.now(), redSince: clock.now() - 1000 })), null, 'red for a second');
 });

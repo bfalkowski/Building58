@@ -472,3 +472,12 @@ test('a stalled task whose PR a waiting proposal names says which proposal it wa
   assert.strictEqual(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL })] })[0].line, plain.line);
   assert.match(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, waitingProposals: ['P7', 'P9'] })] })[0].line, /^Look at T-5: .* It waits on proposals P7, P9, which/);
 });
+
+test('redIdle gives one handed-over item that names the PR, and an item with no id or line is left out', () => {
+  const pr = 'https://github.com/acme/widgets/pull/7';
+  const items = listOf({ seats: [], tasks: [], redIdle: [{ id: 'red-idle|' + pr + '|abc', pr, line: 'The pipeline of PR #7 is red and its Dev has been idle for 30 minutes.' }, { id: 'x' }, { line: 'no id' }] });
+  assert.strictEqual(items.length, 1);
+  assert.deepStrictEqual([items[0].kind, items[0].pr, items[0].link], ['handed-over', pr, { url: pr }]);
+  assert.ok(items[0].line.includes('PR #7'));
+  assert.deepStrictEqual(listOf({ seats: [], tasks: [], redIdle: [] }), []);
+});

@@ -33,6 +33,7 @@
 //                    no turn began after (told for at least `wait`): tell it again once. After that, or
 //                    when the session is stuck on the note, hand the PR to the person.
 //
+// The red-idle row (ticket 2087) is only in the rule table (relay/rule-table.ts). With the setting Run the mechanic from the rule table off, this plan has no such row: a red pipeline with an idle Dev gets no jam and no Needs you item.
 // answeredAt(edited, items, mark) is when the Dev last answered a fix review: the later of the PR description's last edit and its own marked replies.
 //
 // A move has { row, act, key, why }. act is a verb the loop does, or 'list' when the row is not safe to act

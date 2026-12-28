@@ -12,10 +12,12 @@
 //   check  (facts, context) => null, or a hit { act, cause, why, list?, since? }. The first row whose check hits wins, so one
 //          look does one thing for one task. A hit with `since` is held back until `facts.wait` has passed since then (told-again). A hit whose key is in facts.done is skipped, and no later row is tried (once for each
 //          PR, head and cause). A hit with list: true is only shown, never acted on (a file only a person merges, a Dev at a question).
+//   red-idle (ticket 2084 part 2): the newest commit has been red (facts.redSince) and its Dev idle (dev.since), both for the limit of the red-idle row in relay/wait-ladder.ts (30 minutes): the PR goes to the person (act red-idle, one Needs you item (kind handed-over, relay/mechanic.ts redIdleItems) that names the PR) and a dev-idle jam is logged by the relay. It acts once for each PR and head. The older plan (relay/mechanic-plan.ts) has no such row, so the equality test leaves it out.
 // nextMove(facts) returns { row, act, key, why } or null, the same as relay/mechanic-plan.ts, which stays behind the switch
 // Settings > Run the mechanic from the rule table (ruleTable, on by default) until the fault test passes with it off and the
 // loop reads the work table's due rows (ticket 1970); relay/test/rule-table.test.ts holds the two to the same answers.
 // A pure function from facts to one move: no clock of its own and no side effects.
+import { stepOf, LIMITS } from './wait-ladder.ts';
 type Hit = { act: string, why: string, cause?: string, list?: boolean, since?: number, key?: string };
 const TELLS = ['conflict', 'red', 'fix'];
 const short = (sha) => String(sha || '').slice(0, 7);
@@ -65,6 +67,13 @@ const ROWS = [
       const again = c.done['told-again ' + wait + ' ' + c.head];
       if (!onNote && !again) return { act: 'tell-again', cause: wait, since: dev.toldAt, why: 'Its Dev was told about the ' + wait + ' on ' + short(c.head) + ' and no turn began after.' };
       return { act: 'hand-over', cause: wait + ' over', since: onNote ? dev.toldAt : Math.max(dev.toldAt, Date.parse(again)), why: 'Its Dev was told twice about the ' + wait + ' on ' + short(c.head) + ' and no turn began after.' };
+    } },
+  { id: 'red-idle', jam: 'dev-idle', owner: 'relay', step: 2, next: 4, pr: 'open',
+    check: (f, c) => {
+      const dev = f.dev;
+      if (!dev || dev.state !== 'idle' || f.ci !== 'red' || f.redSince == null) return null;
+      const s = stepOf('red-idle', { since: Math.max(f.redSince, dev.since || 0), now: f.now });
+      return s.step === 'person' ? { act: 'red-idle', cause: 'red idle', why: 'The pipeline of ' + short(c.head) + ' is red and its Dev has been idle for ' + Math.round(LIMITS.redIdleMs / 60000) + ' minutes.' } : null;
     } },
   { id: 'no-pr-gone', jam: 'dev-idle', owner: 'relay', step: 2, pr: 'none',
     check: (f) => {
