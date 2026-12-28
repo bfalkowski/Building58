@@ -793,7 +793,7 @@ function noteHook(channel, ev) {
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
   else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
-  else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
+  else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; t.waitKind = promptLimit.asksPermission(ev) ? 'permission' : 'question'; }
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
   if (t.lead) keepLeadSaved(channel, t);
@@ -806,6 +806,7 @@ function noteHook(channel, ev) {
 import * as leadRefresh from './lead-refresh.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as promptLimit from './prompt-limit.ts';
 import * as subagents from './subagents.ts';
 import * as words from './words.ts';
 const isPmSeat = (t) => !!t && t.role === 'pm' && !!t.standing;
@@ -973,6 +974,13 @@ function startPrompted(channel, body, ctx) {
     delivery().promptOnce(channel, r.body.id, typed, (problem) => { if (problem) ctx.log(who + ' in ' + r.body.cwd + ' did not get its first prompt: ' + problem); });
   }
   return r;
+}
+
+function refusePermission(channel, t) {
+  t.refusedAt = Date.now();
+  t.io.write(promptLimit.ESCAPE);
+  console.log('A session in ' + t.cwd + ' waited at a permission prompt past the limit, so the relay refused it.');
+  delivery().save(channel, { key: 'permission-refused ' + t.id, terminal: t.id, sessionId: t.sessionId, text: promptLimit.REFUSAL, expiresAt: Date.now() + 60 * 60 * 1000 });
 }
 
 function typeInto(t, data) {
@@ -1166,4 +1174,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { refusePermission, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
