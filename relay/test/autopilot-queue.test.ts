@@ -194,10 +194,8 @@ async function heldLook(rigged, atRelease = {}) {
   const { R, answer, answers } = rigged;
   const next = await reviewedNewCommit(rigged);
   const gate = path.join(R.home, 'gate-pr-view');
-  const views = () => fs.readFileSync(path.join(rigged.ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => /^pr view/.test(l)).length;
   answer({ gatePrView: gate });
-  const before = views();
-  await until(() => views() > before, 'a look to start reading the PR');
+  await until(() => fs.existsSync(gate + '.held'), 'a look to be held reading the PR');
   const reviewer = await next.review();
   await until(async () => (await rigged.ap()).prs[0].rounds >= 2, 'the new review to be counted');
   await until(async () => !(await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === reviewer.id), 'the reviewer to end');
