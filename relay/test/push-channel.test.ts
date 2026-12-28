@@ -34,7 +34,7 @@ function fake() {
   return new Promise<any>((resolve) => server.listen(0, '127.0.0.1', () => resolve({ got, url: 'http://127.0.0.1:' + (server.address() as any).port, close: () => server.close() })));
 }
 const ENV = ['NTFY_URL', 'NTFY_TOPIC', 'NTFY_TOKEN', 'RELAY_ALERT_URL'];
-const setEnv = (o) => { for (const k of ENV) delete process.env[k]; Object.assign(process.env, o); };
+const setEnv = (o) => { process.env.RELAY_NEEDS_ALERT_MS = String(15 * 60000); for (const k of ENV) delete process.env[k]; Object.assign(process.env, o); };
 test.afterEach(() => { setEnv({}); if (pause.isPaused()) pause.resume('the person', 'c'); });
 
 test('NTFY_TOPIC wins over RELAY_ALERT_URL, the old name still works alone, and none is no channel', () => {
@@ -87,25 +87,25 @@ for (const [name, env] of [['NTFY_TOPIC', (url) => ({ NTFY_URL: url, NTFY_TOPIC:
     assert.strictEqual((await alert.test()).ok, true);
     assert.strictEqual(needsYou.itemsOf('c', T_NOW).shown.filter((i) => i.kind === 'push-channel').length, 0);
 
-    assert.strictEqual(pause.pause({ until: null }, 'c').status, 200);
+    assert.strictEqual(pause.pause({ why: 'manager', reason: 'Main red', until: null }, 'c').status, 200);
     await until(() => hook.got.length === 2, 'the pause push');
     assert.match(JSON.stringify(hook.got[1].body), /paused the room/);
 
     const T0 = T_NOW, MIN = 60000;
     const high = { id: 'main|' + name, cause: 'red', kind: 'main', severity: 'high', line: 'Look at the failed CI run on main' };
     for (const at of [0, 15 * MIN + 1]) await needsAlert.sweep(T0 + at, undefined, () => ['c'], () => [high]);
-    assert.ok(hook.got.some((g) => /Needs you: Look at the failed CI run/.test(JSON.stringify(g.body))), 'the Needs you push');
+    assert.ok(hook.got.some((g) => /Open the room and look at Needs you/.test(JSON.stringify(g.body))), 'the Needs you push');
 
     const facts = { now: T0, on: true, paused: false, limitReached: false, ready: [], prs: [{ ticket: '1', pr: 'https://github.com/o/r/pull/9' }], idle: 'Nothing in Ready', activeAt: T0 - 31 * MIN, mergedAt: 0, quietMs: 30 * MIN, canPush: true };
     for (const i of [0, 1]) await quiet.sweep(T0 + i * MIN, undefined, () => ['qc-' + name], async (c, now) => Object.assign({}, facts, { now }), async () => {});
-    assert.ok(hook.got.some((g) => /The room is quiet since/.test(JSON.stringify(g.body))), 'the quiet-room push');
+    assert.ok(hook.got.some((g) => /Autopilot has stopped with work left/.test(JSON.stringify(g.body))), 'the quiet-room push');
 
     const sent = hook.got.map((g) => g.text).join('');
     assert.ok(!sent.includes('sk-ant'), 'a key in a push');
     if (name === 'NTFY_TOPIC') {
       assert.ok(hook.got.every((g) => g.auth === 'Bearer ' + SECRET), 'the token is the header');
       assert.ok(!sent.includes(SECRET), 'the token is never in a body');
-      assert.strictEqual(hook.got.find((g) => /paused the room/.test(g.text)).body.title, 'Building58 paused');
+      assert.strictEqual(hook.got.find((g) => /paused the room/.test(g.text)).body.title, 'Room P: manager paused the room');
     }
   });
 }

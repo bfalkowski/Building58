@@ -6,10 +6,11 @@
 // A decided proposal stays in the file (the newest KEPT_DECIDED), with its outcome (filed-ready, filed-triage, noted
 // or dropped), its reason, the ticket it became or went to, and its source (the proposer's role), for the counts that
 // Metrics will show. RELAY_PROPOSALS=0 turns proposing off, so a session files as before: the relay tests set it, and
-// the proposal tests turn it on. See relay/test/proposals.test.ts.
+// the proposal tests turn it on. A proposal that waits has a row in the work table (relay/waits.ts, kind proposal, owner the PM, look again after RELAY_PROPOSAL_LIMIT_MS), written when it is added and dropped when it is decided. See relay/test/proposals.test.ts.
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import * as files from './store.ts';
+import * as waits from './waits.ts';
 
 const FILE = state.file('proposals.json', 'RELAY_PROPOSALS_FILE');
 const KEPT_DECIDED = 200;
@@ -19,7 +20,10 @@ const enabled = () => process.env.RELAY_PROPOSALS !== '0';
 
 const ownsFile = claim(FILE);
 let store = {};
+const limitOf = () => (Number(process.env.RELAY_PROPOSAL_LIMIT_MS) > 0 ? Number(process.env.RELAY_PROPOSAL_LIMIT_MS) : 30 * 60 * 1000);
+const rowOf = (p) => ({ id: p.id, state: 'waiting', code: 'proposal-wait', reason: 'The PM has not decided ' + p.id + ' "' + String(p.title).slice(0, 80) + '" yet.', at: p.at, lookAt: p.at + limitOf() });
 if (ownsFile) store = files.load(FILE, {}, files.isRecordOfLists);
+for (const channel of Object.keys(store)) waits.reconcileKind(channel, 'proposal', store[channel].filter((p) => !p.decided).map(rowOf));
 function persist() {
   if (!ownsFile) return;
   try { files.save(FILE, store); } catch (e) { console.error('Could not save the proposals to ' + FILE + ': ' + e.message); }
@@ -38,6 +42,8 @@ function add(channel, fields) {
   if (waiting(channel).length >= MAX_WAITING) return { full: MAX_WAITING };
   const proposal = Object.assign({}, fields, { id: 'P' + (Math.max(0, ...mine.map(numberOf)) + 1), at: Date.now(), decided: null });
   mine.push(proposal);
+  const w = rowOf(proposal);
+  waits.hold(channel, { kind: 'proposal', id: proposal.id }, w.state, w.code, w.reason, { at: w.at, lookAt: w.lookAt });
   persist();
   return { proposal };
 }
@@ -46,6 +52,7 @@ function decide(channel, id, { outcome, why, ticket }: { outcome: string; why: s
   const p = get(channel, id);
   if (!p || p.decided || !OUTCOMES.includes(outcome)) return null;
   p.decided = { outcome, why, ticket: ticket || null, at: Date.now() };
+  waits.release(channel, 'proposal', p.id);
   const done = decidedOf(channel);
   if (done.length > KEPT_DECIDED) store[channel] = listOf(channel).filter((x) => !x.decided || done.indexOf(x) >= done.length - KEPT_DECIDED);
   persist();

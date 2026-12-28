@@ -17,6 +17,7 @@ interface Window {
   Loading: any;
   byId: { <K extends keyof PageIds>(id: K): PageIds[K]; (id: string): HTMLElement };
   MANAGER_LINES: any;
+  ClaudeUsage: any;
   MetricsDials: any;
   MetricsInfo: any;
   NavPad: any;
@@ -33,6 +34,7 @@ interface Window {
   OfficePoses: any;
   OfficeReviews: any;
   OfficeSeats: any;
+  OfficeWaits: any;
   createOfficeRoom: any;
   metricsLook: any;
   officeFold: any;

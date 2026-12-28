@@ -27,13 +27,13 @@ test('a reply that fits is kept whole; one that would pass the prompt limit is c
   assert.ok(kept.length + 1500 <= terminal.MAX_PROMPT);
 
   reply('Long reply words. '.repeat(400) + 'LONG-END');
-  const others = 4000;
+  const others = 3500;
   const cut = await reviews.replyBrief(PR, others);
   assert.ok(cut.length + others <= terminal.MAX_PROMPT, 'fits: ' + (cut.length + others));
   assert.ok(!cut.includes('LONG-END'), 'the end of the reply is cut');
   assert.ok(cut.includes('Long reply words.'), 'the start of the reply is kept');
   assert.ok(cut.includes('The reply was cut. Read it in full with gh pr view ' + PR + ' --comments.'), cut.slice(-200));
 
-  const none = await reviews.replyBrief(PR, 4500);
-  assert.ok(none.length + 4500 <= terminal.MAX_PROMPT, 'fits with almost no room: ' + none.length);
+  const none = await reviews.replyBrief(PR, 4000);
+  assert.ok(none.length + 4000 <= terminal.MAX_PROMPT, 'fits with almost no room: ' + none.length);
 });

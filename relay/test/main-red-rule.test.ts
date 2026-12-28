@@ -34,7 +34,7 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const answers = { runs: [run()], logs: {} };
   const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
   answer({});
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1', RELAY_AUTOPILOT_AT_ONCE: '3', RELAY_WIP_LIMIT: '8' });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home);
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
@@ -52,7 +52,7 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   answer({ runs: [FAILED, run()], logs: { 42: LOG } });
   assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotApproveTriage: false } })).status, 200);
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
-  await until(async () => /^Main is red, so /.test(((await R.call('GET', '/autopilot')).body.idle) || ''), 'the relay to know the red run');
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => i.kind === 'main' || i.kind === 'main-fix'), 'the relay to know the red run');
 
   const other = await filed({ title: 'Tea jam', body: 'The test "' + OTHER + '" fails.', kind: 'jam' });
   assert.strictEqual(other.status, 'triage', 'a test the run did not fail');
@@ -67,8 +67,8 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const jam = await filed({ title: 'Coffee jam', body: 'The test "' + TEST + '" fails.', kind: 'jam' });
   assert.deepStrictEqual([jam.status, jam.approvedBy, jam.createdBy === 'you'], ['ready', 'you', false]);
   assert.strictEqual((await get(jam.id)).notes[0].text, 'Approved by the red-main rule: it names ' + TEST + ', failing on main in ' + RUN + '.');
-  await until(async () => (await taskTickets()).length > 0, 'a ticket to start');
-  assert.deepStrictEqual((await taskTickets()).filter((x) => x === jam.id || x === flaky.id).length, 1, 'one fix starts, though Next work is first in order');
-  assert.ok(!(await taskTickets()).includes(next.id), 'Next work waits while main is red');
+  await until(async () => (await taskTickets()).some((x) => x === jam.id || x === flaky.id), 'a fix to start');
+  assert.deepStrictEqual((await taskTickets()).filter((x) => x === jam.id || x === flaky.id).length, 1, 'one fix starts, and the other fix does not jump the queue');
+  assert.ok((await taskTickets()).includes(next.id), 'Next work started too: a red main does not stop starts (ticket 2027)');
   assert.ok(!(await taskTickets()).includes(other.id), 'Triage stays');
 });

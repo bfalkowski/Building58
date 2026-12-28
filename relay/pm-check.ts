@@ -12,7 +12,9 @@
 // ticket done on main, and is it a duplicate. A clear answer comes back as { hold }, which Autopilot carries out through
 // relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
 // the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
+// A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
+import * as waits from './waits.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
@@ -68,6 +70,7 @@ function charge(id, base) {
 }
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));
+  waits.release(channel, 'pm-check', id);
   delivery.drop(channel, deliveryKey(id));
   if (preferred.get(channel) === id) preferred.delete(channel);
 };
@@ -126,6 +129,7 @@ function consult(channel, ticket, all): Answer {
   if (!p) {
     p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
+    waits.hold(channel, { kind: 'pm-check', id }, 'asked', 'pm-check', 'The PM is asked to check ' + id + ' before it starts, and the ticket does not start until it answers or the limit passes.', { at: p.askedAt, lookAt: p.askedAt + limitMs() });
     delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null })), expiresAt: p.askedAt + limitMs() });
     tally.note('pm');
   }
@@ -176,8 +180,9 @@ const takeHeld = (channel) => { const said = held.get(channel) || []; held.delet
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
-const forget = () => { codeFacts.clear(); codeSkipped.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
+const forget = () => { for (const k of asked.keys()) { const at = String(k).indexOf('/'); waits.release(String(k).slice(0, at), 'pm-check', String(k).slice(at + 1)); } codeFacts.clear(); codeSkipped.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
 
+for (const r of waits.list()) if (r.item.kind === 'pm-check') waits.release(r.channel, 'pm-check', r.item.id);
 hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
 export { onCheckSpend, onTally, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

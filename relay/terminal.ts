@@ -52,6 +52,7 @@ import * as seatSteps from './seat-steps.ts';
 import * as turnEnded from './turn-ended.ts';
 import { heldCommit } from './on-main.ts';
 import * as leadTired from './lead-tired.ts';
+import * as claudeUsage from './claude-usage.ts';
 import { briefHeld } from './brief-plan.ts';
 import * as actTime from './act-time.ts';
 import { replayOf } from './replay.ts';
@@ -872,7 +873,7 @@ function typeForRefresh(t, text, then) {
   t.refresh.typing = true;
   const run = t.refresh.run, mine = () => !!t.refresh && t.refresh.run === run;
   const timer = setInterval(() => {
-    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); return; }
+    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); else settled('refresh:' + t.id + ':stale'); return; }
     if (notSafeToType(t)) return;
     clearInterval(timer);
     typeIfSafe(t, text, () => mine() && refreshable(t), (problem) => {
@@ -888,6 +889,7 @@ function advanceRefresh(t) {
   const out = leadRefresh.step(t.refresh, refreshView(t), Date.now());
   if (out.act === 'fail') { endRefresh(t, out.reason, false); return; }
   t.refresh = Object.assign(out.next, { typing: false });
+  if (out.act === 'wait') settled('refresh:' + t.id + ':wait');
   if (out.act === 'clear') typeForRefresh(t, '/clear', () => {});
   else if (out.act === 'read' && isPmSeat(t)) endRefresh(t, 'The PM is fresh. Its brief sent it to read its notes.', true);
   else if (out.act === 'read') typeForRefresh(t, leadRefresh.READ_PROMPT, () => endRefresh(t, 'The Lead is fresh. It is reading its notes back now.', true));
@@ -1027,8 +1029,8 @@ function takeTicket(ticket, channel, id) {
 }
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|keys-ticket|resize|stop|receipt))?)?$/);
-  const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context';
-  if (!route && !isLead && !isFailed && !isContext) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
+  const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context', isUsage = rest === '/terminals/usage';
+  if (!route && !isLead && !isFailed && !isContext && !isUsage) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!ENABLED) {
@@ -1039,6 +1041,10 @@ async function handle(req, res, channel, rest, ctx) {
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
     forgetFailed(channel, String((await ctx.readJson(req)).sessionId || '')); saveSessions();
     ctx.send(res, 200, { ok: true, failed: failedOf(channel) }); return true;
+  }
+  if (isUsage) {
+    if (req.method !== 'GET' || ctx.agent) { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
+    ctx.send(res, 200, Object.assign({ ok: true }, claudeUsage.view(Date.now()))); return true;
   }
   if (isContext) {
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
@@ -1135,6 +1141,8 @@ function noteContext(t, body) {
   if (!t) return [403, { ok: false, error: 'forbidden', message: 'Only a session\'s own status line says how full its context is.' }];
   const sid = String((body && body.session_id) || '');
   if (!sid || !t.sessionId || !(sid === t.sessionId || (t.sessionId.length >= 12 && sid.startsWith(t.sessionId)))) return [409, { ok: false, error: 'other_session', message: 'That is not the conversation this session is in now.' }];
+  const noted = claudeUsage.note(body.limits, Date.now());
+  if (noted && body.percent === undefined) return [200, { ok: true }];
   const reading = leadTired.readingOf({ session_id: sid, context_window: { used_percentage: Number(body.percent), context_window_size: body.size } }, Date.now());
   if (!reading) return [400, { ok: false, error: 'bad_param', message: 'Send percent, the part of the context window used, 0 to 100.' }];
   t.context = Object.assign(reading, { sessionId: t.sessionId });

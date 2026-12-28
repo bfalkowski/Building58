@@ -3,9 +3,10 @@
 // session is, how much of its context window it has used, by the levels in relay/lead-tired.ts:
 //   ◑ context 62% · getting tired
 // Then it sends the number to the relay with the session's own token, so the Floor and ticket.ts
-// show the same level. Like the hook, it gives up on the relay after one second, prints even when the
+// show the same level. It sends the 5-hour and weekly limits Claude Code gives it too (relay/claude-usage.ts). Like the hook, it gives up on the relay after one second, prints even when the
 // relay is away, and always exits 0.
 import * as tired from './lead-tired.ts';
+import * as usage from './claude-usage.ts';
 
 function line(input) {
   const level = tired.levelOf(tired.percentOf(input));
@@ -14,13 +15,13 @@ function line(input) {
 
 async function send(input) {
   const url = process.env.OFFICE_HOOK_URL, token = process.env.OFFICE_TICKET_TOKEN;
-  const reading = tired.readingOf(input, Date.now());
-  if (!url || !token || !reading || !/\/commands$/.test(url)) return;
+  const reading = tired.readingOf(input, Date.now()), limits = usage.limitsOf(input);
+  if (!url || !token || !(reading || limits) || !input.session_id || !/\/commands$/.test(url)) return;
   try {
     await fetch(url.replace(/\/commands$/, '/terminals/context'), {
       method: 'POST', signal: AbortSignal.timeout(1000),
       headers: { 'Content-Type': 'application/json', 'X-Office-Token': token },
-      body: JSON.stringify({ session_id: reading.sessionId, percent: reading.percent, size: reading.size }),
+      body: JSON.stringify({ session_id: String(input.session_id), percent: reading ? reading.percent : undefined, size: reading ? reading.size : undefined, limits: limits || undefined }),
     });
   } catch (e) { /* the relay is away: the line is printed already */ }
 }

@@ -94,11 +94,13 @@ let announced = null;
 function limitOf(now = Date.now()) {
   return budget.remaining !== null && budget.remaining <= 0 && budget.reset && now < budget.reset ? { reset: budget.reset } : null;
 }
+const limitPush = (reset) => ({ title: 'GitHub limit hit', body: 'Nothing to do: the relay starts again by itself at ' + hhmm(reset) + '.' });
 function announce() {
   const at = limitOf();
   if (!at || announced === at.reset) return;
   announced = at.reset;
-  alert.send('GitHub\'s request limit is used up. The relay sends no request to GitHub until ' + hhmm(at.reset) + ' UTC, then starts again by itself.').catch(() => false);
+  const m = limitPush(at.reset);
+  alert.send(m.body, undefined, { title: m.title }).catch(() => false);
 }
 function readHeaders(head) {
   const remaining = Number(head['x-ratelimit-remaining']), limit = Number(head['x-ratelimit-limit']), reset = Number(head['x-ratelimit-reset']) * 1000;
@@ -245,4 +247,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
 
 const notModifiedCount = () => notModified;
 const madeCount = () => made;
-export { madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, FIELDS };
+export { madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };

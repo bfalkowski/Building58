@@ -9,6 +9,8 @@
 // approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket.
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
+// A ticket that holds (a proposal waits for the person, or the person marked it hold) has a row in the work table (relay/waits.ts): the ticket store's update writes or drops it in the same save, and the first list of a channel adds the rows of holds found at start.
+//
 // A session's create is not a filing: for a Dev, a reviewer or the Lead, file() adds a proposal to relay/proposals.ts and answers 202 with
 // "Proposed to the PM as P<n>". The PM decides it through POST /proposals/{id} (decideProposal): file (Ready for a kind The PM may approve allows,
 // Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
@@ -62,6 +64,7 @@ import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
 import * as replacedMarks from './replaced-marks.ts';
+import * as waits from './waits.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
@@ -147,6 +150,7 @@ const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
   const now = await updateOf(project, id, changes, closeNote ? Object.assign({}, options, { closeNote }) : options);
+  if (now && changes && ('proposal' in changes || 'mark' in changes || changes.status)) waits.syncTicket(project, now);
   if (now && changes && changes.status === 'done' && now.status === 'done' && now.closedAs !== 'replaced') for (const fn of hooks.ticketDone.fns) { try { fn(project, now, null, Date.now()); } catch (e) { console.error('A ticket done callback failed: ' + e.message); } }
   return now;
 };
@@ -238,9 +242,13 @@ async function followTasks(channel, list) {
   }
   return list;
 }
-const unmarked = new Set();
+const unmarked = new Set(), heldSeen = new Set();
 async function listAll(channel, options?) {
   let list = await store.list(channel, options);
+  if (!heldSeen.has(channel) && !options) {
+    heldSeen.add(channel);
+    waits.reconcileKind(channel, 'ticket', list.map((t) => ({ t, h: waits.ticketHold(t) })).filter((x) => x.h).map(({ t, h }) => ({ id: String(t.id), state: 'held', code: h.code, reason: h.reason })));
+  }
   if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
     if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel, options); }
   } else unmarked.add(channel);
@@ -863,6 +871,7 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
+const taskBody = (ticket, by) => ({ title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by, approved: personApproved(ticket) });
 const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
@@ -895,7 +904,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const made = (extra) => tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by: by || (agent ? 'Lead' : 'you'), approved: personApproved(ticket), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
+    const made = (extra) => tasks.create(channel, { ...taskBody(ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
     let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
     let second = null;
     if (pair && status < 400) {
@@ -1343,6 +1352,7 @@ function sendChange(channel, ticket) {
 
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
+const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { ...taskBody(ticket, by), swarm: { n, of } }, ctx);
 
 const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 
@@ -1351,5 +1361,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

@@ -77,6 +77,9 @@ test('30 minutes with no call hands the task over with no-self-review, and Needs
   assert.strictEqual(rec.handedReason, 'no-self-review');
   assert.match(rec.handedOver, /has not run the code-review on its own diff in 30 minutes/);
   assert.match(autopilot.deskOf(CH, task()).handedOver, /code-review/);
+  const row = JSON.parse(fs.readFileSync(path.join(dir, 'waits.json'), 'utf8'))[CH + ' task t1'];
+  assert.deepStrictEqual([row.code, row.owner, row.step, row.pr, row.state], ['no-self-review', 'you', 4, PR, 'waiting_on_you']);
+  assert.match(row.reason, /has not run the code-review/);
 });
 
 test('a call after the hand-over brings the task back to its review by itself', async () => {
@@ -90,6 +93,8 @@ test('a call after the hand-over brings the task back to its review by itself', 
   const rec = saved();
   assert.deepStrictEqual([rec.handedOver, rec.handedReason], [null, null]);
   assert.match(task().history.pop().note, /^Autopilot: its Dev ran the code-review after the hand-over, so the task is back\.$/);
+  const row = JSON.parse(fs.readFileSync(path.join(dir, 'waits.json'), 'utf8'))[CH + ' task t1'];
+  assert.deepStrictEqual([row.state, row.code], ['in_review', 'review'], 'the hand-over row goes when the task is back, and the review row takes its place');
 });
 
 test('a Dev still inside its 30 minutes keeps the task out of stalled, and the same task with no hold is stalled', async () => {

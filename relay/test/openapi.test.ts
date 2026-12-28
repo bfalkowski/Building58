@@ -147,6 +147,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /terminals', await R.call('GET', '/terminals'));
   fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
   fit('GET /terminals/{id}/receipt', await R.call('GET', '/terminals/' + task.owner.terminal + '/receipt'));
+  fit('GET /terminals/usage', await R.call('GET', '/terminals/usage'));
   fit('GET /floor', await R.call('GET', '/floor'));
   fit('GET /metrics', await R.call('GET', '/metrics'));
   fit('POST /jams', await R.call('POST', '/jams', { kind: 'other', fix: 'Fixed by hand.' }));
@@ -157,6 +158,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('PATCH /lessons/{id}', await R.call('PATCH', '/lessons/' + lesson.id, { tier: 'rule', check: made.ticket.id }));
   fit('GET /lessons', await R.call('GET', '/lessons'));
   fit('GET /shadow', await R.call('GET', '/shadow'));
+  fit('GET /waits', await R.call('GET', '/waits'));
   fit('POST /shadow', await R.call('POST', '/shadow', { rung: 5, on: true }));
   await R.call('POST', '/events', { events: [{ type: 'worker.doing', who: 'sam' }] });
   const events = fit('GET /events', await R.call('GET', '/events'));

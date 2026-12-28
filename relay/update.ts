@@ -4,8 +4,11 @@
 // a restart still breaks (whoIsBusy), then fast-forwards and restarts the relay at once. Until then the
 // folder stays as it was, so the old relay never serves new pages, the global hooks never run new code
 // against the old relay, and calling the restart off leaves nothing behind. The sessions keep running
-// in the session host, and the new relay takes each one back (relay/sessions.ts).
+// in the session host, and the new relay takes each one back (relay/sessions.ts). When the session host's own code
+// changed, the supervisor hands the sessions to a new host at that restart, and the words it ends with say so, or ask
+// for a stop and start when the handoff failed (relay/loaded-once.ts, RELAY_HOST_HANDOFF).
 // When it restarts, and when a busy room is forced, is decided in relay/update-plan.ts.
+// An Update that waits has a row in the work table (relay/waits.ts, kind update, channel *, look again at the time it restarts anyway), written when it starts to wait and dropped when it restarts, is called off or ends. The job lives in memory, so a restart drops the row at start.
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
@@ -45,7 +48,7 @@ import { noFirstHook } from './first-hook.ts';
 import { batchSsh } from './ref-mend.ts';
 import * as checkouts from './checkouts.ts';
 import { RESTART } from './supervisor.ts';
-import { onceWords, onceIn } from './loaded-once.ts';
+import { onceWords as onceWordsFor, onceIn, beforeRestart } from './loaded-once.ts';
 import * as coo from './coo.ts';
 import { oneLine } from './clean.ts';
 import * as rollback from './rollback.ts';
@@ -56,6 +59,7 @@ import * as typecheck from './typecheck.ts';
 import * as setupFiles from './setup-files.ts';
 import * as setupApproval from './setup-approval.ts';
 import * as config from './config.ts';
+import * as workTable from './waits.ts';
 import * as updates from './updates.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -69,6 +73,9 @@ import * as hostLink from './host-link.ts';
 import * as rollbackTicketModule from './rollback-ticket.ts';
 import * as incidentsModule from './incidents.ts';
 import crypto from 'crypto';
+
+const onceWords = (files) => onceWordsFor(files, process.env.RELAY_HOST_HANDOFF);
+const planWords = (files) => onceWordsFor(files, beforeRestart(process.env.RELAY_HOST_HANDOFF));
 const noteForCoo = (channel, kind, detail) => { if (channel) coo.noteEvent(channel, kind, detail); };
 
 const DIR = path.resolve(process.env.RELAY_UPDATE_DIR || path.join(import.meta.dirname, '..'));
@@ -93,6 +100,7 @@ const minutesOf = (ms) => Math.max(0, Math.round(ms / 60000));
 const logUpdate = (info) => updates.note(DIR, info);
 const refusedAt = (startedAt, from?, to?) => logUpdate({ startedAt, from, to, result: 'refused' });
 let job = null;
+workTable.release('*', 'update', 'update');
 let pulling = false;
 let HOME_CTX = null;
 let lastNote = null, noteAt = null;
@@ -202,6 +210,7 @@ async function typeRefusal(to, ctx) {
 function restartWhenQuiet(ctx, channel) {
   clearInterval(job.timer);
   job.waitSince = job.waitSince || Date.now(); job.stepWaitSince = job.stepWaitSince || Date.now(); job.forcing = 0; job.fetching = false;
+  workTable.hold('*', { kind: 'update', id: 'update' }, 'waiting', 'update-wait', 'The Update waits for a quiet moment, with no session in a turn, to restart the relay on ' + String(job.next || job.to).slice(0, 7) + '.', { at: job.waitSince, lookAt: forceAt(job.waitSince) });
   job.timer = setInterval(() => {
     if (!job || job.state !== 'waiting' || pulling || job.fetching) return;
     const d = plan.tick({ now: Date.now(), busy: whoIsBusy().length, waitSince: job.waitSince, waitLimitMs: WAIT_LIMIT(), lastForcedAt: lastForced(), forcedEveryMs: FORCED_EVERY(), forcing: job.forcing, toolOpen: toolOpen(), toolWaitMs: TOOL_WAIT_MS() });
@@ -217,8 +226,10 @@ function restartWhenQuiet(ctx, channel) {
     });
   }, 500);
 }
+const stopWaiting = () => { workTable.release('*', 'update', 'update'); };
 function restartNow(ctx, channel, forced) {
   clearInterval(job.timer);
+  stopWaiting();
   job.state = 'restarting';
   const to = job.next || job.to;
   const waited = Date.now() - job.waitSince;
@@ -258,7 +269,7 @@ async function update(body, ctx, channel?, auto?): Promise<Reply> {
       return [200, { ok: true, update: view() }];
     }
     if (job && job.state === 'waiting') {
-      clearInterval(job.timer); job = null;
+      clearInterval(job.timer); job = null; stopWaiting();
       note(ctx, 'The restart was called off. Nothing was pulled, so the relay\'s folder is as it was. Press Update again to wait for the next quiet moment.', channel, null);
     }
     return [200, { ok: true, update: view() }];
@@ -324,7 +335,7 @@ async function pullAndPlan(ctx, channel, auto?) {
   const typed = await typeRefusal(to, ctx);
   if (typed) { await refusedAt(startedAt, from, to); noteForCoo(channel, 'update_failed', typed.message); return [409, typed]; }
   if (!relayFiles.length) return (await pullNow()) || [200, { ok: true, changed: true, from, to, files, reload: true, message: pulled + ' Only page files changed, so the page reloads.' }];
-  const onceNote = onceWords(onceIn(relayFiles));
+  const onceNote = planWords(onceIn(relayFiles));
   if (!SUPERVISED) {
     const failed = await pullNow();
     if (failed) return failed;
@@ -406,7 +417,7 @@ function endLoop(ctx, text, kind) {
   steps.clear();
   lastReloads = job.reloads || 0;
   const channel = job.channel, once = job.once;
-  job = null;
+  job = null; stopWaiting();
   note(ctx, text + onceWords(once), channel, kind);
 }
 function saveLoop(ctx) {
@@ -428,7 +439,7 @@ async function startLoop(ctx, channel, from, to, files, relayFiles) {
   const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';
   ctx.log('Update: ' + words);
   nextStep(ctx).catch(stepFailed(ctx));
-  return [202, { ok: true, changed: true, from, to, files, restart: true, run: RUN, message: words + ' Each one that changes the relay restarts it, and the next goes in only once the new relay passes its check.' + onceWords(onceIn(relayFiles)), update: view() }];
+  return [202, { ok: true, changed: true, from, to, files, restart: true, run: RUN, message: words + ' Each one that changes the relay restarts it, and the next goes in only once the new relay passes its check.' + planWords(onceIn(relayFiles)), update: view() }];
 }
 
 async function nextStep(ctx) {
@@ -445,7 +456,7 @@ async function nextStep(ctx) {
   if (!job) return;
   if (relayFiles && !relayFiles.length) return pageStep(ctx, step);
   job.state = 'waiting'; job.files = relayFiles || [];
-  ctx.log('Update: ' + stepWords() + ' changes relay files, so the relay restarts on it once no session is in a turn.' + onceWords(onceIn(job.files)));
+  ctx.log('Update: ' + stepWords() + ' changes relay files, so the relay restarts on it once no session is in a turn.' + planWords(onceIn(job.files)));
   restartWhenQuiet(ctx, job.channel);
 }
 

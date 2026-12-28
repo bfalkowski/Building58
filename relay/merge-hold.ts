@@ -61,7 +61,7 @@ function unsavedWork(dir, head = null) {
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
     icloudCopies.note(dir, [...copies]);
-    if (changedPaths(raw('status', '--porcelain', '-z', '--untracked-files=all')).some((c) => c.code !== '??' || !copies.has(c.file))) return 'its checkout has uncommitted changes';
+    if (changedPaths(raw('--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all')).some((c) => c.code !== '??' || !copies.has(c.file))) return 'its checkout has uncommitted changes';
     if (head && onPrHead(git, head)) return null;
     const n = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes'));
     return n ? 'its checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'is' : 'are') + ' not pushed' : null;

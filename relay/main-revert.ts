@@ -2,7 +2,7 @@
 // off by default: it opens a change by itself, article 5), each pass looks at each red main that relay/main-ci.ts shows. It reads
 // the newest push runs of the failing workflow once for each red run (gh run list), and names the culprit: the oldest failing
 // run after the last run that passed, and the merge commit it ran on (gh api commits). When main has been red for
-// revertRedMainMinutes (30) since that run, and no open task PR whose ticket fixes the red (relay/main-red-plan.ts fixes) has a
+// revertRedMainMinutes (60) since that run, and no open task PR whose ticket fixes the red (relay/main-red-plan.ts fixes) has a
 // green pipeline, and the merge changes none of CLAUDE.md, docs/constitution.md and .github/workflows, it makes a worktree
 // of origin/<base>, runs git revert -m 1 there, pushes the branch revert-<pr>-<run>, opens the PR as the App with the run, the
 // failing checks and the reverted PR in its body, and files the ticket "Re-land <title>", priority high (relay/main-revert-plan.ts).
@@ -149,7 +149,7 @@ async function look(channel, main) {
       chat.announce(channel, 'Main is red and the relay could not revert PR #' + got.culprit.pr + ' cleanly. It is left to the person.');
       return;
     }
-    rec.pr = made.url; rec.top = main.repo; rec.base = main.branch; save();
+    rec.pr = made.url; rec.top = main.repo; rec.base = main.branch; rec.red = red.url; save();
     await ticketFor(channel, rec, main, red);
   } catch (e) {
     failedAt.set(key, Date.now());
@@ -167,8 +167,16 @@ async function sweep() {
   try { for (const channel of tasks.channels()) for (const main of mainCi.redOf(channel)) await look(channel, main); } finally { sweeping = false; }
 }
 
+function needsOf(channel) {
+  const red = mainCi.redOf(channel);
+  return Object.values<any>(recs).filter((r) => r.channel === channel && r.pr && r.red && red.some((m) => m.run && m.run.url === r.red)).map((r) => {
+    const what = r.culprit.pr ? 'PR #' + r.culprit.pr : String(r.culprit.sha).slice(0, 8);
+    return { url: r.red, line: 'Main stayed red, so the relay opened ' + r.pr + ', a revert of ' + what + (r.ticket ? ' (ticket ' + r.ticket + ' re-lands it fixed)' : '') + '. Review and merge it. ' + r.red };
+  });
+}
+
 const recOf = (channel, sha) => recs[keyOf(channel, sha)] || null;
 const opened = (channel) => Object.values<any>(recs).filter((r) => r.channel === channel && r.pr && r.top && r.base);
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-export { begin, sweep, recOf, opened };
+export { begin, sweep, recOf, opened, needsOf };
