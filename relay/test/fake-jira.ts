@@ -1,0 +1,148 @@
+// A fake Jira Cloud for relay/ticket-stores/jira.ts's tests, so none of them calls the real Jira.
+// start(options) listens on a free port of this computer and returns { url, user, token, issues, calls, close, ... }.
+// It answers only the calls the store makes (REST API version 3, basic auth of user and token):
+//   GET /myself, GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
+//   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment,
+//   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
+// The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
+// options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
+// Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
+// refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; calls holds { method, path, query, body } of each call that reached a route.
+import http from 'http';
+
+const LINK = { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' };
+const KEY = /^([A-Z][A-Z0-9_]*)-(\d+)$/;
+
+function start(options?) {
+  const o = options || {};
+  const user = o.user || 'me@example.com', token = o.token || 'secret-token';
+  const statuses = (o.statuses || ['To Do', 'In Progress', 'Done']).map((name, i) => ({ id: String(10 + i), name }));
+  const pageSize = o.pageSize || 50;
+  const issues = new Map<string, any>();
+  const links = new Map<string, any>();
+  const counts = new Map<string, number>();
+  const calls: any[] = [];
+  let limited = 0, retryAfter = 1, refused = false, nextLink = 1;
+  let now = Date.parse('2026-12-28T10:00:00Z');
+  const iso = (ms) => new Date(ms).toISOString().replace('Z', '+0000');
+  const stamp = () => iso(now += 1000);
+  const send = (res, status, body?, headers?) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers || {})); res.end(body === undefined ? '' : JSON.stringify(body)); };
+  const shown = (i, props?) => ({
+    id: String(i.n), key: i.key, self: 'x/' + i.key,
+    fields: {
+      summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
+      comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: 'Task' },
+      issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
+    },
+    properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {}
+  });
+  const touch = (i) => { i.updated = stamp(); };
+  const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
+
+  async function route(req, res, url, body) {
+    const q = url.searchParams, p = url.pathname.replace(/^\/rest\/api\/3/, '');
+    let m;
+    if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
+    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, [{ id: '1', name: 'Task', statuses }]);
+    if (req.method === 'POST' && p === '/issue') {
+      const f = body.fields || {};
+      if (!f.project || f.project.key !== o.project && o.project) return send(res, 400, { errors: { project: 'unknown project' } });
+      const key = f.project.key;
+      const n = (counts.get(key) || 0) + 1;
+      counts.set(key, n);
+      const at = stamp();
+      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[] };
+      issues.set(issue.key, issue);
+      return send(res, 201, { id: String(n), key: issue.key });
+    }
+    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|properties\/([\w.-]+)))?$/.exec(p))) {
+      const issue = issues.get(m[1]);
+      if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'] });
+      if (!m[2]) {
+        if (req.method === 'GET') return send(res, 200, shown(issue, (q.get('properties') || '').split(',').filter(Boolean)));
+        if (req.method === 'DELETE') { issues.delete(issue.key); return send(res, 204); }
+        if (req.method === 'PUT') {
+          const f = (body && body.fields) || {};
+          if ('summary' in f) issue.summary = f.summary;
+          if ('description' in f) issue.description = f.description;
+          if ('labels' in f) issue.labels = f.labels.slice();
+          touch(issue);
+          return send(res, 204);
+        }
+      } else if (m[2] === 'transitions') {
+        if (req.method === 'GET') return send(res, 200, { transitions: statuses.filter((s) => s.name !== issue.status).map((s) => ({ id: 'to-' + s.id, name: s.name, to: { id: s.id, name: s.name } })) });
+        if (req.method === 'POST') {
+          const to = statuses.find((s) => 'to-' + s.id === (body.transition && body.transition.id));
+          if (!to) return send(res, 400, { errorMessages: ['Transition is not valid.'] });
+          issue.status = to.name; touch(issue);
+          return send(res, 204);
+        }
+      } else if (m[2] === 'comment') {
+        if (req.method === 'GET') return send(res, 200, { comments: issue.comments, total: issue.comments.length });
+        if (req.method === 'POST') {
+          const c = { id: String(issue.comments.length + 1), author: { accountId: o.commenter || 'acct-me' }, body: body.body, created: stamp(), updated: stamp() };
+          issue.comments.push(c); touch(issue);
+          return send(res, 201, c);
+        }
+      } else if (req.method === 'GET') {
+        return m[3] in issue.props ? send(res, 200, { key: m[3], value: issue.props[m[3]] }) : send(res, 404, { errorMessages: ['Issue property does not exist.'] });
+      } else if (req.method === 'PUT') {
+        issue.props[m[3]] = body; touch(issue);
+        return send(res, 200);
+      }
+    }
+    if (req.method === 'POST' && p === '/issueLink') {
+      const inward = body.inwardIssue && body.inwardIssue.key, outward = body.outwardIssue && body.outwardIssue.key;
+      if (!issues.has(inward) || !issues.has(outward)) return send(res, 404, { errorMessages: ['Issue does not exist.'] });
+      const link = { id: String(nextLink++), inward, outward };
+      links.set(link.id, link); attach(link);
+      return send(res, 201);
+    }
+    if (req.method === 'DELETE' && (m = /^\/issueLink\/(\d+)$/.exec(p))) {
+      const link = links.get(m[1]);
+      if (!link) return send(res, 404, { errorMessages: ['No link.'] });
+      links.delete(m[1]); attach(link);
+      return send(res, 204);
+    }
+    if (req.method === 'GET' && p === '/search/jql') {
+      const jql = q.get('jql') || '';
+      const project = /project\s*=\s*"?([A-Z][A-Z0-9_]*)"?/.exec(jql);
+      const since = /updated\s*>=\s*-(\d+)m/.exec(jql);
+      let list = [...issues.values()].filter((i) => (!project || KEY.exec(i.key)![1] === project[1]) && (!since || Date.parse(i.updated) >= now - Number(since[1]) * 60000));
+      list = list.sort((a, b) => a.n - b.n || a.key.localeCompare(b.key));
+      const start = q.get('nextPageToken') ? Number(q.get('nextPageToken')) : 0;
+      const size = Math.min(Number(q.get('maxResults')) || pageSize, pageSize);
+      const page = list.slice(start, start + size);
+      const props = (q.get('properties') || '').split(',').filter(Boolean);
+      const more = start + size < list.length;
+      return send(res, 200, Object.assign({ issues: page.map((i) => shown(i, props)), isLast: !more }, more ? { nextPageToken: String(start + size) } : {}));
+    }
+    return send(res, 404, { errorMessages: ['Not found: ' + req.method + ' ' + p] });
+  }
+
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const url = new URL(req.url!, 'http://localhost');
+      const text = Buffer.concat(chunks).toString('utf8');
+      const body = text ? JSON.parse(text) : null;
+      calls.push({ method: req.method, path: url.pathname.replace(/^\/rest\/api\/3/, ''), query: Object.fromEntries(url.searchParams), body });
+      if (refused || req.headers.authorization !== 'Basic ' + Buffer.from(user + ':' + token).toString('base64')) return send(res, 401, { message: 'Client must be authenticated to access this resource.' });
+      if (limited > 0) { limited--; return send(res, 429, { message: 'Rate limit exceeded' }, { 'retry-after': String(retryAfter) }); }
+      route(req, res, url, body).catch((e) => send(res, 500, { errorMessages: [e.message] }));
+    });
+  });
+  return new Promise<any>((resolve) => server.listen(0, '127.0.0.1', () => {
+    const port = (server.address() as any).port;
+    resolve({
+      url: 'http://127.0.0.1:' + port, user, token, issues, links, calls, statuses: statuses.map((s) => s.name),
+      limit(n, seconds) { limited = n; retryAfter = seconds; },
+      refuse() { refused = true; },
+      age(key, minutes) { issues.get(key).updated = iso(now - minutes * 60000); },
+      edit(key, changes) { const i = issues.get(key); Object.assign(i, changes); touch(i); },
+      close: () => new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); })
+    });
+  }));
+}
+export { start };
