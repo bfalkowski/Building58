@@ -159,12 +159,13 @@ async function editedAt(link, repo) {
 async function answerOf(channel, task, pr) {
   const r = reviews.answerOf(channel, task.pr);
   if (!r || r.head !== pr.headRefOid) return null;
-  let at = await editedAt(task.pr, task.repo);
+  const edited = await editedAt(task.pr, task.repo);
+  let items = [];
   try {
     const got = await prComments.itemsOf(task.pr);
-    if (!got.failed) for (const i of got.items) if (i.self && i.body.startsWith(prComments.DEV_MARK) && (i.at || 0) > at) at = i.at;
+    if (!got.failed) items = got.items;
   } catch (e) { log('Could not read the comments of ' + task.pr + ': ' + e.message); }
-  return { head: r.head, reviewedAt: r.reviewedAt, limit: r.limit, answeredAt: at };
+  return { head: r.head, reviewedAt: r.reviewedAt, limit: r.limit, answeredAt: plan.answeredAt(edited, items, prComments.DEV_MARK) };
 }
 async function lookAt(channel, task, now) {
   const f = await factsOf(channel, task, now);
