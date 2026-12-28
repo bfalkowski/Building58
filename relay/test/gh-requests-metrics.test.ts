@@ -45,9 +45,10 @@ test('a fake run of calls shows the right count for each kind and hour, and it s
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
   mock.timers.reset();
+  const before = metrics.githubState();
   metrics.saveGithub();
   console.error = was;
-  assert.ok(fs.existsSync(metrics.FILE), 'the metrics file is saved: ' + JSON.stringify({ made: gh.made(), tapped: gh.tapped(), said, seen, now: NOW, folder: fs.readdirSync(path.dirname(metrics.FILE)), file: metrics.FILE }));
+  assert.ok(fs.existsSync(metrics.FILE), 'the metrics file is saved: ' + JSON.stringify({ made: gh.made(), tapped: gh.tapped(), before, after: metrics.githubState(), said, seen, now: NOW, folder: fs.readdirSync(path.dirname(metrics.FILE)), file: metrics.FILE }));
   const saved = plan.shape(JSON.parse(fs.readFileSync(metrics.FILE, 'utf8')));
   const mine = saved.github.filter((x) => x.at <= NOW);
   const view = plan.githubOf(mine, NOW - 24 * HOUR);
