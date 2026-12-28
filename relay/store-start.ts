@@ -4,8 +4,12 @@
 // sessions the relay starts do not inherit the connection string. A value other than files or postgres, postgres without Bun, without a
 // connection string, or a database that cannot be reached, stops the start with a line that says why (never the connection string): the relay
 // does not fall back to the files, since two stores in turn would fork the state. A switch back to files is RELAY_STORE=files (or none):
-// the files are as they were at the import, see store-postgres.ts.
+// the files are as they were at the import, see store-postgres.ts. databaseUrl() gives the relay's own code, in this process only, the connection
+// string for the daily backup (relay/backup.ts), since the environment no longer holds it.
 import { use } from './store.ts';
+
+let kept = '';
+const databaseUrl = () => kept;
 
 type Opener = typeof import('./store-postgres.ts').open;
 type Chosen = { name: 'files' | 'postgres'; url: string };
@@ -22,6 +26,7 @@ async function start(env: Record<string, string | undefined>, dir: string, open?
   const chosen = choose(env);
   delete env.RELAY_DATABASE_URL;
   if (chosen.name === 'files') return 'files';
+  kept = chosen.url;
   if (!process.versions.bun && !open) throw new Error('RELAY_STORE is postgres, which runs on Bun only.');
   const opener = open || (await import('./store-postgres.ts')).open;
   try { use(await opener({ url: chosen.url, dir })); } catch (e) {
@@ -30,4 +35,4 @@ async function start(env: Record<string, string | undefined>, dir: string, open?
   return 'postgres';
 }
 
-export { choose, start };
+export { choose, start, databaseUrl };
