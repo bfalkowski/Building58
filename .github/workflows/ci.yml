@@ -104,6 +104,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: bun .githooks/check-secrets.js --diff "$BASE" HEAD
       - run: bun install --frozen-lockfile
+      - name: postgresql-client-17, so relay/test/backup-real.test.ts runs and does not skip
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
       - run: bun run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.ts). A new type error fails here, and so does a count that went down but was not lowered.
