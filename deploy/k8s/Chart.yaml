@@ -1,0 +1,6 @@
+apiVersion: v2
+name: building58
+description: One Building58 room (room, Postgres, front, egress proxy). The same four parts as compose.yaml.
+type: application
+version: 0.1.0
+appVersion: "latest"

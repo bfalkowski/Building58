@@ -24,7 +24,7 @@ test('a test relay ignores RELAY_ROLLBACK, RELAY_WORLD and the other room variab
   inRoom(t);
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-room-env-')));
   const seen = path.join(tmp, 'env.txt'), cmd = path.join(tmp, 'claude');
-  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
+  fs.writeFileSync(cmd, '#!/bin/sh\nif [ "$1" != "--version" ]; then env > "' + seen + '.tmp" && mv "' + seen + '.tmp" "' + seen + '"; fi\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
   const R = await relay({ CLAUDE_CMD: cmd, OFFICE_ROOM_SET: 'by the test' });
   t.after(async () => { await R.stop(); fs.rmSync(tmp, { recursive: true, force: true }); });
   await R.start({ cwd: tmp });
@@ -48,7 +48,7 @@ test('a test relay reads no plugins from the CLAUDE_CONFIG_DIR of the shell, but
   const seen = path.join(tmp, 'env.txt'), cmd = path.join(tmp, 'claude'), plugins = path.join(tmp, 'plugins');
   fs.mkdirSync(plugins);
   fs.writeFileSync(path.join(plugins, 'installed_plugins.json'), JSON.stringify({ version: 2, plugins: { 'mattpocock-skills@x': [{ scope: 'user', installPath: plugins, version: '1' }] } }));
-  fs.writeFileSync(cmd, '#!/bin/sh\nenv > "' + seen + '"\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
+  fs.writeFileSync(cmd, '#!/bin/sh\nif [ "$1" != "--version" ]; then env > "' + seen + '.tmp" && mv "' + seen + '.tmp" "' + seen + '"; fi\nexec "' + path.join(import.meta.dirname, 'fake-claude.sh') + '" "$@"\n', { mode: 0o755 });
   const was = process.env.CLAUDE_CONFIG_DIR;
   process.env.CLAUDE_CONFIG_DIR = tmp;
   t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(tmp, { recursive: true, force: true }); });
