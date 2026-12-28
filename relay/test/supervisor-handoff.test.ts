@@ -1,7 +1,8 @@
 // An Update that changes the session host's code restarts the relay, and the supervisor (relay/supervisor.ts) hands the
 // live sessions to a new host first. The relay here is a stand-in that starts a session on its first run, exits with
 // RESTART, and on its second run checks the session on the socket it was given: the same process, its output so far,
-// and it still takes input. A change to a file that is not the host's does not start a handoff.
+// and it still takes input. The supervisor runs in a group of its own, and each test kills the whole group at its end, pass, fail or
+// time out, so the stand-in relay and the session host under it never outlive it (ticket 2163: one ran 26 hours at 92 percent of a core). A change to a file that is not the host's does not start a handoff.
 import { createRequire } from 'node:module';
 import fs from 'fs';
 import os from 'os';
@@ -52,10 +53,10 @@ async function run(t, changeHost, extra?) {
   const env: any = { ...process.env };
   for (const k of Object.keys(env)) if (/^(RELAY_|ROOM_SESSION_|ROOM_SHARED_)/.test(k)) delete env[k];
   Object.assign(env, { HANDOFF_DIR: dir, RELAY_TERMINAL: '1', RELAY_HOST_HANDOFF_MS: '4000' }, extra);
-  const child = spawn(process.execPath, [path.join(import.meta.dirname, 'handoff-supervisor.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(import.meta.dirname, 'handoff-supervisor.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = '';
   child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
-  t.after(() => child.kill('SIGKILL'));
+  t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { /* already gone */ } });
   const noteFile = path.join(dir, 'notes.jsonl');
   const done = new Promise<number>((r) => child.once('exit', (code) => r(code)));
   await until(() => fs.existsSync(noteFile), 'the first relay to start its session');

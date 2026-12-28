@@ -297,9 +297,12 @@ test('without an override, the repos are those of tasks, of every ticket and the
   sh(r.dev, 'checkout', '-q', '-b', 'task/ticket-only');
   wp.use({ repos: null });
   try {
+    const quiet = await wp.knownRepos('office', [{ repo: '/elsewhere/task-repo' }]);
+    assert.deepStrictEqual([...quiet].sort(), ['/elsewhere/task-repo', ticketRepo].sort(), 'a relay with its state under the temp folder does not scan the repo it came from');
+    process.env.RELAY_SCAN_OWN_REPO = '1';
     const known = await wp.knownRepos('office', [{ repo: '/elsewhere/task-repo' }]);
-    assert.deepStrictEqual([...known].sort(), ['/elsewhere/task-repo', own, ticketRepo].sort());
+    assert.deepStrictEqual([...known].sort(), ['/elsewhere/task-repo', own, ticketRepo].sort(), 'unless the test asks for it');
     await wp.sweepBranches('office', [], known.filter((x) => x === ticketRepo));
     assert.deepStrictEqual(wp.strays('office').filter((s: any) => s.cwd === ticketRepo).map((s: any) => s.branch).sort(), ['task/ticket-only', 'task/x']);
-  } finally { wp.use({ repos: () => [] }); }
+  } finally { delete process.env.RELAY_SCAN_OWN_REPO; wp.use({ repos: () => [] }); }
 });

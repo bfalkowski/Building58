@@ -18,6 +18,7 @@
 // ticket stays open until GitHub has the commit or a person says it is not needed (1863).
 //   branchesWithWorkflow(repo)  the local branches that hold a workflow commit no remote has, from one git log over all branches and one
 //                               for-each-ref for each such commit, so a repo with 700 branches and no such commit costs one git call, not 700
+//   knownRepos(channel, list)   the repos to scan: those of tasks, of every ticket and the room's own, but not the room's own for a relay whose state folder is under the temp folder (a test's) unless RELAY_SCAN_OWN_REPO=1
 //   sweepBranches(channel)      one item for each local branch in a repo of any task, any ticket or the room's own, held by a task or not, of a done or no task, that holds a workflow commit GitHub lacks (no ticket): keyed by repo and branch, kept apart from tasks (strays(channel)), cleared by check
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 import { execFile } from 'child_process';
@@ -210,6 +211,7 @@ async function knownRepos(channel, list) {
   const found = new Set(list.map((t) => t.repo).filter(Boolean));
   if (hooks.repos) { for (const r of await hooks.repos(channel)) found.add(r); return [...found]; }
   for (const t of await ticketsModule.listAll(channel).catch(() => [])) if (t.repo) found.add(t.repo);
+  if (state.underTemp() && process.env.RELAY_SCAN_OWN_REPO !== '1') return [...found];
   const own = await tasksModule.mainCheckout(path.join(import.meta.dirname, '..')).catch(() => null);
   if (own) found.add(own);
   return [...found];
