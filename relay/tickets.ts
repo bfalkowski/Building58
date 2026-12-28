@@ -177,6 +177,9 @@ const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !
 
 hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
+  if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) {
+    for (const side of headToHead.pairOf(tasks.list(channel), task)) if (side !== task && side.state !== 'done') tasks.setState(channel, side, 'done', 'relay', 'The other side of the head-to-head merged, so this side is closed.');
+  }
   try {
     const t = await store.get(channel, task.ticket);
     if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });

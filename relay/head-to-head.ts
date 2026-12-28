@@ -7,6 +7,8 @@
 // Neither PR merges by itself: step() hands the merge of either to the person (relay/autopilot.ts decideFor), who merges one
 // or none through the relay or on GitHub, and closes the other. Only a person starts one, since it costs two Devs and two
 // reviews for one ticket. Only the Dev role is built; a reviewer head-to-head is refused with not_built.
+// The ticket follows the side whose PR merged (tasks.ofTicket), and when that side is Done the other side is moved to Done too
+// (the state hook in relay/tickets.ts), so the ticket's status and its Done move do not follow side a alone.
 // The side-by-side result is ticket 1516.
 import crypto from 'crypto';
 
