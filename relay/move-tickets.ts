@@ -36,7 +36,6 @@ import { checkLine } from '../.githooks/check-secrets.js';
 
 const OPEN = ['triage', 'ready', 'started'];
 const CARRY = ['title', 'priority', 'repo', 'base', 'createdBy', 'labels', 'kind', 'approvedBy', 'rank'];
-const order = (t) => Number(String(t.id).replace(/\D/g, '')) || 0;
 
 function secretsIn(tickets) {
   const hits: any[] = [];
@@ -60,7 +59,7 @@ function fieldsOf(t, folder) {
 }
 
 async function move(o) {
-  const all = o.tickets.slice().sort((a, b) => order(a) - order(b));
+  const all = o.tickets.slice();
   const open = all.filter((t) => OPEN.includes(t.status)), closed = all.filter((t) => !OPEN.includes(t.status));
   const say = o.say || (() => {});
   const hits = secretsIn(open);

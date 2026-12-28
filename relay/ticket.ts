@@ -159,7 +159,7 @@ import fs from 'fs';
 import * as leadTired from './lead-tired.ts';
 const URL_ = process.env.OFFICE_TICKET_URL, TOKEN = process.env.OFFICE_TICKET_TOKEN;
 
-const LOOSE_ID = /^(T-)?\d+,?$/i;
+const LOOSE_ID = /^(?:[A-Za-z][A-Za-z0-9]*-)?\d+,?$/;
 function flags(args) {
   const out: Record<string, any> = { rest: [] };
   for (let i = 0; i < args.length; i++) {
@@ -181,7 +181,7 @@ function flags(args) {
       let end = i + 1;
       while (end < args.length && LOOSE_ID.test(args[end])) end++;
       const sure = end >= args.length || args[end].startsWith('--');
-      while (i + 1 < end && (sure || /^T-|,$/i.test(args[i + 1]))) words.push(args[++i]);
+      while (i + 1 < end && (sure || /^[A-Za-z][A-Za-z0-9]*-|,$/.test(args[i + 1]))) words.push(args[++i]);
       const ids = words.join(' ').split(/[\s,]+/).filter(Boolean);
       if (words.length > 1 || /\s/.test(words[0].trim())) out.spaced = 'Write the ids after ' + flag + ' with commas and no spaces: ' + flag + ' ' + ids.join(',') + '.';
       out[flag === '--shapes' ? 'shapes' : 'blockedBy'] = ids;

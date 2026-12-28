@@ -11,8 +11,9 @@
 //     commits   the commit messages of the branch, used when the file is empty
 //   -> { act: null, why } or { act: 'open', from: 'file' | 'commits', title, body }
 // The Dev writes the body to BODY_FILE with the Write tool first, so it survives a refused command. The body always holds the line
-// "Ticket: #N" for a numbered ticket, and the title starts with the ticket and a colon, as the Dev's brief says.
+// "Ticket: #id" for a ticket whose id is safe text, and the title starts with the ticket and a colon, as the Dev's brief says.
 import { keepLines, oneLine } from './clean.ts';
+import { isTicketId } from './ticket-id.ts';
 
 const BODY_FILE = '.pr-body.md';
 const BODY_CUT = 20000;
@@ -31,7 +32,7 @@ function planOf(s) {
   const file = keepLines(s.bodyFile, BODY_CUT).trim();
   const from = file ? 'file' : 'commits';
   let body = file || keepLines(s.commits, BODY_CUT).trim();
-  const link = /^\d+$/.test(s.ticket || '') ? 'Ticket: #' + s.ticket : '';
+  const link = isTicketId(s.ticket) ? 'Ticket: #' + s.ticket : '';
   if (link && !body.split('\n').some((l) => l.trim() === link)) body += '\n\n' + link;
   const title = oneLine((s.ticket ? s.ticket + ': ' : '') + s.title, 200);
   return { act: 'open' as 'open' | null, why: '', from, title, body };

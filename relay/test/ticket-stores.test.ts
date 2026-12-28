@@ -8,6 +8,7 @@ import assert from 'node:assert';
 const contract = require('./ticket-store-contract.ts').default;
 const local = require('../ticket-stores/local.ts');
 const memory = require('./memory-store.ts');
+const keys = require('./key-store.ts');
 const { until } = require('./helpers.ts');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-store-'));
@@ -17,6 +18,7 @@ const file = () => path.join(dir, 'tickets-' + n++ + '.json');
 
 contract('local', () => local.open({ file: file() }));
 contract('memory', () => memory.open());
+contract('jira keys', () => keys.open());
 
 test('local: tickets and numbering survive reopening', async () => {
   const f = file();

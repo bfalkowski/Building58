@@ -40,8 +40,6 @@ function postText(item, r) {
   return oneLine(head + 'The week before the merge: ' + r.was + r.unit + '. The last week: ' + r.now + r.unit + '. ' + (r.outcome === 'kept' ? 'Kept.' : 'No change.'), 400);
 }
 
-const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
-
 function listOf({ tickets, results }) {
   const out = [];
   for (const t of tickets || []) {
@@ -50,7 +48,7 @@ function listOf({ tickets, results }) {
     const r = (results || {})[t.id];
     out.push({ ticket: t.id, title: oneLine(t.title, 200), status: t.status, measure: measure.name, outcome: r ? (r.outcome === 'kept' || r.outcome === 'no change' ? r.outcome : 'no number') : 'not yet', was: r ? r.was : null, now: r ? r.now : null, unit: r ? r.unit : '', at: r ? r.at : null });
   }
-  return out.sort((a, b) => num(b.ticket) - num(a.ticket));
+  return out.reverse();
 }
 
 export { DAY, WAIT_DAYS, GIVE_UP_DAYS, due, judge, postText, listOf };

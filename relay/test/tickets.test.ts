@@ -23,7 +23,7 @@ async function relay(store?) {
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const sessionToken = H.sessionToken;
 
-for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
+for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['jira keys', path.join(import.meta.dirname, 'key-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
   test('tickets on the ' + name + ' store', async (t) => {
     const R = await relay(store), { call, repo } = R;
     t.after(R.stop);

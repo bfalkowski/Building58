@@ -28,12 +28,14 @@
     return a;
   };
   const slug = () => F.repoSlug([].concat(floor.sessions.map((r) => r.desk && r.desk.pr), ((board && board.tickets) || []).map((t) => t.task && t.task.pr)));
-  const ticketLink = (id) => link(F.ticketHref(id, board && board.store, slug(), channel), id, 'Open ticket ' + id);
-  window.OfficeLinks = { ticket: (id) => F.ticketHref(id, board && board.store, slug(), channel) };
+  const urlOf = (id) => { const t = ((board && board.tickets) || []).find((x) => x.id === String(id)); return t ? t.issueUrl : null; };
+  const onBoard = (id) => ((board && board.tickets) || []).some((x) => x.id === id);
+  const ticketLink = (id) => link(F.ticketHref(id, urlOf(id), channel), id, 'Open ticket ' + id);
+  window.OfficeLinks = { ticket: (id) => F.ticketHref(id, urlOf(id), channel) };
   const prLink = (url, number) => link(url, 'PR ' + number, 'Open PR ' + number + ' on GitHub');
   const prUrlOf = (n) => { const s = slug(); return s ? 'https://github.com/' + s + '/pull/' + n : null; };
 
-  const TOKEN = /\bPR #?(\d+)\b|\b[Tt]icket (\d+)\b|\b(T-\d+)\b/g;
+  const TOKEN = /\bPR #?(\d+)\b|\b[Tt]icket (\d+)\b|\b([A-Z][A-Z0-9]*-\d+)\b/g;
   function words(text, into) {
     let at = 0, m;
     TOKEN.lastIndex = 0;
@@ -41,6 +43,7 @@
     while ((m = TOKEN.exec(s))) {
       const pr = m[1] && prUrlOf(m[1]);
       if (m[1] && !pr) continue;
+      if (m[3] && !/^T-\d+$/.test(m[3]) && !onBoard(m[3])) continue;
       into.append(s.slice(at, m.index));
       if (m[1]) into.append(prLink(pr, '#' + m[1]));
       else { into.append(m[2] ? 'ticket ' : ''); into.append(ticketLink(m[2] || m[3])); }

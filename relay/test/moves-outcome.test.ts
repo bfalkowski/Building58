@@ -117,8 +117,8 @@ test('a note that throws is not repeated, keeps its outcome, skips the chat line
   assert.ok(saved.posted.noted.n1 && saved.results.noted.n1.outcome === 'no change', 'the outcome of the lost note is kept');
 });
 
-test('listOf names every ticket with a Moves line but a rejected one, newest first, with kept, no change, no number or not yet', () => {
-  const tickets = [ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started'), ticket('7', 'No line.'), ticket('3', 'Moves: fixNowPerPr'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('1', 'Moves: Jams fixed by hand')];
+test('listOf names every ticket with a Moves line but a rejected one, in the store order, the latest first, with kept, no change, no number or not yet', () => {
+  const tickets = [ticket('1', 'Moves: Jams fixed by hand'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('3', 'Moves: fixNowPerPr'), ticket('7', 'No line.'), ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started')];
   const r = (outcome, was, now) => ({ name: 'N', unit: '%', was, now, outcome, at: '2026-12-20T00:00:00.000Z' });
   const list = plan.listOf({ tickets, results: { 5: r('kept', 3, 1), 3: r(null, null, 2), 1: r('no change', 1, 4) } });
   assert.deepStrictEqual(list.map((x) => [x.ticket, x.outcome]), [['9', 'not yet'], ['5', 'kept'], ['3', 'no number'], ['1', 'no change']]);

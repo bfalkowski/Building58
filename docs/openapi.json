@@ -6851,7 +6851,7 @@
           },
           "issueUrl": {
             "type": "string",
-            "description": "The ticket's issue on GitHub. Only the GitHub ticket store sets it."
+            "description": "The ticket's page in its store, an https link. A store that has pages sets it, such as the GitHub store."
           },
           "createdAt": {
             "type": "string"

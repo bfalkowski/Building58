@@ -10,6 +10,7 @@ function open() {
     async list(p) { return of(p).map((t) => ({ ...t })); },
     async get(p, id) { const t = of(p).find((x) => x.id === id); return t ? { ...t } : null; },
     async create(p, fields) { const at = new Date().toISOString(), t = { ...fields, id: 'OFFICE-' + next++, createdAt: at, updatedAt: at }; of(p).push(t); return { ...t }; },
+    async rename(p, from, to) { const t = of(p).find((x) => x.id === from); t.id = to; return { ...t }; },
     async update(p, id, changes) { const t = of(p).find((x) => x.id === id); if (!t) return null; const { id: _i, createdAt: _c, ...rest } = changes; Object.assign(t, rest, { updatedAt: new Date().toISOString() }); return { ...t }; }
   };
 }

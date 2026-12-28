@@ -89,6 +89,7 @@ import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
 import * as headToHead from './head-to-head.ts';
 import * as words from './words.ts';
+import { isTicketId } from './ticket-id.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -394,6 +395,10 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
   let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  if (!isTicketId(ticket.id)) {
+    await store.update(channel, ticket.id, { status: 'rejected' }).catch(() => null);
+    return [502, { ok: false, error: 'bad_id', message: 'The ticket store gave the new ticket the id ' + JSON.stringify(String(ticket.id).slice(0, 80)) + ', which is not safe in a route or a branch name (letters, digits, dashes and underscores, 64 at most, a letter or digit first). The ticket is rejected.' }];
+  }
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
   if (redTest) {
     try { await appendNote(channel, ticket.id, RELAYER, redTest.note); } catch (e) {
@@ -940,6 +945,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       const live = typeof store.get === 'function' ? await store.get(channel, ticket.id, { fresh: true }) : null;
       const list = (await listAll(channel)).map((t) => (live && t.id === live.id ? live : t));
       const now = list.find((t) => t.id === ticket.id) || ticket;
+      if (!isTicketId(now.id)) return [list, now, [409, { ok: false, error: 'bad_id', message: 'The id ' + JSON.stringify(String(now.id).slice(0, 80)) + ' is not safe in a branch name or a route, so this ticket does not start.' }]];
       if (now.status !== 'ready' && now.status !== 'started') return [list, now, [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + now.status + '.' }]];
       const open = waitingFor(now, list);
       if (open.length) return [list, now, [409, { ok: false, error: 'blocked', message: 'Waiting for ' + open.join(', ') + '.' }]];

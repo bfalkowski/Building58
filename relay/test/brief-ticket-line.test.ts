@@ -1,4 +1,4 @@
-// Ticket 1137: the Dev's brief asks for a "Ticket: #n" line in the PR body when the ticket has a number, and forbids closing keywords.
+// Ticket 1137: the Dev's brief asks for a "Ticket: #id" line in the PR body when the id is safe text, and forbids closing keywords.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -16,8 +16,9 @@ test('a numbered ticket brief asks for the Ticket line and names no closing keyw
   assert.match(text, /Put "Ticket: #1137" on its own line in the PR body/);
   assert.match(text, /Never write Closes or another closing keyword/);
 });
-test('a ticket with no number, or no ticket, gets no Ticket line', () => {
-  assert.doesNotMatch(tasks.briefing({ ...base, ticket: 'T-1' }).rules, /Ticket: #/);
+test('a ticket whose id is T-1 or a Jira key gets the Ticket line too, and an unsafe id or no ticket gets none', () => {
+  for (const id of ['T-1', 'B58-123']) assert.match(tasks.briefing({ ...base, ticket: id }).rules, new RegExp('Put "Ticket: #' + id + '" on its own line'));
+  assert.doesNotMatch(tasks.briefing({ ...base, ticket: 'B58 1/x' }).rules, /Ticket: #/);
   assert.doesNotMatch(tasks.briefing({ ...base, ticket: null }).rules, /Ticket: #/);
 });
 

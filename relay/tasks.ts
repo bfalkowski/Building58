@@ -60,6 +60,7 @@ import * as history from './ticket-history.ts';
 import * as stubEnv from './stub-env.ts';
 import * as repoSetup from './repo-setup.ts';
 import { keepLines } from './clean.ts';
+import { isTicketId } from './ticket-id.ts';
 import * as worktrees from './worktrees.ts';
 import * as mergeDriver from './merge-driver.ts';
 import * as leftovers from './leftovers.ts';
@@ -225,7 +226,7 @@ function briefing(task, sink?: Sink[]) {
   const keep = kept('keep', fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '');
   const note = kept('base-note', task.baseNote ? ' ' + task.baseNote : '') + keep + kept('skills', skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.startOf('dev') : undefined })) + kept('rules', rulesModule.brief());
   const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '');
-  const link = kept('link', /^\d+$/.test(task.ticket || '') ? ' Put "Ticket: #' + task.ticket + '" on its own line in the PR body. Never write Closes or another closing keyword: the relay closes the ticket.' : '');
+  const link = kept('link', isTicketId(task.ticket) ? ' Put "Ticket: #' + task.ticket + '" on its own line in the PR body. Never write Closes or another closing keyword: the relay closes the ticket.' : '');
   const lint = kept('lint', lintLine(task.worktree) + (isLink(path.join(task.worktree, MODULES)) ? MODULES_LINE : ''));
   const browserTests = kept('browserTests', ' Run only the browser test files you changed; CI runs the rest.');
   const flaky = kept('flaky', ' If ' + testCommand() + ' fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.');
