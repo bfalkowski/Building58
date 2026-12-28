@@ -3,6 +3,7 @@
 // Run the mechanic from the rule table is off, the older relay/mechanic-plan.ts decides, with the same answers). It is the loop here: while the person's switch
 // Let the mechanic clear known jams is on (Settings, off by default), on each PR watch interval (prWatchSeconds), for each
 // task with a PR that is not done:
+// begin(ctx, clock) ticks through config.every with the clock it is given (relay/clock.ts, the system clock by default), so a test moves the interval with the fake clock (relay/test/mechanic-clock.test.ts).
 //   1. Read the PR from GitHub, its reviews and verdict (relay/reviews.ts, relay/autopilot.ts), its Dev's session
 //      (relay/liveness.ts), the push hold of its checkout and the files it changes.
 //   2. relay/mechanic-plan.ts picks at most one move. The loop does it: asks for a review (reviews.owe), moves the task
@@ -42,6 +43,7 @@ import * as stuck from './stuck.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
 import { settled } from './settled.ts';
+import { realClock } from './clock.ts';
 import * as prComments from './pr-comments.ts';
 import * as turnEnded from './turn-ended.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -226,9 +228,9 @@ async function act(channel, task, move, f) {
   return false;
 }
 
-function begin(relayCtx) {
+function begin(relayCtx, clock = realClock) {
   ctx = relayCtx;
-  config.every('prWatchSeconds', tick, 5000);
+  config.every('prWatchSeconds', tick, 5000, 1000, clock);
 }
 
 export { begin, tick, lookTask };
