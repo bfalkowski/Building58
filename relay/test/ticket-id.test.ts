@@ -1,6 +1,7 @@
 // A ticket id is the store's text. A Jira key (B58-123) works where a number and T-12 work: the tool reads it as a blocker, a PR
 // title and a link; and an id that is not safe in a route or a branch name is refused, on filing and on start.
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -10,6 +11,7 @@ import * as H from './helpers.ts';
 import { isTicketId, KEYED } from '../ticket-id.ts';
 import * as openPlan from '../pr-open-plan.ts';
 
+const run = promisify(execFile);
 const CLI = path.join(import.meta.dirname, '..', 'ticket.ts');
 
 test('isTicketId allows a number, T-12 and a Jira key, and refuses what a route or a branch name cannot hold', () => {
@@ -39,13 +41,13 @@ test('on a store with Jira keys, ticket.ts reads ids as blockers and refuses the
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await H.until(() => { try { return H.sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   const env = { ...process.env, OFFICE_TICKET_URL: R.base + '/tickets', OFFICE_TICKET_TOKEN: token };
-  const create = (args) => execFileSync(process.execPath, [CLI, 'create', ...args, '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env, encoding: 'utf8', stdio: 'pipe' });
-  const out = create(['--blocked-by', a + ',' + b, 'Waits', 'on', 'two']);
+  const create = async (args) => (await run(process.execPath, [CLI, 'create', ...args, '--priority', 'normal', '--kind', 'feature', '--body', 'Do it.'], { env, encoding: 'utf8' })).stdout;
+  const out = await create(['--blocked-by', a + ',' + b, 'Waits', 'on', 'two']);
   const id = out.match(/Filed: (\S+) {2}Waits on two/)[1];
   assert.deepStrictEqual((await R.call('GET', '/tickets/' + id)).body.ticket.blockedBy, [a, b]);
   for (const ids of [[a, b], [a + ',', b]]) {
     let err = '';
-    try { create(['Spaced', '--blocked-by', ...ids]); } catch (e) { err = e.stderr; }
+    try { await create(['Spaced', '--blocked-by', ...ids]); } catch (e) { err = e.stderr; }
     assert.match(err, new RegExp('Write the ids after --blocked-by with commas and no spaces: --blocked-by ' + a + ',' + b + '\\.'), ids.join(' | '));
   }
   assert.ok(!(await R.call('GET', '/tickets')).body.tickets.some((x) => x.title.startsWith('Spaced')));
