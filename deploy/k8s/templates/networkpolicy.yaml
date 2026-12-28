@@ -61,7 +61,12 @@ spec:
       ports:
         - {port: 3128, protocol: TCP}
   egress:
-    - {}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .Values.networkPolicy.insideCidrs | nindent 14 }}
+    {{- $dns | nindent 4 }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
