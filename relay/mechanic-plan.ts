@@ -33,13 +33,15 @@
 //                    no turn began after (told for at least `wait`): tell it again once. After that, or
 //                    when the session is stuck on the note, hand the PR to the person.
 //
+// answeredAt(edited, items, mark) is when the Dev last answered a fix review: the later of the PR description's last edit and its own marked replies.
+//
 // A move has { row, act, key, why }. act is a verb the loop does, or 'list' when the row is not safe to act
 // on: a file only a person merges, or a Dev at a question on screen. A listed item is only shown, as today.
 // key is what the row did, by PR, head commit and cause. A row whose key is in facts.done is skipped, so each
 // row acts at most once for each PR, head and cause (the loop keeps the keys in RELAY_MECHANIC_FILE).
 // jamOf(row) is the jam kind the loop logs, by 'the relay', when it acts.
 const ROWS = ['merged-not-done', 'no-first-review', 'waits-on-state', 'news-untold', 'stalled-gone', 'no-pr-gone', 'silent-ended', 'red-hold', 'no-new-commit', 'told-again'];
-const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'stalled-gone': 'dev-idle', 'no-pr-gone': 'dev-idle', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle' };
+const JAM_OF = { 'merged-not-done': 'merged-not-done', 'no-first-review': 'no-first-review', 'waits-on-state': 'waits-on-state', 'news-untold': 'news-untold', 'stalled-gone': 'dev-idle', 'no-pr-gone': 'dev-idle', 'silent-ended': 'silent-ended', 'red-hold': 'push-hold-red-ci', 'no-new-commit': 'no-new-commit', 'told-again': 'dev-idle', 'pr-create-refused': 'pr-create-refused' };
 const TELLS = ['conflict', 'red', 'fix'];
 const jamOf = (row) => JAM_OF[row] || 'other';
 const short = (sha) => String(sha || '').slice(0, 7);
@@ -100,4 +102,10 @@ function nextNoPr(f) {
   return { row: 'no-pr-gone', act: 'back-to-building', key: 'no-pr-gone ' + task.id, why: 'Its task has no PR, was handed over because nothing moved, and its Dev\'s session has ended, so it goes back to building and ' + how + '.' };
 }
 
-export { nextNoPr, NO_PR_RETRY_MS, nextFix, jamOf, ROWS };
+function answeredAt(edited, items, mark) {
+  let at = edited || 0;
+  for (const i of items || []) if (i.self && String(i.body).startsWith(mark) && (i.at || 0) > at) at = i.at;
+  return at;
+}
+
+export { answeredAt, nextNoPr, NO_PR_RETRY_MS, nextFix, jamOf, ROWS };

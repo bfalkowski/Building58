@@ -35,7 +35,7 @@ const WAIT_REASONS = { merge: 'Merge', rounds: 'Review rounds', protected: 'Prot
 const JAM_KINDS = {
   'no-first-review': 'No first review', 'desks-full': 'Desks full', 'news-untold': 'Review news untold', 'handed-over': 'Handed over',
   'waits-on-state': 'Waits on state', 'person-merge': 'Waits on a person merge', 'merged-not-done': 'Merged, not done', 'no-new-commit': 'No new commit', 'silent-ended': 'Silent, turn ended',
-  'main-red': 'Main red', 'signing-key': 'Signing key', 'workflows-push': 'Workflows push', 'dev-idle': 'Dev idle', 'tunnel-down': 'Tunnel down', 'push-refused': 'Push refused',
+  'main-red': 'Main red', 'signing-key': 'Signing key', 'workflows-push': 'Workflows push', 'dev-idle': 'Dev idle', 'tunnel-down': 'Tunnel down', 'push-refused': 'Push refused', 'pr-create-refused': 'PR create refused',
   'stuck-job': 'Job never ends', 'stale-cache': 'Stale GitHub read', 'out-of-rounds': 'Out of review rounds', 'permission-prompt': 'Permission prompt',
   'news-behind-menu': 'News behind a menu', 'dev-asks': 'Dev asks instead of acting', 'not-needed': 'Ticket not needed', 'handover-starts-new': 'Hand-over starts new work',
   'menu-open': 'Menu left open', 'pm-idle': 'PM left idle', 'filed-as-note': 'Ticket filed as a note', 'pm-check-held': 'Held by the relay check',
@@ -69,12 +69,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], quiet: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'quiet', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -96,6 +96,7 @@ function prune(store, now) {
   store.refused = keep(store.refused, (x) => x.at);
   store.filed = keep(store.filed, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
+  store.github = keep(store.github, (x) => x.at);
   store.quiet = keep(store.quiet, (x) => x.at);
   store.traces = keep(store.traces, (x) => x.at);
   return changed;
@@ -307,6 +308,20 @@ function noteLeftovers(store, count, at) {
 function leftoversOf(list, from, now) {
   const mine = (list || []).filter((x) => x.at >= from);
   return { total: mine.reduce((a, x) => a + x.count, 0), stops: mine.length, days: perDay(from, now, (day) => ({ day, count: mine.filter((x) => dayOf(x.at) === day).reduce((a, x) => a + x.count, 0) })) };
+}
+const GITHUB_SORTS = ['list', 'comments', 'read', 'write', 'merge'];
+function noteGithub(store, sort, at) {
+  if (!GITHUB_SORTS.includes(sort) || !Number.isFinite(at)) return false;
+  const hour = Math.floor(at / HOUR) * HOUR;
+  let row = store.github.find((x) => x.at === hour);
+  if (!row) { row = { at: hour, list: 0, comments: 0, read: 0, write: 0, merge: 0 }; store.github.push(row); }
+  row[sort]++;
+  return true;
+}
+function githubOf(list, from) {
+  const hours = (list || []).filter((x) => x.at + HOUR > from).sort((a, b) => a.at - b.at).map((x) => { const row = { hour: iso(x.at) }; for (const k of GITHUB_SORTS) row[k] = Math.max(0, Number(x[k]) || 0); return row; });
+  const counts = Object.fromEntries(GITHUB_SORTS.map((k) => [k, hours.reduce((a, h) => a + h[k], 0)]));
+  return { total: GITHUB_SORTS.reduce((a, k) => a + counts[k], 0), sorts: { list: 'List', comments: 'Comments', read: 'Read', write: 'Write', merge: 'Merge' }, counts, busiest: hours.reduce((m, h) => Math.max(m, GITHUB_SORTS.reduce((a, k) => a + h[k], 0)), 0), hours };
 }
 const MINUTE = 60 * 1000;
 function noteQuiet(store, channel, since, from, now, work) {
@@ -723,6 +738,7 @@ function build(input) {
     refused: refusedOf(input.refused, from, now),
     newTickets: newTicketsOf(input.filed, from, now, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
+    github: githubOf(input.github, from),
     zero: zeroOf(input, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
@@ -759,6 +775,7 @@ function csv(data) {
   for (const p of data.load.delay.points) add('relay_delay', p.at, '', 'p99_ms', p.delayMs);
   for (const m of data.improving ? data.improving.measures : []) for (const w of ['first', 'last', 'now']) add('improving', w, m.name, m.key, m[w]);
   for (const t of data.moves || []) add('improvement_tickets', t.ticket, t.measure, t.outcome, t.now);
+  for (const h of data.github.hours) for (const k of Object.keys(data.github.sorts)) add('github_requests', h.hour, '', k, h[k]);
   for (const d of data.zero.days) { add('zero_target', d.day, '', 'quiet_minutes', d.quietMinutes); add('zero_target', d.day, '', 'jams_fixed_by_hand', d.jamsFixedByHand); }
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
@@ -814,4 +831,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

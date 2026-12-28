@@ -26,6 +26,8 @@
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
 // reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
 //
+// The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
+//
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
 // store by its .js name from before the move to TypeScript: when that file is gone and a .ts file is beside it,
 // storeFile loads the .ts file.
@@ -72,6 +74,8 @@ import * as proposals from './proposals.ts';
 import * as waitLadder from './wait-ladder.ts';
 import * as proposalWait from './proposal-wait.ts';
 import * as mainCi from './main-ci.ts';
+import * as followPlan from './ticket-follow-plan.ts';
+import { settled } from './settled.ts';
 import * as needsYouModule from './needs-you.ts';
 import * as mainRedModule from './main-red.ts';
 import * as metricsModule from './metrics.ts';
@@ -177,6 +181,9 @@ const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !
 
 hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
+  if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) {
+    for (const side of headToHead.pairOf(tasks.list(channel), task)) if (side !== task && side.state !== 'done') tasks.setState(channel, side, 'done', 'relay', 'The other side of the head-to-head merged, so this side is closed.');
+  }
   try {
     const t = await store.get(channel, task.ticket);
     if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });
@@ -185,12 +192,14 @@ hooks.taskEvents.on('state', async (channel, task) => {
 
 hooks.taskClean(async (channel, task) => {
   if (!task.ticket) return;
-  const t = await store.get(channel, task.ticket);
-  const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
-  if (!t || t.createdAt !== task.ticketAt || notNeededOf(t)) return;
-  await store.update(channel, t.id, { status: 'done' }, { pr: task.pr });
-  if (!prs.length) return;
-  try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
+  try {
+    const t = await store.get(channel, task.ticket);
+    const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
+    if (!t || t.createdAt !== task.ticketAt || notNeededOf(t)) return;
+    await store.update(channel, t.id, { status: 'done' }, { pr: task.pr });
+    if (!prs.length) return;
+    try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
+  } finally { settled('ticket:cleaned:' + task.ticket); }
 });
 
 hooks.taskUndo(async (channel, task) => {
@@ -236,7 +245,8 @@ async function followTasks(channel, list) {
   for (const t of list) {
     if (t.status !== 'started' && t.status !== 'done') continue;
     const task = tasks.ofTicket(channel, t);
-    const should = task && (task.state === 'done' && !notNeededOf(t) ? (t.status === 'started' ? await closeStatus(channel, task, t) : 'done') : 'started');
+    const done = !!task && task.state === 'done' && !notNeededOf(t) && t.status === 'started';
+    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: done && (await closeStatus(channel, task, t)) === 'started' });
     if (!should || should === t.status) continue;
     try { Object.assign(t, await store.update(channel, t.id, { status: should }, { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
@@ -654,6 +664,15 @@ async function propose(channel, ticket, body, agent) {
     return [200, { ok: true, message, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
+async function parkAsRelay(channel, id, reason) {
+  const ticket = (await listAll(channel)).find((t) => t.id === String(id));
+  if (!ticket || !['triage', 'ready'].includes(ticket.status)) return { ok: false };
+  const [code] = await move(channel, ticket, { to: 'parked', reason }, null);
+  if (code !== 200) return { ok: false };
+  await addNote(channel, ticket, { text: 'The relay parked this ticket: ' + reason }, RELAYER);
+  return { ok: true };
+}
+
 async function holdByRelay(channel, ticket, hold) {
   const made = await inTurn(channel, async () => {
     const all = await listAll(channel);
@@ -1361,5 +1380,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

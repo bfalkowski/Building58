@@ -308,6 +308,12 @@
       good: 'None, or a few. The relay stops them, but they hold memory until then.',
       bad: 'A test or script that leaves a server running is a bug. Find the test that does it and file a ticket to stop it at the end.'
     },
+    'card:github': {
+      measures: 'How many requests the relay sent to GitHub in each hour, by kind: list, comments, read, write and merge.',
+      counted: 'Each request the relay sends through its one door to GitHub (relay/gh.ts) adds one to its hour and kind. A list is a read of many items (pull requests, files, checks), comments is a read of comments, read is any other read of one item, write is a comment, label, edit or other change, and merge is a merge. The free rate limit read is not counted. The counts are kept in the metrics file, so a restart does not lose them.',
+      good: 'Well under 5000 requests an hour for the whole account, which every room on it shares, and most of them lists or reads that the cache answers. A steady low count with a few writes and merges.',
+      bad: 'An hour near 5000, or a count of lists and reads far above writes, means a timer reads too often: the relay slows down and then stops reading. Find the kind that climbs and file a ticket for the timer behind it.'
+    },
     'card:desks': {
       measures: 'What the desks were doing over the range: working, idle, waiting on you, stuck or free.',
       counted: 'From a sample the relay takes every 5 minutes (relay/metrics.ts): each session\'s state counts one desk, and free is the desks that have no session. The chart averages the samples of each bucket: 5 minutes for 1 day, 1 hour for 7 days, 6 hours for 30 days. Times are UTC.',
@@ -379,6 +385,12 @@
       counted: 'From the run record kept with the Health samples (relay/uptime-plan.ts). A boot time more than 2 minutes from the kept one is a restart. Out of memory: programs were killed within 10 minutes of the last reading, or memory was at 95% of the limit or more. A restart or a new image: the relay was told to stop. Unknown: anything else. The last 20 are kept.',
       good: 'No rows, or only restarts you asked for. The first run on a computer is not a restart.',
       bad: 'Out of memory means the room ran too many programs: see Memory used and Processes. Unknown means a crash or a power cut, so check the container log and the host.'
+    },
+    'card:health-pauses': {
+      measures: 'How many times the manager paused the room in each month, how many of those were judged needed, and how long the room stood paused.',
+      counted: 'From the manager pauses kept as incidents for 90 days (relay/incidents.ts, relay/pause-months-plan.ts). A pause counts in the month it started, in UTC. The verdict is the person\'s answer to "Was this pause needed?", else the manager\'s retro, else no answer. Time paused is the minutes between the pause and the resume, and a pause still on adds none.',
+      good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
+      bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
     },
     'card:usd-day': {
       measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',

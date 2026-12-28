@@ -18,10 +18,12 @@
 //      board says so once.
 // Before it reads the PRs, each look opens the PR of a task that has none when its Dev's turn has ended with the branch pushed and commits
 // ahead of its base (relay/pr-open.ts, ticket 2017): auto mode can refuse a Dev's gh pr create, and the pushed work would wait for a person.
+// When the Dev's session was refused a gh pr create (its PermissionDenied command, relay/terminal.ts) and the relay then opens the PR, the rule-table
+// row pr-create-refused (relay/rule-table.ts, ticket 2018) logs a jam of kind pr-create-refused by 'the relay', worker mechanic, so Metrics counts it.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
-// restart, does not do it again. A task that Autopilot moves is left to it. The watch merges nothing.
+// restart, does not do it again. With RELAY_TEST_SETTLED=1 each look that ran ends with the settled line tick:pr-watch (relay/settled.ts). A task that Autopilot moves is left to it. The watch merges nothing.
 import * as state from './state.ts';
 import { ciOf } from './autopilot-plan.ts';
 import * as plan from './pr-watch-plan.ts';
@@ -41,6 +43,10 @@ import * as gh from './gh.ts';
 import * as stuck from './stuck.ts';
 import { openFor } from './pr-open.ts';
 import { TRIES } from './pr-open-plan.ts';
+import * as table from './rule-table.ts';
+import * as jams from './jams.ts';
+import { oneLine } from './clean.ts';
+import { settled } from './settled.ts';
 
 const FILE = state.file('pr-watch.json', 'RELAY_PR_WATCH_FILE');
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
@@ -78,7 +84,7 @@ async function tick() {
   looking = true;
   try {
     for (const channel of tasks.channels()) { await openMissing(channel); await look(channel); }
-  } catch (e) { log(e.message); } finally { looking = false; }
+  } catch (e) { log(e.message); } finally { looking = false; settled('tick:pr-watch'); }
 }
 const OPENS = ['building', 'changes_requested', 'waiting_on_you'];
 async function openMissing(channel) {
@@ -95,6 +101,8 @@ async function openMissing(channel) {
       if (out.error) { log('Could not open the PR of ' + task.branch + ': ' + out.error); continue; }
       if (!out.url) continue;
       tasks.attach(channel, task, out.url);
+      const refused = table.nextMove({ task: { id: task.id, state: task.state }, pr: null, dev: { state: lv.state }, denied: dev && dev.denied, done: {}, now, wait: 0 });
+      if (refused) jams.record(channel, { kind: table.jamOf(refused.row), ticket: task.ticket || undefined, pr: out.url, fix: oneLine('The relay did it: ' + refused.why, 200), by: 'the relay', worker: 'mechanic' });
       const said = (task.ticket ? task.ticket + ': ' : '') + 'its Dev ended with the branch pushed and no PR, so the relay opened ' + out.url + ' from ' + (out.from === 'file' ? 'the Dev\'s body file' : 'the commit messages') + '.';
       chat.announce(channel, said, task.ticket);
       log(said);
@@ -116,9 +124,7 @@ function forget(channel, pr) {
   save();
 }
 function keepCi(task, head, result) {
-  if (result === 'pending') return;
-  const last = (task.history || []).filter((x) => x.type === 'ci').pop();
-  if (last && last.head === head && last.result === result) return;
+  if (!plan.ciKept(task.history, head, result)) return;
   tasks.record(task, { type: 'ci', head, result });
   tasks.save();
 }
@@ -147,23 +153,21 @@ async function lookAt(channel, task, now) {
     leadMerges: !!(lead && lead.merge && !autopilot.isOn(channel)),
   });
   const rec = chOf(channel).prs[task.pr] || (chOf(channel).prs[task.pr] = { done: {} });
-  const unseen = !rec.seenAt || now - rec.seenAt > 3 * config.get('prWatchSeconds') * 1000 + 60000;
-  if (unseen || rec.head !== head || rec.owner !== move.owner || rec.cause !== move.cause) Object.assign(rec, { head, owner: move.owner, cause: move.cause, since: now, late: null });
-  rec.why = move.why; rec.seenAt = now;
-  const key = head + ' ' + move.cause + (move.cause === 'push' && unpushed ? ' ' + unpushed.at : '');
+  Object.assign(rec, plan.track(rec, move, head, now, config.get('prWatchSeconds') * 1000));
+  const key = plan.keyOf(move, head, unpushed);
   if (move.act && !rec.done[key]) {
     act(channel, task, move, { head, dev, unpushed, review: reviews.stateOf(channel, task.pr) });
     rec.done[key] = new Date(now).toISOString();
   }
   const late = plan.lateness(move, rec.since, now, LATE());
   rec.late = late ? late.why : null;
-  if (late && !rec.done[head + ' late ' + move.cause]) {
-    rec.done[head + ' late ' + move.cause] = new Date(now).toISOString();
+  if (late && !rec.done[plan.lateKeyOf(move, head)]) {
+    rec.done[plan.lateKeyOf(move, head)] = new Date(now).toISOString();
     stuck.raise(channel, { kind: 'handed-over', id: 'pr ' + task.pr, text: 'PR ' + number(task.pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ' waits on you: ' + late.why });
     chat.announce(channel, 'PR ' + number(task.pr) + (task.ticket ? ' (' + task.ticket + ')' : '') + ' waits on you: ' + late.why, task.ticket);
     log('PR ' + number(task.pr) + ' waits on the person: ' + late.why);
   }
-  for (const k of Object.keys(rec.done)) if (!k.startsWith(head + ' ')) delete rec.done[k];
+  rec.done = plan.kept(rec.done, head);
   save();
 }
 function act(channel, task, move, { head, dev, unpushed, review }) {

@@ -19,8 +19,10 @@
 // control: none does not excuse it. A clock the test sets with setSystemTime is not shifted. It is the test that fixes its own clock to a date while the code under test reads the real one
 // (on 2026-12-27 such a test turned main red at 10:01 UTC, hours after it merged).
 // Removed tests (ticket 1893): the check also reads the test files the pull request deletes, and the unit and browser
-// test files it changes, at the merge base and at the head, and compares the tests by title (test(...), it(...), t.test(...)
-// that starts a line, with a quoted title, over all the touched files together). It lists each test that is gone, and each test that is
+// test files it changes, at the merge base and at the head, and compares the tests by title (test(...), it(...), t.test(...),
+// test.each([...])('title', ...) and test.each`table`('title', ...) that start a line, over all the touched files together;
+// a title that is not one quoted string is read as its source text, "unread title: <text>", ticket 2073; describe.each is read as a describe). A test inside
+// describe.skip(...), or describe(..., { skip: ... }), counts as skipped (ticket 2051). A skip inside a string is not read. It lists each test that is gone, and each test that is
 // newly skipped (.skip, { skip: ... }, t.skip(), .todo, t.todo()) or left out because another test in its file is .only.
 // A test that moved to another touched file under its title, a file that is only renamed, and a skip that was already
 // there are not listed. A reworded title is listed. A list that is not empty fails the check unless a line of the body
@@ -77,23 +79,97 @@ function changedFiles(nameStatus) {
   return files;
 }
 
-const TEST_CALL = /^[ \t]*(?:await\s+)?(?:t\.)?(?:test|it)(?:\.(skip|only|todo))?\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\\n])*)\2/gm;
+const TEST_CALL = /^[ \t]*(?:await\s+)?(?:t\.)?(?:test|it)(?:\.(skip|only|todo))?\s*\(/gm;
+const EACH_CALL = /^[ \t]*(?:await\s+)?(?:test|it)(?:\.(skip|only|todo))?\.each\s*(?=[(`])/gm;
+const DESCRIBE_CALL = /^[ \t]*(?:await\s+)?describe(?:\.(skip|only|todo))?\s*\(/gm;
+const DESCRIBE_EACH = /^[ \t]*(?:await\s+)?describe(?:\.(skip|only|todo))?\.each\s*(?=[(`])/gm;
+const CALL_OPEN = /\s*\(/y;
+const QUOTED = /^(['"`])((?:\\.|(?!\1)[^\\\n])*)\1$/;
+const STRING = /(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g;
+
+function closeOf(text: string, open: number) {
+  const pair = { '(': ')', '{': '}' }[text[open]];
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i], two = text.slice(i, i + 2);
+    if (two === '//') { const n = text.indexOf('\n', i); if (n < 0) break; i = n; continue; }
+    if (two === '/*') { const n = text.indexOf('*/', i + 2); if (n < 0) break; i = n + 1; continue; }
+    if (c === '"' || c === "'" || c === '`') {
+      const quote = c;
+      for (i++; i < text.length && text[i] !== quote; i++) if (text[i] === '\\') i++;
+      continue;
+    }
+    if (c === text[open]) depth++;
+    else if (c === pair && --depth === 0) return i;
+  }
+  return text.length;
+}
+
+function firstArg(text: string, open: number) {
+  let depth = 0;
+  for (let i = open + 1; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === '`') {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++;
+      continue;
+    }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (depth-- === 0) return text.slice(open + 1, i); }
+    else if (c === ',' && depth === 0) return text.slice(open + 1, i);
+  }
+  return text.slice(open + 1);
+}
+
+function titleOf(text: string, open: number) {
+  const arg = firstArg(text, open).trim();
+  const quoted = QUOTED.exec(arg);
+  return quoted ? quoted[2] : 'unread title: ' + arg;
+}
+
+function afterTable(text: string, open: number) {
+  let end = open;
+  if (text[open] === '(') end = closeOf(text, open);
+  else for (end = open + 1; end < text.length && text[end] !== '`'; end++) if (text[end] === '\\') end++;
+  CALL_OPEN.lastIndex = end + 1;
+  const m = CALL_OPEN.exec(text);
+  return m ? m.index + m[0].length - 1 : -1;
+}
 
 function testsIn(text: string) {
-  const calls = [...String(text).matchAll(TEST_CALL)];
+  text = String(text);
+  const calls: { index: number; flag: string; title: string; describe: boolean; open?: number }[] = [];
+  for (const m of text.matchAll(TEST_CALL)) calls.push({ index: m.index, flag: m[1], title: titleOf(text, m.index + m[0].length - 1), describe: false });
+  for (const m of text.matchAll(EACH_CALL)) {
+    const open = afterTable(text, m.index + m[0].length);
+    if (open >= 0) calls.push({ index: m.index, flag: m[1], title: titleOf(text, open), describe: false });
+  }
+  for (const m of text.matchAll(DESCRIBE_CALL)) calls.push({ index: m.index, flag: m[1], title: '', describe: true, open: m.index + m[0].length - 1 });
+  for (const m of text.matchAll(DESCRIBE_EACH)) {
+    const open = afterTable(text, m.index + m[0].length);
+    if (open >= 0) calls.push({ index: m.index, flag: m[1], title: '', describe: true, open });
+  }
+  calls.sort((x, y) => x.index - y.index);
+  const groups: { from: number; to: number; state: string; only: boolean }[] = [];
   const found = calls.map((m, i) => {
     const segment = text.slice(m.index, i + 1 < calls.length ? calls[i + 1].index : text.length);
     const cut = ['=>', 'function'].map((k) => segment.indexOf(k)).filter((n) => n >= 0);
     const header = segment.slice(0, cut.length ? Math.min(...cut) : 200);
-    const code = segment.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+    const code = segment.replace(STRING, '""');
     let state = '';
-    if (m[1] === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || /\bt\.skip\s*\(/.test(code)) state = 'skipped';
-    else if (m[1] === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || /\bt\.todo\s*\(/.test(code)) state = 'todo';
-    const only = m[1] === 'only' || /\{[^}]*\bonly\s*:\s*true/.test(header);
-    return { name: oneLine(m[3], 200), state, only };
+    if (m.flag === 'skip' || /\{[^}]*\bskip\s*:/.test(header) || (!m.describe && /\bt\.skip\s*\(/.test(code))) state = 'skipped';
+    else if (m.flag === 'todo' || /\{[^}]*\btodo\s*:/.test(header) || (!m.describe && /\bt\.todo\s*\(/.test(code))) state = 'todo';
+    const only = m.flag === 'only' || /\{[^}]*\bonly\s*:\s*true/.test(header);
+    if (m.describe && (state || only)) groups.push({ from: m.index, to: closeOf(text, m.open), state, only });
+    return { index: m.index, describe: m.describe, name: oneLine(m.title, 200), state, only };
   });
-  const anyOnly = found.some((t) => t.only);
-  return found.map((t) => ({ name: t.name, state: t.state || (anyOnly && !t.only ? 'left out by only' : '') }));
+  const within = (t: { index: number }) => groups.filter((g) => t.index > g.from && t.index < g.to);
+  const tests = found.filter((t) => !t.describe).map((t) => {
+    const inside = within(t);
+    const group = inside.find((g) => g.state === 'skipped') || inside.find((g) => g.state);
+    return { ...t, state: t.state || (group ? group.state : ''), only: t.only || inside.some((g) => g.only) };
+  });
+  const anyOnly = tests.some((t) => t.only) || groups.some((g) => g.only);
+  return tests.map((t) => ({ name: t.name, state: t.state || (anyOnly && !t.only ? 'left out by only' : '') }));
 }
 
 function lostTests(before: { name: string; state: string }[], after: { name: string; state: string }[]) {
