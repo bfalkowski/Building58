@@ -173,11 +173,27 @@ async function partsOwed(channel, task, ticket) {
     if (text === null) return null;
     prTexts.set(link, text);
   }
-  const line = parts.owed(ticket, await store.list(channel), prTexts.get(link));
-  if (line) partsHeld.set(key, line); else partsHeld.delete(key);
+  const all = await store.list(channel), text = prTexts.get(link);
+  const line = parts.owed(ticket, all, text);
+  if (line) { partsHeld.set(key, line); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else { partsHeld.delete(key); dropAsk(channel, ticket); }
   return line;
 }
-const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !(await partsOwed(channel, task, ticket)) ? 'done' : 'started');
+const PARTS_FROM = { role: 'relay', sessionId: null };
+const partsTitle = (ticket, m) => 'File the missing later parts of ' + ticket.id + (m ? ' (part ' + m.n + ' of ' + m.of + ')' : '');
+function dropAsk(channel, ticket) {
+  for (const p of proposals.waiting(channel)) if (p.source === 'relay' && p.title.startsWith(partsTitle(ticket, null) + ' (')) proposals.decide(channel, p.id, { outcome: 'dropped', why: 'The later parts of ' + ticket.id + ' are on the Board now.' });
+}
+function askForParts(channel, ticket, m) {
+  if (!m || !proposals.enabled()) return;
+  const title = partsTitle(ticket, m);
+  if (proposals.decidedOf(channel).some((p) => p.title === title)) return;
+  const text = ticket.id + ' "' + oneLine(ticket.title, 80) + '" merged as part ' + m.n + ' of ' + m.of + ', and ' + m.short + ' of the ' + m.need + ' later parts is not a ticket on the Board. The code is on main, so the tickets it blocks already start. File each missing part as a ticket blocked by the part before it, and ' + ticket.id + ' closes.';
+  addProposal(channel, { title, text, priority: ticket.priority || 'normal', repo: ticket.repo, base: ticket.base, blockedBy: [ticket.id], shapes: [], kind: null, labels: [], fromPr: null }, PARTS_FROM);
+}
+const closeChange = async (channel, task, ticket) => {
+  const owes = task.state === 'done' ? await partsOwed(channel, task, ticket) : null;
+  return { status: task.state === 'done' && !owes ? 'done' : 'started', codeOnMain: task.state === 'done' && !!owes };
+};
 
 hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
@@ -186,7 +202,7 @@ hooks.taskEvents.on('state', async (channel, task) => {
   }
   try {
     const t = await store.get(channel, task.ticket);
-    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });
+    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, await closeChange(channel, task, t), { pr: task.pr });
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
@@ -222,7 +238,7 @@ function inTurn(channel, fn) {
 const clean = (v) => noHidden(keepLines(v)).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
-const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']);
+const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']).filter((id) => !all.find((x) => x.id === id).codeOnMain);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
@@ -246,9 +262,10 @@ async function followTasks(channel, list) {
     if (t.status !== 'started' && t.status !== 'done') continue;
     const task = tasks.ofTicket(channel, t);
     const done = !!task && task.state === 'done' && !notNeededOf(t) && t.status === 'started';
-    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: done && (await closeStatus(channel, task, t)) === 'started' });
-    if (!should || should === t.status) continue;
-    try { Object.assign(t, await store.update(channel, t.id, { status: should }, { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
+    const change = done ? await closeChange(channel, task, t) : null;
+    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: !!change && change.status === 'started' });
+    if (!should || (should === t.status && !(change && !!change.codeOnMain !== !!t.codeOnMain))) continue;
+    try { Object.assign(t, await store.update(channel, t.id, Object.assign({ status: should }, change ? { codeOnMain: change.codeOnMain } : {}), { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
   return list;
 }
@@ -457,7 +474,7 @@ async function move(channel, ticket, body, agent) {
     const reason = to === 'parked' ? oneLine(body.reason, MAX_REASON) : '';
     if (to === 'parked' && !reason) return [400, { ok: false, error: 'bad_reason', message: 'To park a ticket, say why it waits, in "reason".' }];
     const keepsApproval = to === 'parked' || (now.status === 'parked' && to === 'ready');
-    const changes = Object.assign({ status: to }, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason } : now.status === 'parked' ? { parkedReason: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
+    const changes = Object.assign({ status: to }, now.codeOnMain ? { codeOnMain: false } : {}, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason } : now.status === 'parked' ? { parkedReason: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (!agent && to === 'rejected' && typeof body.reason === 'string') words.record('reject', now.id, body.reason);
     if (to === 'done' || to === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
@@ -753,7 +770,7 @@ async function closeForFailure(channel, ids, pr, others, key) {
   }
   changed(channel);
 }
-const ADVICE_WORDS = { start: 'start', first: 'another first', 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
+const ADVICE_WORDS = { start: 'start', first: 'another first', 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until another is done' };
 const HOLDS = { 'not-needed': 'close', duplicate: 'merge', 'part-of': 'merge' };
 function adviceFrom(body): any {
   const bad = (message) => ({ error: [400, { ok: false, error: 'bad_advice', message }] });
@@ -808,9 +825,19 @@ function advise(channel, ticket, body, agent) {
         await addNote(channel, now, { text: 'PM trust is Close and merge, so the PM ' + carried + ': ' + advice.why + ' To bring it back, move it to Triage.' }, agent);
       }
     }
+    if (advice.answer === 'later' && rung >= trust.HOLD) {
+      const problem = proposalProblem(now, { action: 'blockers', ids: [advice.of], why: advice.why }, await listAll(channel));
+      if (problem) {
+        pmCheck.answered(channel, now.id, advice, 'advised');
+        return [409, { ok: false, error: 'bad_advice', message: 'Your advice is on the ticket, but ' + now.id + ' cannot wait for ' + advice.of + ': ' + problem }];
+      }
+      await store.update(channel, now.id, { blockedBy: [...new Set((now.blockedBy || []).concat(advice.of))] });
+      await addNote(channel, now, { text: 'The relay recorded this ticket as blocked by ' + advice.of + ', so it starts by itself when ' + advice.of + ' is done. Not rejected.' }, RELAYER);
+      did = 'blocked';
+    }
     pmCheck.answered(channel, now.id, advice, did);
     const fresh = await listAll(channel);
-    const words = did === 'advised' ? 'Advice saved on ' + now.id + '.' : did === 'proposed' ? 'Advice saved on ' + now.id + ', and a proposal waits for the person, so it does not start.' : 'Advice saved on ' + now.id + ', and the relay carried it out.';
+    const words = did === 'blocked' ? 'Advice saved on ' + now.id + ', and it is blocked by ' + advice.of + ' now: it starts by itself when ' + advice.of + ' is done.' : did === 'advised' ? 'Advice saved on ' + now.id + '.' : did === 'proposed' ? 'Advice saved on ' + now.id + ', and a proposal waits for the person, so it does not start.' : 'Advice saved on ' + now.id + ', and the relay carried it out.';
     return [200, { ok: true, did, answer: advice.answer, message: words, ticket: await view(channel, fresh.find((t) => t.id === now.id) || now, fresh) }];
   });
 }
@@ -852,7 +879,7 @@ async function writeRanks(channel, all, writes, markId, mark) {
 }
 
 const personApproved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
-const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
+const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || (b.status !== 'done' && !b.codeOnMain); });
 const leadStarting = new Set();
 const running = (channel, task) => { const w = terminal.find(channel, task.owner && task.owner.terminal); return !!(w && !w.exited); };
 const unbriefedLeadTask = (channel) => tasks.list(channel).find((x) => x.by === 'Lead' && !x.briefed && running(channel, x)) || null;
