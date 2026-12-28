@@ -1,0 +1,26 @@
+# Health shows the store
+
+The Health floor of the Metrics page and `GET /health` (with the relay key) say how the room's state is kept.
+
+## The lines
+
+On Health, in the card Uptime and the session host:
+
+| Line | Meaning |
+| --- | --- |
+| Store | `files` (the default) or `postgres`, the store in use (`RELAY_STORE`). |
+| Last save written | When the store last wrote a save, in UTC. Unknown until the first one after the relay starts. |
+| Saves waiting | Saves the relay has taken but the store has not written yet. The files store writes at once, so it is always 0. With postgres it is the queue, which empties as the database takes each save. Red when above 0. |
+| Last backup | Postgres only. When the newest good dump was taken, or none yet. Marked when the last try failed. |
+
+`GET /health` with the key has the same in `store`: `store`, `lastSaveAt`, `queue` and `backup` (`null` for files, else `at`, `ok`, `error`).
+Without the key it still answers only `{"ok": true}`.
+
+## What goes to Needs you
+
+One item and one push (through the push module, `relay/alert.ts`) for each of these, for as long as it holds:
+
+- **store-queue**: saves wait and the store has written none for 5 minutes. A save that is written, or an empty queue, starts the count again. A relay that stops now loses the saves that wait.
+- **store-backup**: with postgres, the newest good dump is more than 36 hours old (35 hours is fine). With no dump at all, the age counts from the relay's start.
+
+The item goes when the cause clears. A push that fails is offered again at the next minute. The rule is in `relay/store-health-plan.ts`, the watch in `relay/store-health.ts`.

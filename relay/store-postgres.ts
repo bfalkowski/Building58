@@ -15,6 +15,7 @@
 // An add carries an id the table keeps (unique, made in the same transaction, and marked done only after it commits), so a retry after a commit whose reply was lost stores the line once.
 // A crash between a change and its commit: the change is lost, and the database holds the last commit, a whole earlier state of each
 // file and never half of one. Unlike the files store, save returns before the data is durable. flush() waits for the queue, and the worker calls it on SIGINT, SIGTERM and SIGHUP before it exits, and waits at most 5 seconds for it (flushWithin in store.ts).
+// status() gives the queue's length and when a change was last written, for the store line on Health (relay/store-health.ts).
 // write of anything but a .jsonl log (a script, a stub) is a file, kept by the files store, since other programs read it from the folder.
 // First start with postgres: when state_meta has no import mark, every .json and .jsonl file in the state folder (not worktrees, seats,
 // a folder that starts with a dot, or hook-queue.jsonl) is imported in one transaction under an advisory lock, with the mark, so a second start, or a second relay
@@ -149,6 +150,7 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
   }
 
   const queue: Op[] = [];
+  let savedAt: number | null = null;
   let running: Promise<void> | null = null;
   const keyOf = (file: string) => { const rel = path.relative(dir, path.resolve(file)); return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : path.resolve(file); };
 
@@ -169,6 +171,7 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
           setAside(op, e);
         }
         queue.shift();
+        savedAt = Date.now();
       }
     } finally { running = null; }
   }
@@ -227,6 +230,7 @@ async function open(options: { db?: Db; url?: string; dir: string }) {
       enqueue({ kind: 'add', key, line, id: crypto.randomUUID() });
     },
     secure: fileStore.secure,
+    status: () => ({ queue: queue.length, lastSaveAt: savedAt }),
     flush,
     close: async () => { await flush(); await db.close(); }
   };

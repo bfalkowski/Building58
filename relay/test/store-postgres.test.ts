@@ -357,3 +357,34 @@ test('a first add that fails does not leave the table without its unique index: 
   assert.strictEqual((await restart(s, dir)).read(other), '{"b":2}\n', 'a refused first add does not block the next');
   removeDir(dir);
 });
+
+test('status gives the saves waiting and the time of the last write: a failed commit keeps them waiting, a good flush empties them', async () => {
+  const dir = dirOf();
+  const s = server();
+  const store = await pg.open({ db: s.db, dir, url: FAKE_URL });
+  assert.deepStrictEqual(store.status(), { queue: 0, lastSaveAt: null });
+  const a = path.join(dir, 'a.json'), b = path.join(dir, 'b.json');
+  await quiet(async () => {
+    s.failNext(1);
+    store.save(a, { v: 1 });
+    store.save(b, { v: 2 });
+    await store.flush();
+  });
+  assert.deepStrictEqual(store.status(), { queue: 2, lastSaveAt: null });
+  await store.flush();
+  const done = store.status();
+  assert.strictEqual(done.queue, 0);
+  assert.ok(Number.isFinite(done.lastSaveAt));
+  removeDir(dir);
+});
+
+test('storeName says which store start chose', async () => {
+  const { use, inUse } = await import('../store.ts');
+  const before = inUse();
+  try {
+    await startup.start({ RELAY_STORE: 'postgres', RELAY_DATABASE_URL: FAKE_URL }, '/state', async () => ({ ...files() }) as any);
+    assert.strictEqual(startup.storeName(), 'postgres');
+    await startup.start({ RELAY_STORE: 'files' }, '/state');
+    assert.strictEqual(startup.storeName(), 'files');
+  } finally { use(before); }
+});

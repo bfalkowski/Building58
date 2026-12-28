@@ -114,6 +114,12 @@ jobs:
       - name: type check
         if: needs.changes.outputs.docs != 'true'
         run: bun run typecheck
+      # The fault harness (relay/test/fault-room.ts) on 200 fixed seeds, about a second. A seed that breaks the
+      # invariant is printed with its faults and the item, and fails the job. By hand: docs/manual/fault-seeds.md.
+      - name: fault seeds
+        if: needs.changes.outputs.docs != 'true'
+        timeout-minutes: 2
+        run: bun relay/fault-seeds.ts --seeds 1-200
       # A pull request that changes only documents (every file is under docs/ or ends in .md, the changes job's docs
       # output) runs lint and the test files that name a changed document, not the whole suite, so it is green in
       # about two minutes and the person can merge it before main moves again. A push to main still runs everything.
