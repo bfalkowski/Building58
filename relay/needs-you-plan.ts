@@ -19,6 +19,7 @@
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // holdLook is [{ id, ticket, line }] from relay/ticket-hold.ts: one item for each held ticket whose look again day has come, kind hold-look.
+// oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
 // storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
@@ -145,7 +146,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'store-backup', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'store-backup', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -269,6 +270,7 @@ const WHY = {
   'proposal-late': 'Only you can decide on a proposal a PR waits on.',
   'push-channel': 'Only you can set the push channel in .env.',
   'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
+  'old-checkout': 'Only you can say whether work in a finished task\'s checkout is pushed or dropped.',
   'store-queue': 'Only you can fix the database the room saves to.',
   'store-backup': 'Only you can fix the database backup: it needs the database and its disk.',
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
@@ -438,6 +440,9 @@ function listOf(input) {
   }
   for (const n of (input && input.storeHealth) || []) {
     if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.oldCheckouts) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'old-checkout', who: 'the relay', terminal: null, task: n.task || null, ticket: null, pr: null, line: oneLine(n.line, 500), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });
