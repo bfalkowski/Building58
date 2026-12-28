@@ -16,7 +16,7 @@ room runs. One release is one room: install it once for each namespace.
 | volumes `state`, `repos`, `claude`, `building58`, `egress`, `postgres` | one PersistentVolumeClaim each, kept when you uninstall |
 | health checks | readiness probes with the same command and timing. The room's is the image's `HEALTHCHECK` |
 | `depends_on` | init containers that wait for the egress proxy and Postgres |
-| the `inside` network | NetworkPolicies: the room reaches only egress, Postgres and DNS, and only the front reaches the room |
+| the `inside` network | NetworkPolicies: see The network boundary below |
 | `.env` | one ConfigMap (`config:`) and one Secret (`secret:`) |
 | the port on 127.0.0.1 | a ClusterIP Service, reached with `kubectl port-forward`, which listens on 127.0.0.1 only. The front's NetworkPolicy lets in only pods of the room's own namespace (`networkPolicy.frontFrom`) |
 
@@ -68,6 +68,28 @@ A pod cannot set a limit on its processes. The kubelet sets one for every pod, s
 
    then `http://localhost:8787/office/?channel=office&key=<your RELAY_KEY>`. The page can run any command in the room, so do not put an
    Ingress or a LoadBalancer in front of the Service.
+
+## The network boundary
+
+The NetworkPolicies (`deploy/k8s/templates/networkpolicy.yaml`) give the boundary of compose's `inside` network:
+
+- The room reaches only the egress proxy (3128), Postgres (5432) and DNS. Postgres reaches nothing. Only the front reaches the room, and
+  only the room reaches Postgres and the egress proxy. Each rule names pods of the room's own namespace, so a pod of another namespace
+  cannot reach the room or Postgres.
+- DNS is allowed to pods labelled `k8s-app: kube-dns`. A cluster with NodeLocal DNSCache, or DNS pods with another label, needs that rule changed, or the room and the proxy lose DNS with no clear error.
+- Only the egress proxy reaches the internet, and not the cluster's own addresses: `networkPolicy.insideCidrs` (the private ranges by
+  default) is left out of its way. If your pod or service range is public, add it there.
+
+A NetworkPolicy does nothing unless the cluster's network layer enforces it, and the default of some clusters does not: the room would
+then reach the internet directly, with no error. Layers that enforce it: k3s (its built-in controller, kube-router based), Calico,
+Cilium, and Antrea. Layers that do not: Flannel alone (k3s with `--disable-network-policy`, kind's default, minikube's default), and
+kubenet. A managed cluster needs the network policy option turned on (GKE Dataplane V2 or Calico, AKS Azure or Calico, EKS VPC CNI with
+network policy enabled). Check it before you rely on it: from the room pod, `kubectl -n myroom exec deploy/room -- bun -e "require('net').connect(443,'1.1.1.1').on('connect',()=>console.log('OPEN'))"`
+must print nothing.
+
+`relay/test/k8s-network.test.ts` checks the rules from `helm template`. Its live test, run with `K8S_LIVE=1 K8S_NAMESPACE=myroom` against
+an installed release, checks in a real cluster that a direct request from the room fails, the same request through the egress proxy to an
+allowed host succeeds, and a pod of another namespace cannot reach the room or Postgres. It needs a cluster that enforces NetworkPolicy.
 
 ## Check and change it
 

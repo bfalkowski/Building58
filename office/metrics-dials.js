@@ -44,7 +44,7 @@
     '2': ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github'],
     '3': ['desks', 'lead', 'undone', 'pm'],
     '4': ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
-    h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts'],
+    h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses'],
     b: ['cpu', 'delay', 'memory', 'dora']
   };
   const FLOORS = [

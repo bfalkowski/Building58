@@ -17,11 +17,13 @@
 // replaces the first. pastPauses(channel) gives the last 20 pauses, newest first, each with its id (the pause's start in ms), reason,
 // evidence, verdict (the person's, or null), retro (the manager's, or null) and counted: the person's verdict when there is one, else the
 // retro's, else null, so the person's answer wins when they differ. pastCount(channel) is { needed, judged, total }: how many pauses
-// counted yes, how many counted at all, how many there are. The ntfy push for a new pause says it.
+// counted yes, how many counted at all, how many there are. pauseMonths(channel) is the same pauses by month for the Metrics card
+// (relay/pause-months-plan.ts). The ntfy push for a new pause says it.
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import * as plan from './incident-plan.ts';
+import * as pauseMonthsPlan from './pause-months-plan.ts';
 import * as files from './store.ts';
 import * as jamsModule from './jams.ts';
 import * as tasksModule from './tasks.ts';
@@ -118,6 +120,8 @@ function pastPauses(channel) {
     counted: countedOf(i),
   }));
 }
+const pauseRows = (channel) => of(channel).filter((i) => i.kind === PAUSE).map((i) => ({ at: i.at, minutes: i.minutes, verdict: countedOf(i) }));
+function pauseMonths(channel) { return pauseMonthsPlan.monthsOf(pauseRows(channel)); }
 function pastCount(channel) {
   const all = of(channel).filter((i) => i.kind === PAUSE);
   return { needed: all.filter((i) => countedOf(i) === 'yes').length, judged: all.filter((i) => countedOf(i)).length, total: all.length };
@@ -142,4 +146,4 @@ const listOf = (channel) => of(channel).slice();
 const pausesOf = (channel) => of(channel).filter((i) => i.kind === PAUSE).slice();
 const needsOf = (channel, now) => of(channel).filter((i) => i.kind !== PAUSE && now - Date.parse(i.at) < SHOWN_DAYS * DAY).map((i) => ({ id: 'incident|' + i.key, kind: i.kind, line: i.line, pr: i.pr, commit: i.commit })).concat(of(channel).filter((i) => i.kind === PAUSE && i.resumedAt && !i.needed).map((i) => ({ id: 'pause-review|' + i.key, pause: i.key, line: pauseLine(i) })));
 
-export { report, reportAll, listOf, pausesOf, needsOf, answerPause, retroPause, pastPauses, pastCount, pauseStarted, pauseEnded, NEEDED, KEEP_DAYS, FILE };
+export { report, reportAll, listOf, pausesOf, needsOf, answerPause, retroPause, pastPauses, pastCount, pauseMonths, pauseStarted, pauseEnded, NEEDED, KEEP_DAYS, FILE };
