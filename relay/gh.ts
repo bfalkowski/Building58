@@ -35,6 +35,7 @@ const prOf = (args) => (args.join(' ').match(/(?:\/pull\/|\bpulls?\/|\bpr \w+ )(
 const kindOf = (args) => (args[0] === 'api' ? 'api ' + String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').replace(/^\//, '').replace(/^repos\/[^/]+\/[^/]+\//, '').replace(/\d+/g, 'N').split('?')[0] : args.slice(0, 2).join(' '));
 const taps = [];
 const tap = (fn) => { taps.push(fn); };
+const tapped = () => taps.length;
 function count(args) {
   const at = Date.now();
   made++;
@@ -262,4 +263,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
 
 const notModifiedCount = () => notModified;
 const madeCount = () => made;
-export { sortOf, SORTS, tap, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };
+export { sortOf, SORTS, tap, tapped, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };
