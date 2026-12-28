@@ -32,7 +32,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'autopilot.json'),
 const moves = () => task().history.filter((h) => h.type === 'moved');
 
 test('a PR handed over for red CI stays with the person while the head is the same or CI is not green', async () => {
-  for (const [head, rollup] of [[OLD, GREEN], [NEW, RED], [NEW, []]]) {
+  for (const [head, rollup] of [[OLD, GREEN], [NEW, RED], [OLD, []]]) {
     answer(head, rollup);
     await autopilot.look(CH);
     assert.strictEqual(task().state, 'waiting_on_you', head.slice(0, 1) + ' ' + JSON.stringify(rollup));

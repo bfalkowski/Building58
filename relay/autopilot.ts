@@ -146,7 +146,7 @@ import * as chat from './chat.ts';
 import { livenessOf, stuckJobsOf } from './liveness.ts';
 import * as nudge from './nudge.ts';
 import { BUILDING } from './building-states.ts';
-import { holdOf, unpushedIn, changesWorkflows, UNPUSHED } from './merge-hold.ts';
+import { holdOf, unpushedIn, changesWorkflows, unsavedWork, scratchIn, UNPUSHED } from './merge-hold.ts';
 import * as runs from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -570,7 +570,10 @@ async function handBackWhenClear(channel, task) {
   if (!rec.handedOverHead && pr.headRefOid) { rec.handedOverHead = pr.headRefOid; save(); }
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   const since = rec.verdicts.find((x) => Date.parse(x.at) > Date.parse(rec.handedOverAt) && postOf(channel, x));
-  const why = plan.handedStillHolds({ reason, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null });
+  const dir = task.worktree || (dev && dev.cwd);
+  const main = reason === 'stalled' && plan.waitsOnRedMain(String(rec.handedOver).replace(/^.*?\((?=Waiting: main is red)/, '')) ? await mainCi.check(channel, task.repo, task.base || 'main').catch(() => null) : null;
+  const checkout = reason === 'work-left-out' && dir && fs.existsSync(dir) ? (unsavedWork(dir, pr.headRefOid) === null ? 'clean' : 'dirty') : null;
+  const why = plan.handedStillHolds({ reason, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
   if (!why) return;
   giveBack(channel, task, rec, why);
 }
@@ -652,6 +655,16 @@ function graceFor(channel, task, rec, hold, head) {
   if (JSON.stringify(step.seen) !== JSON.stringify(rec.leftSeen || null)) { rec.leftSeen = step.seen; save(); }
   return step.act === 'wait' ? { act: 'wait', why: step.why } : hold;
 }
+function tellScratch(channel, task, dev) {
+  if (!dev || dev.exited || !task.worktree) return;
+  const files = scratchIn(task.worktree);
+  if (!files.length) return;
+  const rec = recOf(channel, task.pr), told = files.slice(0, 5).map((f) => oneLine(f, 80)).join(', ');
+  if (rec.scratchTold === told) return;
+  rec.scratchTold = told; save();
+  const text = 'Your checkout has untracked files that are not part of the PR: ' + told + '. Delete the ones that are scratch. They do not hold the merge, so if one is work, git add it and push it now.';
+  delivery.save(channel, { key: 'autopilot-scratch ' + task.id, terminal: dev.id, sessionId: dev.sessionId, text, beforeTurn: true, expiresAt: Date.now() + 60 * 60 * 1000 });
+}
 function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel, task.owner && task.owner.terminal)) {
   if (judging(rec)) return { act: 'wait', cond: 'review-not-posted', why: JUDGING };
   const v = latest(rec), d = decide(v && task.pr ? mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit)) : v, !dev || dev.exited);
@@ -659,6 +672,7 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
   if (hold && hold.reason === 'news-untold') return { act: 'bring-back', for: 'news', cond: 'merge-hold', why: 'There is review news its Dev was never told, and its session has ended, so Autopilot brings it back to tell it.' };
   if (hold && hold.reason === 'work-left-out') return { ...graceFor(channel, task, rec, hold, head), cond: 'merge-hold' };
   if (rec.leftSeen && d.act === 'merge') { rec.leftSeen = null; save(); }
+  if (d.act === 'merge' && !hold) tellScratch(channel, task, dev);
   return hold ? { ...hold, cond: 'merge-hold' } : d;
 }
 function forPersonMerge(channel, task, rec, pr, locked) {
