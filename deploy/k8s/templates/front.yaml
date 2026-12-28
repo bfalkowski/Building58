@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: front
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "front") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "b58.selector" "front" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "b58.labels" (dict "root" . "component" "front") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      {{- include "b58.pullSecrets" . | nindent 6 }}
+      containers:
+        - name: front
+          image: {{ include "b58.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/bin/tini, --, bun, /opt/building58/relay/front-forward.ts]
+          ports:
+            - name: page
+              containerPort: 8800
+          securityContext:
+            {{- toYaml .Values.front.securityContext | nindent 12 }}
+          readinessProbe:
+            tcpSocket:
+              port: page
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        {{- include "b58.tmp" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: front
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "front") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "b58.selector" "front" | nindent 4 }}
+  ports:
+    - name: page
+      port: 8800
+      targetPort: page
