@@ -1,8 +1,6 @@
 // A ticket store on Jira Cloud (REST API version 3), so a room can keep its tickets in Jira while code and pull
 // requests stay on GitHub. It is off unless the relay starts with RELAY_TICKET_STORE=relay/ticket-stores/jira.ts.
-// This is part 1: the smallest store the mirror can write to. Part 2 owes the signed approval note, so until then a person
-// who can edit an issue's properties in Jira can change approvedBy and the other room fields, and this store does not
-// check them. It never calls the real Jira in a test: relay/test/fake-jira.ts stands in.
+// It never calls the real Jira in a test: relay/test/fake-jira.ts stands in.
 //
 // Settings (each can also be given to open() as url, project, user, token, statusMap):
 //   RELAY_JIRA_URL      the site address, https://name.atlassian.net (http only for localhost)
@@ -18,9 +16,13 @@
 //
 // How a ticket is kept:
 //   title      the issue's summary
-//   body       the issue's description in Jira's document format (ADF). The body is plain text: each line is a paragraph, so
-//              a line of markdown stays as typed. Read back, a description made in Jira is flattened to text with a line for
-//              each block, a list item shown as "- " or "1. ", and what has no text left out.
+//   body       the issue's description in Jira's document format (ADF). Written as ADF from the room's plain text and simple
+//              markdown: a line is a paragraph (a blank line an empty one), "# " to "###### " a heading, a run of "- " lines a
+//              bullet list, a run of "1. " lines a numbered list, a ``` fence with its closing ``` a code block, and
+//              [text](https://address) a link. Any other markdown (bold, quotes, nested lists, an unclosed fence) stays as typed
+//              text. Read back, the same shapes become the same text, so no word is lost; a description made in Jira is
+//              flattened to text with a line for each block, and what has no text left out. A body that would not read back as typed (a numbered
+//              list that does not count up by one, a code block with only blank lines) is written as plain paragraphs.
 //   status     the label b58-triage, b58-ready, b58-started, b58-done, b58-rejected or b58-parked says the room's status, and
 //              the issue is moved with a transition to the project's status that the map names. An issue that has no such
 //              label, or whose label does not fit its Jira status (someone moved it in Jira), shows the first room status the
@@ -31,9 +33,16 @@
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
 //              room's property.
 //   the room's own fields (kind, repo, base, createdBy, fromPr, order, mark, hold, approvedBy and the rest) are one issue
-//              property, b58. approvedAt is stamped when approvedBy becomes you or Lead.
-//   notes      a comment that starts with "office-note by NAME" on its first line, written by the account this store signs in
-//              as. A comment by anyone else is not a note, so what a person types in Jira never reaches a brief.
+//              property, b58, signed with a key kept on this computer (RELAY_TICKET_KEY_FILE, jira-store.key in the state
+//              folder, or RELAY_TICKET_KEY, which wins), as the GitHub store signs its note. A property whose signature does not
+//              hold is not read: the ticket has no room fields and no approval, and a write that would change one is refused
+//              unless it is the person's (update with { person: true }), which signs a new property.
+//              approvedAt is stamped when approvedBy becomes you or Lead, and approvedText keeps a hash of the title and the body
+//              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
+//              changedOnJira: { fields }, until it is approved again.
+//   notes      a comment that starts with "office-note by NAME" and a "sig HEX" line, signed with the same key and written by the
+//              account this store signs in as. A comment by anyone else, or whose text was edited, is not a note, so what a
+//              person types in Jira never reaches a brief.
 //
 // A write checks its blockers and its transition before it changes anything, and a create that fails after the issue was made
 // deletes the issue, so a failure leaves no half-made ticket.
@@ -41,7 +50,11 @@
 // (updated >= -Nm, with two minutes to spare), and asks for everything again every RELAY_JIRA_FULL_READ_MS. It pages.
 // A 429 waits for the Retry-After seconds Jira gives (at most 5 minutes) and tries again, up to 5 times in all. A 401 is one clear
 // error, and is never tried again.
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
+import * as state from '../state.ts';
 
 const DEFAULT_MAP = { triage: 'To Do', ready: 'To Do', parked: 'To Do', started: 'In Progress', done: 'Done', rejected: 'Done' };
 const STATUSES = Object.keys(DEFAULT_MAP);
@@ -50,8 +63,8 @@ const LABEL = 'b58-';
 const TEST_LABEL = 'b58-test';
 const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
-const NOTE = /^office-note by ([^\n]{1,60})\n([\s\S]*)$/;
-const NATIVE = ['id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
+const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
+const NATIVE = ['changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
 const FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
@@ -59,9 +72,11 @@ const clean = (v) => noHidden(keepLines(v));
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const number = (key) => Number(String(key).split('-')[1]);
 
+const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)/g;
+const marked = (n) => { const l = (n.marks || []).find((m) => m.type === 'link' && m.attrs && m.attrs.href); return l ? '[' + (n.text || '') + '](' + l.attrs.href + ')' : n.text || ''; };
 function inline(n) {
   if (!n) return '';
-  if (n.type === 'text') return n.text || '';
+  if (n.type === 'text') return marked(n);
   if (n.type === 'hardBreak') return '\n';
   if (n.attrs && (n.attrs.text || n.attrs.url)) return n.attrs.text || n.attrs.url;
   return (n.content || []).map(inline).join('');
@@ -70,13 +85,16 @@ function lines(n, out) {
   if (!n) return;
   if (n.type === 'doc' || n.type === 'blockquote' || n.type === 'listItem') { for (const c of n.content || []) lines(c, out); return; }
   if (n.type === 'bulletList' || n.type === 'orderedList') {
+    const first = Number(n.attrs && n.attrs.order) || 1;
     (n.content || []).forEach((item, i) => {
       const sub = [];
       lines(item, sub);
-      sub.forEach((l, j) => out.push((j ? '  ' : n.type === 'bulletList' ? '- ' : (i + 1) + '. ') + l));
+      sub.forEach((l, j) => out.push((j ? '  ' : n.type === 'bulletList' ? '- ' : (first + i) + '. ') + l));
     });
     return;
   }
+  if (n.type === 'heading') { out.push(...('#'.repeat(Math.min(6, Math.max(1, Number(n.attrs && n.attrs.level) || 1))) + ' ' + inline(n)).split('\n')); return; }
+  if (n.type === 'codeBlock') { out.push('```' + ((n.attrs && n.attrs.language) || ''), ...inline(n).split('\n').filter((l, i, all) => all.length > 1 || l !== ''), '```'); return; }
   out.push(...inline(n).split('\n'));
 }
 const fromAdf = (doc) => {
@@ -86,7 +104,53 @@ const fromAdf = (doc) => {
   lines(doc, out);
   return out.join('\n');
 };
-const toAdf = (text) => (text ? { type: 'doc', version: 1, content: text.split('\n').map((l) => (l ? { type: 'paragraph', content: [{ type: 'text', text: l }] } : { type: 'paragraph' })) } : null);
+function runs(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(LINK)) {
+    if (m.index > at) out.push({ type: 'text', text: text.slice(at, m.index) });
+    out.push({ type: 'text', text: m[1], marks: [{ type: 'link', attrs: { href: m[2] } }] });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ type: 'text', text: text.slice(at) });
+  return out;
+}
+const block = (type, text, attrs?) => Object.assign({ type }, attrs ? { attrs } : {}, text ? { content: runs(text) } : {});
+const plain = (text) => ({ type: 'doc', version: 1, content: text.split('\n').map((l) => block('paragraph', l)) });
+function toAdf(text) {
+  if (!text) return null;
+  const doc = shaped(text);
+  return fromAdf(doc) === text ? doc : plain(text);
+}
+function shaped(text) {
+  const rows = text.split('\n'), content = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    let m;
+    if ((m = /^```([\w+#.-]*)$/.exec(row))) {
+      const end = rows.indexOf('```', i + 1);
+      if (end > 0) {
+        const code = rows.slice(i + 1, end).join('\n');
+        content.push({ type: 'codeBlock', ...(m[1] ? { attrs: { language: m[1] } } : {}), ...(code ? { content: [{ type: 'text', text: code }] } : {}) });
+        i = end;
+        continue;
+      }
+    }
+    if ((m = /^(#{1,6}) (.+)$/.exec(row))) { content.push(block('heading', m[2], { level: m[1].length })); continue; }
+    const kind = /^- (.+)$/.test(row) ? 'bulletList' : /^\d{1,9}\. (.+)$/.test(row) ? 'orderedList' : null;
+    if (kind) {
+      const pattern = kind === 'bulletList' ? /^- (.+)$/ : /^\d{1,9}\. (.+)$/;
+      const items = [];
+      let j = i;
+      for (; j < rows.length && pattern.test(rows[j]) && (kind === 'bulletList' || Number(rows[j].split('.')[0]) === Number(row.split('.')[0]) + j - i); j++) items.push({ type: 'listItem', content: [block('paragraph', rows[j].replace(/^(- |\d+\. )/, ''))] });
+      content.push(Object.assign({ type: kind, content: items }, kind === 'orderedList' ? { attrs: { order: Number(row.split('.')[0]) } } : {}));
+      i = j - 1;
+      continue;
+    }
+    content.push(block('paragraph', row));
+  }
+  return { type: 'doc', version: 1, content };
+}
 
 function projects(spec) {
   const out = new Map();
@@ -118,6 +182,32 @@ function open(options?) {
   const doFetch = o.fetch || fetch;
   const sleep = o.sleep || ((ms) => new Promise((done) => setTimeout(done, ms)));
   const auth = 'Basic ' + Buffer.from(user + ':' + token).toString('base64');
+  const KEY_FILE = o.keyFile || state.file('jira-store.key', 'RELAY_TICKET_KEY_FILE');
+  const ENV_KEY = String(o.key !== undefined ? o.key : process.env.RELAY_TICKET_KEY || '');
+  let secret = ENV_KEY ? crypto.createHash('sha256').update('office-ticket-key\n' + ENV_KEY).digest() : null;
+  function keyNow() {
+    if (secret) return secret;
+    try { secret = fs.readFileSync(KEY_FILE); } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true });
+      try { fs.writeFileSync(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' }); } catch (e2) { if (e2.code !== 'EEXIST') throw e2; }
+      secret = fs.readFileSync(KEY_FILE);
+    }
+    return secret;
+  }
+  const mac = (...parts) => crypto.createHmac('sha256', keyNow()).update(parts.join('\n')).digest('hex').slice(0, 32);
+  const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
+  const roomSign = (room, key) => mac('room', key, canon(room));
+  const noteSign = (key, by, text) => mac('note', key, by, text);
+  const fits = (a, b) => typeof a === 'string' && /^[0-9a-f]{32}$/.test(a) && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  const trustedRoom = (prop, key) => {
+    if (!prop || typeof prop !== 'object' || Array.isArray(prop)) return null;
+    const { _sig, ...rest } = prop;
+    return fits(_sig, roomSign(rest, key)) ? rest : null;
+  };
+  const hashOf = (text) => crypto.createHash('sha256').update(String(text)).digest('hex').slice(0, 32);
+  const textHashes = (t) => ({ title: hashOf(t.title), body: hashOf(t.body) });
+  const differing = (hashes, t) => (hashes && typeof hashes === 'object' ? ['title', 'body'].filter((k) => hashes[k] !== hashOf(t[k])) : []);
   const keyOf = (project) => keys.get(project) || null;
   const idOf = (project, id) => { const k = keyOf(project); const m = ISSUE.exec(String(id)); return k && m && m[1] === k ? String(id) : null; };
 
@@ -160,28 +250,33 @@ function open(options?) {
   };
   const labelsOf = (ticket, labels) => labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority);
   const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
-  function notesOf(f) {
+  function notesOf(f, key) {
     return ((f.comment && f.comment.comments) || []).filter((c) => c.author && c.author.accountId === me).flatMap((c) => {
       const m = NOTE.exec(fromAdf(c.body));
-      return m ? [{ by: oneLine(m[1], 60), text: clean(m[2]).slice(0, MAX_NOTE), at: new Date(c.created).toISOString() }] : [];
+      return m && fits(m[2], noteSign(key, m[1], m[3])) ? [{ by: oneLine(m[1], 60), text: clean(m[3]).slice(0, MAX_NOTE), at: new Date(c.created).toISOString() }] : [];
     });
   }
   function ticketOf(issue): Record<string, any> {
-    const f = issue.fields, room = (issue.properties && issue.properties[PROP]) || {}, labels = f.labels || [];
+    const f = issue.fields, labels = f.labels || [];
+    const room = trustedRoom(issue.properties && issue.properties[PROP], issue.key) || {};
     const priority = PRIORITIES.find((p) => labels.includes(LABEL + 'priority-' + p)) || 'normal';
     const keysIn = blockerKeys(f).map((b) => b.key);
-    const rest = {};
+    const rest: Record<string, any> = {};
     for (const [k, v] of Object.entries(room)) if (!NATIVE.includes(k)) rest[k] = v;
-    return Object.assign(rest, {
-      id: issue.key, title: oneLine(f.summary), body: clean(fromAdf(f.description)), status: statusOf(labels, f.status && f.status.name), priority,
+    const text = { title: oneLine(f.summary), body: clean(fromAdf(f.description)) };
+    const status = statusOf(labels, f.status && f.status.name);
+    const changed = status === 'triage' || status === 'ready' ? differing(rest.approvedText, text) : [];
+    return Object.assign(rest, text, {
+      id: issue.key, status: changed.length ? 'triage' : status, priority,
       blockedBy: keysIn.concat((Array.isArray(room.blockedBy) ? room.blockedBy : []).map(String)),
-      notes: notesOf(f), createdAt: new Date(f.created).toISOString(), updatedAt: new Date(f.updated).toISOString(), issueUrl: url + '/browse/' + issue.key
-    });
+      notes: notesOf(f, issue.key), createdAt: new Date(f.created).toISOString(), updatedAt: new Date(f.updated).toISOString(), issueUrl: url + '/browse/' + issue.key
+    }, changed.length ? { approvedBy: 'none', changedOnJira: { fields: changed } } : {});
   }
+  const foreignRoom = (issue) => { const prop = issue.properties && issue.properties[PROP]; return !!prop && Object.keys(prop).length > 0 && !trustedRoom(prop, issue.key); };
   const copy = (t) => JSON.parse(JSON.stringify(t));
   const roomOf = (ticket) => {
     const out = {};
-    for (const [k, v] of Object.entries(ticket)) if (!NATIVE.includes(k) && v !== undefined) out[k] = v;
+    for (const [k, v] of Object.entries(ticket)) if (!NATIVE.includes(k) && k !== '_sig' && v !== undefined) out[k] = v;
     const rest = (ticket.blockedBy || []).map(String).filter((b) => !ISSUE.test(b));
     return rest.length ? Object.assign(out, { blockedBy: rest }) : out;
   };
@@ -235,10 +330,15 @@ function open(options?) {
   }
   const keep = (project, t) => { cacheOf(project).tickets.set(t.id, t); return copy(t); };
 
-  async function write(project, key, ticket, issue) {
+  async function write(project, key, ticket, issue, person?) {
     const f = issue ? issue.fields : null;
     const before = issue ? ticketOf(issue) : null;
     const now = f ? blockerKeys(f) : [];
+    const foreign = !person && issue && foreignRoom(issue);
+    if (foreign) {
+      const held = Object.keys(ticket).filter((k) => !NATIVE.includes(k) && JSON.stringify(ticket[k]) !== JSON.stringify(before[k]));
+      if (held.length) throw Object.assign(new Error('Issue ' + key + ' has a property this relay\'s key did not sign, so its ' + held.join(', ') + ' cannot change. Check RELAY_TICKET_KEY_FILE, or take the property out of the issue.'), { refused: true });
+    }
     const links = await blockersCheck(project, ticket, now);
     const move = await transition(key, ticket.status, f && f.status.name);
     if (move) await move();
@@ -250,7 +350,7 @@ function open(options?) {
     if (!f || JSON.stringify(labels.slice().sort()) !== JSON.stringify(f.labels.slice().sort())) fields.labels = labels;
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
     const room = roomOf(ticket);
-    if (!before || JSON.stringify(roomOf(before)) !== JSON.stringify(room)) await call('PUT', '/issue/' + key + '/properties/' + PROP, room);
+    if (!foreign && (!before || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
   }
 
@@ -281,7 +381,7 @@ function open(options?) {
       await check(project);
       const ticket = fresh(fields);
       for (const k of ['id', 'createdAt', 'updatedAt', 'notes']) delete ticket[k];
-      if (approves(ticket.approvedBy)) ticket.approvedAt = new Date(clock()).toISOString();
+      if (approves(ticket.approvedBy)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes(ticket) });
       const made = await call('POST', '/issue', { fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: TYPE }, labels: labelsOf(ticket, []) } });
       try {
         const issue = await readOne(made.key);
@@ -297,10 +397,10 @@ function open(options?) {
       await check(project);
       if (!(await readOne(key, [404]))) return null;
       const by = oneLine(note.by, 60), text = clean(note.text).trim().slice(0, MAX_NOTE);
-      await call('POST', '/issue/' + key + '/comment', { body: toAdf('office-note by ' + by + '\n' + text) });
+      await call('POST', '/issue/' + key + '/comment', { body: toAdf('office-note by ' + by + '\nsig ' + noteSign(key, by, text) + '\n' + text) });
       return keep(project, ticketOf(await readOne(key)));
     },
-    async update(project, id, changes) {
+    async update(project, id, changes, options?) {
       const key = idOf(project, id);
       if (!key) return null;
       await check(project);
@@ -309,8 +409,12 @@ function open(options?) {
       const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
       const before = ticketOf(issue);
       const ticket = fresh(Object.assign({}, before, rest));
-      if ('approvedBy' in rest && rest.approvedBy !== before.approvedBy) ticket.approvedAt = approves(rest.approvedBy) ? new Date(clock()).toISOString() : null;
-      return write(project, key, ticket, issue);
+      if (before.changedOnJira) { delete ticket.approvedText; delete ticket.approvedAt; }
+      if ('approvedBy' in rest && rest.approvedBy !== before.approvedBy) {
+        ticket.approvedAt = approves(rest.approvedBy) ? new Date(clock()).toISOString() : null;
+        if (approves(rest.approvedBy)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText;
+      } else if (ticket.approvedText && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
+      return write(project, key, ticket, issue, !!(options && options.person));
     }
   };
 }

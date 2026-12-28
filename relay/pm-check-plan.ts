@@ -12,6 +12,7 @@
 // "(part N of M)" suffix cut) against the open and recently done tickets of the same repo, when the other ticket is older, or
 // started or done, and neither waits for the other, and the new ticket's body does not name the other by number (a "Follow-up of N"
 // is never merged into N, nor into any ticket the body names). Below the Hold rung the PM only advises, so nothing is held.
+// A twin the PM already answered for this ticket (a pm-advice naming it with --of) is settled: it is never proposed again, and another twin still is.
 // A read that failed (null) is said in the facts line, and never counts as an answer.
 import { closeTo } from './filing-plan.ts';
 import { oneLine } from './clean.ts';
@@ -43,11 +44,11 @@ function doneOnMain(ticket, merged, log) {
 
 const namesByNumber = (body, id) => new RegExp('(?<![\\w.-])#?' + escape(id) + '(?![\\w-])').test(String(body || ''));
 
-function twinOf(ticket, tickets, now) {
+function twinOf(ticket, tickets, now, settled: string[] = []) {
   const mine = Object.assign({}, ticket, { title: stripPart(ticket.title) });
   let best = null;
   for (const t of tickets || []) {
-    if (t.id === ticket.id || t.repo !== ticket.repo) continue;
+    if (t.id === ticket.id || t.repo !== ticket.repo || settled.includes(t.id)) continue;
     const recent = t.status === 'done' && now - Date.parse(t.createdAt) <= RECENT_DAYS * DAY;
     if (!CODE_OPEN.includes(t.status) && !recent) continue;
     if ((ticket.blockedBy || []).includes(t.id) || (t.blockedBy || []).includes(ticket.id)) continue;
@@ -60,10 +61,10 @@ function twinOf(ticket, tickets, now) {
   return best && best.t;
 }
 
-function plan({ ticket, rung, merged, log, tickets, now }: { ticket: any; rung: number; merged: any[] | null; log: any[] | null; tickets: any[]; now: number }) {
+function plan({ ticket, rung, merged, log, tickets, now, settled = [] }: { ticket: any; rung: number; merged: any[] | null; log: any[] | null; tickets: any[]; now: number; settled?: string[] }) {
   const searched = merged === null && log === null ? 'The relay could not search merged pull requests or the log of main for ' + ticket.id + '.'
     : 'The relay searched ' + (merged === null ? 'no pull requests (the read failed)' : 'the merged pull requests') + ' and ' + (log === null ? 'no log of main (the read failed)' : 'the log of main') + ' for ' + ticket.id + ' ("Ticket: #' + ticket.id + '", "' + ticket.id + ':", closing keywords): nothing names it.';
-  const twin = twinOf(ticket, tickets, now);
+  const twin = twinOf(ticket, tickets, now, settled);
   const done = doneOnMain(ticket, merged, log);
   if (rung >= HOLD_RUNG) {
     if (done) return { do: 'hold', answer: 'not-needed', action: 'close', ids: [], why: oneLine('Already on main, found by the relay with no PM turn: ' + done.how + '.', 400) };

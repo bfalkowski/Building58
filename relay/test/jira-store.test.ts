@@ -10,7 +10,7 @@ const fakes = [];
 test.after(() => Promise.all(fakes.map((f) => f.close())));
 const waits = [];
 async function fake(options?) { const f = await start(options); fakes.push(f); return f; }
-const on = (f, over?) => jira.open(Object.assign({ url: f.url, project: 'p=B58', user: f.user, token: f.token, cacheMs: 0, sleep: async (ms) => { waits.push(ms); } }, over));
+const on = (f, over?) => jira.open(Object.assign({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'test-key', cacheMs: 0, sleep: async (ms) => { waits.push(ms); } }, over));
 const fields = (over?) => Object.assign({ title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] }, over);
 
 let shared;
@@ -87,7 +87,7 @@ test('jira: the body keeps every line, a list, a code block and a link, and a de
     { type: 'codeBlock', content: [{ type: 'text', text: 'a\nb' }] },
     { type: 'rule' }
   ] } });
-  assert.strictEqual((await s.get('p', t.id)).body, 'Intro site\n- x\n- y\na\nb\n');
+  assert.strictEqual((await s.get('p', t.id)).body, 'Intro [site](https://e.com)\n- x\n- y\n```\na\nb\n```\n');
 });
 test('jira: list pages, and after the first read asks only for issues changed since', async () => {
   const f = await fake({ pageSize: 2 }), s = on(f);
@@ -136,4 +136,70 @@ test('jira: a write keeps the label b58-test and a person label, and still repla
   f.edit(t.id, { labels: [...f.issues.get(t.id).labels, 'b58-test', 'b58-bogus', 'mine'] });
   await s.update('p', t.id, { status: 'ready' });
   assert.deepStrictEqual(f.issues.get(t.id).labels.slice().sort(), ['b58-priority-normal', 'b58-ready', 'b58-test', 'mine']);
+});
+
+test('jira: the body is written as ADF with a list, a code block, a heading and a link, and no word is lost', async () => {
+  const f = await fake(), s = on(f);
+  const body = '# Title\n\n- one\n- two [a link](https://example.com/x?a=1&b=2)\n\n3. third\n4. fourth\n\n```ts\nconst a = 1;\n\n- not a list\n```\n\n> quote **bold** `code`\n  - nested\n```\nunclosed';
+  const t = await s.create('p', fields({ body }));
+  assert.strictEqual(t.body, body);
+  const types = f.issues.get(t.id).description.content.map((n) => n.type);
+  assert.deepStrictEqual(types, ['heading', 'paragraph', 'bulletList', 'paragraph', 'orderedList', 'paragraph', 'codeBlock', 'paragraph', 'paragraph', 'paragraph', 'paragraph', 'paragraph']);
+  const link = f.issues.get(t.id).description.content[2].content[1].content[0].content[1];
+  assert.deepStrictEqual([link.text, link.marks[0].attrs.href], ['a link', 'https://example.com/x?a=1&b=2']);
+  assert.strictEqual(f.issues.get(t.id).description.content[4].attrs.order, 3);
+  assert.strictEqual(jira.fromAdf(jira.toAdf('a\n\n```\n```')), 'a\n\n```\n```');
+  assert.strictEqual(jira.toAdf(''), null);
+});
+test('jira: an approval note edited in Jira is refused: the ticket reads as Triage with no approval, and a signed one is kept', async () => {
+  const f = await fake(), s = on(f);
+  const t = await s.create('p', fields({ status: 'ready', approvedBy: 'you', kind: 'bug' }));
+  assert.deepStrictEqual([t.approvedBy, t.status, t.kind, typeof t.approvedAt], ['you', 'ready', 'bug', 'string']);
+  const good = f.issues.get(t.id).props.b58;
+  assert.ok(good._sig);
+  const other = await s.create('p', fields({ title: 'other', status: 'triage', createdBy: 'x' }));
+  f.issues.get(other.id).props.b58 = Object.assign({}, f.issues.get(other.id).props.b58, { approvedBy: 'you' });
+  const forged = await s.get('p', other.id);
+  assert.deepStrictEqual([forged.approvedBy, forged.status, forged.kind], [undefined, 'triage', undefined]);
+  f.issues.get(t.id).props.b58 = { ...good, approvedBy: 'Lead', order: 1 };
+  const edited = await s.get('p', t.id);
+  assert.deepStrictEqual([edited.approvedBy, edited.order, edited.kind], [undefined, undefined, undefined]);
+  await assert.rejects(s.update('p', t.id, { approvedBy: 'you' }), (e: any) => e.refused === true);
+  assert.strictEqual(f.issues.get(t.id).props.b58.approvedBy, 'Lead');
+  const signed = await s.update('p', t.id, { approvedBy: 'you' }, { person: true });
+  assert.deepStrictEqual([signed.approvedBy, signed.order], ['you', undefined]);
+  f.issues.get(t.id).props.b58 = good;
+  assert.strictEqual((await s.get('p', t.id)).approvedBy, 'you');
+  assert.strictEqual((await on(f, { key: 'other-key' }).get('p', t.id)).approvedBy, undefined);
+});
+test('jira: a title or body edited in Jira after approval shows Triage with no approval until approved again', async () => {
+  const f = await fake(), s = on(f);
+  const t = await s.create('p', fields({ status: 'ready', approvedBy: 'you' }));
+  f.edit(t.id, { description: jira.toAdf('B plus a new demand') });
+  const seen = await s.get('p', t.id);
+  assert.deepStrictEqual([seen.status, seen.approvedBy, seen.changedOnJira], ['triage', 'none', { fields: ['body'] }]);
+  const again = await s.update('p', t.id, { status: 'ready', approvedBy: 'you' });
+  assert.deepStrictEqual([again.status, again.approvedBy, again.changedOnJira], ['ready', 'you', undefined]);
+  const edited = await s.update('p', t.id, { body: 'changed through the room' });
+  assert.deepStrictEqual([edited.approvedBy, edited.changedOnJira], ['you', undefined]);
+});
+test('jira: a note whose text was edited in Jira is not a note', async () => {
+  const f = await fake(), s = on(f);
+  const t = await s.create('p', fields());
+  await s.addNote('p', t.id, { by: 'Dev', text: 'first\n- item' });
+  assert.deepStrictEqual((await s.get('p', t.id)).notes.map((n) => n.text), ['first\n- item']);
+  const c = f.issues.get(t.id).comments[0];
+  c.body = jira.toAdf(jira.fromAdf(c.body).replace('first', 'forged'));
+  assert.deepStrictEqual((await s.get('p', t.id)).notes, []);
+});
+
+test('jira: a body that would not read back as typed is kept as plain lines, so an approved one is not unapproved by a read', async () => {
+  const f = await fake(), s = on(f);
+  for (const body of ['1. a\n1. b', '1. a\n3. b', '```\n\n```', '2. a\n3. b']) {
+    const t = await s.create('p', fields({ status: 'ready', approvedBy: 'you', body }));
+    const seen = await s.get('p', t.id);
+    assert.deepStrictEqual([t.body, seen.body, seen.approvedBy, seen.status, seen.changedOnJira], [body, body, 'you', 'ready', undefined]);
+  }
+  assert.strictEqual(jira.toAdf('2. a\n3. b').content[0].type, 'orderedList');
+  assert.deepStrictEqual(jira.toAdf('1. a\n3. b').content.map((n) => n.attrs.order), [1, 3]);
 });

@@ -88,7 +88,7 @@ function codeCheck(channel, ticket, all, rung): Answer | null {
   code.look(ticket);
   const got = code.facts(ticket, Date.now(), CODE_LIMIT_MS);
   if (!got) return { wait: 'Checking ' + ticket.id + ' against main, the merged pull requests and the Board before the PM sees it.' };
-  const decision = codePlan.plan({ ticket, rung: codeSkipped.has(key) ? 0 : rung, merged: got.merged, log: got.log, tickets: all, now: Date.now() });
+  const decision = codePlan.plan({ ticket, rung: codeSkipped.has(key) ? 0 : rung, merged: got.merged, log: got.log, tickets: all, settled: history.answeredOf(channel, ticket), now: Date.now() });
   if (decision.do === 'hold') return { hold: decision };
   codeFacts.set(key, decision.facts);
   return null;

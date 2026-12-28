@@ -15,9 +15,10 @@
 //           the mirror's answer and that save is the one way a ticket could be made twice.
 //   ids     blockedBy of a write is turned to mirror ids when it is sent; a blocker not in the map keeps its room id.
 //   fill    fill(channel, { done }) queues a create for each open ticket (with done, each ticket) not in the map yet.
+//   views   channels(), ids(channel), queued(channel) and total() read the map and queue for the compare tool and Health; none changes them.
 //   drained drained() resolves when the queue is empty.
 //   idle    idle() resolves when a pass over the queue ends: the queue is empty, or its head failed and waits to be tried again.
-// An edit made in the mirror is never read back: the room does not change. The compare tool (ticket 2159) lists such edits, and the
+// An edit made in the mirror is never read back: the room does not change. The compare tool (relay/ticket-compare.ts, ticket 2159) lists such edits, and the
 // cutover (ticket 2160) refuses to run while the queue is not empty. See relay/test/ticket-mirror.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -143,6 +144,10 @@ function attach(store: any, mirror: any, options: Options = {}) {
     oldest: (): string | null => (saved.queue.length ? saved.queue[0].at : null),
     mapped: (channel: string): number => Object.keys(mapOf(channel)).length,
     mirrorId: (channel: string, id: string): string | null => mapOf(channel)[id] || null,
+    channels: (): string[] => Object.keys(saved.map),
+    ids: (channel: string): Record<string, string> => ({ ...mapOf(channel) }),
+    queued: (channel: string): Set<string> => new Set(saved.queue.filter((w) => w.channel === channel).map((w) => w.id)),
+    total: (): number => Object.values(saved.map).reduce((n, m) => n + Object.keys(m).length, 0),
     async fill(channel: string, fill: { done?: boolean } = {}): Promise<number> {
       const map = mapOf(channel), queued = new Set(saved.queue.filter((w) => w.channel === channel).map((w) => w.id));
       const wanted = (await store.list(channel)).filter((t: any) => !map[t.id] && !queued.has(t.id) && (fill.done || (t.status !== 'done' && t.status !== 'rejected')));
