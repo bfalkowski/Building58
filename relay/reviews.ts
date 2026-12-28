@@ -409,7 +409,7 @@ function queueFirst(channel, pr, from, t, at = Date.now()) {
   if (pipeline.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
 }
 const startingIn = (channel) => startingOf(channel).length;
-const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.WORKER_DESKS;
+const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.workerDesks();
 const byWait = ([, a], [, b]) => ((a.first && a.first.at) || 0) - ((b.first && b.first.at) || 0);
 function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
@@ -437,7 +437,7 @@ function deskQueue(channel) {
 }
 function deskTurn(channel, pr, r) {
   if (!deskWaitOf(r)) return true;
-  const free = terminal.WORKER_DESKS - terminal.workersOf(channel) - startingIn(channel);
+  const free = terminal.workerDesks() - terminal.workersOf(channel) - startingIn(channel);
   const i = deskQueue(channel).indexOf(pr);
   return i < 0 || i < free;
 }
