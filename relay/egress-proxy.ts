@@ -1,7 +1,7 @@
 // The egress proxy: the room's only way out (compose.yaml). The room is on a network with no other route, and its
 // tools read HTTPS_PROXY (the relay's own Node requests too, with NODE_USE_ENV_PROXY). It tunnels
 // a CONNECT to a host on the list in relay/egress-hosts.json, port 443 only, plus the host of RELAY_ACCESS_TEAM
-// in remote mode. It answers any other request with 405, since sessions need only HTTPS.
+// in remote mode, plus the one host of RELAY_JIRA_URL (an https address; nothing wider, no wildcard). It answers any other request with 405, since sessions need only HTTPS.
 //
 // EGRESS_MODE is enforce (the default) or log. In enforce mode a host off the list gets 403 and each refusal is
 // logged. In log mode a host off the list is still tunneled, and its first connection is logged as "would
@@ -24,6 +24,7 @@ import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import { oneLine } from './clean.ts';
+import { jiraHost } from './jira-settings.ts';
 
 const LIST = path.join(import.meta.dirname, 'egress-hosts.json');
 const PORT_ALLOWED = 443;
@@ -55,7 +56,8 @@ function loadHosts(env, file?) {
   const list = JSON.parse(fs.readFileSync(file || LIST, 'utf8'));
   if (!Array.isArray(list) || !list.every((h) => typeof h === 'string' && /^[a-z0-9.-]+$/.test(h))) throw new Error('The list of hosts must be a JSON array of host names.');
   const team = hostOf(env && env.RELAY_ACCESS_TEAM);
-  return new Set(list.concat(/^[a-z0-9.-]+$/.test(team) ? [team] : []));
+  const jira = jiraHost(env && env.RELAY_JIRA_URL);
+  return new Set(list.concat(/^[a-z0-9.-]+$/.test(team) ? [team] : [], jira ? [jira] : []));
 }
 
 function target(authority) {

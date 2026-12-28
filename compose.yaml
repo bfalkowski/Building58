@@ -75,6 +75,7 @@ services:
       EGRESS_MODE: ${EGRESS_MODE:-enforce}
       EGRESS_LOG: /home/node/egress/refused.log
       RELAY_ACCESS_TEAM: ${RELAY_ACCESS_TEAM:-}
+      RELAY_JIRA_URL: ${RELAY_JIRA_URL:-}
     restart: unless-stopped
     networks:
       - inside

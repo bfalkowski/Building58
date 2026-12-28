@@ -46,6 +46,9 @@ spec:
             - name: RELAY_ACCESS_TEAM
               valueFrom:
                 configMapKeyRef: {name: building58-config, key: RELAY_ACCESS_TEAM}
+            - name: RELAY_JIRA_URL
+              valueFrom:
+                configMapKeyRef: {name: building58-config, key: RELAY_JIRA_URL}
             {{- range $k, $v := .Values.egress.env }}
             - name: {{ $k }}
               value: {{ $v | toString | quote }}
