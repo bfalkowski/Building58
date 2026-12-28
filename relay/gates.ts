@@ -10,8 +10,12 @@
 // It goes after gateCollectMinutes from the first gate, again when the list grows, and every gateRemindHours while a gate is open (0 sends no
 // reminder). With no push channel set nothing is sent and nothing is kept, so the first digest goes when one is set. A digest that
 // fails is not counted and is tried again after the collect time (at least a minute). The state is kept in RELAY_GATES_FILE (gates.json in the
-// state folder), so a restart does not send again. The watch looks every 30 seconds (RELAY_GATES_TICK_MS for a test). There is no safe default
-// for a gate yet, so every gate keeps reminding. Safe defaults and the other gates come in a later part.
+// state folder), so a restart does not send again. The watch looks every 30 seconds (RELAY_GATES_TICK_MS for a test).
+//
+// Part 2 (ticket 2024) adds three gates: a workflow commit the room's App cannot push, a ticket that changed on GitHub after the person
+// approved it, and a risky change that may need a rollback. A ticket that changed has a safe default: after gateDefaultHours (0, the
+// default, is off) with no answer the relay parks the ticket once (tickets.parkAsRelay, with a note on the ticket), so Autopilot goes on
+// with the next ticket. It tries again at the next look if the park failed. A gate with no default keeps reminding and is never dropped.
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import * as files from './store.ts';
@@ -21,7 +25,8 @@ import * as alert from './alert.ts';
 import * as needsYou from './needs-you.ts';
 import * as waits from './waits.ts';
 import * as autopilot from './autopilot.ts';
-import { gatesOf, planOf, sent, failed, digestOf } from './gates-plan.ts';
+import * as ticketsModule from './tickets.ts';
+import { gatesOf, defaultsOf, defaultRan, planOf, sent, failed, digestOf } from './gates-plan.ts';
 
 const FILE = state.file('gates.json', 'RELAY_GATES_FILE');
 const EVERY_MS = Number(process.env.RELAY_GATES_TICK_MS) > 0 ? Number(process.env.RELAY_GATES_TICK_MS) : 30 * 1000;
@@ -47,7 +52,7 @@ function table(gates, now, remindMs, sentAt) {
 }
 
 let sweeping = false;
-async function sweep(now = Date.now(), push = (what, opts) => alert.sendRetry(what, undefined, undefined, opts), channels = () => tasks.channels(), itemsOf = (channel, at) => needsYou.itemsOf(channel, at).shown) {
+async function sweep(now = Date.now(), push = (what, opts) => alert.sendRetry(what, undefined, undefined, opts), channels = () => tasks.channels(), itemsOf = (channel, at) => needsYou.itemsOf(channel, at).shown, park = (channel, id, why) => ticketsModule.parkAsRelay(channel, id, why)) {
   if (sweeping) return;
   sweeping = true;
   try {
@@ -60,6 +65,14 @@ async function sweep(now = Date.now(), push = (what, opts) => alert.sendRetry(wh
       const d = digestOf(gates, alert.linkOf(process.env));
       next = (await push(d.body, { title: d.title, click: d.click })) ? sent(next, gates, now) : failed(next, now, Math.max(collectMs, MIN_RETRY_MS));
     }
+    const limitMs = Number(config.get('gateDefaultHours')) * 3600000;
+    const defaults = defaultsOf({ gates, state: store.defaults, now, limitMs });
+    let dstate = defaults.state;
+    for (const g of defaults.run) {
+      const done = g.default === 'park' && g.ticket && (await park(g.channel, g.ticket, 'the change on GitHub got no answer in ' + config.get('gateDefaultHours') + ' hours.')).ok;
+      if (done) dstate = defaultRan(dstate, g.id);
+    }
+    next = { ...next, defaults: dstate };
     table(gates.map((g) => ({ ...g, id: g.item })), now, remindMs, next.sentAt);
     for (const k of Object.keys(store)) delete store[k];
     Object.assign(store, next);
