@@ -657,6 +657,15 @@ async function propose(channel, ticket, body, agent) {
     return [200, { ok: true, message, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
+async function parkAsRelay(channel, id, reason) {
+  const ticket = (await listAll(channel)).find((t) => t.id === String(id));
+  if (!ticket || !['triage', 'ready'].includes(ticket.status)) return { ok: false };
+  const [code] = await move(channel, ticket, { to: 'parked', reason }, null);
+  if (code !== 200) return { ok: false };
+  await addNote(channel, ticket, { text: 'The relay parked this ticket: ' + reason }, RELAYER);
+  return { ok: true };
+}
+
 async function holdByRelay(channel, ticket, hold) {
   const made = await inTurn(channel, async () => {
     const all = await listAll(channel);
@@ -1364,5 +1373,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

@@ -12,6 +12,12 @@
 // reverted (revert PRs that merged). It is not a jam and gives no line until the room resumes. Then Needs you asks the person
 // "Was this pause needed?" (kind pause-review) until they answer yes, partly or no, with an optional line why:
 //   answerPause(channel, key, { needed, why }) -> the incident, or null when it is not a pause or not there
+// The manager may also write a retro on a resumed pause (retroPause, bun relay/ticket.ts retro pause ID --needed yes|no|partly --why "line"),
+// kept in the incident's own retro field, apart from the person's needed and why: it never fills, replaces or hides them. A second retro
+// replaces the first. pastPauses(channel) gives the last 20 pauses, newest first, each with its id (the pause's start in ms), reason,
+// evidence, verdict (the person's, or null), retro (the manager's, or null) and counted: the person's verdict when there is one, else the
+// retro's, else null, so the person's answer wins when they differ. pastCount(channel) is { needed, judged, total }: how many pauses
+// counted yes, how many counted at all, how many there are. The ntfy push for a new pause says it.
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
@@ -59,7 +65,7 @@ const openPause = (channel, since) => of(channel).find((i) => i.key === pauseKey
 
 function pauseStarted(channel, p) {
   if (!channel || openPause(channel, p.since)) return null;
-  const incident: Record<string, any> = { key: pauseKey(p.since), kind: PAUSE, at: new Date(p.since).toISOString(), reason: oneLine(p.reason, 200), evidence: oneLine(p.evidence, 400) || null, resumedBy: null, resumedAt: null, minutes: null, filed: 0, merged: null, reverted: null, needed: null, why: null };
+  const incident: Record<string, any> = { key: pauseKey(p.since), kind: PAUSE, at: new Date(p.since).toISOString(), reason: oneLine(p.reason, 200), evidence: oneLine(p.evidence, 400) || null, resumedBy: null, resumedAt: null, minutes: null, filed: 0, merged: null, reverted: null, needed: null, why: null, retro: null };
   of(channel).push(incident);
   store[channel] = of(channel).filter((i) => Date.parse(i.at) >= Date.now() - KEEP_DAYS * DAY);
   save();
@@ -93,6 +99,29 @@ function answerPause(channel, key, answer) {
   save();
   return incident;
 }
+function retroPause(channel, id, retro) {
+  const key = /^\d+$/.test(String(id)) ? pauseKey(String(id)) : String(id);
+  const incident = of(channel).find((i) => i.key === key && i.kind === PAUSE && i.resumedAt);
+  if (!incident) return null;
+  if (!NEEDED.includes(retro && retro.needed)) return null;
+  incident.retro = { needed: retro.needed, why: oneLine(retro.why, 200) || null, at: new Date().toISOString() };
+  save();
+  return incident;
+}
+const countedOf = (i) => (i.needed || (i.retro && i.retro.needed) || null);
+function pastPauses(channel) {
+  return of(channel).filter((i) => i.kind === PAUSE).slice(-20).reverse().map((i) => ({
+    id: i.key.slice(PAUSE.length + 1), at: i.at, reason: i.reason, evidence: i.evidence, resumedBy: i.resumedBy, resumedAt: i.resumedAt, minutes: i.minutes,
+    filed: i.filed, merged: i.merged, reverted: i.reverted,
+    verdict: i.needed ? { needed: i.needed, why: i.why } : null,
+    retro: i.retro ? { needed: i.retro.needed, why: i.retro.why, at: i.retro.at } : null,
+    counted: countedOf(i),
+  }));
+}
+function pastCount(channel) {
+  const all = of(channel).filter((i) => i.kind === PAUSE);
+  return { needed: all.filter((i) => countedOf(i) === 'yes').length, judged: all.filter((i) => countedOf(i)).length, total: all.length };
+}
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 function pauseLine(i) {
   const filed = plural(i.filed, 'ticket', 'tickets') + ' filed', merged = plural(i.merged || 0, 'PR', 'PRs') + ' merged', reverted = (i.reverted || 0) + ' reverted';
@@ -113,4 +142,4 @@ const listOf = (channel) => of(channel).slice();
 const pausesOf = (channel) => of(channel).filter((i) => i.kind === PAUSE).slice();
 const needsOf = (channel, now) => of(channel).filter((i) => i.kind !== PAUSE && now - Date.parse(i.at) < SHOWN_DAYS * DAY).map((i) => ({ id: 'incident|' + i.key, kind: i.kind, line: i.line, pr: i.pr, commit: i.commit })).concat(of(channel).filter((i) => i.kind === PAUSE && i.resumedAt && !i.needed).map((i) => ({ id: 'pause-review|' + i.key, pause: i.key, line: pauseLine(i) })));
 
-export { report, reportAll, listOf, pausesOf, needsOf, answerPause, pauseStarted, pauseEnded, NEEDED, KEEP_DAYS, FILE };
+export { report, reportAll, listOf, pausesOf, needsOf, answerPause, retroPause, pastPauses, pastCount, pauseStarted, pauseEnded, NEEDED, KEEP_DAYS, FILE };
