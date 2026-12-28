@@ -10,6 +10,7 @@ import assert from 'node:assert';
 import * as plan from '../autopilot-plan.ts';
 const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.ts');
 const flakePlan = require('../flake-plan.ts');
+import * as watch from '../pr-watch-plan.ts';
 
 const OLD = 'a'.repeat(40), NEW = 'b'.repeat(40);
 const red = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
@@ -75,4 +76,20 @@ test('a red merge of the base on a test the PR does not change is rerun once wit
   assert.deepStrictEqual(reruns(), ['1 --failed -R acme/widgets'], 'PR 2 changes the failing test and PR 3 is not a merge of the base: no rerun, and PR 1 is not rerun again');
   const jam = (await R.call('GET', '/jams')).body.jams.find((j) => j.kind === 'flake-blocks');
   assert.deepStrictEqual([jam.pr, jam.by], [url(1), 'the relay']);
+  const seen = R.settled('flake:seen-not-red', { fresh: true });
+  answers(Object.assign(all((n) => [failed('unit', n)]), { [url(1)]: { state: 'OPEN', headRefOid: head('b'), statusCheckRollup: [{ __typename: 'CheckRun', name: 'unit', status: 'IN_PROGRESS', conclusion: '' }] } }));
+  await seen;
+  answers(all((n) => [failed('unit', n)]));
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.some((i) => i.kind === 'flake' && i.pr === url(1)), 'the second red with no ticket on Needs you');
+  const item = (await R.call('GET', '/needs-you')).body.items.find((i) => i.kind === 'flake' && i.pr === url(1));
+  assert.doesNotMatch(item.line, /known flake on ticket/);
+  assert.strictEqual(reruns().length, 1, 'no second rerun');
+});
+
+test('the PR watch tells an idle Dev once about a red newest commit, whether or not the PR changes the failing test', () => {
+  const move = (rollup) => watch.nextMove({ pr: { headRefOid: NEW, mergeStateStatus: 'CLEAN', mergeable: 'MERGEABLE', statusCheckRollup: rollup }, task: { state: 'started', autopilot: false }, dev: { state: 'idle' }, unpushed: null, review: null, verdict: null, files: ['relay/test/host-handoff.test.ts'], own: false });
+  const told = move(red);
+  assert.deepStrictEqual([told.owner, told.act, told.cause], ['Dev', 'tell-dev', 'red']);
+  assert.strictEqual(watch.keyOf(told, NEW, null), watch.keyOf(move(red), NEW, null), 'the same head and cause is one key, so one tell');
+  assert.strictEqual(move(green).act, 'review', 'a green head is not told as red');
 });
