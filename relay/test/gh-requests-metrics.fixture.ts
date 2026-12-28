@@ -11,9 +11,12 @@ if (process.argv[2] === 'count') {
   gh.count(['pr', 'view', '8']);
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
-  const before = fs.existsSync(metrics.FILE);
+  const before = metrics.githubState();
+  const spy = [], realOpen = fs.openSync;
+  fs.openSync = (...a) => { spy.push(String(a[0])); return realOpen(...(a as [any, any, any])); };
   metrics.saveGithub();
-  console.log(JSON.stringify({ before, after: fs.existsSync(metrics.FILE), tapped: gh.made(), file: metrics.FILE, dir: fs.readdirSync(process.env.RELAY_STATE_DIR).filter((n) => !n.endsWith('.lock')) }));
+  fs.openSync = realOpen;
+  console.log(JSON.stringify({ before, spy, after: fs.existsSync(metrics.FILE), state: metrics.githubState(), tapped: gh.made(), file: metrics.FILE, dir: fs.readdirSync(process.env.RELAY_STATE_DIR).filter((n) => !n.endsWith('.lock')) }));
 } else {
   console.log(JSON.stringify(metrics.inputOf('c', '1d', 0).github));
 }
