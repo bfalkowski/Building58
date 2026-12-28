@@ -258,7 +258,7 @@ function open(options?) {
     async list(project) {
       if (!keyOf(project)) return [];
       const c = cacheOf(project);
-      if (!c.listedAt || clock() - c.listedAt > TTL) {
+      if (!c.listedAt || clock() - c.listedAt >= TTL) {
         if (!c.busy) c.busy = refresh(project, c).finally(() => { c.busy = null; });
         await c.busy;
       }
