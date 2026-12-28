@@ -43,8 +43,13 @@ test('a fake run of calls shows the right count for each kind and hour, and it s
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
   mock.timers.reset();
+  const opened = [], realOpen = fs.openSync, realRename = fs.renameSync;
+  fs.openSync = (...a) => { opened.push('open ' + String(a[0])); return realOpen(...(a as [any, any, any])); };
+  fs.renameSync = (...a) => { opened.push('rename ' + String(a[0]) + ' -> ' + String(a[1])); return realRename(...a); };
   metrics.saveGithub();
-  const probe: Record<string, any> = { first: fs.existsSync(metrics.FILE) };
+  fs.openSync = realOpen;
+  fs.renameSync = realRename;
+  const probe: Record<string, any> = { first: fs.existsSync(metrics.FILE), opened };
   store.save(metrics.FILE, { x: 1 }, { compact: true });
   probe.direct = fs.existsSync(metrics.FILE);
   fs.rmSync(metrics.FILE, { force: true });
