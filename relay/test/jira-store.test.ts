@@ -129,3 +129,11 @@ test('jira: it needs its settings, and a token never goes over plain http to ano
   assert.throws(() => jira.open({ url: 'https://x.atlassian.net', project: 'b58', user: 'a@b.c', token: 't' }), /project key/);
   assert.ok(jira.open({ url: 'https://x.atlassian.net', project: 'B58', user: 'a@b.c', token: 't' }));
 });
+
+test('jira: a write keeps the label b58-test and a person label, and still replaces the room labels', async () => {
+  const f = await fake(), s = on(f);
+  const t = await s.create('p', fields({ status: 'triage' }));
+  f.edit(t.id, { labels: [...f.issues.get(t.id).labels, 'b58-test', 'b58-bogus', 'mine'] });
+  await s.update('p', t.id, { status: 'ready' });
+  assert.deepStrictEqual(f.issues.get(t.id).labels.slice().sort(), ['b58-priority-normal', 'b58-ready', 'b58-test', 'mine']);
+});

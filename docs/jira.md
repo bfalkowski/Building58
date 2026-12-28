@@ -49,11 +49,18 @@ May not:
 
 ## The rehearsal
 
-`bun relay/jira-rehearsal.ts` runs these steps on a test room (its own state folder and port) and a Jira test project, and checks the issue in Jira after each one:
+The rehearsal may use the room's own Jira project (the one in `RELAY_JIRA_PROJECT`), so no second project is needed. Its rules, kept by the tool:
+
+- Every ticket it files has the title prefix `[B58-TEST]`. Once the mirror has made the issue and given it its `b58-` labels, the tool adds the label `b58-test`.
+- It writes to an issue only to tag it (refused when the title lacks the prefix) and to move it to Done (refused when the issue lacks the label). The Jira store keeps `b58-test` when the room writes the issue. It never touches another ticket.
+- At its end, also after a failed step, it searches the project for the label and moves each of those issues that is not Done to Done. It deletes nothing, so you can look at them. A failed move fails the run.
+- The site address and the account email are read from the settings. Do not copy them into a ticket, a PR or this page.
+
+`bun relay/jira-rehearsal.ts` runs these steps on a test room (its own state folder and port) and checks the issue in Jira after each one:
 
 1. Start the test room with the Jira settings and `RELAY_TICKET_MIRROR=jira`, with Autopilot on and the room's repo a test repo.
 2. `bun relay/move-tickets.ts --copy-to jira --from owner/repo --state <test state folder>` (dry run, then `--apply`, then again: it must copy 0).
-3. `bun relay/jira-rehearsal.ts --relay http://localhost:<port> --state <test state folder>` with `RELAY_KEY` set. It files a ticket (the issue is To Do with `b58-triage`), approves it (`b58-ready`), waits for Autopilot to start it (In Progress, `b58-started`), waits for its PR to merge and the ticket to be done (Done, `b58-done`), and checks that every room note is a comment in Jira and that no comment in Jira is by anyone else.
-4. Each step prints PASS or FAIL with what it saw. The exit code is 0 only when all pass. Each finding of a failed step becomes a ticket.
+3. `bun relay/jira-rehearsal.ts --relay http://localhost:<port> --state <test state folder>` with `RELAY_KEY` set. It files a ticket (the issue is To Do with `b58-triage`, and gets `b58-test`), approves it (`b58-ready`), waits for Autopilot to start it (In Progress, `b58-started`), waits for its PR to merge and the ticket to be done (Done, `b58-done`), and checks that every room note is a comment in Jira and that no comment in Jira is by anyone else. `--wait <minutes>` limits each wait.
+4. Each step prints PASS or FAIL with what it saw. The exit code is 0 only when all pass and the cleanup worked. Each finding of a failed step becomes a ticket.
 
-The output of a real run is pasted in the pull request of ticket 2124. It is not here yet: it needs the person to give a Jira site, a test project and a token.
+The output of a real run is pasted in the pull request of ticket 2124. It is not here yet: it needs the person to give a Jira site, a project and a token.

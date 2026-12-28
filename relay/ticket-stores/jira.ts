@@ -26,6 +26,7 @@
 //              label, or whose label does not fit its Jira status (someone moved it in Jira), shows the first room status the
 //              map sends to its Jira status. check() reads the project's statuses and throws, with the list of them, when a
 //              status the map names is not there. Every call runs it first, so a bad map is an error at start.
+//   b58-test   the one label with the b58- prefix that is kept when a write sets the labels: the rehearsal (relay/jira-rehearsal.ts) marks its issues with it
 //   priority   the label b58-priority-high, -normal or -low
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
 //              room's property.
@@ -46,6 +47,7 @@ const DEFAULT_MAP = { triage: 'To Do', ready: 'To Do', parked: 'To Do', started:
 const STATUSES = Object.keys(DEFAULT_MAP);
 const PRIORITIES = ['high', 'normal', 'low'];
 const LABEL = 'b58-';
+const TEST_LABEL = 'b58-test';
 const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\n([\s\S]*)$/;
@@ -156,7 +158,7 @@ function open(options?) {
     if (mine && same(map[mine], jira)) return mine;
     return STATUSES.find((s) => same(map[s], jira)) || 'triage';
   };
-  const labelsOf = (ticket, labels) => labels.filter((l) => !l.startsWith(LABEL)).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority);
+  const labelsOf = (ticket, labels) => labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority);
   const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
   function notesOf(f) {
     return ((f.comment && f.comment.comments) || []).filter((c) => c.author && c.author.accountId === me).flatMap((c) => {
