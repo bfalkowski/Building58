@@ -11,7 +11,7 @@
 //   refuse(desk, now, tell) writes Escape to the desk, and calls tell(REFUSAL)
 //   A tool that ends (PostToolUse) or a person who answers (answeredAt) ends the wait.
 //   refuseAll(desks, now, settings, refuse) calls refuse(desk) for each due desk and returns them
-//   begin({ channels, all, refuse }) looks every 30 s (RELAY_PROMPT_LIMIT_MS) at every desk of every channel
+//   begin({ everyone, refuse }) looks every 30 s (RELAY_PROMPT_LIMIT_EVERY_MS) at every desk
 //
 // A desk is { state, waitKind, waitingAt, refusedAt, exited, stopped }. See relay/test/prompt-limit.test.ts.
 import * as config from './config.ts';
@@ -19,7 +19,7 @@ import * as config from './config.ts';
 const REFUSAL = 'No person is here. Do this another way, or stop and say what you could not do.';
 const ESCAPE = '\x1b';
 const PERMISSION = /permission/i;
-const EVERY = () => (Number(process.env.RELAY_PROMPT_LIMIT_MS) > 0 ? Number(process.env.RELAY_PROMPT_LIMIT_MS) : 30000);
+const EVERY = () => (Number(process.env.RELAY_PROMPT_LIMIT_EVERY_MS) > 0 ? Number(process.env.RELAY_PROMPT_LIMIT_EVERY_MS) : 30000);
 
 const asksPermission = (ev) => (ev.notification_type ? ev.notification_type === 'permission_prompt' : PERMISSION.test(ev.message || ''));
 
@@ -48,12 +48,10 @@ function refuseAll(desks, now, settings, refuse) {
   return out;
 }
 
-function begin({ channels, all, refuse }) {
+function begin({ everyone, refuse }) {
   setInterval(() => {
     const settings = { on: !!config.get('promptLimitOn'), minutes: Number(config.get('promptLimitMinutes')) };
-    for (const channel of channels()) {
-      try { refuseAll(all(channel), Date.now(), settings, (t) => refuse(channel, t)); } catch (e) { console.error('Could not refuse a permission prompt on ' + channel + ': ' + e.message); }
-    }
+    try { refuseAll(everyone(), Date.now(), settings, (t) => refuse(t.channel, t)); } catch (e) { console.error('Could not refuse a permission prompt: ' + e.message); }
   }, EVERY()).unref();
 }
 
