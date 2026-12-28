@@ -252,7 +252,7 @@ async function handle(req, res) {
   if (url.pathname === '/health') {
     if (!authorized(req, url)) { send(res, 200, { ok: true }); return; }
     const restore = office && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
-    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view() }, restore));
+    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view(), mirror: storeHealth.mirror() }, restore));
     return;
   }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
