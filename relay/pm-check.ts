@@ -158,7 +158,7 @@ function decide(channel, id, answer, rung, all): Answer {
   return GO();
 }
 
-const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
+const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until the ticket named is done' };
 function answered(channel, id, answer, did) {
   const p = asked.get(keyOf(channel, id));
   if (p && p.base) { charge(id, p.base); p.base = null; }
