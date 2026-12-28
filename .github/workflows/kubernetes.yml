@@ -77,7 +77,7 @@ jobs:
           image:
             repository: building58
             tag: ci
-            pullPolicy: Never
+            pullPolicy: IfNotPresent
           config:
             ROOM_PLUGINS: ""
           secret:
@@ -86,6 +86,10 @@ jobs:
               POSTGRES_PASSWORD: $pg
               CLAUDE_CODE_OAUTH_TOKEN: not-a-real-token  # secret-check: allow
           room:
+            resources:
+              limits:
+                cpu: "2"
+                memory: 4Gi
             env:
               CLAUDE_CMD: /home/node/building58/relay/test/fake-claude.sh
               CLAUDE_CODE_VERSION: "$version"
