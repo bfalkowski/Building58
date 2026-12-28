@@ -45,12 +45,15 @@ test('where checkouts live', async (t) => {
     const dirty = path.join(base, 'dirty-1');
     sh(repo, 'worktree', 'add', '-q', '-b', 'dirty-1', dirty);
     fs.writeFileSync(path.join(dirty, 'wip.txt'), 'wip\n');
-    const env = { RELAY_STATE_DIR: path.join(R.home, '.office-world'), RELAY_WORKTREES: path.join(R.home, '.office-world', 'worktrees') };
-    const states = Object.fromEntries(WT.scan(env).map((r) => [path.basename(r.folder), r.state]));
+    const env = { RELAY_STATE_DIR: path.join(R.home, '.office-world'), RELAY_WORKTREES: path.join(R.home, '.office-world', 'worktrees'), RELAY_URL: 'http://127.0.0.1:' + R.port, RELAY_KEY: 'test-key-for-the-relay-tests', CHANNEL: 't' };
+    fs.writeFileSync(path.join(env.RELAY_STATE_DIR, 'tasks.json'), JSON.stringify({ t: [{ state: 'working', worktree: gone }] }));
+    const used = await WT.inUse(env);
+    assert.ok(!used.has(gone), 'a stale state file does not decide what is in use: the relay does');
+    const states = Object.fromEntries(WT.scan(env, used).map((r) => [path.basename(r.folder), r.state]));
     assert.strictEqual(states[path.basename(live.worktree)], 'in use');
     assert.strictEqual(states['gone-1'], 'finished');
     assert.strictEqual(states.stranger, 'unknown');
-    const done = Object.fromEntries(WT.clean(env).map((r) => [path.basename(r.folder), r.state]));
+    const done = Object.fromEntries(WT.clean(env, used).map((r) => [path.basename(r.folder), r.state]));
     assert.strictEqual(done['gone-1'], 'removed');
     assert.strictEqual(done['dirty-1'], 'kept');
     assert.strictEqual(done.stranger, 'unknown');
@@ -59,6 +62,20 @@ test('where checkouts live', async (t) => {
     assert.ok(fs.existsSync(path.join(dirty, 'wip.txt')));
     assert.ok(fs.existsSync(live.worktree), 'a task that is not done keeps its checkout');
     await stop(live.worker.terminal);
+  });
+
+  await t.test('every named channel is asked, and no channel named stops the call', async () => {
+    const env = { RELAY_URL: 'http://127.0.0.1:' + R.port, RELAY_KEY: 'test-key-for-the-relay-tests' };
+    await assert.rejects(WT.inUse(env), /Name the room's channels in CHANNEL/);
+    const seen: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url) => { seen.push(String(url).replace(/^.*\/channels\//, '')); return real(url, { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } }); }) as any;
+    try { await WT.inUse({ ...env, CHANNEL: 't, other' }); } finally { globalThis.fetch = real; }
+    assert.deepStrictEqual(seen, ['t/tasks', 't/checkouts', 'other/tasks', 'other/checkouts']);
+  });
+
+  await t.test('with no relay to ask, nothing is listed as in use and the call stops', async () => {
+    await assert.rejects(WT.inUse({ RELAY_URL: 'http://127.0.0.1:1', CHANNEL: 't' }), /Could not ask the relay.*Nothing was removed/);
   });
 
   await t.test('RELAY_WORKTREES moves the folder, and a hook cwd with no symlink in it names the project', () => {

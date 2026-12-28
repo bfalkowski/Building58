@@ -1,10 +1,12 @@
-// Moves a room's open tickets from the local store (tickets.json in its state folder) to GitHub issues,
+// Moves a room's open tickets from the local store (asked of the running relay) to GitHub issues,
 // through the GitHub ticket store (relay/ticket-stores/github.ts), so each issue is the same as one the
 // room files itself. It runs gh, and no model. The closed tickets stay behind, saved to a file for history.
 //
 //
-//   bun relay/move-tickets.ts --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]
+//   bun relay/move-tickets.ts --to owner/repo [--relay <url>] [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]
 //
+// The tickets are asked of the running relay (--relay, or RELAY_URL, default http://localhost:8787, with RELAY_KEY), not read from tickets.json,
+// which a Postgres room does not keep current; with no relay to answer the tool stops and moves nothing.
 // --state is the room's state folder (default ~/.office-world). The issues are signed with the key in that
 // folder (github-store.key), so the room that reads them must use the same folder or a copy of that key. RELAY_TICKET_KEY in the environment wins over the key file, and is the same on
 // every machine that runs the room.
@@ -92,6 +94,12 @@ async function refolder(o) {
   return { changed: hits.map((t) => t.id), open: all.filter((t) => OPEN.includes(t.status)).length };
 }
 
+async function fetchTickets(url, key) {
+  let r;
+  try { r = await fetch(url, { headers: key ? { Authorization: 'Bearer ' + key } : {}, signal: AbortSignal.timeout(20000) }); } catch (e) { throw new Error('the relay at ' + url + ' does not answer (' + (e.cause && e.cause.code || e.name) + '). Start the room, and set RELAY_URL and RELAY_KEY, or --relay. The tickets come from the relay, not from a state file, which a Postgres room does not keep current'); }
+  if (!r.ok) throw new Error('the relay answered ' + r.status + ' for ' + url);
+  return ((await r.json()).tickets || []);
+}
 function cli(argv) {
   const opt = (k, d?) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
   const to = opt('--to'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
@@ -106,15 +114,14 @@ function cli(argv) {
     }, (e) => { console.error('Stopped: ' + e.message + '\nRun it again: tickets already changed are skipped.'); process.exit(1); });
     return;
   }
-  const file = path.join(stateDir, 'tickets.json');
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const tickets = (data[channel] && data[channel].tickets) || [];
-  move({ tickets, store, channel, to, folder, dryRun: argv.includes('--dry-run'), pauseMs: 1000, closedFile: path.join(stateDir, 'tickets-closed.json'), movedFile: path.join(stateDir, 'tickets-moved.json'), say: console.log }).then((r) => {
+  const relayUrl = (opt('--relay') || process.env.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, '');
+  const file = relayUrl + '/channels/' + encodeURIComponent(channel) + '/tickets';
+  fetchTickets(file, process.env.RELAY_KEY).then((tickets) => move({ tickets, store, channel, to, folder, dryRun: argv.includes('--dry-run'), pauseMs: 1000, closedFile: path.join(stateDir, 'tickets-closed.json'), movedFile: path.join(stateDir, 'tickets-moved.json'), say: console.log }).then((r) => {
     if (r.stopped === 'secrets') { console.error('Stopped before writing anything. These tickets look like they hold a secret:'); for (const h of r.hits) console.error('  ' + h.id + ': ' + h.what); process.exit(1); }
     if (r.dryRun) { console.log('Dry run, nothing written. From ' + file + ', channel ' + channel + ':'); console.log('  ' + r.open + ' open tickets would become issues in ' + to + (folder ? ', worked in ' + folder : '') + '.'); console.log('  ' + r.started.length + ' started (' + r.started.join(', ') + ') would come over as ready.'); console.log('  ' + r.blocked + ' have blockers, set again by issue number.'); console.log('  ' + r.closed + ' closed tickets would be saved to ' + path.join(stateDir, 'tickets-closed.json') + '.'); console.log('  The secret check found nothing.'); return; }
     console.log('Moved ' + r.moved + ' tickets to ' + to + ', and set the blockers of ' + r.linked + '. The ' + r.closed + ' closed tickets are in ' + path.join(stateDir, 'tickets-closed.json') + '. Which issue each ticket became: ' + path.join(stateDir, 'tickets-moved.json') + '.');
-  }, (e) => { console.error('Stopped: ' + e.message + '\nRun it again to go on from where it stopped.'); process.exit(1); });
+  })).catch((e) => { console.error('Stopped: ' + e.message + '\nRun it again to go on from where it stopped.'); process.exit(1); });
 }
 
 if (import.meta.main) cli(process.argv.slice(2));
-export { move, refolder, secretsIn, fieldsOf };
+export { fetchTickets, move, refolder, secretsIn, fieldsOf };
