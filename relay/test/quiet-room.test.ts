@@ -68,5 +68,6 @@ test('a quiet period is kept in the metrics store with its minutes from the firs
   assert.strictEqual(mine[0].from, T1 - MIN);
   assert.strictEqual(require('../metrics-plan.ts').quietOf(mine, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 41);
   assert.strictEqual(require('../metrics-plan.ts').quietOf(metrics.inputOf('idle', '1d', T1).quiet, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 0);
+  assert.strictEqual(await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000), true);
   assert.ok(fs.readFileSync(metrics.FILE, 'utf8').includes('"quiet"'), 'saved to the store');
 });

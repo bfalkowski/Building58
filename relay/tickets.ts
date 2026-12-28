@@ -177,6 +177,9 @@ const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !
 
 hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
+  if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) {
+    for (const side of headToHead.pairOf(tasks.list(channel), task)) if (side !== task && side.state !== 'done') tasks.setState(channel, side, 'done', 'relay', 'The other side of the head-to-head merged, so this side is closed.');
+  }
   try {
     const t = await store.get(channel, task.ticket);
     if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });
@@ -654,6 +657,15 @@ async function propose(channel, ticket, body, agent) {
     return [200, { ok: true, message, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
+async function parkAsRelay(channel, id, reason) {
+  const ticket = (await listAll(channel)).find((t) => t.id === String(id));
+  if (!ticket || !['triage', 'ready'].includes(ticket.status)) return { ok: false };
+  const [code] = await move(channel, ticket, { to: 'parked', reason }, null);
+  if (code !== 200) return { ok: false };
+  await addNote(channel, ticket, { text: 'The relay parked this ticket: ' + reason }, RELAYER);
+  return { ok: true };
+}
+
 async function holdByRelay(channel, ticket, hold) {
   const made = await inTurn(channel, async () => {
     const all = await listAll(channel);
@@ -1361,5 +1373,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { sweepProposals, approveByItself, holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

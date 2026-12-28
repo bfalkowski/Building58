@@ -263,6 +263,7 @@ function baseProblem(base) {
 
 const creating = new Map();
 import * as prOpen from './pr-open-plan.ts';
+import * as prWatchPlan from './pr-watch-plan.ts';
 import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
@@ -597,7 +598,6 @@ function takeHooked(channel, task, url) {
   events.emit('pr', channel, task);
 }
 let log: Function = () => {};
-const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const ghList = (task) => gh.run(['pr', 'list', '--head', task.branch, '--state', 'open', '--json', 'url,headRefName,isCrossRepository'], { cwd: task.repo, timeout: 20000 });
 let finding = false;
 function begin(ctx) {
@@ -614,7 +614,7 @@ async function findPrs() {
       for (const task of tasksOf(channel).filter((t) => !t.pr && t.state !== 'done' && t.branch && t.repo && fs.existsSync(t.repo))) {
         if (gh.paused()) return;
         try {
-          const found = JSON.parse(await ghList(task)).find((p) => p.headRefName === task.branch && !p.isCrossRepository && PR_LINK.test(p.url));
+          const found = prWatchPlan.byBranch(JSON.parse(await ghList(task)), task.branch);
           if (!found || task.pr) continue;
           task.pr = found.url; record(task, { type: 'pr', pr: found.url }); save();
           log('Task ' + task.id + ' has the open PR ' + found.url + ' on its branch ' + task.branch + '.');
@@ -688,7 +688,7 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 function allOfTicket(channel, ticket) { return tasksOf(channel).filter((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); }
-function ofTicket(channel, ticket) { const t = tasksOf(channel).find((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); return t ? view(channel, t) : null; }
+function ofTicket(channel, ticket) { const all = allOfTicket(channel, ticket); const t = all.find((x) => x.headToHead && x.pr && prMerged(channel, x)) || all[0]; return t ? view(channel, t) : null; }
 async function mainCheckout(from) {
   const [gitDir, common] = (await git(from, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])).split('\n');
   if (gitDir === common) return git(from, ['rev-parse', '--show-toplevel']);

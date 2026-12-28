@@ -4,6 +4,13 @@
 // PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
 // A PR that changes a file only a person merges (lockedOf in relay/autopilot-plan.ts: with own, the room's setup in
 // the relay's own repo too) waits on the person, never on the Lead.
+// The bookkeeping is here too, each a pure function the tests run with a time they hand it:
+//   track(rec, move, head, now, everyMs)  the PR's line between looks: the same wait keeps its start; a new head, owner or cause, or a gap
+//                                         of more than three looks and a minute, starts it again with no late mark.
+//   keyOf / lateKeyOf / kept              the key an action is kept under (head and cause; a push also holds the commit the checkout is at),
+//                                         and the drop of keys of an older head.
+//   ciKept(history, head, result)         a pipeline result for a head is kept once, in order; a pending one never.
+//   byBranch(list, branch)                the open PR of a task with none: head is its branch, same repo, a PR link.
 import { ciOf, lockedOf } from './autopilot-plan.ts';
 import * as setupFiles from './setup-files.ts';
 
@@ -68,4 +75,25 @@ function lineOf(rec, now) {
   return { owner: rec.owner, minutes: mins, why: rec.why, late: !!rec.late, words: 'waits on ' + (['you', 'CI', 'Autopilot'].includes(rec.owner) ? rec.owner : 'the ' + rec.owner) + ' for ' + mins + ' min: ' + rec.why };
 }
 
-export { nextMove, lateness, lineOf, CLEAN };
+function track(rec, move, head, now, everyMs) {
+  const unseen = !rec.seenAt || now - rec.seenAt > 3 * everyMs + 60000;
+  const same = !unseen && rec.head === head && rec.owner === move.owner && rec.cause === move.cause;
+  return Object.assign({}, rec, same ? {} : { head, owner: move.owner, cause: move.cause, since: now, late: null }, { why: move.why, seenAt: now });
+}
+
+const keyOf = (move, head, unpushed) => head + ' ' + move.cause + (move.cause === 'push' && unpushed ? ' ' + unpushed.at : '');
+const lateKeyOf = (move, head) => head + ' late ' + move.cause;
+function kept(done, head) {
+  return Object.fromEntries(Object.entries(done || {}).filter(([k]) => k.startsWith(head + ' ')));
+}
+
+function ciKept(history, head, result) {
+  if (result === 'pending') return false;
+  const last = (history || []).filter((x) => x.type === 'ci').pop();
+  return !(last && last.head === head && last.result === result);
+}
+
+const PR_LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+const byBranch = (list, branch) => (list || []).find((p) => p.headRefName === branch && !p.isCrossRepository && PR_LINK.test(p.url)) || null;
+
+export { nextMove, lateness, lineOf, track, keyOf, lateKeyOf, kept, ciKept, byBranch, CLEAN };
