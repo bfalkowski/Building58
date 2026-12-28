@@ -91,6 +91,35 @@ must print nothing.
 an installed release, checks in a real cluster that a direct request from the room fails, the same request through the egress proxy to an
 allowed host succeeds, and a pod of another namespace cannot reach the room or Postgres. It needs a cluster that enforces NetworkPolicy.
 
+## Update and rollback in a pod
+
+Update works as in compose: it pulls new relay code into the Building58 volume (`/home/node/building58`, the `building58` claim) and
+restarts the relay, which the container's first process (`relay/container-forward.ts`) starts again. The container and the pod do not
+restart. If the new relay does not answer its check within `RELAY_ROLLBACK_SECONDS`, the supervisor checks out the last good commit
+(the relay's record of the last commit that passed its check) and starts the relay on it. What differs from compose:
+
+- **The liveness probe.** The room has a liveness probe next to its startup and readiness probes (`room.livenessProbe`,
+  `room.livenessCommand`). A relay that is down for a moment is the normal middle of an Update, so before it exits for a restart the
+  relay writes the time to `update-restart` in the state volume (`relay/restart-mark.ts`). For `room.env.RELAY_UPDATE_MARK_SECONDS`
+  (300) after that, a failed `/health` still passes the probe, which covers the restart, the check, and a rollback with its install.
+  After the window a relay that still does not answer fails the probe three times (30 seconds apart) and the kubelet restarts the
+  container. The mark is a plain file because the probe cannot read PostgreSQL. A restart that takes longer than the window needs a
+  larger value, and `RELAY_ROLLBACK_SECONDS` plus the install time of a rollback is what it must cover.
+- **A pod that comes back runs the last good commit.** The code that runs is the one in the `building58` claim, not the image's copy.
+  The first start copies the image's folder in once, and later starts run what the claim holds, so a deleted or restarted pod
+  runs the commit Update left there, or the last good one after a rollback. The state, the sessions' folders and the saved sessions
+  are in their claims and in Postgres, and the new relay takes each session back.
+- **A new image does not undo an Update.** `helm upgrade` with a new `image.tag` changes the image's copy, which is used only when
+  the `building58` claim is empty. To run the code of a release on a room that has updated itself, press Update in the room, or
+  delete the claim's contents on purpose.
+- **Compose's `HEALTHCHECK` is only a readiness probe, so it never restarts anything.** The liveness probe is the one new way a pod
+  restarts the room by itself, and it is in the chart only.
+
+To check it in a throwaway cluster: press Update to a new commit and watch `kubectl -n myroom get pod -w`, where `RESTARTS` must stay
+the same and the pod `Ready`. For a bad commit, the relay log (`kubectl -n myroom logs deploy/room`) says it rolled back, and the room
+ends healthy on the last good commit. Then `kubectl -n myroom delete pod -l app.kubernetes.io/component=room`: the new pod runs
+`git -C /home/node/building58 rev-parse HEAD` as before. `relay/test/k8s-update-probe.test.ts` runs the probe against a fake `/health`.
+
 ## Check and change it
 
 - `helm lint deploy/k8s` and `helm template room deploy/k8s` check the chart. `bun run test` runs both when helm is installed, and says
