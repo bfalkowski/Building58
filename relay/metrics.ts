@@ -197,7 +197,6 @@ function backfillTraces(now) {
 }
 let githubDirty = false;
 gh.tap((sort, at) => { if (plan.noteGithub(store, sort, at)) githubDirty = true; });
-const githubState = () => ({ owns: ownsFile, dirty: githubDirty, rows: store.github.length });
 function saveGithub() {
   if (!githubDirty) return;
   githubDirty = false;
@@ -301,4 +300,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, githubState, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

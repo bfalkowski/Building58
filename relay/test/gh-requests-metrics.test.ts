@@ -62,6 +62,6 @@ test('a fake run of calls through the relay is counted by kind, and a restart on
   assert.strictEqual(second.status, 0, second.stderr);
   const github = JSON.parse(second.stdout.trim().split('\n').pop());
   const sum = (k) => github.reduce((n, x) => n + x[k], 0);
-  assert.deepStrictEqual(['list', 'comments', 'read', 'write', 'merge'].map(sum), [3, 1, 2, 1, 1], first.stdout + first.stderr + second.stderr + second.stdout);
+  assert.deepStrictEqual(['list', 'comments', 'read', 'write', 'merge'].map(sum), [3, 1, 2, 1, 1]);
   assert.ok(github.every((x) => x.at % HOUR === 0), 'each row is one whole hour');
 });
