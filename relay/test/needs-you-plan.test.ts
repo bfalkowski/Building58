@@ -462,3 +462,13 @@ test('the quiet-room items show as their own kinds, and an empty or unnamed one 
   assert.strictEqual(items[0].who, 'the relay');
   assert.deepStrictEqual(listOf({ seats: [], tasks: [], quietRoom: [] }), []);
 });
+
+test('a stalled task whose PR a waiting proposal names says which proposal it waits on', () => {
+  const asked = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, waitingProposals: ['P7'] })] })[0];
+  assert.strictEqual(asked.kind, 'handed-over');
+  assert.match(asked.line, /It waits on proposal P7, which the PM has not decided\.$/);
+  const plain = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, waitingProposals: [] })] })[0];
+  assert.strictEqual(plain.line, 'Decide on PR #12 (T-5): ' + STALL, 'no proposal names the PR, so the item is unchanged');
+  assert.strictEqual(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL })] })[0].line, plain.line);
+  assert.match(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, waitingProposals: ['P7', 'P9'] })] })[0].line, /^Look at T-5: .* It waits on proposals P7, P9, which/);
+});

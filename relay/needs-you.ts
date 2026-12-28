@@ -64,6 +64,7 @@ import * as jamsModule from './jams.ts';
 import * as metricsPlanModule from './metrics-plan.ts';
 import * as workerAlivePlan from './worker-alive-plan.ts';
 import * as proposalWaitModule from './proposal-wait.ts';
+import * as proposalsModule from './proposals.ts';
 import * as quietRoomModule from './quiet-room.ts';
 import * as alertModule from './alert.ts';
 import * as startCheckModule from './start-check.ts';
@@ -149,6 +150,7 @@ function stateOf(channel, now, lastReport) {
     bringBackWhy: autopilot.bringBackLate(task),
     reviewOwed: !!task.pr && !!(reviews.deskOf(channel, task.pr) || {}).followUp,
     reviewFailed: task.pr ? reviews.failedOf(channel, task.pr) : null,
+    waitingProposals: task.pr ? proposalsModule.waiting(channel).filter((p) => p.fromPr === task.pr).map((p) => p.id) : [],
     onlyYouMerge: task.pr ? onlyYouMerge(channel, task.pr, report) : null,
   }));
   const waits = delivery.pending(channel)
