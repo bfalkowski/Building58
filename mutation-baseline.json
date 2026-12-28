@@ -175,6 +175,10 @@
     "made": 38,
     "caught": 38
   },
+  "relay/store-health-plan.ts": {
+    "made": 102,
+    "caught": 100
+  },
   "relay/swarm-plan.ts": {
     "made": 34,
     "caught": 34

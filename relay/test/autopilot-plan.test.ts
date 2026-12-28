@@ -493,3 +493,12 @@ test('a PR that deletes a test file is not handed to the person for that alone (
   assert.strictEqual(act(pr(), merge, 1, 2, ['relay/test/browser/page.test.ts']), 'merge');
   assert.strictEqual(act(pr(), merge, 1, 2, ['CLAUDE.md', 'relay/test/figures.test.ts']), 'person', 'the protected files still go to the person');
 });
+
+test('a merged ticket that stays open for a missing part frees the tickets it blocks', () => {
+  const mk = (blocker) => [blocker, { id: 'B', status: 'ready', repo: 'r', approvedBy: 'you', blockedBy: ['A'] }];
+  const open = mk({ id: 'A', status: 'started' });
+  assert.strictEqual(plan.canStart(open[1], open), false);
+  const merged = mk({ id: 'A', status: 'started', codeOnMain: true });
+  assert.strictEqual(plan.canStart(merged[1], merged), true);
+  assert.strictEqual(plan.nextTicket(merged, () => false, null).id, 'B');
+});

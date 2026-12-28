@@ -47,6 +47,7 @@ const SCHEMAS = {
     blockedBy: list(S()),
     waitingFor: list(S()),
     rejectedBlockers: list(S()),
+    codeOnMain: B,
     approved: B,
     approvedBy: orNull(S()),
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself.' })),
@@ -269,8 +270,9 @@ const SCHEMAS = {
       high: orNull(obj({ since: S(), percent: N() }, ['since', 'percent'])),
       uptime: obj({ containerSince: orNull(S()), hostSince: orNull(S()), relaySince: S(), reloads: N(), versions: obj({ relay: N(), host: orNull(N()), differs: B }, ['relay', 'host', 'differs']), warning: orNull(S()) }, ['containerSince', 'hostSince', 'relaySince', 'reloads', 'versions', 'warning']),
       host: orNull(obj({ memoryMb: N(), peakMb: orNull(N()), cpuSeconds: orNull(N()), held: N(), relayHolds: N(), zombies: N(), openFiles: orNull(N()), socketAnswers: B, restore: obj({ done: B, saved: N(), back: N(), failed: N() }, ['done', 'saved', 'back', 'failed']), warnings: list(S()) }, ['memoryMb', 'peakMb', 'cpuSeconds', 'held', 'relayHolds', 'zombies', 'openFiles', 'socketAnswers', 'restore', 'warnings'])),
-      restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause']))
-    }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts']),
+      restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause'])),
+      store: obj({ store: S({ enum: ['files', 'postgres'] }), lastSaveAt: orNull(S()), queue: N(), backup: orNull(obj({ at: orNull(S()), ok: orNull(B), error: orNull(S()) }, ['at', 'ok', 'error'])) }, ['store', 'lastSaveAt', 'queue', 'backup'])
+    }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total']),
     briefEval: obj({ available: B, on: orNull(S()), passed: orNull(N()), total: orNull(N()), score: orNull(N()) }, ['available'])
   }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'briefEval', 'dora', 'improving', 'moves']),
