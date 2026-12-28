@@ -39,7 +39,7 @@ function count(args) {
   const at = Date.now();
   made++;
   const sort = sortOf(args);
-  for (const fn of taps) { try { fn(sort, at); } catch (e) { continue; } }
+  for (const fn of taps) { try { fn(sort, at); } catch (e) { console.error('A GitHub call counter failed: ' + e.message); } }
   calls.push({ at, kind: kindOf(args), pr: prOf(args) });
   while (calls.length && calls[0].at < at - KEEP_MS) calls.shift();
 }
