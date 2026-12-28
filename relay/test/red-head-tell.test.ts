@@ -105,10 +105,9 @@ test('a tell that expired unread is made again for the head; one delivered, queu
   assert.strictEqual(flakePlan.told(rec({}), head('c'), now, false), false, 'another head');
 });
 
-test('a tell that left the queue before it expired is delivered, and one still queued or past its expiry is not marked', () => {
-  const now = 5000000, rec = (o) => Object.assign({ head: head('b'), expiresAt: now + 1, delivered: false }, o);
-  assert.strictEqual(flakePlan.landed(rec({}), now, false), true, 'gone from the queue before expiry');
-  assert.strictEqual(flakePlan.landed(rec({}), now, true), false, 'still queued');
-  assert.strictEqual(flakePlan.landed(rec({ expiresAt: now }), now, false), false, 'gone at expiry: it may have expired unread');
-  assert.strictEqual(flakePlan.landed(rec({ delivered: true }), now, false), false, 'already marked');
+test('a delivery that ends marks the tell delivered, and one that ends any other way clears it so the head is told again', () => {
+  const rec = { head: head('b'), expiresAt: 1, delivered: false };
+  assert.strictEqual(flakePlan.after(rec, head('b'), 'delivered').delivered, true);
+  assert.strictEqual(flakePlan.after(rec, head('b'), 'expired'), null, 'removed before its time');
+  assert.strictEqual(flakePlan.after(rec, head('c'), 'expired'), rec, 'a record of another head is kept');
 });
