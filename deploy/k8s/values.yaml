@@ -34,6 +34,14 @@ networkPolicy:
   # Who may reach the front: by default only pods of the room's own namespace (an empty podSelector). kubectl port-forward is not a pod.
   frontFrom:
     - podSelector: {}
+  # Addresses the egress proxy may not reach: the cluster's own pods, services and nodes, so it is the way out to the internet only.
+  # Add your cluster's pod and service ranges here if they are not private ranges.
+  insideCidrs:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 169.254.0.0/16
 
 persistence:
   building58: {size: 5Gi, storageClass: ""}
