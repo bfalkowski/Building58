@@ -1182,7 +1182,14 @@ async function edit(channel, ticket, body, agent) {
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;
     const edited = await store.update(channel, now.id, changes);
-    if (pmClears && what.includes('mark')) await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
+    if (pmClears && what.includes('mark')) {
+      try {
+        await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { mark: 'hold', holdReason: now.holdReason, holdUntil: now.holdUntil });
+        throw e;
+      }
+    }
     if (what.includes('title') && chat.roomOf(channel, edited.id)) chat.openTicketRoom(channel, chatOf(edited));
     if (what.includes('kind')) filed(channel, edited, null, new Date().toISOString());
     if (what.some((k) => ['title', 'body', 'priority'].includes(k))) history.add(channel, now, { stage: 'edited', by: !agent ? 'you' : agent.lead ? 'Lead' : 'PM', what: what.filter((k) => ['title', 'body', 'priority'].includes(k)) }, agent || null);
