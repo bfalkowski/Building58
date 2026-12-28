@@ -55,8 +55,8 @@ const tcp = (host: string, port: number, tries: number) => `bun -e "let n=0;cons
 test('live: the room fails straight out and succeeds through the egress proxy, and another namespace cannot reach the room or Postgres', { skip: live ? false : 'set K8S_LIVE=1 with kubectl and a cluster that enforces NetworkPolicy (docs/kubernetes.md)' }, () => {
   const exec = (cmd: string) => kube(['-n', ns, 'exec', 'deploy/room', '--', 'sh', '-c', cmd]);
   assert.notStrictEqual(exec(tcp('1.1.1.1', 443, 1)).status, 0, 'direct to an outside address fails');
-  const viaProxy = exec(`bun -e "fetch('https://api.github.com/zen').then(r=>{console.log(r.status);process.exit(r.ok?0:4)}).catch(()=>process.exit(5))"`);
-  assert.strictEqual(viaProxy.status, 0, 'through the egress proxy to an allowed host works: ' + viaProxy.stderr);
+  const viaProxy = exec(`bun -e "fetch('https://api.github.com/zen').then(r=>{console.log(r.status);process.exit(0)}).catch((e)=>{console.log(String(e));process.exit(5)})"`);
+  assert.strictEqual(viaProxy.status, 0, 'through the egress proxy to an allowed host works (any answer from the host, whatever its status)' + said(viaProxy));
   const other = 'b58-netpol-probe';
   kube(['create', 'namespace', other]);
   try {
