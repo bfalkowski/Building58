@@ -82,3 +82,23 @@ test('the PR watch leaves a red head to the flake sweep only when the pipeline r
   assert.strictEqual(watch.sweepTells(Object.assign({}, p, { failed: [] }), head('b')), false, 'no failed check named: the watch tells');
   assert.strictEqual(watch.sweepTells(p, head('c')), false, 'another head: the watch tells');
 });
+
+test('a rerun that is still red past the wait, with no run seen that was not red, is a second red; before the wait it is not', () => {
+  const p = { open: true, head: head('b'), state: 'red', failed: [{ name: 'unit' }] };
+  const rec = { head: head('b'), at: new Date(1000000).toISOString(), seenNotRed: false };
+  assert.strictEqual(flakePlan.decide({ p, rec, now: 1000000 + flakePlan.RERUN_WAIT_MS - 1 }).act, 'wait');
+  assert.strictEqual(flakePlan.decide({ p, rec, now: 1000000 + flakePlan.RERUN_WAIT_MS }).act, 'second');
+  assert.strictEqual(flakePlan.decide({ p: Object.assign({}, p, { state: 'pending' }), rec, now: 1000000 + flakePlan.RERUN_WAIT_MS }).act, 'mark');
+});
+
+test('a tell that expired unread is made again for the head; one delivered, queued, or not yet expired is not', () => {
+  const h = head('b'), now = 5000000;
+  const rec = (o) => Object.assign({ head: h, at: 'x', expiresAt: now - 1, delivered: false }, o);
+  assert.strictEqual(flakePlan.told(undefined, h, now, false), false, 'never told');
+  assert.strictEqual(flakePlan.told(rec({}), h, now, false), false, 'expired unread');
+  assert.strictEqual(flakePlan.told(rec({ delivered: true }), h, now, false), true, 'delivered');
+  assert.strictEqual(flakePlan.told(rec({}), h, now, true), true, 'still queued');
+  assert.strictEqual(flakePlan.told(rec({ expiresAt: now + 1 }), h, now, false), true, 'not expired yet');
+  assert.strictEqual(flakePlan.told(rec({ expiresAt: undefined }), h, now, false), true, 'told by the review, nothing queued');
+  assert.strictEqual(flakePlan.told(rec({}), head('c'), now, false), false, 'another head');
+});
