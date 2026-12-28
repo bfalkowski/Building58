@@ -103,5 +103,25 @@ test('a connection string that is not a postgres address is refused, one that is
   assert.throws(() => backup.parts('http://x/y'), /not a postgres address/);
   assert.throws(() => backup.parts('not a url'), /not a valid/);
   assert.throws(() => backup.parts('postgres://u:p@h/'), /no database/);
-  assert.deepStrictEqual(backup.parts(URL_TEXT), { host: 'postgres', port: '5432', user: 'building58', db: 'building58', password: PASSWORD, ssl: '' });
+  assert.deepStrictEqual(backup.parts(URL_TEXT), { host: 'postgres', port: '5432', user: 'building58', db: 'building58', password: PASSWORD, ssl: '', files: {} });
+  const tls = backup.parts(URL_TEXT + '?sslmode=verify-full&sslrootcert=%2Fc%2Froot.crt&sslcert=%2Fc%2Fa.crt&sslkey=%2Fc%2Fa.key&sslcrl=%2Fc%2Fa.crl&other=1');
+  assert.deepStrictEqual(tls.files, { PGSSLROOTCERT: '/c/root.crt', PGSSLCERT: '/c/a.crt', PGSSLKEY: '/c/a.key', PGSSLCRL: '/c/a.crl' });
+  assert.strictEqual(tls.ssl, 'verify-full');
+});
+
+test('the tls files in the connection string reach pg_dump and pg_restore in the environment, and a plain string sends none', async () => {
+  const dir = tmp();
+  try {
+    const tls = URL_TEXT + '?sslmode=verify-full&sslrootcert=%2Fc%2Froot.crt';
+    const withTls = recorder();
+    await backup.dump({ url: tls, dir, now: NOW, runner: withTls.runner });
+    assert.strictEqual(withTls.calls[0].env.PGSSLMODE, 'verify-full');
+    assert.strictEqual(withTls.calls[0].env.PGSSLROOTCERT, '/c/root.crt');
+    const file = path.join(dir, 'building58-20261227-030405.dump');
+    await backup.restore({ url: tls, file, runner: withTls.runner });
+    assert.strictEqual(withTls.calls[1].env.PGSSLROOTCERT, '/c/root.crt');
+    const plain = recorder();
+    await backup.restore({ url: URL_TEXT, file, runner: plain.runner });
+    assert.ok(!('PGSSLROOTCERT' in plain.calls[0].env) && !('PGSSLMODE' in plain.calls[0].env));
+  } finally { removeDir(dir); }
 });
