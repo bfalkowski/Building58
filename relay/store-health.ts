@@ -6,6 +6,8 @@
 //   view(now)       the answer's health.store, and GET /health with the key: { store, lastSaveAt, queue, backup: { at, ok, error } | null }.
 //                   store is files or postgres, lastSaveAt a time as text or null, queue the saves waiting. backup is null for the files store;
 //                   for postgres its at is the newest good dump (null when none), ok and error say whether the last try worked.
+//   mirror()        the ticket mirror line, null while the mirror is off: { tickets, queue, oldest, compare: { at, count } | null } (relay/ticket-compare.ts view,
+//                   set by relay/tickets.ts through setMirror). GET /health with the key has it as mirror, and Metrics as health.mirror.
 //   sweep(now, push, look)  one pass, with the push and the facts handed in so a test runs it on a fake clock. needsOf() is the items.
 import * as store from './store.ts';
 import * as alert from './alert.ts';
@@ -51,7 +53,11 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
   } catch (e) { console.error('Store watch: ' + e.message); } finally { sweeping = false; }
 }
 
+let mirrorView: () => unknown = () => null;
+const setMirror = (fn: () => unknown) => { mirrorView = fn; };
+const mirror = () => mirrorView();
+
 const needsOf = () => shown;
 function begin() { setInterval(() => sweep(), EVERY_MS).unref(); }
 
-export { begin, sweep, needsOf, view, EVERY_MS };
+export { begin, sweep, needsOf, view, mirror, setMirror, EVERY_MS };

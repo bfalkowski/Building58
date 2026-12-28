@@ -252,7 +252,7 @@ async function handle(req, res) {
   if (url.pathname === '/health') {
     if (!authorized(req, url)) { send(res, 200, { ok: true }); return; }
     const restore = office && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
-    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view() }, restore));
+    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view(), mirror: storeHealth.mirror() }, restore));
     return;
   }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
@@ -498,6 +498,12 @@ server.listen(PORT, HOST, async () => {
     office.ladder.begin({ log });
     office.leftoversWatch.begin({ log });
     office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
+    office.oldCheckouts.begin({
+      log,
+      tasks: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).map((t) => ({ id: t.id, state: t.state, repo: t.repo, worktree: t.worktree, branch: t.branch, pr: t.pr, doneAt: office.oldCheckouts.doneAtOf(t) })),
+      prState: (t) => office.oldCheckouts.prStateOf(t),
+      busy: (folder) => !!(terminal.runningIn(folder) || terminal.leadIn(folder)),
+    });
     office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
