@@ -155,3 +155,18 @@ test('open: no setting is no mirror, and a store that cannot load is logged and 
   assert.match(logged[0], /RELAY_TICKET_MIRROR=jira is off: no jira store yet/);
   assert.ok(mirrors.open('/x', { load: () => memory, resolve: (f) => f }));
 });
+
+test('a note added through addNote, as the GitHub store takes notes, reaches the mirror', async () => {
+  const room: any = memory.open(), jira: any = memory.open();
+  const raw = room.update.bind(room);
+  room.addNote = async (p, id, note) => raw(p, id, { notes: ((await room.get(p, id)).notes || []).concat(note) });
+  const mirror = mirrors.attach(room, jira, { file: path.join(dir, 'notes.json') });
+  const t = await room.create('p', fields());
+  await room.addNote('p', t.id, { by: 'PM', text: 'one' });
+  await room.addNote('p', t.id, { by: 'you', text: 'two' });
+  await mirror.idle();
+  assert.deepStrictEqual((await jira.list('p'))[0].notes.map((x) => x.text), ['one', 'two']);
+  assert.strictEqual(await room.addNote('p', 'NOPE', { text: 'x' }).catch(() => 'threw'), 'threw');
+  await mirror.idle();
+  assert.strictEqual(mirror.length(), 0);
+});

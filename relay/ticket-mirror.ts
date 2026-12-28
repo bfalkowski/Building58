@@ -3,7 +3,8 @@
 // first store. Off by default; RELAY_TICKET_MIRROR=jira turns it on (relay/ticket-stores/jira.ts), and a path names another store
 // module, as RELAY_TICKET_STORE does. When the named store cannot be loaded the relay logs why and runs without the mirror.
 //
-// attach(store, mirror, options) replaces store.create and store.update. The room's own write runs first and its answer, or its
+// attach(store, mirror, options) replaces store.create and store.update, and store.addNote when the store has it (the GitHub store keeps notes
+// as comments; the write queued is the ticket's whole notes list as the store answered it). The room's own write runs first and its answer, or its
 // error, is the room's alone. Then the write is added to a queue and the call returns: a slow, down or failing mirror never slows
 // or fails it, and a failure to save the queue is only logged.
 //   queue   a list of writes in the order they were made, kept in ticket-mirror.json (RELAY_TICKET_MIRROR_FILE) with the map. One
@@ -123,6 +124,15 @@ function attach(store: any, mirror: any, options: Options = {}) {
     try { if (now && changes && Object.keys(without(changes)).length) push(project, id, 'update', changes); } catch (e) { console.error('The ticket mirror could not queue a write: ' + e.message); }
     return now;
   };
+
+  if (typeof store.addNote === 'function') {
+    const addNote = store.addNote.bind(store);
+    store.addNote = async (project: string, id: string, note: any, ...rest: any[]) => {
+      const noted = await addNote(project, id, note, ...rest);
+      try { if (noted && Array.isArray(noted.notes)) push(project, id, 'update', { notes: noted.notes }); } catch (e) { console.error('The ticket mirror could not queue a note: ' + e.message); }
+      return noted;
+    };
+  }
 
   return {
     kick,
