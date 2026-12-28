@@ -7,7 +7,7 @@ Needs you give the same list in the same order (`relay/gates-plan.ts`, `relay/ga
 | --- | --- | --- |
 | An open PR only you may merge | `merge` | none |
 | Tickets in Triage | `triage`, `triage-full` | none |
-| A workflow commit the room's App cannot push | `workflow-push` | none |
+| A workflow commit the room's App cannot push, on a task's branch or on any other local branch in a task's repo, done tasks included | `workflow-push` | none |
 | A ticket that changed on GitHub after you approved it | `ticket-changed` | park the ticket |
 | A merge that may need a rollback | `rollback-signal` | none |
 
