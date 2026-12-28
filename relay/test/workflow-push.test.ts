@@ -259,6 +259,22 @@ test('a workflow commit on a local branch of a done task, or of no task, gets on
   assert.strictEqual(wp.strays('office').length, 0, 'control: branches GitHub has get no item');
 });
 
+test('the branches with a workflow commit no remote has are found with a few git calls, and a branch with another unpushed commit is not one (the load of 2026-12-28)', async () => {
+  const r = rig();
+  offBranch(r);
+  sh(r.dev, 'branch', 'task/lost', 'task/x-workflow');
+  sh(r.dev, 'checkout', '-q', '-b', 'task/plain', 'task/x');
+  fs.writeFileSync(path.join(r.dev, 'plain.txt'), 'not a workflow\n');
+  sh(r.dev, 'add', 'plain.txt');
+  sh(r.dev, 'commit', '-qm', 'A commit GitHub lacks that changes no workflow');
+  for (let i = 0; i < 40; i++) sh(r.dev, 'branch', 'task/many-' + i, 'task/x');
+  sh(r.dev, 'checkout', '-q', 'task/x');
+  const found = await wp.branchesWithWorkflow(r.dev);
+  assert.ok(found.includes('task/lost') && found.includes('task/x-workflow'), 'each branch that holds the workflow commit is found');
+  assert.ok(!found.includes('task/plain'), 'control: an unpushed commit that changes no workflow file does not count');
+  assert.ok(!found.some((b) => b.startsWith('task/many-')), 'control: a branch with nothing GitHub lacks does not count');
+});
+
 test('a repo no task holds, but a ticket or the room knows, is scanned too, and a repo the room does not know is not', async () => {
   const r = rig(), other = rig();
   sh(r.dev, 'checkout', '-q', '-b', 'task/orphan');

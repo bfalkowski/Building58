@@ -459,7 +459,7 @@
   "name": "setSettings",
   "method": "POST",
   "path": "/channels/{channel}/settings",
-  "about": "Change the settings on the page, or set them back to their defaults: {\"values\": {\"wipLimit\": 4}, \"reset\": [\"leadCheckMinutes\"]}. An unknown name gets 400 with unknown_setting, and a value out of range 400 with bad_value. Only the person: a session's token gets 403, so no session changes PM trust."
+  "about": "Change the settings on the page, or set them back to their defaults: {\"values\": {\"wipLimit\": 4}, \"reset\": [\"leadCheckMinutes\"]}. An unknown name gets 400 with unknown_setting, and a value out of range 400 with bad_value, and a Desks or Tickets at once value that the desks cannot carry (each ticket needs a Dev and one desk stays free for a review) 400 with desks_too_few. Only the person: a session's token gets 403, so no session changes PM trust."
  },
  {
   "section": "routes",

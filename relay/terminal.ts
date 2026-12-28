@@ -76,15 +76,15 @@ const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath)
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
 import * as screens from './screen.ts';
 import * as pausePlan from './pause-plan.ts';
-import { desksFrom, SEAT_DESKS } from './desks.ts';
+import { SEAT_DESKS } from './desks.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
-const MAX_TERMINALS = desksFrom(process.env.ROOM_DESKS, console.error);
-const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
+const desks = () => config.get('desks');
+const workerDesks = () => desks() - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
@@ -111,7 +111,7 @@ import { seatAll, nameAll, plainName } from './seats.ts';
 let roster = [], pool = {};
 const NAME = /^[A-Za-z][A-Za-z'-]{0,23}$/;
 function setRoster(r) {
-  const people = r && r.lead ? [Object.assign({}, r.lead, { lead: true })].concat((r.workers || []).slice(0, MAX_TERMINALS - 1)) : [];
+  const people = r && r.lead ? [Object.assign({}, r.lead, { lead: true })].concat((r.workers || []).slice(0, desks() - 1)) : [];
   roster = people.filter((p) => p && typeof p.id === 'string').map((p, i) => ({ id: p.id, name: plainName(p.name) || plainName(p.id) || 'Desk ' + (i + 1), lead: !!p.lead, kind: typeof p.kind === 'string' ? p.kind : null }));
   const seen = new Set(roster.map((p) => p.name.toLowerCase()).concat('lead'));
   pool = {};
@@ -396,8 +396,8 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
   const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
-  if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
-  if (!seat && running.filter((t) => !seated(t)).length >= WORKER_DESKS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + WORKER_DESKS + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead, the PM and the manager. Stop a session first.' } };
+  if (running.length >= desks()) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + desks() + ' desks are taken. Stop a session first.' } };
+  if (!seat && running.filter((t) => !seated(t)).length >= workerDesks()) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + workerDesks() + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead, the PM and the manager. Stop a session first.' } };
   const resume = body.resume ? String(body.resume).trim() : '';
   if (resume && !UUID.test(resume)) return { status: 400, body: { ok: false, error: 'bad_session', message: 'A session id looks like b299ee24-0c4c-4507-afb7-bb2625eeb192.' } };
   if (resume && running.some((t) => t.sessionId === resume)) return { status: 409, body: { ok: false, error: 'running', message: 'That session is already running here.' } };
@@ -1058,7 +1058,7 @@ async function handle(req, res, channel, rest, ctx) {
   }
   const terms = termsOf(channel), [, id, verb] = route;
   if (!id) {
-    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: MAX_TERMINALS, workerDesks: WORKER_DESKS, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
+    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: desks(), workerDesks: workerDesks(), home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
     if (req.method === 'POST') { const r = startPrompted(channel, await ctx.readJson(req), ctx); ctx.send(res, r.status, r.body); return true; }
     ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true;
   }
@@ -1166,4 +1166,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
