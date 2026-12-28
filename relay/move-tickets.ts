@@ -28,10 +28,22 @@
 // Changes the repo folder of each open ticket in those issues from the old folder to the new one, as when
 // a room moves into a container and the repo moves from /Users/me/code/repo/app to /home/node/repos/app.
 // A ticket worked in another folder is left as it is.
+//
+//   bun relay/move-tickets.ts --copy-to jira --from owner/repo [--apply] [--done] [--allow-tasks] [--state <folder>] [--channel office]
+//
+// Copies the GitHub issues of --from to the Jira project (RELAY_JIRA_* settings, relay/ticket-stores/jira.ts), the first fill of the
+// ticket mirror (ticket 2150). GitHub stays the store the room works from. It is a dry run unless --apply is given, and a dry run writes nothing.
+// Done and rejected tickets are copied only with --done. A task in work stops it, in a dry run too, unless --allow-tasks is given, and
+// then the ticket ids of those tasks become the new ids (the room must be stopped, since the relay owns tasks.json). The map from old id
+// to new id is tickets-copied.json in the state folder, and is also written to ticket-mirror.json. Run it again as often as needed:
+// a ticket in the map is not made twice. Each old ticket gets one note with its new id. See relay/copy-tickets.ts.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as githubModule from './ticket-stores/github.ts';
+import * as jiraModule from './ticket-stores/jira.ts';
+import * as copyTickets from './copy-tickets.ts';
+import { claim } from './lockfile.ts';
 import { checkLine } from '../.githooks/check-secrets.js';
 
 const OPEN = ['triage', 'ready', 'started'];
@@ -99,8 +111,34 @@ async function fetchTickets(url, key) {
   if (!r.ok) throw new Error('the relay answered ' + r.status + ' for ' + url);
   return ((await r.json()).tickets || []);
 }
+function copyCli(argv, opt) {
+  const from = opt('--from'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
+  if (opt('--copy-to') !== 'jira' || !from || !/^[\w.-]+\/[\w.-]+$/.test(from)) { console.error('Usage: bun relay/move-tickets.ts --copy-to jira --from owner/repo [--apply] [--done] [--allow-tasks] [--state <folder>] [--channel office]'); process.exit(2); }
+  const apply = argv.includes('--apply'), tasksFile = process.env.RELAY_TASKS_FILE || path.join(stateDir, 'tasks.json'), mirrorFile = process.env.RELAY_TICKET_MIRROR_FILE || path.join(stateDir, 'ticket-mirror.json');
+  const taskLists = () => (fs.existsSync(tasksFile) ? JSON.parse(fs.readFileSync(tasksFile, 'utf8')) : {});
+  const tasks = {
+    list: async () => taskLists()[channel] || [],
+    retarget: async (map) => {
+      if (!claim(tasksFile)) throw new Error('the room is running and owns ' + tasksFile + '. Stop the room, then run this again: the tickets are made already, so only the tasks change.');
+      const all = taskLists();
+      let n = 0;
+      for (const t of all[channel] || []) if (t.state !== 'done' && map[t.ticket]) { t.ticket = map[t.ticket]; n++; }
+      fs.writeFileSync(tasksFile, JSON.stringify(all, null, 2) + '\n');
+      return n;
+    }
+  };
+  if (apply && !claim(mirrorFile)) { console.error('The room is running and owns ' + mirrorFile + ', so a copy would not reach its mirror. Stop the room and run this again, or let the mirror fill itself.'); process.exit(1); }
+  const source = githubModule.open({ repo: channel + '=' + from, keyFile: path.join(stateDir, 'github-store.key'), cacheMs: 0 });
+  const target = jiraModule.open({ cacheMs: 0 });
+  copyTickets.copy({ from: source, fromName: from, to: target, channel, apply, done: argv.includes('--done'), allowTasks: argv.includes('--allow-tasks'), tasks, mapFile: path.join(stateDir, 'tickets-copied.json'), mirrorFile, say: console.log }).then((r) => {
+    if (r.stopped) { console.error('Stopped, nothing written: ' + r.tasks.length + ' task(s) in work (' + r.tasks.map((t) => t.id + ' ' + t.state).join(', ') + '). Wait for them, or pass --allow-tasks to move their ticket ids too.'); process.exit(1); }
+    if (r.dryRun) { console.log('Dry run, nothing written. Pass --apply to copy.'); console.log('  ' + r.create.length + ' tickets would be made in Jira (' + r.create.join(', ') + ').'); console.log('  ' + r.skipped + ' are in the map already and would not be made again.'); console.log('  ' + r.blocked + ' have blockers, set by new id. ' + r.closedLeft + ' done or rejected left out' + (argv.includes('--done') ? '' : ' (--done copies them)') + '.'); if (r.tasks) console.log('  ' + r.tasks + ' task(s) in work would get new ticket ids.'); return; }
+    console.log('Copied ' + r.copied + ' tickets, set the blockers of ' + r.linked + ', noted ' + r.noted + ' old tickets' + (r.notesFull ? ' (' + r.notesFull + ' have full notes and got none)' : '') + (r.tasksMoved ? ', moved ' + r.tasksMoved + ' task ticket ids' : '') + '. ' + r.mapped + ' in the map: ' + path.join(stateDir, 'tickets-copied.json') + '.');
+  }).catch((e) => { console.error('Stopped: ' + e.message + '\nRun it again to go on from where it stopped: no ticket is made twice.'); process.exit(1); });
+}
 function cli(argv) {
   const opt = (k, d?) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+  if (opt('--copy-to')) return copyCli(argv, opt);
   const to = opt('--to'), stateDir = path.resolve(opt('--state', path.join(os.homedir(), '.office-world'))), channel = opt('--channel', 'office');
   const folder = opt('--folder') ? path.resolve(opt('--folder')) : null;
   if (!to || !/^[\w.-]+\/[\w.-]+$/.test(to)) { console.error('Usage: bun relay/move-tickets.ts --to owner/repo [--state <folder>] [--channel office] [--folder <repo folder>] [--dry-run]'); process.exit(2); }
