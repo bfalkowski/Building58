@@ -10,6 +10,7 @@ import path from 'path';
 import { spawn } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
+import { survivors } from './leaks.ts';
 
 const require = createRequire(import.meta.url);
 const { until } = require('./helpers.ts');
@@ -52,11 +53,13 @@ async function run(t, changeHost, extra?) {
   fs.writeFileSync(path.join(dir, 'server.ts'), STAND_IN);
   const env: any = { ...process.env };
   for (const k of Object.keys(env)) if (/^(RELAY_|ROOM_SESSION_|ROOM_SHARED_)/.test(k)) delete env[k];
-  Object.assign(env, { HANDOFF_DIR: dir, RELAY_TERMINAL: '1', RELAY_HOST_HANDOFF_MS: '4000' }, extra);
+  const mark = 'handoff-' + process.pid + '-' + path.basename(dir);
+  Object.assign(env, { TEST_RUN_ID: mark, HANDOFF_DIR: dir, RELAY_TERMINAL: '1', RELAY_HOST_HANDOFF_MS: '4000' }, extra);
   const child = spawn(process.execPath, [path.join(import.meta.dirname, 'handoff-supervisor.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = '';
   child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
-  t.after(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { /* already gone */ } });
+  const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { /* already gone */ } };
+  t.after(stop);
   const noteFile = path.join(dir, 'notes.jsonl');
   const done = new Promise<number>((r) => child.once('exit', (code) => r(code)));
   await until(() => fs.existsSync(noteFile), 'the first relay to start its session');
@@ -64,6 +67,8 @@ async function run(t, changeHost, extra?) {
   fs.writeFileSync(path.join(dir, 'go'), '');
   const code = await done;
   const notes = fs.readFileSync(noteFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  stop();
+  await until(() => survivors(mark).length === 0, 'the supervisor\'s group, and everything it started, to be gone');
   return { code, notes, log };
 }
 
