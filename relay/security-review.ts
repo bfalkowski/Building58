@@ -12,7 +12,7 @@
 // least one gated file, and no locked file is in it. A diff that cannot be read gives person.
 //
 // The list refuses a diff that, on an added line:
-//   permission  adds or widens a permission (a permissions key above the level the removed lines had, write-all,
+//   permission  adds or widens a permission (a permissions key, in a block or named like a scope, above the level the removed lines had, write-all,
 //               privileged, cap_add, USER root, the docker socket, host networking)
 //   target      uses pull_request_target
 //   secret      adds a secret or a new use of one (secrets., secrets: inherit, a secret mount, a variable named like a key)
@@ -35,6 +35,7 @@ const DOWNLOAD = /\b(curl|wget)\b|^\s*ADD\s+https?:|\b(npm|pnpm|yarn|bun)\s+(i|i
 const PIN = /@\d+\.\d+|==\d+\.\d+|=\d+\.\d+|\bv?\d+\.\d+\.\d+/;
 const SUM = /sha256sum|sha512sum|shasum|--checksum|--hash\b|sha256:|\bgpg\b|\bcosign\b/i;
 const COMMIT = /@[0-9a-f]{40}\b/;
+const SCOPES = /^(actions|attestations|checks|contents|deployments|discussions|id-token|issues|models|packages|pages|pull-requests|repository-projects|security-events|statuses)$/;
 const PERM_KEY = /^(\s*)([\w-]+):\s*(none|read|write)\s*(#.*)?$/;
 
 type Refusal = { rule: string; file: string; line: number; text: string };
@@ -76,10 +77,8 @@ function permission(a: Added) {
   const t = a.text;
   if (/^\s*permissions:\s*(write-all|\{.*write.*\})/.test(t)) return true;
   if (/^\s*permissions:\s*read-all/.test(t)) return false;
-  if (a.context.includes('perms')) {
-    const m = PERM_KEY.exec(t);
-    if (m) return LEVEL[m[3]] > (a.removed.get(m[2]) ?? 0);
-  }
+  const m = PERM_KEY.exec(t);
+  if (m && (a.context.includes('perms') || SCOPES.test(m[2]))) return LEVEL[m[3]] > (a.removed.get(m[2]) ?? 0);
   if (/^\s*permissions:\s*$/.test(t)) return false;
   if (/(^|\s)privileged:\s*true\b|^\s*cap_add:|--privileged|--cap-add|^\s*USER\s+(root|0)\b|docker\.sock|network_mode:\s*host|--network[ =]host|pid:\s*host/.test(t)) return true;
   return false;

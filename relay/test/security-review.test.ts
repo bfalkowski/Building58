@@ -34,6 +34,14 @@ test('a permission that is new or higher is refused, one that stays or goes down
   assert.deepStrictEqual(rules(diff('Dockerfile', ['USER node']), ['Dockerfile']), []);
 });
 
+test('a permission added in a block whose header is not in the hunk is refused', () => {
+  const ctx = ['a: read', 'b: read', 'c: read'];
+  assert.deepStrictEqual(rules(diff(WF, ['  contents: write'], ctx)), ['permission']);
+  assert.deepStrictEqual(rules(diff(WF, ['  issues: read'], ctx)), ['permission']);
+  assert.deepStrictEqual(rules(diff(WF, ['-  contents: write', '  contents: read'], ctx)), []);
+  assert.deepStrictEqual(rules(diff(WF, ['    node: write'], ctx)), []);
+});
+
 test('pull_request_target is refused, pull_request is not', () => {
   assert.deepStrictEqual(rules(diff(WF, ['  pull_request_target:'])), ['target']);
   assert.deepStrictEqual(rules(diff(WF, ['  pull_request:'])), []);
