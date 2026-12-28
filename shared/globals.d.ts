@@ -17,6 +17,7 @@ interface Window {
   Loading: any;
   byId: { <K extends keyof PageIds>(id: K): PageIds[K]; (id: string): HTMLElement };
   MANAGER_LINES: any;
+  ClaudeUsage: any;
   MetricsDials: any;
   MetricsInfo: any;
   NavPad: any;
@@ -42,6 +43,7 @@ interface Window {
   pageTheme: any;
   RelayStream: any;
   relayKey: { forget(): boolean };
+  roomPause?: { paused: boolean; why: string | null; text: string };
   run: any;
   settingsTabs: any;
   trailer: any;
@@ -59,6 +61,7 @@ interface PageEvents {
   'office:desks': CustomEvent;
   'office:floor': CustomEvent;
   'office:needs': CustomEvent;
+  'office:pause-choice': CustomEvent;
   'office:pick': CustomEvent;
   'office:selected': CustomEvent;
   'office:session': CustomEvent;
@@ -67,6 +70,7 @@ interface PageEvents {
   'office:ticket': CustomEvent;
   'office:tickets': CustomEvent;
   'office:view3d': CustomEvent;
+  'room:pause': CustomEvent;
 }
 interface WindowEventMap extends PageEvents {}
 interface DocumentEventMap extends PageEvents {}

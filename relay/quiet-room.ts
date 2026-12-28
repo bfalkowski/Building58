@@ -8,7 +8,7 @@
 //   (the one push channel, NTFY_TOPIC or RELAY_ALERT_URL; with none set nothing is sent), and one more every 6 hours.
 //   Work that moves again ends the period and the item goes. With no approved work and no open PR, Needs you shows
 //   "Autopilot has nothing it may start" and nothing is pushed.
-// The merge limit of the day, a pause and Autopilot off are not quiet. The periods are kept in memory: a restart starts a new one.
+// The merge limit of the day, a pause and Autopilot off are not quiet. The Needs you state is kept in memory, and each quiet period is also noted in the metrics store (relay/metrics.ts noteQuiet), so its minutes survive a restart.
 // The push is a short title (the ticket and "room is quiet") and one sentence, never Autopilot's long line, and never a key.
 import * as tasks from './tasks.ts';
 import * as tickets from './tickets.ts';
@@ -17,6 +17,7 @@ import * as pause from './pause.ts';
 import * as config from './config.ts';
 import * as alert from './alert.ts';
 import * as jams from './jams.ts';
+import * as metrics from './metrics.ts';
 import * as autopilot from './autopilot.ts';
 import * as mechanic from './mechanic.ts';
 import * as autopilotPlan from './autopilot-plan.ts';
@@ -64,6 +65,7 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
       const plan = planOf({ ...facts, track: kept[channel] || null });
       if (plan.track) kept[channel] = plan.track; else delete kept[channel];
       if (plan.item) shown[channel] = plan.item; else delete shown[channel];
+      if (plan.period) metrics.noteQuiet(channel, plan.period.since, plan.period.from, now, plan.period.work);
       if (plan.tryFix) await fix();
       if (plan.jam) jams.record(channel, { kind: 'other', by: BY, since: new Date(plan.jam.since).toISOString(), fix: plan.jam.fix });
       if (plan.push) {

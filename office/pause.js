@@ -4,6 +4,9 @@
 // browser's time zone and sent as a full ISO time with its offset (the next matching moment when there is no
 // date), and the banner and the button's title show times in the browser's zone, not the relay's. The relay keeps the state, so a reload shows
 // the same button, and the page looks again every LOOK_EVERY, so a pause that ends by itself shows too.
+// Each look sends window.roomPause and the room:pause event, for the big red button in the manager's office
+// (office/office.js). A click on that button sends office:pause-choice, and the page opens the Pause choice: a
+// dialog with the same time box, Pause and Pause now, or the reason and Resume while paused. It never pauses by itself.
 // It also wires Send a test notification in Settings (relay/alert.ts), and shows which push setting is in use.
 (function () {
   'use strict';
@@ -41,9 +44,17 @@
   function reason(p) {
     const since = Date.parse(p.since), end = p.until ? Date.parse(p.until) : null;
     if (!Number.isFinite(since) || (p.until && !Number.isFinite(end))) return p.reason;
+    if (p.why === 'manager' && p.reason) return p.reason;
     if (p.why === 'sign-in') return 'Paused because Claude rejected the room\'s sign-in at ' + local(since, since) + '. Run claude setup-token, put the new token in .env, restart the room, then resume.';
     if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + local(since, since) + (end ? '. It resumes by itself at ' + local(end, since) : '') + '.';
     return 'Paused by the person at ' + local(since, since) + (end ? ', until ' + local(end, since) : ', until they resume') + '.';
+  }
+  const choice = $('pause-choice'), pcSaid = $('pc-said'), pcSet = $('pc-set'), pcUntil = $('pc-until'), pcDate = $('pc-date'), pcPause = $('pc-pause'), pcNow = $('pc-now'), pcResume = $('pc-resume');
+  function fillChoice() {
+    const on = !!(window.roomPause && window.roomPause.paused);
+    pcSaid.textContent = on ? window.roomPause.text : 'The room is running. Pick a time to pause until, or leave it empty to pause until you resume.';
+    pcSet.hidden = pcPause.hidden = pcNow.hidden = on;
+    pcResume.hidden = !on;
   }
   function draw(p) {
     const on = !!(p && p.paused);
@@ -54,6 +65,10 @@
     btn.title = on ? (p.until ? 'Resume now. Paused until ' + local(Date.parse(p.until), Date.now()) : 'Resume') : '';
     banner.firstElementChild.textContent = on ? reason(p) + ' No session starts and nothing is typed into a session until the room resumes. A session in a turn finishes it, and waits.' : '';
     document.documentElement.dataset.paused = on ? '1' : '';
+    const text = on ? reason(p) : '';
+    window.roomPause = { paused: on, why: on ? p.why : null, text };
+    window.dispatchEvent(new CustomEvent('room:pause', { detail: window.roomPause }));
+    if (choice.open) fillChoice();
   }
   let asked = 0;
   async function send(path, body) {
@@ -67,11 +82,18 @@
     banner.firstElementChild.textContent = (r && r.message) || 'The relay did not answer.';
   }
   const look = () => { const at = asked; return api('/pause').then((r) => { if (at !== asked) return; if (r && r.ok) draw(r); else if (!r || [401, 403, 404].includes(r.status)) set.hidden = btn.hidden = true; }); };
-  function pause(extra) {
-    const u = untilValue(until.value, day.value, Date.now());
-    if (u.error) { banner.hidden = false; banner.firstElementChild.textContent = u.error; return; }
-    send('/pause', Object.assign(u.value ? { until: u.value } : {}, extra));
+  function pause(extra, from) {
+    const f = from || { time: until, date: day };
+    const u = untilValue(f.time.value, f.date.value, Date.now());
+    if (u.error) { banner.hidden = false; banner.firstElementChild.textContent = u.error; if (from) pcSaid.textContent = u.error; return; }
+    return send('/pause', Object.assign(u.value ? { until: u.value } : {}, extra));
   }
+  const chosen = { time: pcUntil, date: pcDate };
+  window.addEventListener('office:pause-choice', () => { if (choice.open) return; fillChoice(); choice.showModal(); });
+  pcPause.addEventListener('click', async () => { await pause({}, chosen); if (window.roomPause.paused) choice.close(); });
+  pcNow.addEventListener('click', async () => { await pause({ now: true }, chosen); if (window.roomPause.paused) choice.close(); });
+  pcResume.addEventListener('click', async () => { await send('/resume', {}); if (!window.roomPause.paused) choice.close(); });
+  $('pc-close').addEventListener('click', () => choice.close());
   btn.addEventListener('click', () => { if (btn.getAttribute('aria-pressed') === 'true') send('/resume', {}); else pause({}); });
   nowBtn.addEventListener('click', () => pause({ now: true }));
   const testBtn =$('set-ntfy-test'), said = $('set-ntfy-said'), using = $('set-ntfy-using');

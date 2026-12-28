@@ -28,7 +28,7 @@ test('a task with no PR: the no-pr row acts with no PR and refuses a task that h
   assert.strictEqual(row(at({ pr: { state: 'OPEN', headRefOid: H } })), null);
 });
 
-test('every row names an owner, a rung and a jam kind the jam log counts, and only no-pr-gone needs no PR', () => {
+test('every row names an owner, a rung and a jam kind the jam log counts, and only the no-PR rows need no PR', () => {
   const kinds = Object.keys(jams.KINDS);
   assert.ok(kinds.length > 0);
   for (const r of ROWS) {
@@ -38,7 +38,7 @@ test('every row names an owner, a rung and a jam kind the jam log counts, and on
     assert.ok(kinds.includes(r.jam), r.id + ' jam kind ' + r.jam);
     assert.strictEqual(jamOf(r.id), old.jamOf(r.id), r.id);
   }
-  assert.deepStrictEqual(ROWS.filter((r) => r.pr === 'none').map((r) => r.id), ['no-pr-gone']);
+  assert.deepStrictEqual(ROWS.filter((r) => r.pr === 'none').map((r) => r.id), ['no-pr-gone', 'pr-create-refused']);
   assert.strictEqual(jamOf('nothing'), 'other');
   assert.strictEqual(ROWS.find((r) => r.id === 'told-again').next, 4);
 });
@@ -90,4 +90,17 @@ test('a row that was done is not done again, and no later row is tried', () => {
 test('the setting that runs the table is on in a new room', () => {
   const s = config.SETTINGS.find((x) => x.name === 'ruleTable');
   assert.strictEqual(s.def, true);
+});
+
+test('pr-create-refused: a refused gh pr create with a Dev that ended and no PR opens the PR, any other denial or a running Dev does not', () => {
+  const at = (o?) => ({ task: { id: 't8', state: 'building' }, pr: null, dev: { state: 'idle' }, denied: { command: 'gh pr create --title x', at: 5 }, done: {}, now: T0, wait: WAIT, ...o });
+  assert.deepStrictEqual(row(at()), ['pr-create-refused', 'open-pr']);
+  assert.deepStrictEqual(row(at({ dev: { state: 'gone' } })), ['pr-create-refused', 'open-pr']);
+  assert.deepStrictEqual(row(at({ denied: { command: 'cd x && gh pr create', at: 5 } })), ['pr-create-refused', 'open-pr']);
+  assert.strictEqual(row(at({ denied: { command: 'gh pr view 3', at: 5 } })), null);
+  assert.strictEqual(row(at({ denied: { command: 'echo gh pr created', at: 5 } })), null);
+  assert.strictEqual(row(at({ denied: null })), null);
+  assert.strictEqual(row(at({ dev: { state: 'working' } })), null);
+  assert.strictEqual(row(at({ pr: { state: 'OPEN', headRefOid: H } })) === null || row(at({ pr: { state: 'OPEN', headRefOid: H } }))[0] !== 'pr-create-refused', true);
+  assert.strictEqual(jamOf('pr-create-refused'), 'pr-create-refused');
 });

@@ -56,3 +56,18 @@ test('a paused room pushes nothing and shows nothing', async () => {
   assert.deepStrictEqual(pushed, []);
   assert.deepStrictEqual(quiet.needsOf('other'), []);
 });
+
+test('a quiet period is kept in the metrics store with its minutes from the first quiet minute, and one with no work counts none', async () => {
+  const metrics = require('../metrics.ts');
+  const T1 = T0 + 24 * 60 * MIN;
+  const run = (c, now, over) => quiet.sweep(now, async () => true, () => [c], async (ch, n) => Object.assign({}, facts({ activeAt: T1 - 31 * MIN }), over, { now: n }), async () => {});
+  for (let i = 0; i <= 40; i++) await run('zero', T1 + i * MIN, {});
+  for (let i = 0; i <= 40; i++) await run('idle', T1 + i * MIN, { prs: [] });
+  const mine = metrics.inputOf('zero', '1d', T1 + 40 * MIN).quiet;
+  assert.strictEqual(mine.length, 1);
+  assert.strictEqual(mine[0].from, T1 - MIN);
+  assert.strictEqual(require('../metrics-plan.ts').quietOf(mine, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 41);
+  assert.strictEqual(require('../metrics-plan.ts').quietOf(metrics.inputOf('idle', '1d', T1).quiet, T1 - 2 * 60 * MIN, T1 + 41 * MIN).total, 0);
+  assert.strictEqual(await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000), true);
+  assert.ok(fs.readFileSync(metrics.FILE, 'utf8').includes('"quiet"'), 'saved to the store');
+});

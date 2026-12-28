@@ -102,6 +102,12 @@
       good: 'Close to 0 hours. A short stall now and then is normal.',
       bad: 'Open Stalls by kind. The top bar is the bug to fix next: file a ticket for it, or use the fix the jam log names.'
     },
+    'tile:Quiet minutes': {
+      measures: 'Minutes the room was quiet while work was available.',
+      counted: 'From the quiet periods the relay keeps in its store (relay/quiet-room.ts), from the first quiet minute, only while an approved ticket or an open PR waited.',
+      good: '0 is the target.',
+      bad: 'Open Needs you and the Zero target card to see which day it was.'
+    },
     'tile:Jams fixed by hand': {
       measures: 'How many jams a person had to fix by hand.',
       counted: 'From the jam log in the state folder: each entry in the range of a known jam kind, not a pause note, and not written by Autopilot, the Lead, the room or the relay.',
@@ -290,11 +296,23 @@
       good: 'None in the range, which is the usual case.',
       bad: 'Each one is a finding no session could file. Clear Triage, or merge the PR with too many tickets, and ask the session to file the finding again.'
     },
+    'card:zero': {
+      measures: 'The two numbers the room is held to, each with a target of 0: minutes the room was quiet while work was available, and jams fixed by hand.',
+      counted: 'Quiet minutes come from the quiet-room watch (relay/quiet-room.ts): each period is kept in the metrics store, counted from its first quiet minute, and only when an approved ticket or an open PR was waiting. A period with no approved work counts 0. Jams fixed by hand are the jam log\'s jams not signed by Autopilot, the Lead, the room or the relay. Times are UTC.',
+      good: 'Both at 0 every day.',
+      bad: 'Quiet minutes mean work waited while nothing moved: open Needs you. A jam fixed by hand is a failure the room has no rule for: the manager files a ticket for its kind.'
+    },
     'card:leftovers': {
       measures: 'How many processes a test run left running in the checkout of a done task.',
       counted: 'From the relay\'s sweep (relay/leftovers-watch.ts): when a task is done, and every 10 minutes, it stops the processes still running in done checkouts and adds the count to the day. The chart shows the processes stopped, not those still running.',
       good: 'None, or a few. The relay stops them, but they hold memory until then.',
       bad: 'A test or script that leaves a server running is a bug. Find the test that does it and file a ticket to stop it at the end.'
+    },
+    'card:github': {
+      measures: 'How many requests the relay sent to GitHub in each hour, by kind: list, comments, read, write and merge.',
+      counted: 'Each request the relay sends through its one door to GitHub (relay/gh.ts) adds one to its hour and kind. A list is a read of many items (pull requests, files, checks), comments is a read of comments, read is any other read of one item, write is a comment, label, edit or other change, and merge is a merge. The free rate limit read is not counted. The counts are kept in the metrics file, so a restart does not lose them.',
+      good: 'Well under 5000 requests an hour for the whole account, which every room on it shares, and most of them lists or reads that the cache answers. A steady low count with a few writes and merges.',
+      bad: 'An hour near 5000, or a count of lists and reads far above writes, means a timer reads too often: the relay slows down and then stops reading. Find the kind that climbs and file a ticket for the timer behind it.'
     },
     'card:desks': {
       measures: 'What the desks were doing over the range: working, idle, waiting on you, stuck or free.',
@@ -367,6 +385,12 @@
       counted: 'From the run record kept with the Health samples (relay/uptime-plan.ts). A boot time more than 2 minutes from the kept one is a restart. Out of memory: programs were killed within 10 minutes of the last reading, or memory was at 95% of the limit or more. A restart or a new image: the relay was told to stop. Unknown: anything else. The last 20 are kept.',
       good: 'No rows, or only restarts you asked for. The first run on a computer is not a restart.',
       bad: 'Out of memory means the room ran too many programs: see Memory used and Processes. Unknown means a crash or a power cut, so check the container log and the host.'
+    },
+    'card:health-pauses': {
+      measures: 'How many times the manager paused the room in each month, how many of those were judged needed, and how long the room stood paused.',
+      counted: 'From the manager pauses kept as incidents for 90 days (relay/incidents.ts, relay/pause-months-plan.ts). A pause counts in the month it started, in UTC. The verdict is the person\'s answer to "Was this pause needed?", else the manager\'s retro, else no answer. Time paused is the minutes between the pause and the resume, and a pause still on adds none.',
+      good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
+      bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
     },
     'card:usd-day': {
       measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',

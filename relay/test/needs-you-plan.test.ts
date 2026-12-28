@@ -240,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -461,4 +461,14 @@ test('the quiet-room items show as their own kinds, and an empty or unnamed one 
   assert.strictEqual(items[0].line, 'The room is quiet.');
   assert.strictEqual(items[0].who, 'the relay');
   assert.deepStrictEqual(listOf({ seats: [], tasks: [], quietRoom: [] }), []);
+});
+
+test('a stalled task whose PR a waiting proposal names says which proposal it waits on', () => {
+  const asked = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, waitingProposals: ['P7'] })] })[0];
+  assert.strictEqual(asked.kind, 'handed-over');
+  assert.match(asked.line, /It waits on proposal P7, which the PM has not decided\.$/);
+  const plain = listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL, waitingProposals: [] })] })[0];
+  assert.strictEqual(plain.line, 'Decide on PR #12 (T-5): ' + STALL, 'no proposal names the PR, so the item is unchanged');
+  assert.strictEqual(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, handedOver: STALL })] })[0].line, plain.line);
+  assert.match(listOf({ tasks: [task({ state: 'waiting_on_you', pr: PR, waitingProposals: ['P7', 'P9'] })] })[0].line, /^Look at T-5: .* It waits on proposals P7, P9, which/);
 });

@@ -80,6 +80,10 @@
 // a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
 // then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
+// The built tickets and the since time are saved in the same file, under the same key check, so the first list after a restart asks
+// only for what changed since the saved time and the full list comes after RELAY_TICKET_FULL_READ_MS as usual. A saved ticket is
+// replaced when the list returns it. Comments of closed tickets are still read: they cost one request once, are kept by the
+// stamp above, and a closed ticket's notes show on the Board.
 // What the relay writes is kept the same way, with the time GitHub gave the write.
 //
 // A write to an issue that fails waits before its next try: RELAY_TICKET_RETRY_MS (15 seconds) after the
@@ -260,19 +264,20 @@ function open(options) {
   const blockerReads = new Map();
   const CACHE_FILE = o.cacheFile || path.join(path.dirname(KEY_FILE), 'github-cache.json');
   const keyId = () => crypto.createHmac('sha256', keyNow()).update('cache').digest('hex').slice(0, 16);
-  let cacheLoaded = false, cacheDirty = false;
+  let cacheLoaded = false, cacheDirty = false, savedLists: any = {};
   function loadReads() {
     if (cacheLoaded) return;
     cacheLoaded = true;
     const saved: any = store.load(CACHE_FILE, {}, store.isRecord);
     if (saved.key !== keyId()) return;
+    if (saved.v === 1 && store.isRecord(saved.lists)) savedLists = saved.lists;
     for (const [k, v] of Object.entries(saved.notes || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.notes)) noteReads.set(k, v);
     for (const [k, v] of Object.entries(saved.blockers || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.blockers)) blockerReads.set(k, v);
   }
   function saveReads() {
     if (!cacheDirty) return;
     cacheDirty = false;
-    try { store.save(CACHE_FILE, { key: keyId(), notes: Object.fromEntries(noteReads), blockers: Object.fromEntries([...blockerReads].filter(([, v]) => v.blockers.length)) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
+    try { store.save(CACHE_FILE, { key: keyId(), v: 1, notes: Object.fromEntries(noteReads), blockers: Object.fromEntries([...blockerReads].filter(([, v]) => v.blockers.length)), lists: Object.assign({}, savedLists, Object.fromEntries([...caches].filter(([, c]: any) => c.repo && c.sinceAt).map(([k, c]: any) => [k, { repo: c.repo, sinceAt: c.sinceAt, tickets: [...c.tickets.values()], unread: [...c.unread] }]))) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
   }
   const noteStamp = (issue) => [issue.updated_at, issue.comments].join(' ');
   async function notesOf(repo, issue) {
@@ -352,7 +357,7 @@ function open(options) {
   }
 
   const caches = new Map();
-  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, readers: 0, control: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
+  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, repo: null, started: false, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, readers: 0, control: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   const shown = (c, t) => (c.twins.has(t.id) ? Object.assign(copy(t), { likely: copy(c.twins.get(t.id)) }) : copy(t));
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
@@ -388,13 +393,26 @@ function open(options) {
     return out;
   }
 
+  function restore(project, repo, c) {
+    loadReads();
+    const saved = savedLists[project];
+    if (!saved || saved.repo !== repo || typeof saved.sinceAt !== 'string' || !Array.isArray(saved.tickets)) return;
+    const tickets = saved.tickets.filter((t) => t && typeof t.id === 'string');
+    c.tickets = new Map(tickets.map((t) => [t.id, t]));
+    for (const t of tickets) c.seen.add(t.id);
+    c.unread = new Set((Array.isArray(saved.unread) ? saved.unread : []).map(String));
+    c.sinceAt = saved.sinceAt; c.listedAt = Date.now(); c.fullAt = c.listedAt;
+  }
+
   function begin(project, repo) {
     const c = cacheOf(project);
     c.readers = 0;
+    if (!c.listedAt) restore(project, repo, c);
     c.control = new AbortController();
     const signal = c.control.signal;
     const began = Date.now(), seen = c.writes;
     c.refreshing = (async () => {
+      c.repo = repo;
       const full = !c.listedAt || !c.sinceAt || began - c.fullAt > FULL_EVERY_MS;
       const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true, signal);
       const all = (pages || []).flat();
@@ -412,10 +430,12 @@ function open(options) {
         for (const reads of [noteReads, blockerReads]) for (const k of [...reads.keys()]) if (k.startsWith(repo + ' #') && !listed.has(k)) { reads.delete(k); cacheDirty = true; }
       }
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
+      if (full || newest !== c.sinceAt) cacheDirty = true;
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;
       for (const [id, n] of c.wrote) if (n > seen && c.tickets.has(id)) fresh.set(id, c.tickets.get(id));
-      warnOfTwins(c, fresh, !c.listedAt);
+      warnOfTwins(c, fresh, !c.started);
+      c.started = true;
       c.tickets = fresh; c.listedAt = began; c.unread = unread;
       if (unread.size && !c.told) {
         c.told = true;

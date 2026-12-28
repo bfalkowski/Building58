@@ -1,7 +1,7 @@
 // The relay mechanic through a real relay, with a fake gh (relay/mechanic.ts): on by default, and while the person turns the switch off it does nothing; with the switch on, a task in
 // review whose PR merged is marked Done and the jam log says the relay fixed it, a PR no review read gets its first review, and what it did is
 // kept in mechanic.json so a restart does not do it, or log it, again. A session's token cannot turn the switch on.
-// The mechanic's own SETTLED tick:mechanic line (relay/settled.ts) is what each test waits on, so none polls the fake gh's looks. The relay is a child process, so a fake clock cannot reach its timer; RELAY_PR_WATCH_SECONDS=1 only sets how soon the next tick comes. A negative case waits for two ticks that end after the change, the second so that no tick that began before it counts.
+// The mechanic's own SETTLED tick:mechanic line (relay/settled.ts) is what each test waits on, so none polls the fake gh's looks. The relay is a child process, so a fake clock cannot reach its timer; RELAY_PR_WATCH_SECONDS=1 only sets how soon the next tick comes. The mechanic is on by default, so a negative case moves the task out of review before it turns reviews on: a tick between the two would log the first review the case expects none of. It waits for two ticks that end after the change, the second so that no tick that began before it counts. The first-review-once case does the same: it moves the task out of review and waits for those two ticks before it turns reviews on, so no tick can queue the first review before the case reads the empty list (ticket 2095).
 // Worker controls (1789): each of the first-review and merged cases has a twin with one fact changed. The merged-vs-open twin cannot go red when
 // the mechanic misreads the PR state, because autopilot.mergedYet reads the PR again itself; the first-review twin, which reads the task state, can.
 import { execFileSync } from 'child_process';
@@ -75,9 +75,11 @@ test('the mechanic marks a merged PR\'s task done, by the relay, and only while 
 
 test('a PR no review read gets its first review once, and a restart neither asks nor logs it again', async (t) => {
   const o = await office(t);
+  assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'changes_requested' })).status, 200);
+  await o.looked();
   assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.deepStrictEqual((await o.R.call('GET', '/reviews')).body.prs, [], 'no review record yet');
-  assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'in_review' })).status, 200);
   await o.waitFor(async () => (await o.jams()).length === 1, 'the jam for the first review');
   assert.deepStrictEqual([(await o.jams())[0].kind, (await o.jams())[0].by], ['no-first-review', 'the relay']);
   await o.waitFor(() => /no-first-review/.test(fs.existsSync(o.file()) ? fs.readFileSync(o.file(), 'utf8') : ''), 'the mechanic to keep what it did');
@@ -101,8 +103,8 @@ test('worker controls: with the switch on, a merged PR marks its task done, and 
 
 test('worker controls: a PR no review read gets its first review, and the same facts with the task at changes requested get none', async (t) => {
   const o = await office(t);
-  assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.strictEqual((await o.R.call('POST', '/tasks/' + o.task.id + '/move', { to: 'changes_requested' })).status, 200);
+  assert.strictEqual((await o.R.call('POST', '/reviews', { auto: true })).body.auto, true);
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { mechanic: true } })).status, 200);
   await o.looked();
   assert.deepStrictEqual(await o.jams(), [], 'negative: no first review for a task at changes requested');

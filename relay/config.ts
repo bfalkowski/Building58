@@ -2,6 +2,7 @@ import * as state from './state.ts';
 import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
 import * as skills from './skill-names.ts';
+import { realClock } from './clock.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
 
@@ -76,6 +77,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Level 6. Autopilot also needs the verdict that the nightly Exhibit run stored for the PR\'s head commit (on the exhibit-data branch) to say meets_policy before it merges. It waits while none is stored for the current head, and hands the PR to you when Exhibit says needs_person or error, or stays inconclusive for two nights. The nightly run must have checked the PR, or Autopilot never merges it. Off by default.' },
   { name: 'autopilotMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges a day', unit: 'merges', def: 10, min: 1, max: 200,
     what: 'The most PRs that Autopilot merges in one day. A PR merged for you or the Lead through the relay (ticket.ts merge-pr) counts too. After that, a PR that is ready waits for you or for the next day.' },
+  { name: 'personSlotMinutes', group: 'Autopilot', tab: 'autopilot', label: 'Slot for a merge by you', unit: 'minutes', env: 'RELAY_PERSON_SLOT_MS', scale: 1 / 60000, def: 20, min: 0, max: 240, zero: true,
+    what: 'A PR only you merge (a protected file), reviewed with a merge verdict and green CI, gets a slot: Autopilot updates it with main, and the room merges nothing else, its own or the Lead\'s, while the slot is open, so main does not move under the PR you approve. The push says it is green and up to date, approve and merge. The slot ends when the PR merges, or after this many minutes, and the room goes on. A PR gets one slot. 0 gives no slot.' },
   { name: 'autopilotApproveTriage', group: 'Autopilot', tab: 'autopilot', label: 'Approve Triage tickets by itself', kind: 'bool', def: true,
     what: 'While Autopilot is on and not paused, each pass moves a Triage ticket to Ready with your approval, marked approved by itself, so the room keeps working when Ready runs empty. It never approves a ticket of kind feature, one on hold, one with a proposal that waits, a standing ticket (Follow-ups, Hand checks, Constitution catch-up), a manager proposal, one whose text names the constitution, CLAUDE.md, a workflow, settings, trust, permissions or keys, or a GitHub issue from a login that is not the owner of the repo or the App of the room. The PM check before a start still runs, and a PR that changes a protected file still waits for you. Turning this off, Autopilot off or a pause stops it at once, and tickets already approved stay approved.' },
   { name: 'autopilotMainMerges', group: 'Autopilot', tab: 'autopilot', label: 'Merges of main in a row', unit: 'merges', def: 4, min: 1, max: 20,
@@ -141,9 +144,11 @@ const SETTINGS: Array<Record<string, any>> = [
   { name: 'needsAlertMinutes', group: 'Needs you', tab: 'room', label: 'Push an item left alone after', unit: 'minutes', env: 'RELAY_NEEDS_ALERT_MS', scale: 1 / 60000, def: 0, min: 0, max: 1440, zero: true,
     what: 'A high item on Needs you (another relay on this room\'s state folder, a red main, a memory kill), a question of a Dev that waits on you, or a proposal the PM has not decided, that stays there undismissed for this long is pushed through the room\'s one push channel (NTFY_TOPIC, else RELAY_ALERT_URL), and once more after the same wait, and then never again. The push is a short title and one sentence. It is off by default: a single item on Needs you does not push. Dismissing it stops the pushes. Nothing is sent while the room page is open and focused. A webhook that fails is tried again twice. 0 sends nothing.' },
   { name: 'gateCollectMinutes', group: 'Needs you', tab: 'room', label: 'Collect gates into one push for', unit: 'minutes', env: 'RELAY_GATE_COLLECT_MS', scale: 1 / 60000, def: 2, min: 0, max: 60, zero: true,
-    what: 'A gate is a place where work stops for you: a PR only you may merge, or tickets in Triage. When the first one opens, or one opens that the last push did not name, the relay waits this long for more, then sends one push through the room\'s one push channel: "waits on you for 3 things", one short line each. It never sends one push for each gate. 0 sends at once.' },
+    what: 'A gate is a place where work stops for you: a PR only you may merge, tickets in Triage, a workflow commit the room\'s App cannot push, a ticket that changed on GitHub after you approved it, or a change that may need a rollback. When the first one opens, or one opens that the last push did not name, the relay waits this long for more, then sends one push through the room\'s one push channel: "waits on you for 3 things", one short line each. It never sends one push for each gate. 0 sends at once.' },
   { name: 'gateRemindHours', group: 'Needs you', tab: 'room', label: 'Remind about open gates every', unit: 'hours', env: 'RELAY_GATE_REMIND_MS', scale: 1 / 3600000, def: 4, min: 0, max: 168, zero: true,
-    what: 'While any gate is open, the relay sends the same one push again this long after the last one. A gate has no safe default yet, so it keeps reminding until you answer or dismiss it. 0 sends no reminder.' },
+    what: 'While any gate is open, the relay sends the same one push again this long after the last one. A gate with no safe default keeps reminding until you answer or dismiss it. 0 sends no reminder.' },
+  { name: 'gateDefaultHours', group: 'Needs you', tab: 'room', label: 'Run a gate\'s safe default after', unit: 'hours', env: 'RELAY_GATE_DEFAULT_MS', scale: 1 / 3600000, def: 0, min: 0, max: 720, zero: true,
+    what: 'A ticket that changed on GitHub after you approved it is a gate with a safe default: when you have not answered it in this long, the relay parks the ticket once, with a note, so Autopilot goes on with the next one. You can take it out of Parked. Other gates have no default and keep reminding. 0 runs no default.' },
   { name: 'quietRoomMinutes', group: 'Needs you', tab: 'room', label: 'The room is quiet after', unit: 'minutes', env: 'RELAY_QUIET_ROOM_MS', scale: 1 / 60000, def: 30, min: 0, max: 10080, zero: true,
     what: 'Autopilot is on and not paused, work is left (an approved Ready ticket or an open task with a PR), and for this long no session was in a turn and no PR merged. The relay runs the mechanic first, then shows one item on Needs you, logs a jam (kind other, quiet-room), and sends one push through the room\'s one push channel, and one more every 6 hours. The merge limit of the day is not quiet. With no approved work Needs you says Autopilot has nothing it may start. 0 turns it off.' },
   { name: 'chatKeep', group: 'Chat and huddles', tab: 'chat', label: 'Posts kept in each chat channel', unit: 'posts', env: 'RELAY_CHAT_KEEP', def: 200, min: 10, max: 5000,
@@ -282,15 +287,15 @@ async function handle(req, res, channel, rest, rctx) {
   return true;
 }
 
-function every(name, fn, firstMs?, unitMs = 1000) {
+function every(name, fn, firstMs?, unitMs = 1000, clock = realClock) {
   let first = true, timer = null;
   const next = () => {
     const ms = get(name) * unitMs;
     const wait = ms > 0 ? (first && firstMs ? Math.min(ms, firstMs) : ms) : 5000;
-    timer = setTimeout(() => { if (get(name) > 0) { first = false; fn(); } next(); }, wait);
+    timer = clock.setTimeout(() => { if (get(name) > 0) { first = false; fn(); } next(); }, wait);
     timer.unref();
   };
-  onChange((names) => { if (names.includes(name)) { clearTimeout(timer); next(); } });
+  onChange((names) => { if (names.includes(name)) { clock.clear(timer); next(); } });
   next();
 }
 

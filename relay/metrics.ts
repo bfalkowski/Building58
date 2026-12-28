@@ -12,11 +12,13 @@
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.ts), with its
 //     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
+//   each hour's requests to GitHub by kind (list, comments, read, write, merge), counted by relay/gh.ts and saved every minute
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
 //     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
 //     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+// The file is saved with files.saveAsync, so the fsync of its several megabytes runs off the event loop, not on it every 5 minutes.
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
@@ -38,9 +40,11 @@ import { loopDelay, resetLoopDelay } from './loop-delay.ts';
 import * as skillSteps from './skill-steps.ts';
 import { oneLine } from './clean.ts';
 import * as roomHealth from './room-health.ts';
+import * as incidents from './incidents.ts';
 import { localOnly } from './local-only.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
+import * as gh from './gh.ts';
 import * as tasks from './tasks.ts';
 import * as autopilot from './autopilot.ts';
 import * as mainCi from './main-ci.ts';
@@ -65,7 +69,7 @@ const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    files.save(FILE, store, { compact: true });
+    files.saveAsync(FILE, store, { compact: true }).catch((e) => console.error('Could not save the metrics to ' + FILE + ': ' + e.message));
   } catch (e) { console.error('Could not save the metrics to ' + FILE + ': ' + e.message); }
 }
 
@@ -192,7 +196,15 @@ function backfillTraces(now) {
   if (changed) save();
   return changed;
 }
+let githubDirty = false;
+gh.tap((sort, at) => { if (plan.noteGithub(store, sort, at)) githubDirty = true; });
+function saveGithub() {
+  if (!githubDirty) return;
+  githubDirty = false;
+  save();
+}
 function start(channel) {
+  setInterval(saveGithub, 60 * 1000).unref();
   if (channel) channels.add(channel);
   roomNow(loopDelay());
   roomHealth.start();
@@ -212,6 +224,9 @@ function topFindings(days, n) {
 }
 function noteLeftovers(count) {
   if (plan.noteLeftovers(store, count, Date.now())) save();
+}
+function noteQuiet(channel, since, from, now, work) {
+  if (plan.noteQuiet(store, channel, since, from, now, work)) save();
 }
 function noteRefused(limit) {
   if (plan.noteRefused(store, limit, Date.now())) save();
@@ -237,7 +252,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -256,6 +271,7 @@ async function handle(req, res, channel, rest, ctx) {
   const data: Record<string, any> = plan.build(inputOf(channel, range, now));
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime());
+  data.pauses = incidents.pauseMonths(channel);
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
@@ -286,4 +302,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

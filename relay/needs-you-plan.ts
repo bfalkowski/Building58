@@ -13,6 +13,8 @@
 //
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
 // startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), kind start-check.
+// reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
+// strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
@@ -51,6 +53,7 @@
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
+// A task's waitingProposals is the ids of the proposals the PM has not decided that name the task's PR (relay/proposals.ts); a waiting or handed-over item of the task then says it waits on them.
 // lateProposals is [{ id, pr, line }], the proposals of a PR that the PM left undecided past the limit (relay/proposal-wait.ts).
 // flakes is the PRs that failed a known flaky test again after the relay reran it once: { pr, checks, ticket } (relay/flake.ts).
 //
@@ -139,7 +142,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -200,6 +203,11 @@ function copiesItem(t, item) {
   return item('copies', 'Move away ' + n + (n === 1 ? ' iCloud copy' : ' iCloud copies') + ' in the checkout of ' + nameOf(t) + ': ' + shown + '. Each is a copy of a tracked file, named like it plus a number, and holds no work. The merge hold and lint ignore them. Press Move them away. They go to a folder inside the checkout\'s git folder, and nothing is deleted.', { ticket: t.ticket || t.id, moveCopies: t.id });
 }
 
+function proposalNote(t) {
+  const ids = (Array.isArray(t.waitingProposals) ? t.waitingProposals : []).map((id) => oneLine(id, 20)).filter(Boolean).slice(0, 5);
+  return ids.length ? ' It waits on ' + (ids.length > 1 ? 'proposals ' : 'proposal ') + ids.join(', ') + ', which the PM has not decided.' : '';
+}
+
 function taskItem(t, dev) {
   const who = dev ? oneLine(dev.who, 40) || 'its Dev' : 'Worker on ' + nameOf(t);
   const pr = t.pr || null;
@@ -211,14 +219,14 @@ function taskItem(t, dev) {
   if (pr && t.prMerged) return item('merged', 'PR ' + numberOf(pr) + onPr + ' merged on GitHub. Move its task to Done.', { url: pr, done: t.id });
   if (pr && t.prOpen !== false && t.pushRefused && !(t.handedOver && t.devSaysBug)) return item('push-refused', 'Look at PR ' + numberOf(pr) + onPr + ': the push hold refused its Dev\'s push. ' + oneLine(t.pushRefused.why, 300) + (t.pushRefused.commits && t.pushRefused.commits.length ? ' Waiting to push: ' + t.pushRefused.commits.join(', ') + (t.pushRefused.stat ? ' (' + oneLine(t.pushRefused.stat, 120) + ')' : '') + '.' : '') + ' Press Fix it to lift the hold, so its Dev can push and a follow-up review checks it.', { url: pr, fix: t.id });
   if (t.handedOver && pr && t.prOpen !== false && t.reviewedSince) return reviewedLine(t, dev, item);
-  if (t.handedOver && pr && t.prOpen !== false && t.outOfReviews) return item('handed-over', 'Decide on PR ' + numberOf(pr) + onPr + ': ' + oneLine(t.handedOver, 300), t.repo ? { url: pr, review: { pr, from: t.repo } } : { url: pr });
-  if (t.handedOver && pr && t.prOpen !== false) return item('handed-over', 'Decide on PR ' + numberOf(pr) + onPr + ': ' + oneLine(t.handedOver, 300), t.devSaysBug ? { url: pr, fix: t.id } : { url: pr });
+  if (t.handedOver && pr && t.prOpen !== false && t.outOfReviews) return item('handed-over', 'Decide on PR ' + numberOf(pr) + onPr + ': ' + oneLine(t.handedOver, 300) + proposalNote(t), t.repo ? { url: pr, review: { pr, from: t.repo } } : { url: pr });
+  if (t.handedOver && pr && t.prOpen !== false) return item('handed-over', 'Decide on PR ' + numberOf(pr) + onPr + ': ' + oneLine(t.handedOver, 300) + proposalNote(t), t.devSaysBug ? { url: pr, fix: t.id } : { url: pr });
   if (pr && t.prOpen !== false && t.reviewFailed && !t.reviewRuns && /came back empty/.test(t.reviewFailed)) return item('review', 'Get a review of PR ' + numberOf(pr) + onPr + ': the review came back empty, twice, with no verdict line, a verdict that differs from the one recorded, or too few words on what was checked.', dev ? { terminal: dev.terminal } : { url: pr });
   if (pr && t.prOpen !== false && t.reviewFailed && !t.reviewRuns) return item('review', 'Get a review of PR ' + numberOf(pr) + onPr + ': its automatic review could not start, and the relay stopped trying. ' + oneLine(t.reviewFailed, 400), dev ? { terminal: dev.terminal } : { url: pr });
   if (t.state === 'waiting_on_you') {
     if (t.reviewRuns || t.reviewOwed || t.pipelineWaits || (dev && BUSY.includes(dev.live))) return null;
     const note = oneLine(t.handedOver || t.note, 300);
-    return item('waiting', 'Look at ' + nameOf(t) + ': its task is in Waiting on you.' + (note ? ' ' + note : ''), pr ? { url: pr } : dev ? { terminal: dev.terminal } : { ticket: t.ticket || t.id });
+    return item('waiting', 'Look at ' + nameOf(t) + ': its task is in Waiting on you.' + (note ? ' ' + note : '') + proposalNote(t), pr ? { url: pr } : dev ? { terminal: dev.terminal } : { ticket: t.ticket || t.id });
   }
   if (pr && t.prOpen !== false && t.onlyYouMerge) return item('merge', 'Merge PR ' + numberOf(pr) + onPr + ' yourself: ' + oneLine(t.onlyYouMerge, 300), { url: pr });
   if (t.bringBackWhy && !dev && BUILDING.includes(t.state)) return item('waiting', 'Free a desk or a slot for ' + nameOf(t) + ': Autopilot waits to bring back its Dev to fix PR ' + numberOf(pr) + '. ' + oneLine(t.bringBackWhy, 300), { ticket: t.ticket || t.id });
@@ -261,6 +269,7 @@ const WHY = {
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
   'start-check': 'Only you can fix the checkout\'s git identity or the remote\'s credentials.',
   'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
+  'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
   undone: 'Only you can say whether the undone change should come back.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
@@ -394,6 +403,12 @@ function listOf(input) {
   for (const n of (input && input.lateProposals) || []) {
     if (n && n.id && n.line) items.push({ kind: 'proposal-late', who: 'the PM', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
   }
+  for (const w of (input && input.strays) || []) {
+    if (!w || !w.branch || !w.command) continue;
+    const n = (w.commits || []).length;
+    const line = 'Push this as you: the branch ' + oneLine(w.branch, 120) + ' in ' + oneLine(w.cwd, 200) + ' has ' + n + (n === 1 ? ' commit' : ' commits') + ' that GitHub does not have, because GitHub refuses the room\'s App a push of a workflow file. No open task holds it. On your own computer, run ' + oneLine(w.command, 400) + '. This line clears when GitHub has the commit.';
+    items.push({ kind: 'workflow-push', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line, link: {}, id: 'workflow-push ' + oneLine(w.task, 300), branch: oneLine(w.branch, 120), commits: (w.commits || []).map((c) => ({ sha: oneLine(c.sha, 12), subject: oneLine(c.subject, 200) })), files: (w.files || []).map((f) => ({ file: oneLine(f.file, 200), diff: keepLines(f.diff, DIFF_LIMIT) })), command: oneLine(w.command, 400) });
+  }
   for (const n of (input && input.startCheck) || []) {
     if (n && n.id && n.line) items.push({ kind: 'start-check', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
@@ -403,6 +418,9 @@ function listOf(input) {
   for (const n of (input && input.noPrHold) || []) {
     if (n && n.id && n.line) items.push({ kind: 'no-pr-hold', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: {}, id: oneLine(n.id, 200) });
   }
+  for (const n of (input && input.reviewStuck) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'review-stuck', who: 'the relay', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
+  }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
@@ -411,7 +429,7 @@ function listOf(input) {
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;
-    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
+    const n = numberOf(f.pr), checks = oneLine((f.checks || []).join(', '), 120) || 'a check', ticket = f.ticket && /^[\w.-]{1,20}$/.test(String(f.ticket)) ? String(f.ticket) : null;
     items.push({ kind: 'flake', who: 'the relay', terminal: null, task: null, ticket: null, pr: f.pr, line: 'Look at PR ' + n + ': the check ' + checks + ' failed again on the same commit after the relay reran it once, so it does not rerun it again.' + (ticket ? ' It matches the known flake on ticket ' + ticket + '.' : '') + ' Rerun the job yourself, or fix the flake.', link: { url: f.pr } });
   }
   const changedIds = new Set(((input && input.changed) || []).map((c) => c && String(c.id)));

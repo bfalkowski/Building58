@@ -52,6 +52,7 @@ interface PageIds {
   "chat-rooms": HTMLElementTagNameMap['ol'];
   "chat-text": HTMLElementTagNameMap['input'];
   "chat-title": HTMLElementTagNameMap['h2'];
+  "claude-usage": HTMLElementTagNameMap['p'];
   "coo-ask": HTMLElementTagNameMap['button'];
   "coo-close": HTMLElementTagNameMap['button'];
   "coo-last": HTMLElementTagNameMap['button'];
@@ -169,6 +170,16 @@ interface PageIds {
   "org-you-photo": HTMLElementTagNameMap['span'];
   "org-you-stats": HTMLElementTagNameMap['span'];
   "party-btn": HTMLElementTagNameMap['button'];
+  "pause-choice": HTMLElementTagNameMap['dialog'];
+  "pause-choice-title": HTMLElementTagNameMap['h2'];
+  "pc-close": HTMLElementTagNameMap['button'];
+  "pc-date": HTMLElementTagNameMap['input'];
+  "pc-now": HTMLElementTagNameMap['button'];
+  "pc-pause": HTMLElementTagNameMap['button'];
+  "pc-resume": HTMLElementTagNameMap['button'];
+  "pc-said": HTMLElementTagNameMap['p'];
+  "pc-set": HTMLElementTagNameMap['span'];
+  "pc-until": HTMLElementTagNameMap['input'];
   "radio-btn": HTMLElementTagNameMap['button'];
   "radio-next": HTMLElementTagNameMap['button'];
   "radio-now": HTMLElementTagNameMap['span'];

@@ -2,12 +2,12 @@
 // (relay/jams.ts) and asks relay/manager-jams-plan.ts which kind of jam was logged three times in a day. For each
 // such cause it files one ticket labelled manager, with the jams as evidence, and posts a short note on the chat
 // board. The next look that sees new jams of the kind adds them to that ticket as a note, and files no second one.
-// Once a day it also types the jam summary to the manager session, so the session can judge what the relay cannot.
+// Once a day it also types the jam summary to the manager session, naming each jam fixed by hand in the last day (relay/metrics-plan.ts byHand) and the kinds with no open ticket, so the session can judge what the relay cannot.
 // It starts, moves, merges and closes nothing. It keeps its causes in RELAY_MANAGER_JAMS_FILE. See
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
-import { JAM_KINDS } from './metrics-plan.ts';
+import { JAM_KINDS, byHand } from './metrics-plan.ts';
 import * as plan from './manager-jams-plan.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -31,9 +31,16 @@ function save() {
 const chOf = (channel) => { const c = store[channel] || (store[channel] = {}); return Object.assign(c, { causes: c.causes || {}, dailyAt: c.dailyAt || 0 }); };
 const label = (kind) => JAM_KINDS[kind] || kind;
 
-function dailyText(kinds, causes) {
+function handLine(hand, causes) {
+  if (!hand.length) return ' No jam was fixed by hand in the last day.';
+  const open = new Set(causes.filter((x) => !x.fixedAt).map((x) => x.kind));
+  const names = hand.slice(0, 12).map((j) => label(j.kind) + (j.ticket ? ' on ' + j.ticket : '') + (j.by ? ' by ' + oneLine(j.by, 40) : '') + (open.has(j.kind) ? '' : ' (no open ticket)'));
+  return ' Jams fixed by hand in the last day, each one a failure of the room: ' + names.join('; ') + (hand.length > 12 ? ' and ' + (hand.length - 12) + ' more' : '') + '. File a ticket for each kind marked no open ticket.';
+}
+
+function dailyText(kinds, causes, hand = []) {
   const open = causes.filter((x) => !x.fixedAt).map((x) => label(x.kind) + ' is ticket ' + x.ticket).slice(0, 8);
-  return 'Daily jam review. File one ticket for each cause with no ticket, or add evidence to the ticket it has. Read the jam log, the metrics and the hand-overs, and ask what keeps causing them. Jams in the last 7 days by kind: ' + (kinds.length ? kinds.map(([k, n]) => label(k) + ' ' + n).join(', ') : 'none') + '. Causes that already have a ticket: ' + (open.join(', ') || 'none') + '.';
+  return 'Daily jam review. File one ticket for each cause with no ticket, or add evidence to the ticket it has. Read the jam log, the metrics and the hand-overs, and ask what keeps causing them. Jams in the last 7 days by kind: ' + (kinds.length ? kinds.map(([k, n]) => label(k) + ' ' + n).join(', ') : 'none') + '. Causes that already have a ticket: ' + (open.join(', ') || 'none') + '.' + handLine(hand, causes);
 }
 
 async function repoOf(channel, all) {
@@ -78,8 +85,9 @@ async function review(channel, now, log) {
     if (manager) {
       c.dailyAt = now;
       const kinds = Object.entries<any>(list.filter((j) => now - Date.parse(j.at) < 7 * plan.DAY).reduce((m, j) => Object.assign(m, { [j.kind]: (m[j.kind] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      const text = dailyText(kinds, Object.values<any>(c.causes));
-      delivery.promptOnce(channel, manager.id, oneLine(text, 1000), (problem) => { if (problem) log('The daily jam review was not told to the manager: ' + problem); else wake.touch(channel, Date.now()); });
+      const hand = list.filter((j) => now - Date.parse(j.at) < plan.DAY && byHand(j));
+      const text = dailyText(kinds, Object.values<any>(c.causes), hand);
+      delivery.promptOnce(channel, manager.id, oneLine(text, 1600), (problem) => { if (problem) log('The daily jam review was not told to the manager: ' + problem); else wake.touch(channel, Date.now()); });
     }
   }
   save();

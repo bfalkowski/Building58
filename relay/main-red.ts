@@ -6,13 +6,14 @@
 // it reruns the failed jobs once as well (ticket 2027: on 2026-12-27 a ticket of kind tests named the file, no rerun ran, and main stayed red for 10 hours), files nothing until the rerun settles, then files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
 // it files is kind flaky. A run whose failed log shows only a failure to reach GitHub (relay/network-rerun-plan.ts networkOnly) is rerun once the same way, with no ticket and no flake note, and a network-rerun jam: a ticket is filed only if that rerun is red again, and none when it passes. Autopilot starts that ticket first while main is red (relay/autopilot.ts). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
-// fix" with the run link (needsOf). When the fix ticket exists and no task builds it for 15 minutes (idleSince, plan.unbuiltLine), Needs you says so too. The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
+// fix" with the run link (needsOf). A ticket that names the red but cannot start (held back by a proposal or a hold, blocked, in Triage, not approved: autopilot-plan canStart) is not the fix: the relay files its own, with a title that names the run, a first line "Filed by the red-main rule." that no hold or proposal applies to, and Autopilot starts it outside Tickets at once; watchFix does the same when the fix it named turns out not to start (ticket 2060). A rerun that gh refuses is a high Needs you item with the command to run (refusedLine), and so is a red with no fix named for 30 minutes (stuckLine). A relay restart counts the 30 minutes from the restart (rec.seen). When the fix ticket exists and no task builds it for 15 minutes (idleSince, plan.unbuiltLine), Needs you says so too. The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
 // 50, so a restart does not rerun a run again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
 import * as networkPlan from './network-rerun-plan.ts';
 import * as plan from './main-red-plan.ts';
+import * as autopilotPlan from './autopilot-plan.ts';
 import * as files from './store.ts';
 import * as config from './config.ts';
 import * as tasks from './tasks.ts';
@@ -63,9 +64,11 @@ async function rerunNetwork(channel, rec) {
 
 async function ensureFix(channel, rec, passed) {
   const all = await tickets().listAll(channel);
-  const found = plan.fixOf(all, rec);
+  const found = plan.fixOf(all, rec, (t) => !!tasks.ofTicket(channel, t) || t.status === 'started' || autopilotPlan.canStart(t, all));
   if (found) { rec.fix = found.id; save(); return; }
   if (rec.filed) return;
+  const unstartable = plan.fixOf(all, rec);
+  rec.replaces = unstartable ? unstartable.id : undefined;
   rec.filed = true; save();
   const [status, out] = await tickets().fileAsRelay(channel, Object.assign(plan.filing(rec, passed), { repo: rec.repo, base: rec.branch }));
   if (status >= 400) { rec.filed = false; save(); throw new Error('could not file the fix ticket: ' + out.message); }
@@ -80,7 +83,7 @@ async function judge(channel, main) {
   if (!rec) {
     const log = await failedLog(main.run.url);
     const names = flake.readable(flake.testsOf(log));
-    rec = recs[key] = { channel, repo: main.repo, branch: main.branch, url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: names, reran: false, seenNotRed: false, second: false, filed: false };
+    rec = recs[key] = { channel, repo: main.repo, branch: main.branch, url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: names, reran: false, seenNotRed: false, second: false, filed: false, seen: Date.now() };
     save();
     if (networkPlan.decide({ logs: [log], head: main.run.url, rec: null }).act === 'rerun') { await rerunNetwork(channel, rec); return rec; }
     const known = flake.knownBy(await tickets().listAll(channel), names);
@@ -125,8 +128,16 @@ async function after(channel, rec) {
 }
 
 async function watchFix(channel, rec) {
+  const all = await tickets().listAll(channel);
+  const t = rec.fix ? all.find((x) => x.id === rec.fix) : null;
+  const working = !!(t && tasks.ofTicket(channel, t));
+  if (!!rec.working !== working) { rec.working = working; save(); }
   if (!rec.fix) return;
-  const t = (await tickets().listAll(channel)).find((x) => x.id === rec.fix);
+  if (!working && t && ['ready', 'triage'].includes(t.status) && !plan.ownTicket(t) && !autopilotPlan.canStart(t, all)) {
+    rec.fix = null; rec.filed = false; delete rec.idleSince; save();
+    await ensureFix(channel, rec, false);
+    return;
+  }
   if (t && tasks.ofTicket(channel, t)) { if (rec.idleSince) { delete rec.idleSince; save(); } return; }
   if (!rec.idleSince) { rec.idleSince = Date.now(); save(); }
 }
@@ -146,8 +157,9 @@ async function sweep() {
 
 function needsOf(channel, now = Date.now()) {
   const red = mainCi.redOf(channel);
-  const live = Object.values<any>(recs).filter((r) => r.channel === channel && r.fix && red.some((m) => m.run && m.run.url === r.url));
-  return live.map((r) => (r.second ? { url: r.url, line: plan.needsLine(r, r.fix) } : plan.unbuiltLine(r, r.fix, now, Number(process.env.RELAY_MAIN_RED_UNBUILT_MS) || plan.UNBUILT_MS))).filter(Boolean);
+  const live = Object.values<any>(recs).filter((r) => r.channel === channel && red.some((m) => m.run && m.run.url === r.url));
+  const wait = Number(process.env.RELAY_MAIN_RED_UNBUILT_MS) || plan.UNBUILT_MS;
+  return live.map((r) => (r.refused ? plan.refusedLine(r, r.fix) : r.fix && r.second ? { url: r.url, line: plan.needsLine(r, r.fix) } : (r.fix && plan.unbuiltLine(r, r.fix, now, wait)) || (!r.fix && plan.stuckLine(r, now)))).filter(Boolean);
 }
 
 const recOf = (channel, url) => recs[keyOf(channel, url)] || null;

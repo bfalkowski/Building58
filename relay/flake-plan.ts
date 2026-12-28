@@ -4,6 +4,7 @@
 //   testsOf(log)   the failing tests a failed job's log names: { names, files }, a file as .test.js or .test.ts. A file counts only
 //     from a line that says it failed: "(FAIL)" in the browser job's file lines, its "failed:" summary, or a unit failure line
 //     (not a pass line, a "##[group]file:" header, or a "--- file failed, run" line of a nested run). A name is read from "(fail) name", spec and TAP lines
+//     A test file path under /tmp/ is dropped first: the test controls job makes a bad.test.ts there that fails on purpose (ticket 2060)
 //   readable(tests)   the same tests, or none when no test name is read and more than 10 files are: a misread log
 //   knownBy matches a file by its name without .js or .ts, so a ticket filed before a test moved to .ts still owns it
 //   knownBy(tickets, tests)   the open flaky ticket that names each failing test, or each failing file when a log such as a
@@ -15,6 +16,7 @@
 //     second  it was rerun, a run since was not red, and it is red again: no second rerun
 //     check   red, never rerun: read the logs, and rerun once if every failed test is a known flake
 //     wait    nothing to do: not red, refused, or rerun and nothing new shows yet
+//   mergeOnly(commit)   true when the newest commit has two parents: a merge of the base. With a failing test the PR does not change, it is rerun once with no flaky ticket
 //   ownFailure(tests, changed)   true when the PR changes a test file that failed: the failure is its own
 
 const OPEN = ['triage', 'ready', 'started'];
@@ -30,12 +32,13 @@ const HEADER = /^\s*(?:##\[group\]|---\s)/;
 const BUN_FAIL = /^\s*\(fail\)\s+(.+?)(?:\s+\[\d+(?:\.\d+)?m?s\])?\s*$/;
 
 const PREFIX = /^[^\t\n]*\t[^\t\n]*\t\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/u;
+const TMP = /\S*\/tmp\/\S*\.test\.(?:js|ts)/g;
 const ANSI = new RegExp(String.fromCharCode(27) + '\\[[\\d;]*m', 'g');
 
 function testsOf(log) {
   const names = new Set(), files = new Set();
   for (const raw of String(log || '').split('\n')) {
-    const line = raw.replace(PREFIX, '').replace(ANSI, '');
+    const line = raw.replace(PREFIX, '').replace(ANSI, '').replace(TMP, '');
     const summary = line.match(SUMMARY);
     const failLine = FAIL_LINE.test(line);
     if (summary) { for (const f of summary[1].matchAll(FILE)) files.add(f[1]); continue; }
@@ -92,4 +95,6 @@ function decide({ p, rec }) {
 
 const ownFailure = (tests, changed) => tests.files.some((f) => (changed || []).map((c) => c.split('/').pop()).includes(f));
 
-export { testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
+const mergeOnly = (commit) => !!commit && Array.isArray(commit.parents) && commit.parents.length === 2;
+
+export { mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };

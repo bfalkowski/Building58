@@ -40,8 +40,8 @@
     "caught": 36
   },
   "relay/gates-plan.ts": {
-    "made": 62,
-    "caught": 60
+    "made": 78,
+    "caught": 78
   },
   "relay/health-plan.ts": {
     "made": 166,
@@ -115,9 +115,17 @@
     "made": 61,
     "caught": 57
   },
+  "relay/pause-months-plan.ts": {
+    "made": 22,
+    "caught": 18
+  },
   "relay/pause-plan.ts": {
     "made": 196,
     "caught": 131
+  },
+  "relay/person-slot-plan.ts": {
+    "made": 58,
+    "caught": 53
   },
   "relay/pm-check-plan.ts": {
     "made": 148,
@@ -143,6 +151,10 @@
     "made": 96,
     "caught": 57
   },
+  "relay/review-wait-plan.ts": {
+    "made": 32,
+    "caught": 25
+  },
   "relay/rollback-signals-plan.ts": {
     "made": 75,
     "caught": 58
@@ -158,6 +170,14 @@
   "relay/start-check-plan.ts": {
     "made": 38,
     "caught": 38
+  },
+  "relay/swarm-plan.ts": {
+    "made": 34,
+    "caught": 34
+  },
+  "relay/ticket-follow-plan.ts": {
+    "made": 19,
+    "caught": 19
   },
   "relay/trust-brake-plan.ts": {
     "made": 24,

@@ -24,7 +24,9 @@
 //   pm-never-answers      a Dev's proposal waits for the PM for good and holds the review of its PR (relay/proposal-wait.ts)
 //   relay-restarts        the relay stops in the middle of a step and is back 3 minutes later; what it keeps in files survives
 //   push-refused          the push webhook refuses for 10 minutes: a refused push is not counted and goes again after the wait
+//   main-red-fix-held     main goes red, the rerun is refused, and the one ticket that names the test is held back by a proposal (ticket 2060)
 //   main-red-one-test     main goes red on one test, stuck-message.test.ts, that no open ticket names (the way back is the revert at 60 minutes, relay/main-revert.ts)
+//   stop-hook-lost        a Dev ends its turn while the relay restarts and its Stop hook is lost: the relay still shows it as working, and its screen shows the idle prompt (ticket 1968, part 3)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
 // Ready empty with Triage full (1925) and the refused push (1927) are fixed, so the run passes them. A blocked Dev and a PM that
 // never answers are not: Needs you shows them below the push line, and fault-gaps.json lists them with their tickets.
@@ -37,9 +39,11 @@ import * as alert from '../needs-alert-plan.ts';
 import * as autoApprove from '../auto-approve.ts';
 import * as proposalWait from '../proposal-wait.ts';
 import { severityOf } from '../needs-you-plan.ts';
+import * as swarmPlan from '../swarm-plan.ts';
+import * as turnEnded from '../turn-ended.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -48,8 +52,8 @@ const RESTART_MIN = 3;
 const REFUSED_MIN = 10;
 const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible };
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null, idleFound: Function | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan, idleFound: turnEnded.screenIdle };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -60,6 +64,10 @@ const before1909: Rules = {
 };
 
 const before1925: Rules = { ...realRules, approve: null };
+const before2044: Rules = { ...realRules, swarm: null };
+const before2060: Rules = { ...realRules, canStart: null };
+const before1968: Rules = { ...realRules, idleFound: null };
+const IDLE_SCREEN = '❯';
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -81,7 +89,7 @@ function scheduleOf(seed, kinds, minutes) {
 
 const green = (at) => [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: new Date(at).toISOString(), completedAt: new Date(at).toISOString() }];
 
-function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3 }: { seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
+function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3, stallFix = false }: { stallFix?: boolean, seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
   const clock = fakeClock(Date.parse('2026-12-25T00:00:00Z'));
   const rng = rngOf(seed);
   const schedule = faults ? [...faults] : scheduleOf(seed, kinds, minutes);
@@ -112,6 +120,15 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       touchWaiters();
       return true;
     }
+    if (kind === 'main-red-fix-held') {
+      if (room.red) return false;
+      room.runs++;
+      const name = 'relay/test/held-' + room.runs + '.test.ts > breaks on main';
+      add({ title: 'Flaky: ' + name, kind: 'flaky', body: 'It fails now and then on main.', proposal: { action: 'merge', ids: ['1'] }, heldByFault: true });
+      room.red = { tests: { names: [name], files: [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), refused: true, fix: null, idleSince: null };
+      touchWaiters();
+      return true;
+    }
     if (kind === 'protected-file-pr') { const k = open.find((x) => !x.pr && !x.protectedFile); if (!k) return false; k.protectedFile = true; return true; }
     if (kind === 'dev-says-blocked') { const k = open.find((x) => x.devAlive && !x.pr && !x.blocked); if (!k) return false; k.blocked = true; return true; }
     if (kind === 'main-red-known-flaky') {
@@ -131,6 +148,14 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     }
     if (kind === 'pm-never-answers') { const k = open.find((x) => !x.verdict && !x.proposal); if (!k) return false; k.proposal = { id: 'P' + room.runs++, at: clock.now() }; return true; }
     if (kind === 'relay-restarts') { if (room.downUntil > clock.now()) return false; room.downUntil = clock.now() + RESTART_MIN * MINUTE; return true; }
+    if (kind === 'stop-hook-lost') {
+      if (room.downUntil > clock.now()) return false;
+      const k = open.find((x) => x.devAlive && !x.pr && !x.blocked && !x.stopLost);
+      if (!k) return false;
+      k.stopLost = true; k.screen = IDLE_SCREEN;
+      room.downUntil = clock.now() + RESTART_MIN * MINUTE;
+      return true;
+    }
     if (kind === 'push-refused') { room.refusedUntil = clock.now() + REFUSED_MIN * MINUTE; return true; }
     if (kind === 'pr-behind-main') { const k = open.find((x) => x.pr && !x.behind); if (!k) return false; k.behind = 3 + Math.floor(rng() * 25); k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; return true; }
     return false;
@@ -140,10 +165,11 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const red = room.red;
     if (!red) return;
     if (!red.fix) {
-      const known = mainRed.fixOf(board, red);
+      const known = mainRed.fixOf(board, red, rules.canStart ? (t) => hasTask(t) || rules.canStart(t, board, now) : undefined);
       if (known) red.fix = known.id;
-      else if (mainRed.rerunStale(red, now)) {
-        const f = mainRed.filing(red, false);
+      else if (red.refused || mainRed.rerunStale(red, now)) {
+        const held = mainRed.fixOf(board, red);
+        const f = mainRed.filing(held ? { ...red, replaces: held.id } : red, false);
         red.fix = add({ title: f.title, body: f.text, kind: f.kind, priority: f.priority }).id;
         touchWaiters();
       }
@@ -160,10 +186,20 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const next = fixing || rules.nextTicket(board, hasTask, only, undefined, now);
     if (!next) return;
     next.status = 'started';
-    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false, blocked: false, proposal: null, behind: 0, updates: 0 });
+    tasks.push({ ticket: next.id, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: false, work: stallFix && fixing ? Infinity : 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, protectedFile: false, waitsMain: false, person: false, blocked: false, stopLost: false, screen: '', proposal: null, behind: 0, updates: 0 });
+  }
+
+  function swarm(now) {
+    const red = room.red;
+    if (!rules.swarm || !red || !red.fix) return;
+    const group = tasks.filter((k) => k.ticket === red.fix);
+    const first = group.find((k) => !k.swarm);
+    if (!first || !first.open) return;
+    for (let i = 0; i < rules.swarm.due({ now, startedAt: first.startedAt, have: group.length }); i++) tasks.push({ ...first, open: true, devAlive: true, turns: 0, turnAt: now, startedAt: now, swarm: true, work: 4 + Math.floor(rng() * 4), pr: null, verdictAt: 0, verdict: null, waitsMain: false, updates: 0 });
   }
 
   function watchdog() {
+    for (const k of tasks.filter((x) => x.open && x.stopLost)) if (rules.idleFound && rules.idleFound(k.screen)) { k.stopLost = false; k.devAlive = false; }
     for (const k of tasks.filter((x) => x.open && !x.devAlive && !x.pr)) {
       const step = devGone.step({ pr: false, commits: 0, dirty: false, restarts: [], fresh: fresh.get(k.ticket) || 0 });
       if (step.act === 'ready') { fresh.set(k.ticket, (fresh.get(k.ticket) || 0) + 1); k.open = false; board.find((t) => t.id === k.ticket).status = 'ready'; } else { k.devAlive = true; moved(k); }
@@ -171,7 +207,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   }
 
   function work(now) {
-    for (const k of tasks.filter((x) => x.open && x.devAlive && !x.pr && !x.blocked && now - x.turnAt >= TURN_EVERY)) {
+    for (const k of tasks.filter((x) => x.open && x.devAlive && !x.stopLost && !x.pr && !x.blocked && now - x.turnAt >= TURN_EVERY)) {
       k.turns++; k.turnAt = now; moved(k);
       if (k.turns >= k.work) {
         k.pr = { state: 'OPEN', mergeStateStatus: 'CLEAN', headRefOid: 'h' + k.ticket, statusCheckRollup: green(now), files: k.protectedFile ? ['CLAUDE.md', 'relay/x.ts'] : ['relay/x.ts'] };
@@ -181,6 +217,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const needs: any[] = [];
     for (const k of tasks.filter((x) => x.open && x.blocked)) needs.push({ id: 'blocked:' + k.ticket, severity: severityOf('question'), line: 'Answer the Dev of ' + k.ticket + ': it is blocked and waits on you.', credit: 'task:' + k.ticket });
     for (const k of tasks.filter((x) => x.open && x.pr)) {
+      if (!k.open) continue;
       if (!k.verdict && !k.proposal && now >= k.verdictAt) { k.verdict = { posted: true, kind: 'merge', commit: k.pr.headRefOid, gateOpen: false }; moved(k); }
       if (!k.verdict) continue;
       const step = rules.forPr(k.pr, k.pr.files, k.verdict, 1, 3, false, undefined, undefined, 'main', false);
@@ -201,7 +238,10 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (gate) { k.waitsMain = true; continue; }
       const fixed = fixes(ticket);
       k.open = false; ticket.status = 'done';
-      if (fixed) { room.red = null; }
+      if (fixed) {
+        room.red = null;
+        if (rules.swarm) for (const o of rules.swarm.losers(tasks.map((x, i) => ({ id: String(i), state: x.open ? 'building' : 'done', merged: x === k })).filter((x) => tasks[Number(x.id)].ticket === k.ticket))) { tasks[Number(o.id)].open = false; tasks[Number(o.id)].closedBySwarm = true; }
+      }
       if (fixed) touchWaiters();
     }
     for (const k of tasks.filter((x) => x.open && x.proposal)) {
@@ -213,7 +253,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   function track_(now) {
     const keys = new Set<string>();
     for (const k of tasks) if (k.open) keys.add('task:' + k.ticket);
-    for (const t of board) if (t.status === 'ready' && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
+    for (const t of board) if (t.status === 'ready' && !t.heldByFault && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
     for (const t of autoApprove.eligible(board.filter(allowedBy), APPROVE)) keys.add('ticket:' + t.id);
     for (const key of keys) if (!items.has(key)) items.set(key, { since: now, pushed: false });
     for (const key of [...items.keys()]) if (!keys.has(key)) items.delete(key);
@@ -255,6 +295,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     watchRed(now);
     watchdog();
     start(now);
+    swarm(now);
     if (now < room.downUntil) { check(now); continue; }
     const needs = work(now);
     track_(now);
@@ -275,5 +316,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, FAULTS, LIMIT_MIN };
 export type { Rules };

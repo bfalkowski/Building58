@@ -23,6 +23,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      The slot (relay/person-slot-plan.ts, ticket 1937): such a PR with a merge verdict at its head and green CI takes the channel's one slot (c.slot, once
+//      for each PR: rec.slotUsed). Behind main, follow updates it (updateWithMain), and while the slot is open lastChecks refuses every merge of another PR
+//      (condition person-slot) and the person's merge of any PR is never asked. The slot ends when its PR is no longer open, or Slot for a merge by you
+//      (personSlotMinutes, 20) passes, and the merges go on. slotReady says the PR is green and up to date, and the gates digest (relay/gates.ts) pushes it.
 //      A task whose branch, or its branch plus -workflow, holds a workflow commit GitHub lacks is not marked done when
 //      its PR merges (markDone, relay/workflow-push.ts): its ticket stays open until GitHub has it or a person says not needed.
 //      Commits not pushed wait RELAY_LEFT_OUT_MS (5 minutes) from the first look that saw them before the
@@ -55,6 +59,7 @@
 //      order, each on its own checks as always. A person's own merge is not held.
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
+//   1f. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 30 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
@@ -152,6 +157,7 @@ import * as noCheckRun from './no-check.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { lastSaid } from './last-said.ts';
 import * as noPrHold from './no-pr-hold-plan.ts';
+import * as reviewWait from './review-wait-plan.ts';
 import * as dismissedItems from './needs-dismissed.ts';
 import { scrub } from './scrub.ts';
 import * as conflictText from './conflict-text.ts';
@@ -163,9 +169,11 @@ import * as ghDoor from './gh.ts';
 import * as mergeQueue from './merge-queue.ts';
 import * as stuckLog from './stuck.ts';
 import * as config from './config.ts';
+import * as slotPlan from './person-slot-plan.ts';
 import * as exhibit from './exhibit.ts';
 import * as pmCheck from './pm-check.ts';
 import * as jams from './jams.ts';
+import * as waitLadder from './wait-ladder.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import { settled } from './settled.ts';
@@ -601,6 +609,7 @@ async function look(channel) {
   if (/^Paused /.test(c.idle || '')) { c.idle = null; save(); }
   if (update.restarting()) return;
   movedAgain(channel);
+  endStaleSlot(channel);
   holdPushes(channel);
   for (const task of tasks.list(channel).filter(mineTask)) track(channel, task);
   const owedFirst = (t) => (t.bringBack ? t.bringBack.at : Infinity);
@@ -662,18 +671,52 @@ async function follow(channel, task) {
   if (!got) return;
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
-  if (got.pr.state !== 'OPEN') return;
+  if (got.pr.state !== 'OPEN') { endStaleSlot(channel, task.pr); return; }
   const locked = plan.lockedOf(got.files, ownRepo(task));
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
+  await settleUpdate(channel, task, rec, got.pr);
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
+  if (plan.updateSettled({ from: rec.updateFrom, head: got.pr.headRefOid, status: got.pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
+  releaseUpdateTurn(channel, task, f.d);
   if (f.why !== rec.handedOver) {
     rec.handedOver = f.why; save();
     if (f.main && f.why !== rec.notedWhy) { rec.notedWhy = f.why; save(); tasks.record(task, { type: 'note', note: 'Autopilot: ' + f.why }); tasks.save(); }
   }
   readyNow(channel, task, rec, f);
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
+  if (await slotFor(channel, task, rec, got.pr, f, dev)) return;
   if (f.d.act === 'conflict') await askToMergeMain(channel, task, rec, got.pr, dev);
   else if (f.d.act === 'bring-back' && ['fix', 'conflict'].includes(f.d.for)) await bringBack(channel, task, rec, f.d, f.d.for === 'fix' ? latest(rec).commit : got.pr.headRefOid, got.pr);
+}
+const slotMs = () => Number(config.get('personSlotMinutes')) * 60000;
+async function slotFor(channel, task, rec, pr, f, dev) {
+  const c = chOf(channel), now = Date.now();
+  const s = slotPlan.stepOf({ slot: c.slot || null, me: task.pr, now, limitMs: slotMs(), used: !!rec.slotUsed, act: f.d.act });
+  if (s.act === 'end') { c.slot = null; save(); note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why); }
+  if (s.act === 'open') {
+    takeSlot(channel, task.pr, now); rec.slotUsed = true;
+    note(channel, (task.ticket || 'Task ' + task.id) + ': ' + s.why + ' The room merges nothing else for up to ' + Math.round(slotMs() / 60000) + ' minutes.');
+  }
+  if (!['open', 'keep'].includes(s.act)) { if (c.updating === task.pr) { c.updating = null; save(); } return false; }
+  markSlotReady(channel, s.ready);
+  if (!s.update) return false;
+  await updateWithMain(channel, task, rec, pr, dev);
+  return true;
+}
+function markSlotReady(channel, ready) { const slot = chOf(channel).slot; if (slot && slot.ready !== ready) { slot.ready = ready; save(); } }
+function takeSlot(channel, pr, now) { chOf(channel).slot = { pr, since: now, ready: false }; save(); }
+const slotHoldFor = (channel, pr, byPerson, now = Date.now()) => (byPerson ? null : slotPlan.holdOf({ slot: chOf(channel).slot || null, me: pr, now, limitMs: slotMs() }));
+function slotReady(channel, pr, now = Date.now()) {
+  const slot = store[channel] && store[channel].slot;
+  return !!slot && slot.pr === pr && slot.ready && slotPlan.openOf({ slot, now, limitMs: slotMs() });
+}
+function endStaleSlot(channel, closed?) {
+  const c = chOf(channel);
+  if (!c.slot || (closed && c.slot.pr !== closed)) return;
+  const open = !closed && tasks.list(channel).some((t) => t.pr === c.slot.pr && t.state !== 'done');
+  if (open && slotPlan.openOf({ slot: c.slot, now: Date.now(), limitMs: slotMs() })) return;
+  if (c.updating === c.slot.pr) c.updating = null;
+  c.slot = null; save();
 }
 function giveBackUnlocked(channel, task, rec) {
   rec.ready = null;
@@ -833,6 +876,8 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
   if (order.act === 'wait') return no('api-version-turn', order.why, { act: 'wait' });
   if (order.act === 'ask-main') return no('api-version-turn', 'Its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.', { act: 'wait', askMain: true });
   if (c.merged >= MAX_MERGES_A_DAY()) return no('merges-a-day', 'Ready to merge, but Autopilot has merged ' + MAX_MERGES_A_DAY() + ' PRs today, its limit. Merge it yourself, or wait for tomorrow.');
+  const slotHold = slotHoldFor(channel, task.pr, byPerson);
+  if (slotHold) return no('person-slot', slotHold.why, { act: 'wait' });
   if (!(await prComments.checkNow(channel, task))) return no('comments-unread', 'Ready to merge, but its comments could not be read, so it waits for the next look.');
   if (rec.handedOver && !byPerson) return no('handed-over', 'Autopilot handed it to the person: ' + rec.handedOver, { quiet: true });
   if (task.reviews && task.reviews.pending) return no('review-news', 'New review news came in as it was about to merge, so its Dev hears it first.', { act: 'wait' });
@@ -1167,6 +1212,28 @@ async function redFixOf(channel, only) {
   }
   return null;
 }
+const REVIEW_LIMIT = () => Number(process.env.RELAY_REVIEW_START_LIMIT_MS) > 0 ? Number(process.env.RELAY_REVIEW_START_LIMIT_MS) : undefined;
+function waitingReviews(channel) {
+  const c = chOf(channel), queued = [...new Set(reviews.waiting(channel).concat(reviews.startingOf(channel)))];
+  const limits = REVIEW_LIMIT() ? { reviewMs: REVIEW_LIMIT() } : undefined;
+  const r = reviewWait.stepOf(c.reviewWait, queued, Date.now(), limits);
+  const changed = JSON.stringify(r.state) !== JSON.stringify(c.reviewWait);
+  c.reviewWait = r.state;
+  const minutes = reviewWait.minutesOf(limits ? limits.reviewMs : waitLadder.LIMITS.reviewMs);
+  for (const pr of r.fresh) {
+    const task = tasks.list(channel).find((t) => t.pr === pr);
+    jams.record(channel, Object.assign(reviewWait.jamOf(pr, minutes), { ticket: task && task.ticket || undefined, since: new Date(r.state.since[pr]).toISOString() }));
+    note(channel, 'The review of ' + pr + ' did not start in ' + minutes + ' minutes, so Autopilot starts the next ticket without waiting for it.');
+  }
+  if (changed) save();
+  return queued.filter((pr) => !r.stuck.includes(pr));
+}
+const reviewStuckItems = (channel) => {
+  const w = store[channel] && store[channel].reviewWait;
+  if (!w) return [];
+  const minutes = reviewWait.minutesOf(REVIEW_LIMIT() || waitLadder.LIMITS.reviewMs);
+  return Object.keys(w.jammed).map((pr) => reviewWait.itemOf(pr, w.since[pr], minutes));
+};
 const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
   const c = chOf(channel);
@@ -1221,7 +1288,7 @@ async function maybeStart(channel) {
     const waitWip = (message) => { c.idle = 'Waiting for room under the WIP limit: ' + message; };
     const building = loadOf(channel);
     if (building >= tasks.wipLimit()) { waitWip(building + (building === 1 ? ' task is' : ' tasks are') + ' being built' + (building > tasks.building(channel) ? ' or waiting for a Dev' : '') + ', and the limit is ' + tasks.wipLimit() + '.'); return; }
-    const queued = reviews.waiting(channel).concat(reviews.startingOf(channel));
+    const queued = waitingReviews(channel);
     if (queued.length) { c.idle = 'Waiting for the review of PR ' + number(queued[0]) + ' to start: it goes first.'; return; }
     const check = pmCheck.consult(channel, next, all);
     if (check.wait) { c.idle = check.wait; return; }
@@ -1746,4 +1813,4 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { view, noPrHoldItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
