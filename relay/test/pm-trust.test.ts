@@ -2,9 +2,12 @@
 // answer does depends on the rung: 1 Advise writes it on the ticket, 2 Hold and propose files a proposal and the
 // ticket does not start, 3 Order lets the PM set the order, 4 Close and merge carries the close or merge out. The
 // check never blocks the room: no PM, or no answer in time, and Autopilot starts the ticket and says why.
+// The room's gh is the fake one with no pull requests, so the check brief is the same size on every machine. With the real gh the
+// brief carried the repo's last 30 pull requests, and two briefs did not fit in the 16 KB the relay keeps of a screen (ticket 2038).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -17,7 +20,10 @@ const rung = (R, n) => R.call('POST', '/settings', { values: { pmTrust: n } });
 const setting = async (R, name) => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === name);
 
 async function room(env) {
-  const R = await H.relay({ RELAY_AUTOPILOT_TICK_MS: '200', ...env });
+  const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await H.relay({ RELAY_AUTOPILOT_TICK_MS: '200', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...env });
+  const stop = R.stop;
+  R.stop = async () => { try { await stop(); } finally { H.removeDir(gh); } };
   const repo = H.makeRepo(R.home);
   assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotAtOnce: 5, wipLimit: 10 } })).status, 200);
   const ap = async () => (await R.call('GET', '/autopilot')).body;
@@ -58,6 +64,7 @@ test('rung 1, Advise: the PM checks the ticket, the advice is on it, and Autopil
   assert.match(screen, /main: search the code for/);
   assert.match(screen, /what keeps the room working \(stalls, lost work, broken setup\), security, what the person marked high, then the rest/);
   assert.match(screen, /A low priority ticket at the top of Ready is the first thing to question/);
+  assert.match(screen, /the relay read them, so look nothing up on GitHub for them\): none\./, 'the brief lists no pull requests, so its size does not depend on the repo\'s GitHub');
   assert.strictEqual((await taskOf(id)), undefined, 'nothing starts before the PM answers');
   assert.match((await ap()).idle, new RegExp('Waiting for the PM to check ' + id));
   const r = await seat.advise(id, { answer: 'duplicate', of: other, why: 'Same work as ' + other + '.' });
