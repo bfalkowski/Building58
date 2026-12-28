@@ -1,5 +1,6 @@
 // The child of relay/test/gh-requests-metrics.test.ts: one relay process. "count" sends a run of calls through relay/gh.ts, saves, and
 // ends. "read" starts fresh on the same state folder and prints the counts Metrics would answer.
+import fs from 'fs';
 import * as gh from '../gh.ts';
 import * as metrics from '../metrics.ts';
 
@@ -10,7 +11,9 @@ if (process.argv[2] === 'count') {
   gh.count(['pr', 'view', '8']);
   gh.count(['pr', 'comment', '8', '--body', 'x']);
   gh.count(['api', 'repos/o/r/issues/8/comments']);
+  const before = fs.existsSync(metrics.FILE);
   metrics.saveGithub();
+  console.log(JSON.stringify({ before, after: fs.existsSync(metrics.FILE), tapped: gh.made(), file: metrics.FILE, dir: fs.readdirSync(process.env.RELAY_STATE_DIR).filter((n) => !n.endsWith('.lock')) }));
 } else {
   console.log(JSON.stringify(metrics.inputOf('c', '1d', 0).github));
 }
