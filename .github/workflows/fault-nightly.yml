@@ -1,0 +1,55 @@
+# The fault harness on 2000 more seeds, once a night on main (ticket 1948). relay/fault-seeds.ts prints one JSON line,
+# { seeds, failed: [{ seed, text }] }. For each failing seed the job files one GitHub issue titled "Fault seed N breaks the
+# invariant", unless an issue with that title exists, open or closed, so a seed is filed once. The room reads the issue as a
+# ticket. At most 5 issues a night. A red night never fails a pull request, and the job fails when it files, so Actions shows it.
+name: Fault nightly
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fault-nightly
+  cancel-in-progress: false
+
+jobs:
+  seeds:
+    name: Fault seeds 1000 to 2999
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: install bun
+        run: sh docker/install-bun.sh "$HOME/.bun/bin" && echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - name: run the seeds
+        run: bun relay/fault-seeds.ts --seeds 1000-2999 --json > "$RUNNER_TEMP/faults.json"
+        continue-on-error: true
+      - name: file one issue for each new failing seed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(bun -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(r.failed.length)' "$RUNNER_TEMP/faults.json")
+          echo "$count of the seeds broke the invariant." >> "$GITHUB_STEP_SUMMARY"
+          [ "$count" = 0 ] && exit 0
+          filed=0
+          for i in $(seq 0 $((count - 1))); do
+            seed=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).failed[Number(process.argv[2])].seed)' "$RUNNER_TEMP/faults.json" "$i")
+            text=$(bun -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).failed[Number(process.argv[2])].text)' "$RUNNER_TEMP/faults.json" "$i")
+            title="Fault seed $seed breaks the invariant"
+            known=$(gh issue list --state all --search "\"$title\" in:title" --json title --jq "[.[] | select(.title == \"$title\")] | length")
+            if [ "$known" != 0 ]; then echo "Seed $seed is filed already." >> "$GITHUB_STEP_SUMMARY"; continue; fi
+            [ "$filed" -ge 5 ] && break
+            printf '%s\n\nRun it by hand: bun relay/fault-seeds.ts --seed %s (docs/manual/fault-seeds.md).\n' "$text" "$seed" | gh issue create --title "$title" --body-file -
+            filed=$((filed + 1))
+          done
+          [ "$filed" = 0 ] || exit 1
