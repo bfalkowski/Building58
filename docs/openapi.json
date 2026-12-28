@@ -7327,6 +7327,12 @@
               "null"
             ]
           },
+          "desk": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "briefed": {
             "type": "boolean"
           },
