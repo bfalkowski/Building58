@@ -18,6 +18,7 @@ const RULES = [
   ['an AWS access key', /\b(AKIA|ASIA)[0-9A-Z]{16}\b/],
   ['a GitHub token', /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b/],
   ['an Anthropic or OpenAI key', /\bsk-[A-Za-z0-9_-]{20,}/],
+  ['an Atlassian API token', /\bATATT[A-Za-z0-9_=-]{20,}/],
   ['a Slack token', /\bxox[abeprs]-[A-Za-z0-9-]{10,}/],
   ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
   ['a Stripe key', /\b[sr]k_live_[0-9A-Za-z]{16,}/],

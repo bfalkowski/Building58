@@ -20,6 +20,7 @@ config:
   RELAY_ROLLBACK_SECONDS: "60"
   EGRESS_MODE: enforce
   RELAY_ACCESS_TEAM: ""
+  RELAY_JIRA_URL: ""
   ROOM_REPOS: ""
   ROOM_PLUGINS: "mattpocock-skills@claude-plugins-official, pstack@cursor-plugins"
 

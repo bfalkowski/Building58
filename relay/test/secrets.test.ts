@@ -11,6 +11,7 @@ const HOOKS = path.resolve(import.meta.dirname, '..', '..', '.githooks');
 const AWS = 'AKIA' + 'ABCDEFGHIJKLMNOP';
 const GITHUB = 'ghp' + '_' + 'a'.repeat(36);
 const CLAUDE = 'sk' + '-ant-' + 'a'.repeat(30);
+const ATLASSIAN = 'ATATT' + '3xFfGF0' + 'a'.repeat(40);
 const PEM = '-----BEGIN RSA ' + 'PRIVATE KEY-----';
 const ROOMKEY = '3f9a' + 'c27d41be86a05c9d1e72';
 const DBWORD = 'correct' + '-horse-battery';
@@ -37,6 +38,7 @@ const stopped = {
   'an AWS key': ['a.js', 'const k = "' + AWS + '";\n'],
   'a GitHub token': ['a.md', 'token ' + GITHUB + '\n'],
   'an Anthropic key': ['a.sh', 'export KEY=' + CLAUDE + '\n'],
+  'an Atlassian API token': ['a.md', 'RELAY_JIRA_TOKEN=' + ATLASSIAN + '\n'],
   'a private key': ['a.txt', PEM + '\n'],
   'a quoted password': ['a.js', 'const password = "' + WORD + '";\n'],
   'an unquoted password in config': ['a.yml', 'db_password: ' + WORD + '1!\n'],

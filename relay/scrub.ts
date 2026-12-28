@@ -7,6 +7,7 @@ const SHAPES = [
   /\b(AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g,
   /\bsk-[A-Za-z0-9_-]{16,}/g,
+  /\bATATT[A-Za-z0-9_=-]{20,}/g,
   /\bxox[abeprs]-[A-Za-z0-9-]{10,}/g,
   /\bAIza[0-9A-Za-z_-]{35}\b/g,
   /\b[sr]k_live_[0-9A-Za-z]{16,}/g,
