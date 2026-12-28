@@ -38,7 +38,7 @@ test('every row names an owner, a rung and a jam kind the jam log counts, and on
     assert.ok([1, 2].includes(r.step), r.id);
     assert.ok(['open', 'merged', 'none'].includes(r.pr), r.id);
     assert.ok(kinds.includes(r.jam), r.id + ' jam kind ' + r.jam);
-    assert.strictEqual(jamOf(r.id), old.jamOf(r.id), r.id);
+    assert.strictEqual(jamOf(r.id), r.id === 'red-idle' ? 'dev-idle' : old.jamOf(r.id), r.id);
   }
   assert.deepStrictEqual(ROWS.filter((r) => r.pr === 'none').map((r) => r.id), ['no-pr-gone', 'pr-create-refused']);
   assert.strictEqual(jamOf('nothing'), 'other');

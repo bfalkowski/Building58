@@ -12,7 +12,7 @@
 //   check  (facts, context) => null, or a hit { act, cause, why, list?, since? }. The first row whose check hits wins, so one
 //          look does one thing for one task. A hit with `since` is held back until `facts.wait` has passed since then (told-again). A hit whose key is in facts.done is skipped, and no later row is tried (once for each
 //          PR, head and cause). A hit with list: true is only shown, never acted on (a file only a person merges, a Dev at a question).
-//   red-idle (ticket 2084 part 2): the newest commit has been red (facts.redSince) and its Dev idle (dev.since), both for the limit of the red-idle row in relay/wait-ladder.ts (30 minutes): the PR goes to the person (act red-idle, one Needs you item (kind handed-over, relay/mechanic.ts redIdleItems) that names the PR) and a dev-idle jam is logged by the relay. It acts once for each PR and head.
+//   red-idle (ticket 2084 part 2): the newest commit has been red (facts.redSince) and its Dev idle (dev.since), both for the limit of the red-idle row in relay/wait-ladder.ts (30 minutes): the PR goes to the person (act red-idle, one Needs you item (kind handed-over, relay/mechanic.ts redIdleItems) that names the PR) and a dev-idle jam is logged by the relay. It acts once for each PR and head. The older plan (relay/mechanic-plan.ts) has no such row, so the equality test leaves it out.
 // nextMove(facts) returns { row, act, key, why } or null, the same as relay/mechanic-plan.ts, which stays behind the switch
 // Settings > Run the mechanic from the rule table (ruleTable, on by default) until the fault test passes with it off and the
 // loop reads the work table's due rows (ticket 1970); relay/test/rule-table.test.ts holds the two to the same answers.

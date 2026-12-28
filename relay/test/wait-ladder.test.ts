@@ -40,9 +40,14 @@ for (const w of WAITS.filter((x) => x.fallback)) {
   });
 }
 
-for (const w of WAITS.filter((x) => !x.fallback && x.ask)) {
+for (const w of WAITS.filter((x) => !x.fallback)) {
   test(w.id + ': with no safe default the person comes after the fresh session had its time, and not before', () => {
     const limit = w.limit(LIMITS), askedAt = T0 + limit;
+    if (!w.ask) {
+      assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt - 1 }).step, 'wait');
+      assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt }).push, true, 'no session is asked, so the person comes at the limit');
+      return;
+    }
     assert.strictEqual(stepOf(w.id, { since: T0, now: askedAt + ASK_MS - 1, askedAt }).step, 'wait');
     assert.deepStrictEqual(stepOf(w.id, { since: T0, now: askedAt + ASK_MS, askedAt }).push, true);
   });
