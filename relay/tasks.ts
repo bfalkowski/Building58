@@ -688,7 +688,7 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 function allOfTicket(channel, ticket) { return tasksOf(channel).filter((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); }
-function ofTicket(channel, ticket) { const t = tasksOf(channel).find((x) => x.ticket === ticket.id && x.ticketAt === ticket.createdAt); return t ? view(channel, t) : null; }
+function ofTicket(channel, ticket) { const all = allOfTicket(channel, ticket); const t = all.find((x) => x.headToHead && x.pr && prMerged(channel, x)) || all[0]; return t ? view(channel, t) : null; }
 async function mainCheckout(from) {
   const [gitDir, common] = (await git(from, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])).split('\n');
   if (gitDir === common) return git(from, ['rev-parse', '--show-toplevel']);
