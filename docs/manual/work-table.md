@@ -1,7 +1,7 @@
 # The work table
 
-Every piece of work that waits has one row in the work table, so nothing waits in silence (epic 1931). The table is `waits.json` in the
-relay's state folder, kept by `relay/waits.ts`. A row has:
+Every piece of work that waits has one row in the work table, so nothing waits in silence (epic 1931). The table is kept by `relay/waits.ts` in the
+relay's store (a file in the state folder, or the database on a Postgres room); read it through the API, not the folder. A row has:
 
 - **item**: what waits, by kind and id.
 - **state**: the state it waits in.

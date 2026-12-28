@@ -5,7 +5,7 @@ behavior. The fixes are separate tickets, each with a setting (see the end).
 
 ## Where the numbers come from
 
-- Totals: the relay metrics store (`metrics.json`, key `spend`), one record per session with its
+- Totals: the relay metrics store (`relay/metrics.ts`, key `spend`; ask the API, since a Postgres room keeps no current file), one record per session with its
   input, cache-write, cache-read and output tokens. The same source as the Tokens floor (ticket 1061).
   Each record is the sum for the whole life of the session, not for one day. Each of the three roles
   has one session, so the 3 December totals in the ticket are life totals.
