@@ -76,6 +76,7 @@ The NetworkPolicies (`deploy/k8s/templates/networkpolicy.yaml`) give the boundar
 - The room reaches only the egress proxy (3128), Postgres (5432) and DNS. Postgres reaches nothing. Only the front reaches the room, and
   only the room reaches Postgres and the egress proxy. Each rule names pods of the room's own namespace, so a pod of another namespace
   cannot reach the room or Postgres.
+- DNS is allowed to pods labelled `k8s-app: kube-dns`. A cluster with NodeLocal DNSCache, or DNS pods with another label, needs that rule changed, or the room and the proxy lose DNS with no clear error.
 - Only the egress proxy reaches the internet, and not the cluster's own addresses: `networkPolicy.insideCidrs` (the private ranges by
   default) is left out of its way. If your pod or service range is public, add it there.
 
