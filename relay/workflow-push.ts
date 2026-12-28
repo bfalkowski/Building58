@@ -16,7 +16,7 @@
 // The item keeps its branch: a Dev who switches back to the task branch leaves the -workflow branch's commit in it.
 // While an item is open its task is not marked done when its PR merges (relay/autopilot.ts markDone), so the
 // ticket stays open until GitHub has the commit or a person says it is not needed (1863).
-//   sweepBranches(channel)      one item for each local branch in a task's repo, of a done or no task, that holds a workflow commit GitHub lacks (no ticket): keyed by repo and branch, kept apart from tasks (strays(channel)), cleared by check
+//   sweepBranches(channel)      one item for each local branch in a repo of any task, any ticket or the room's own, held by a task or not, of a done or no task, that holds a workflow commit GitHub lacks (no ticket): keyed by repo and branch, kept apart from tasks (strays(channel)), cleared by check
 //   of(channel, id), waits(channel, id), reasonFor(channel, id, fallback), list(channel)
 import { execFile } from 'child_process';
 import * as state from './state.ts';
@@ -29,6 +29,8 @@ import * as tasksModule from './tasks.ts';
 import * as deliveryModule from './delivery.ts';
 import * as jamsModule from './jams.ts';
 import * as configModule from './config.ts';
+import * as ticketsModule from './tickets.ts';
+import path from 'path';
 
 const REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 const WAITS = 'waits on the person: push';
@@ -109,7 +111,7 @@ async function open(channel, { task, terminal, branch = null }: any) {
   return item;
 }
 
-const hooks = { taskOf: null, tell: null, jam: null };
+const hooks = { taskOf: null, tell: null, jam: null, repos: null };
 function use(overrides) { Object.assign(hooks, overrides); }
 function taskOf(channel, ev) {
   if (hooks.taskOf) return hooks.taskOf(channel, ev);
@@ -179,11 +181,11 @@ async function sweep(channel, list = tasksModule.list(channel)) {
 
 const STRAY = 'branch:';
 const isStray = (id) => String(id).startsWith(STRAY);
-async function sweepBranches(channel, list = tasksModule.list(channel)) {
+async function sweepBranches(channel, list = tasksModule.list(channel), repos = null) {
   const ofOpenTask = new Set();
   for (const t of list) if (t.state !== 'done' && t.branch) { ofOpenTask.add(t.branch); ofOpenTask.add(t.branch + '-workflow'); }
   const c = chOf(channel);
-  for (const repo of [...new Set(list.map((t) => t.repo).filter(Boolean))]) {
+  for (const repo of repos || await knownRepos(channel, list)) {
     const names = (await git(repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])) || '';
     for (const branch of names.split('\n').filter(Boolean)) {
       const id = STRAY + repo + ':' + branch;
@@ -194,6 +196,14 @@ async function sweepBranches(channel, list = tasksModule.list(channel)) {
       save();
     }
   }
+}
+async function knownRepos(channel, list) {
+  const found = new Set(list.map((t) => t.repo).filter(Boolean));
+  if (hooks.repos) { for (const r of await hooks.repos(channel)) found.add(r); return [...found]; }
+  for (const t of await ticketsModule.listAll(channel).catch(() => [])) if (t.repo) found.add(t.repo);
+  const own = await tasksModule.mainCheckout(path.join(import.meta.dirname, '..')).catch(() => null);
+  if (own) found.add(own);
+  return [...found];
 }
 const strays = (channel) => list(channel).filter((i: any) => isStray(i.task));
 
@@ -214,4 +224,4 @@ function begin() {
 }
 
 const reasonOfExport = () => WAITS;
-export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };
+export { REFUSAL, refusedIn, noteHook, open, check, sweep, sweepBranches, knownRepos, strays, of, waits, reasonFor, reasonOfExport as reasonOf, list, drop, use, reload, begin };

@@ -104,12 +104,22 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: bun .githooks/check-secrets.js --diff "$BASE" HEAD
       - run: bun install --frozen-lockfile
+      - name: postgresql-client-17, so relay/test/backup-real.test.ts runs and does not skip
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
       - run: bun run lint
       # tsc --noEmit over relay/, office/ and shared/, against the per-file counts in tsc-baseline.json
       # (relay/typecheck.ts). A new type error fails here, and so does a count that went down but was not lowered.
       - name: type check
         if: needs.changes.outputs.docs != 'true'
         run: bun run typecheck
+      # The fault harness (relay/test/fault-room.ts) on 200 fixed seeds, about a second. A seed that breaks the
+      # invariant is printed with its faults and the item, and fails the job. By hand: docs/manual/fault-seeds.md.
+      - name: fault seeds
+        if: needs.changes.outputs.docs != 'true'
+        timeout-minutes: 2
+        run: bun relay/fault-seeds.ts --seeds 1-200
       # A pull request that changes only documents (every file is under docs/ or ends in .md, the changes job's docs
       # output) runs lint and the test files that name a changed document, not the whole suite, so it is green in
       # about two minutes and the person can merge it before main moves again. A push to main still runs everything.
