@@ -5,7 +5,7 @@
 // room, and logs a flake-blocks jam by the relay. It never reruns a head twice. When that head fails again after a
 // run that was not red, the PR goes to the shared failure channel (relay/failures.ts) while Let the Lead unstick the
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
-// tried again, and a log that names no test file is checked against the changed test files the ticket names, so a timeout log still gets its rerun. The records are kept in RELAY_FLAKE_FILE
+// tried again. When no flaky ticket names the test but the newest commit is a merge commit (two parents) and the PR does not change the failing test file, it is rerun once too, with no ticket note. A log that names no test file is checked against the changed test files the ticket names, so a timeout log still gets its rerun. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
@@ -48,7 +48,9 @@ async function knownTicket(channel, pr, p) {
     if (plan.ownFailure(tests, changed)) return null;
     const found = plan.knownBy(await ticketsModule.listAll(channel), tests);
     if (found && plan.changesFlake(found, changed)) return null;
-    return found ? { id: found.id, tests: tests.names.slice(0, 3) } : null;
+    if (found) return { id: found.id, tests: tests.names.slice(0, 3) };
+    const commit = JSON.parse(await gh.run(['api', 'repos/' + repoOf(pr) + '/commits/' + p.head], { timeout: 30000 }));
+    return plan.mergeOnly(commit) ? { id: null, tests: tests.names.slice(0, 3) } : null;
   })().catch((e) => { console.error('Flake check of ' + pr + ': ' + e.message); checked.delete(key); return null; });
   checked.set(key, asked);
   return asked;
@@ -64,6 +66,11 @@ async function rerun(channel, pr, p, found) {
   if (!got.done.length) return;
   pipeline.soon(pr);
   const checks = got.done.join(', '), test = found.tests.length ? ' (' + found.tests.map((t) => oneLine(t, 100)).join('; ') + ')' : '';
+  if (!found.id) {
+    jams.record(channel, { kind: 'flake-blocks', pr, by: 'the relay', worker: 'flake', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. The newest commit is a merge commit and the PR does not change the failing test' + test + '.', 200) });
+    chat.announce(channel, 'The relay reran the failed job of PR ' + numberOf(pr) + ' once: ' + checks + '. The newest commit is a merge commit and the PR does not change the failing test.');
+    return;
+  }
   const tickets = ticketsModule;
   await tickets.noteAsRelay(channel, found.id, 'PR ' + numberOf(pr) + ' went red on ' + short(p.head) + ' only on this known flake: check ' + checks + test + '. The relay reran the failed job once. A second failure on the same commit is not rerun.');
   jams.record(channel, { kind: 'flake-blocks', ticket: found.id, pr, by: 'the relay', worker: 'flake', fix: oneLine('Reran the failed job of ' + numberOf(pr) + ' once: ' + checks + '. Known flake, ticket ' + found.id + '.', 200) });
@@ -74,7 +81,7 @@ async function second(channel, pr, p, rec) {
   if (rec.second) return;
   rec.second = true; save();
   const checks = rec.checks.join(', ');
-  await ticketsModule.noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
+  if (rec.ticket) await ticketsModule.noteAsRelay(channel, rec.ticket, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after the relay reran it once: check ' + checks + '. The relay does not rerun it again.');
   if (config.get('leadUnstick') && failures.shareFailure(channel, pr, rec.checks)) rec.shared = true;
   save();
   chat.announce(channel, 'PR ' + numberOf(pr) + ' failed again on ' + short(p.head) + ' after one rerun: ' + checks + '. ' + (rec.shared ? 'It went to the shared failure channel.' : 'It is on Needs you.'));
