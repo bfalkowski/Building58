@@ -30,12 +30,15 @@
 //
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
+// With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
+//
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
 // store by its .js name from before the move to TypeScript: when that file is gone and a .ts file is beside it,
 // storeFile loads the .ts file.
 // The store is loaded with createRequire, not import, because it is a file named at run time and the relay needs it
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
+import * as ticketMirror from './ticket-mirror.ts';
 import * as kindLabel from './kind-label.ts';
 import { closeComment } from './close-comment.ts';
 import { createRequire } from 'node:module';
@@ -161,6 +164,10 @@ store.update = async (project, id, changes, options?) => {
   if (now && changes && changes.status === 'done' && now.status === 'done' && now.closedAs !== 'replaced') for (const fn of hooks.ticketDone.fns) { try { fn(project, now, null, Date.now()); } catch (e) { console.error('A ticket done callback failed: ' + e.message); } }
   return now;
 };
+
+const mirrorStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
+const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
+if (mirror) mirror.kick();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
@@ -1434,5 +1441,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { mirror, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
