@@ -9,7 +9,7 @@
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again.
 // The Dev of a red head is told once for each head, with the PR watch off or on (tell, kept as 'told <pr>' in the same file): at once when
 // the head is not a rerun candidate, and for a rerun candidate only after its one rerun is red again or gh refused it, so the rerun
-// comes before the tell. A rerun still red 30 minutes after it (RERUN_WAIT_MS) counts as red again even when no poll saw it run. A tell that expired unread (12 h) is made again for that head. Every open task PR is polled by the pipeline (relay/tasks.ts), so the sweep has data for a PR with no review record. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
+// comes before the tell. A rerun still red 30 minutes after it (RERUN_WAIT_MS) counts as red again even when no poll saw it run. A tell that expired unread (12 h) is made again for that head. A tell that left the queue before its expiry counts as delivered, which the sweep sets itself, so a restart that lost the delivery's callback does not tell again. Every open task PR is polled by the pipeline (relay/tasks.ts), so the sweep has data for a PR with no review record. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
 // read (gh failed) tells nothing and is read again. See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
@@ -115,7 +115,9 @@ function tell(channel, task, p) {
 async function look(channel, task) {
   const pr = task.pr, p = pipeline.of(pr), rec = recs[pr];
   const call = plan.decide({ p, rec, now: Date.now() });
-  if (recs['told ' + pr] && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
+  const sent = recs['told ' + pr];
+  if (sent && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
+  else if (plan.landed(sent, Date.now(), delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr))) { sent.delivered = true; save(); }
   if (call.act === 'forget') { delete recs[pr]; save(); return; }
   if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
   if (call.act === 'second') { await second(channel, pr, p, rec); tell(channel, task, p); return; }

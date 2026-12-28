@@ -19,6 +19,7 @@
 //     wait    nothing to do: not red, or rerun and nothing new shows yet
 //   a red rerun that no poll saw run (seenNotRed never set) counts as second once RERUN_WAIT_MS has passed since the rerun, given now
 //   told(rec, head, now, queued)   true when the head was told: delivered, still queued or not yet expired, or told by the review; false after a tell expired unread
+//   landed(rec, now, queued)   true when a tell no longer queued before its expiry went in, so delivered is set even when a restart lost the delivery's callback
 //   redText(pr, head)   what the Dev of a red head is told, once for each head (relay/flake.ts), with or without the PR watch
 //   mergeOnly(commit)   true when the newest commit has two parents: a merge of the base. With a failing test the PR does not change, it is rerun once with no flaky ticket
 //   ownFailure(tests, changed)   true when the PR changes a test file that failed: the failure is its own
@@ -90,6 +91,8 @@ function changesFlake(ticket, changed) {
 const RERUN_WAIT_MS = 30 * 60 * 1000;
 const told = (rec, head, now, queued) => !!rec && rec.head === head && (rec.delivered !== false || !rec.expiresAt || now < rec.expiresAt || !!queued);
 
+const landed = (rec, now, queued) => !!rec && rec.delivered === false && !queued && now < rec.expiresAt;
+
 function decide({ p, rec, now }: { p: any, rec: any, now?: number }) {
   if (!p || p.open === false || !p.head) return { act: rec ? 'forget' : 'wait' };
   if (rec && rec.head !== p.head) return { act: 'forget' };
@@ -107,4 +110,4 @@ const mergeOnly = (commit) => !!commit && Array.isArray(commit.parents) && commi
 
 const redText = (pr, head) => 'A check failed on your PR ' + pr + ' at ' + String(head).slice(0, 7) + '. Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.';
 
-export { RERUN_WAIT_MS, told, redText, mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };
+export { RERUN_WAIT_MS, told, landed, redText, mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };

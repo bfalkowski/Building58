@@ -59,6 +59,8 @@ test('a plain red head is told once at once, and a red merge commit is rerun fir
   await swept(); await swept();
   assert.strictEqual(await told(1), 0, 'the merge commit is rerun first, so its Dev is not told yet');
   assert.strictEqual(await told(2), 1, 'once for the head');
+  const kept = () => JSON.parse(fs.readFileSync(path.join(R.home, '.office-world', 'flake-reruns.json'), 'utf8'))['told ' + url(2)];
+  await until(() => kept() && kept().delivered === true, 'the tell marked delivered ');
   const seen = R.settled('flake:seen-not-red', { fresh: true });
   answers(all([{ __typename: 'CheckRun', name: 'unit', status: 'IN_PROGRESS', conclusion: '' }]));
   await seen;
@@ -101,4 +103,12 @@ test('a tell that expired unread is made again for the head; one delivered, queu
   assert.strictEqual(flakePlan.told(rec({ expiresAt: now + 1 }), h, now, false), true, 'not expired yet');
   assert.strictEqual(flakePlan.told(rec({ expiresAt: undefined }), h, now, false), true, 'told by the review, nothing queued');
   assert.strictEqual(flakePlan.told(rec({}), head('c'), now, false), false, 'another head');
+});
+
+test('a tell that left the queue before it expired is delivered, and one still queued or past its expiry is not marked', () => {
+  const now = 5000000, rec = (o) => Object.assign({ head: head('b'), expiresAt: now + 1, delivered: false }, o);
+  assert.strictEqual(flakePlan.landed(rec({}), now, false), true, 'gone from the queue before expiry');
+  assert.strictEqual(flakePlan.landed(rec({}), now, true), false, 'still queued');
+  assert.strictEqual(flakePlan.landed(rec({ expiresAt: now }), now, false), false, 'gone at expiry: it may have expired unread');
+  assert.strictEqual(flakePlan.landed(rec({ delivered: true }), now, false), false, 'already marked');
 });
