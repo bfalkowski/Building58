@@ -23,7 +23,8 @@ import * as failuresModule from './failures.ts';
 const KEY = 'lead-check';
 const seen = new Map();
 const waitFactor = (n) => (n >= 4 ? 4 : n === 3 ? 2 : 1);
-const signature = (channel) => JSON.stringify([forLead(channel).map((i) => [i.kind, i.id, i.owner, i.text]), failureLines(channel)]);
+const failureRooms = (channel) => (config.get('leadUnstick') ? failuresModule.rooms(channel).map((r) => [r.name, r.failure.key]) : []);
+const signature = (channel) => JSON.stringify([forLead(channel).map((i) => [i.kind, i.id, i.owner, i.text]), failureRooms(channel)]);
 function note(channel, sig) {
   const was = seen.get(channel), n = was && was.sig === sig ? was.n + 1 : 1;
   seen.set(channel, { sig, n, skip: waitFactor(n) - 1 });

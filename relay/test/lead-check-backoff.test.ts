@@ -10,13 +10,14 @@ let minutes = 60;
 plant('terminal.ts', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onEnd() {} });
 plant('tasks.ts', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 plant('delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop: (c, k) => { const i = pending.findIndex((d) => d.key === k); if (i >= 0) pending.splice(i, 1); }, onStuck() {} });
-plant('failures.ts', { rooms: () => [], leadLines: () => [] });
-plant('config.ts', { get: (n) => (n === 'leadCheckMinutes' ? minutes : false), every() {}, onChange() {} });
+let open = [], leadLinesCalls = 0;
+plant('failures.ts', { rooms: () => open, leadLines: () => { leadLinesCalls++; return open.map((r) => '#' + r.name); } });
+plant('config.ts', { get: (n) => (n === 'leadCheckMinutes' ? minutes : n === 'leadUnstick'), every() {}, onChange() {} });
 const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');
 lead.begin();
 
-test.beforeEach(() => { stuck.reset(); lead.reset(); saved.length = 0; pending.length = 0; minutes = 60; });
+test.beforeEach(() => { stuck.reset(); lead.reset(); saved.length = 0; pending.length = 0; minutes = 60; open = []; leadLinesCalls = 0; });
 
 const ticks = (n) => { let sent = 0; for (let i = 0; i < n; i++) { pending.length = 0; const before = saved.length; lead.heartbeat(); sent += saved.length - before; } return sent; };
 const gaps = (n) => { const out = []; let last = 0; for (let i = 1; i <= n; i++) { pending.length = 0; const b = saved.length; lead.heartbeat(); if (saved.length > b) { out.push(i - last); last = i; } } return out; };
@@ -57,4 +58,28 @@ test('a day of an idle list at 60 minutes gets fewer prompts than 24', () => {
   stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'Main is red' });
   const total = 1 + ticks(24);
   assert.ok(total < 12, 'prompts in 24 hours: ' + total);
+});
+
+test('a failure channel opening or closing prompts at once and resets the wait', () => {
+  stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'first' });
+  gaps(8);
+  open = [{ name: 'failure-browser', failure: { key: 'browser' } }];
+  assert.strictEqual(ticks(1), 1, 'opening');
+  assert.deepStrictEqual(gaps(4), [1, 1, 2]);
+  open = [];
+  assert.strictEqual(ticks(1), 1, 'closing');
+});
+
+test('the heartbeat reads the failure lines once for each prompt, so New posts text is kept for the prompt', () => {
+  open = [{ name: 'failure-browser', failure: { key: 'browser' } }];
+  stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'first' });
+  leadLinesCalls = 0;
+  ticks(1);
+  assert.strictEqual(leadLinesCalls, 1);
+  ticks(0);
+  leadLinesCalls = 0;
+  pending.length = 0;
+  lead.heartbeat();
+  lead.heartbeat();
+  assert.ok(leadLinesCalls <= 1, 'a skipped tick reads none');
 });
