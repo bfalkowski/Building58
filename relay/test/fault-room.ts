@@ -10,7 +10,7 @@
 // every open task and every approved Ready ticket must, within LIMIT_MIN minutes, move (a turn, a PR, a review, a merge,
 // a start) or have one push sent to the person that names it. A Ready ticket the person's only filter leaves out is not
 // an item, since the person chose it, except the fix ticket of a red main, which the filter must not hold (1909).
-// A task that waits on a red main moves when the main moves. The push comes from Needs you after needsAlertMinutes (set to 15 by the room).
+// A task that waits on a red main moves when the main moves, and counts as told when the push for the fix of that red goes out: the push is the cause it waits on (seed 152, ticket 2102). The push comes from Needs you after needsAlertMinutes (set to 15 by the room).
 // gapsCheck(broken, listed) says which broken kinds the known-gaps file (fault-gaps.json, kind to ticket) does not list, and which listed kinds no longer break.
 // A new Ready ticket arrives every 25 minutes.
 // A fault is injected on its minute, or at the first minute after it that has a target. Fault kinds (FAULTS):
@@ -274,6 +274,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (!told.has(s.key)) { told.add(s.key); pushes.push({ at: now, key: credit, line: s.line }); }
       const it = items.get(credit);
       if (it) it.pushed = true;
+      if (red && red.fix && credit === 'task:' + red.fix) for (const k of tasks) if (k.open && k.waitsMain) { const w = items.get('task:' + k.ticket); if (w) w.pushed = true; }
     }
   }
 
