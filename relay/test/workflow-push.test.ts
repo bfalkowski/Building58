@@ -36,7 +36,7 @@ function rig() {
 }
 const told = [], logged = [];
 const there = (r) => ({ task: { id: 'k1', ticket: '435', pr: PR, title: 'Exhibit' }, terminal: { id: 'aaaaaaaaaaaa', sessionId: 'sess-1', cwd: r.dev } });
-wp.use({ taskOf: () => null, tell: (channel, item, text) => told.push({ item: item.task, text }), jam: (channel, jam) => logged.push(jam) });
+wp.use({ repos: () => [], taskOf: () => null, tell: (channel, item, text) => told.push({ item: item.task, text }), jam: (channel, jam) => logged.push(jam) });
 
 test('the hook marks a refused push, in a failed command or a push that printed the refusal', () => {
   const failed = summarize({ hook_event_name: 'PostToolUseFailure', session_id: 's', tool_name: 'Bash', tool_input: { command: 'git push origin HEAD' }, error: 'Exit code 1\nremote: ' + REFUSAL });
@@ -253,4 +253,19 @@ test('a workflow commit on a local branch of a done task, or of no task, gets on
   assert.strictEqual(wp.strays('office').length, 0, 'an item clears when its local branch is gone');
   await wp.sweepBranches('office', [doneTask, live]);
   assert.strictEqual(wp.strays('office').length, 0, 'control: branches GitHub has get no item');
+});
+
+test('a repo no task holds, but a ticket or the room knows, is scanned too, and a repo the room does not know is not', async () => {
+  const r = rig(), other = rig();
+  sh(r.dev, 'checkout', '-q', '-b', 'task/orphan');
+  sh(other.dev, 'checkout', '-q', '-b', 'task/unknown');
+  const before = wp.strays('office').length;
+  await wp.sweepBranches('office', []);
+  assert.strictEqual(wp.strays('office').length, before, 'control: with no repo known, no item');
+  wp.use({ repos: () => [r.dev] });
+  await wp.sweepBranches('office', []);
+  const found = wp.strays('office').filter((s: any) => s.cwd === r.dev);
+  assert.deepStrictEqual(found.map((s: any) => s.branch).sort(), ['task/orphan', 'task/x']);
+  assert.strictEqual(wp.strays('office').filter((s: any) => s.cwd === other.dev).length, 0, 'a repo the room does not know gets no item');
+  wp.use({ repos: () => [] });
 });
