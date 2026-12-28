@@ -64,6 +64,16 @@ test('where checkouts live', async (t) => {
     await stop(live.worker.terminal);
   });
 
+  await t.test('every named channel is asked, and no channel named stops the call', async () => {
+    const env = { RELAY_URL: 'http://127.0.0.1:' + R.port, RELAY_KEY: 'test-key-for-the-relay-tests' };
+    await assert.rejects(WT.inUse(env), /Name the room's channels in CHANNEL/);
+    const seen: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url) => { seen.push(String(url).replace(/^.*\/channels\//, '')); return real(url, { headers: { Authorization: 'Bearer test-key-for-the-relay-tests' } }); }) as any;
+    try { await WT.inUse({ ...env, CHANNEL: 't, other' }); } finally { globalThis.fetch = real; }
+    assert.deepStrictEqual(seen, ['t/tasks', 't/checkouts', 'other/tasks', 'other/checkouts']);
+  });
+
   await t.test('with no relay to ask, nothing is listed as in use and the call stops', async () => {
     await assert.rejects(WT.inUse({ RELAY_URL: 'http://127.0.0.1:1', CHANNEL: 't' }), /Could not ask the relay.*Nothing was removed/);
   });

@@ -5,7 +5,7 @@
 //   bun relay/worktrees.ts           lists the checkouts in root, and which are finished
 //   bun relay/worktrees.ts clean     removes the finished ones with git worktree remove
 // A checkout is finished when no task that is not done and no checkout of the room has its folder. The tasks and checkouts come from the running
-// relay's API (RELAY_URL, default http://localhost:8787, with RELAY_KEY and CHANNEL, default room), not from the state files, which a Postgres room does not keep
+// relay's API (RELAY_URL, default http://localhost:8787, with RELAY_KEY, and CHANNEL naming every channel, a comma between, no default), not from the state files, which a Postgres room does not keep
 // current. When the relay does not answer, nothing is listed as finished and nothing is removed. scan and clean take the set inUse gives. A folder git
 // does not know is named and left alone. Nothing is ever removed with rm.
 import { execFileSync } from 'child_process';
@@ -50,15 +50,19 @@ async function ask(base, key, p) {
 }
 async function inUse(env?) {
   const e = env || process.env;
-  const base = (e.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, ''), channel = encodeURIComponent(e.CHANNEL || 'room');
+  const base = (e.RELAY_URL || 'http://localhost:8787').replace(/\/+$/, ''), channels = String(e.CHANNEL || '').split(',').map((c) => c.trim()).filter(Boolean);
+  if (!channels.length) throw new Error('Name the room\'s channels in CHANNEL (a comma between them), since the relay has no list of them and a checkout of a channel left out would count as finished. Nothing was removed.');
   const used = new Set<any>();
   const add = (p) => { if (p) { used.add(path.resolve(p)); used.add(real(p)); } };
   try {
-    const tasks = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/tasks');
-    for (const t of tasks.tasks || []) if (t.state !== 'done') add(t.worktree);
-    const checkouts = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/checkouts');
-    for (const c of checkouts.checkouts || []) add(c.path);
-  } catch (err) { throw new Error('Could not ask the relay at ' + base + ' which checkouts are in use (' + (err.message || err) + '). Start the room, and set RELAY_URL, RELAY_KEY and CHANNEL if they are not the defaults. Nothing was removed.'); }
+    for (const name of channels) {
+      const channel = encodeURIComponent(name);
+      const tasks = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/tasks');
+      for (const t of tasks.tasks || []) if (t.state !== 'done') add(t.worktree);
+      const checkouts = await ask(base, e.RELAY_KEY, '/channels/' + channel + '/checkouts');
+      for (const c of checkouts.checkouts || []) add(c.path);
+    }
+  } catch (err) { throw new Error('Could not ask the relay at ' + base + ' which checkouts are in use (' + (err.message || err) + '). Start the room, and set RELAY_URL and RELAY_KEY if they are not the defaults. Nothing was removed.'); }
   return used;
 }
 function repoOf(folder) {
@@ -71,7 +75,7 @@ function leftIn(folder) {
   try { link = fs.lstatSync(path.join(folder, 'node_modules')).isSymbolicLink(); } catch (e) { link = false; }
   return out.split('\0').filter((e) => e && !(link && e === '!! node_modules') && !(stub.ours(folder) && e === '!! ' + stub.NAME));
 }
-function scan(env?, used = new Set<any>()) {
+function scan(env, used: Set<any>) {
   const base = root(env), found: any[] = [];
   let repos: any[] = [];
   try { repos = fs.readdirSync(base); } catch (e) { return found; }
@@ -89,7 +93,7 @@ function scan(env?, used = new Set<any>()) {
   }
   return found;
 }
-function clean(env?, used = new Set<any>()) {
+function clean(env, used: Set<any>) {
   const out: any[] = [];
   for (const c of scan(env, used)) {
     if (c.state !== 'finished') { out.push(c); continue; }

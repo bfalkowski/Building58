@@ -69,7 +69,7 @@ run it yet: it skips there until the workflow installs the client tools (the ste
 The state files in the state folder are not kept current on a Postgres room: after the import they are the backup, and the database is the
 record. Read through the API (the room page, or `GET /channels/<channel>/tasks`, `/checkouts` and `/tickets`, with `RELAY_KEY`), never the
 folder. `bun relay/worktrees.ts` and `bun relay/move-tickets.ts` ask the running relay (`RELAY_URL`, default `http://localhost:8787`, with
-`RELAY_KEY`; `CHANNEL` for the first) and stop with a line that says so when it does not answer. `relay/test/state-file-readers.test.ts` fails
+`RELAY_KEY`; `CHANNEL` naming every channel for the first, a comma between) and stop with a line that says so when it does not answer. `relay/test/state-file-readers.test.ts` fails
 when a doc under `docs/` (other than this one and the constitution) or a script under `relay/` names a state file.
 
 ## Keys
