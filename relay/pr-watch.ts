@@ -18,6 +18,8 @@
 //      board says so once.
 // Before it reads the PRs, each look opens the PR of a task that has none when its Dev's turn has ended with the branch pushed and commits
 // ahead of its base (relay/pr-open.ts, ticket 2017): auto mode can refuse a Dev's gh pr create, and the pushed work would wait for a person.
+// When the Dev's session was refused a gh pr create (its PermissionDenied command, relay/terminal.ts) and the relay then opens the PR, the rule-table
+// row pr-create-refused (relay/rule-table.ts, ticket 2018) logs a jam of kind pr-create-refused by 'the relay', worker mechanic, so Metrics counts it.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
@@ -41,6 +43,9 @@ import * as gh from './gh.ts';
 import * as stuck from './stuck.ts';
 import { openFor } from './pr-open.ts';
 import { TRIES } from './pr-open-plan.ts';
+import * as table from './rule-table.ts';
+import * as jams from './jams.ts';
+import { oneLine } from './clean.ts';
 import { settled } from './settled.ts';
 
 const FILE = state.file('pr-watch.json', 'RELAY_PR_WATCH_FILE');
@@ -96,6 +101,8 @@ async function openMissing(channel) {
       if (out.error) { log('Could not open the PR of ' + task.branch + ': ' + out.error); continue; }
       if (!out.url) continue;
       tasks.attach(channel, task, out.url);
+      const refused = table.nextMove({ task: { id: task.id, state: task.state }, pr: null, dev: { state: lv.state }, denied: dev && dev.denied, done: {}, now, wait: 0 });
+      if (refused) jams.record(channel, { kind: table.jamOf(refused.row), ticket: task.ticket || undefined, pr: out.url, fix: oneLine('The relay did it: ' + refused.why, 200), by: 'the relay', worker: 'mechanic' });
       const said = (task.ticket ? task.ticket + ': ' : '') + 'its Dev ended with the branch pushed and no PR, so the relay opened ' + out.url + ' from ' + (out.from === 'file' ? 'the Dev\'s body file' : 'the commit messages') + '.';
       chat.announce(channel, said, task.ticket);
       log(said);

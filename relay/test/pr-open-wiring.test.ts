@@ -10,7 +10,8 @@ import { relay, makeRepo, removeDir, until, writeAnswers } from './helpers.ts';
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
-test('the watch opens the PR of a task whose idle Dev pushed its branch and made none, and links it', async (t) => {
+const OPENS = 'the watch opens the PR of a task whose idle Dev pushed its branch and made none, and links it';
+async function opensPr(t, denial) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_PR_WATCH_SECONDS: '1', RELAY_PR_OPEN_IDLE_MS: '0', RELAY_RESUME: '1' }, undefined, { autoReview: true });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(ghDir); } });
@@ -24,7 +25,9 @@ test('the watch opens the PR of a task whose idle Dev pushed its branch and made
   const dev = (await R.call('GET', '/terminals')).body.terminals.find((x) => x.id === task.worker.terminal);
   const say = (event) => R.hook({ hook_event_name: event, session_id: dev.sessionId.slice(0, 12) });
   await until(async () => (await R.screen(dev.id)).includes('GOT['), 'the brief');
-  await say('UserPromptSubmit'); await say('Stop');
+  await say('UserPromptSubmit');
+  if (denial) await R.hook({ hook_event_name: 'PermissionDenied', session_id: dev.sessionId.slice(0, 12), denied: { tool: 'Bash', command: denial, reason: 'Auto mode denied the call.' } });
+  await say('Stop');
   await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.briefed, 'the brief to be in');
   fs.writeFileSync(path.join(task.worktree, 'a.txt'), 'change\n');
   sh(task.worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'change');
@@ -38,4 +41,20 @@ test('the watch opens the PR of a task whose idle Dev pushed its branch and made
   assert.ok(created()[0].includes('Written with the Write tool.') && created()[0].includes('--title ' + ticket.id + ': Make a.txt say hello'));
   await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === 'https://github.com/acme/widgets/pull/101', 'the task to hold the PR link');
   assert.strictEqual(created().length, 1, 'the linked task gets no second PR');
+  return (await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'pr-create-refused');
+}
+
+test(OPENS + ', and logs no refused-create jam', async (t) => {
+  assert.deepStrictEqual(await opensPr(t, null), []);
+});
+
+test(OPENS + ', and logs a pr-create-refused jam when auto mode refused its gh pr create', async (t) => {
+  const jams = await opensPr(t, 'gh pr create --title x --body-file .pr-body.md');
+  assert.strictEqual(jams.length, 1);
+  assert.strictEqual(jams[0].by, 'the relay');
+  assert.ok(jams[0].pr.endsWith('/pull/101'));
+});
+
+test(OPENS + ', and logs no refused-create jam when auto mode refused another command', async (t) => {
+  assert.deepStrictEqual(await opensPr(t, 'git push --force'), []);
 });
