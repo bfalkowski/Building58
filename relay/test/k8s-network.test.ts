@@ -50,23 +50,23 @@ const live = process.env.K8S_LIVE === '1' && spawnSync('kubectl', ['version', '-
 const ns = process.env.K8S_NAMESPACE || 'myroom';
 const said = (r: any) => ` (status ${r.status}: ${String(r.stdout).trim()} ${String(r.stderr).trim()})`;
 const kube = (args: string[]) => spawnSync('kubectl', args, { encoding: 'utf8', timeout: 120000 });
-const tcp = (host: string, port: number) => `bun -e "require('net').connect({host:'${host}',port:${port},timeout:4000}).on('connect',()=>{console.log('open');process.exit(0)}).on('timeout',()=>{console.log('timeout');process.exit(3)}).on('error',(e)=>{console.log('error '+e.code);process.exit(3)})"`;
+const tcp = (host: string, port: number, tries: number) => `bun -e "let n=0;const t=()=>{let d=0;const s=require('net').connect({host:'${host}',port:${port},timeout:4000});s.on('connect',()=>{console.log('open');process.exit(0)});const f=(c)=>{if(d++)return;s.destroy();if(++n<${tries})setTimeout(t,1000);else{console.log('closed '+c);process.exit(3)}};s.on('timeout',()=>f('timeout'));s.on('error',(e)=>f(e.code))};t()"`;
 
 test('live: the room fails straight out and succeeds through the egress proxy, and another namespace cannot reach the room or Postgres', { skip: live ? false : 'set K8S_LIVE=1 with kubectl and a cluster that enforces NetworkPolicy (docs/kubernetes.md)' }, () => {
   const exec = (cmd: string) => kube(['-n', ns, 'exec', 'deploy/room', '--', 'sh', '-c', cmd]);
-  assert.notStrictEqual(exec(tcp('1.1.1.1', 443)).status, 0, 'direct to an outside address fails');
+  assert.notStrictEqual(exec(tcp('1.1.1.1', 443, 1)).status, 0, 'direct to an outside address fails');
   const viaProxy = exec(`bun -e "fetch('https://api.github.com/zen').then(r=>{console.log(r.status);process.exit(r.ok?0:4)}).catch(()=>process.exit(5))"`);
   assert.strictEqual(viaProxy.status, 0, 'through the egress proxy to an allowed host works: ' + viaProxy.stderr);
   const other = 'b58-netpol-probe';
   kube(['create', 'namespace', other]);
   try {
     const image = kube(['-n', ns, 'get', 'deploy/room', '-o', 'jsonpath={.spec.template.spec.containers[0].image}']).stdout.trim();
-    const probe = (inNs: string, labels: string, name: string, host: string, port: number) => kube(['-n', inNs, 'run', name, '--rm', '-i', '--restart=Never', '--labels=' + labels, '--image=' + image, '--command', '--', 'sh', '-c', tcp(`${host}.${ns}.svc.cluster.local`, port)]);
+    const probe = (inNs: string, labels: string, name: string, host: string, port: number, tries: number) => kube(['-n', inNs, 'run', name, '--rm', '-i', '--restart=Never', '--labels=' + labels, '--image=' + image, '--command', '--', 'sh', '-c', tcp(`${host}.${ns}.svc.cluster.local`, port, tries)]);
     const front = 'app.kubernetes.io/name=building58,app.kubernetes.io/component=front';
     const room = 'app.kubernetes.io/name=building58,app.kubernetes.io/component=room';
-    { const r = probe(ns, front, 'probe-front', 'room', 8800); assert.strictEqual(r.status, 0, 'control: a front-labelled pod of the room namespace reaches the room, so the probe pod runs and the image pulls' + said(r)); }
-    { const r = probe(ns, room, 'probe-room', 'postgres', 5432); assert.strictEqual(r.status, 0, 'control: a room-labelled pod reaches Postgres' + said(r)); }
-    { const r = probe(other, front, 'probe-other-room', 'room', 8800); assert.strictEqual(r.status, 3, 'room is not reachable from another namespace: the probe ran and timed out' + said(r)); }
-    { const r = probe(other, room, 'probe-other-pg', 'postgres', 5432); assert.strictEqual(r.status, 3, 'Postgres is not reachable from another namespace: the probe ran and timed out' + said(r)); }
+    { const r = probe(ns, front, 'probe-front', 'room', 8800, 15); assert.strictEqual(r.status, 0, 'control: a front-labelled pod of the room namespace reaches the room, so the probe pod runs and the image pulls' + said(r)); }
+    { const r = probe(ns, room, 'probe-room', 'postgres', 5432, 15); assert.strictEqual(r.status, 0, 'control: a room-labelled pod reaches Postgres' + said(r)); }
+    { const r = probe(other, front, 'probe-other-room', 'room', 8800, 6); assert.strictEqual(r.status, 3, 'room is not reachable from another namespace: the probe ran and timed out' + said(r)); }
+    { const r = probe(other, room, 'probe-other-pg', 'postgres', 5432, 6); assert.strictEqual(r.status, 3, 'Postgres is not reachable from another namespace: the probe ran and timed out' + said(r)); }
   } finally { kube(['delete', 'namespace', other, '--wait=false']); }
 });
