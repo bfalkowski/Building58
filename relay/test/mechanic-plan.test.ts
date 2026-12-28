@@ -2,7 +2,7 @@
 // Time is a number the test hands in, never a timer.
 import test from 'node:test';
 import assert from 'node:assert';
-import { nextFix, jamOf, ROWS } from '../mechanic-plan.ts';
+import { nextFix, jamOf, ROWS, answeredAt } from '../mechanic-plan.ts';
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const T0 = 1000000, WAIT = 180000;
@@ -155,4 +155,15 @@ test('no-pr-gone: a no-PR task handed over as stalled goes back when its Dev is 
   assert.deepStrictEqual(act(at({ tried, now: T0 + NO_PR_RETRY_MS })), ['no-pr-gone', 'back-to-building']);
   assert.deepStrictEqual(act(at({ tried, boot: 'b2' })), ['no-pr-gone', 'back-to-building'], 'after a relay restart');
   assert.strictEqual(jamOf('no-pr-gone'), 'dev-idle');
+});
+
+test('answeredAt: the later of the description edit and the Dev\'s marked replies; a reply of someone else or with no mark counts for nothing', () => {
+  const MARK = '<!-- office:dev -->';
+  const mine = (at, body = MARK + '\nDone.') => ({ self: true, body, at });
+  assert.strictEqual(answeredAt(0, [], MARK), 0, 'no edit and no reply');
+  assert.strictEqual(answeredAt(100, [], MARK), 100, 'a description edit alone');
+  assert.strictEqual(answeredAt(100, [mine(300)], MARK), 300, 'a later reply wins');
+  assert.strictEqual(answeredAt(500, [mine(300)], MARK), 500, 'an earlier reply does not');
+  assert.strictEqual(answeredAt(100, [{ self: false, body: MARK, at: 900 }, mine(900, 'no mark')], MARK), 100, 'not the room\'s, or not marked');
+  assert.strictEqual(answeredAt(undefined, undefined, MARK), 0);
 });

@@ -1,7 +1,7 @@
 // Who owes the next move on an open task PR (relay/pr-watch-plan.ts), one row at a time.
 import test from 'node:test';
 import assert from 'node:assert';
-import { nextMove, lateness, lineOf } from '../pr-watch-plan.ts';
+import { nextMove, lateness, lineOf, track, keyOf, lateKeyOf, kept, ciKept, byBranch } from '../pr-watch-plan.ts';
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
@@ -129,4 +129,53 @@ test('waiting past the set time goes to the person, and the line says who and ho
   assert.strictEqual(lateness(nextMove(base({ task: { state: 'waiting_on_you' } })), 0, 10 * hour, hour), null, 'the person\'s own wait is not late');
   const line = lineOf({ owner: 'Dev', why: 'It conflicts with main.', since: 0 }, 5 * 60000);
   assert.deepStrictEqual([line.owner, line.minutes, line.words], ['Dev', 5, 'waits on the Dev for 5 min: It conflicts with main.']);
+});
+
+const EVERY = 120000;
+const moveOf = (o?) => Object.assign({ owner: 'Dev', cause: 'fix', why: 'w' }, o);
+
+test('track: a look of the same wait keeps its start, and a new head, owner or cause, or a gap of more than three looks, starts it again', () => {
+  const first = track({}, moveOf(), H, 1000, EVERY);
+  assert.deepStrictEqual([first.since, first.late, first.seenAt], [1000, null, 1000], 'the first look starts the wait');
+  const again = track(Object.assign({}, first, { late: 'x' }), moveOf({ why: 'new words' }), H, 1000 + EVERY, EVERY);
+  assert.deepStrictEqual([again.since, again.late, again.why], [1000, 'x', 'new words'], 'the same wait keeps its start and its late mark');
+  const at = (move, head, now) => track(first, move, head, now, EVERY).since;
+  assert.strictEqual(at(moveOf({ owner: 'CI' }), H, 2000), 2000, 'a new owner');
+  assert.strictEqual(at(moveOf({ cause: 'red' }), H, 2000), 2000, 'a new cause');
+  assert.strictEqual(at(moveOf(), OLD, 2000), 2000, 'a new head');
+  assert.strictEqual(at(moveOf(), H, 1000 + 3 * EVERY + 60000), 1000, 'three looks and a minute is still the same wait');
+  assert.strictEqual(at(moveOf(), H, 1000 + 3 * EVERY + 60001), 1000 + 3 * EVERY + 60001, 'a longer gap means the watch was off or the relay was down');
+});
+
+test('keyOf: the push key holds the commit the checkout is at, so a second push is told again; other causes key by head', () => {
+  assert.strictEqual(keyOf({ cause: 'fix' }, H, { at: 'c1' }), H + ' fix');
+  assert.strictEqual(keyOf({ cause: 'push' }, H, { at: 'c1' }), H + ' push c1');
+  assert.notStrictEqual(keyOf({ cause: 'push' }, H, { at: 'c1' }), keyOf({ cause: 'push' }, H, { at: 'c2' }));
+  assert.strictEqual(keyOf({ cause: 'push' }, H, null), H + ' push');
+  assert.strictEqual(lateKeyOf({ cause: 'ci' }, H), H + ' late ci');
+});
+
+test('kept: the keys of the current head stay, those of an older head go', () => {
+  const done = { [H + ' fix']: 't', [OLD + ' fix']: 't', [H + ' late fix']: 't' };
+  assert.deepStrictEqual(Object.keys(kept(done, H)), [H + ' fix', H + ' late fix']);
+  assert.deepStrictEqual(kept(undefined, H), {});
+});
+
+test('ciKept: a result is kept once for each head, in order, and a pending one never', () => {
+  const hist = [{ type: 'ci', head: H, result: 'red' }, { type: 'pr' }];
+  assert.strictEqual(ciKept([], H, 'red'), true);
+  assert.strictEqual(ciKept(hist, H, 'red'), false, 'the same result again');
+  assert.strictEqual(ciKept(hist, H, 'green'), true, 'a new result for the head');
+  assert.strictEqual(ciKept(hist, OLD, 'red'), true, 'the same result for another head');
+  assert.strictEqual(ciKept(hist, H, 'pending'), false);
+  assert.strictEqual(ciKept(undefined, H, 'green'), true);
+});
+
+test('byBranch: the open PR whose head is the task\'s branch, not one on another branch, from a fork, or with no PR link', () => {
+  const url = (n) => 'https://github.com/acme/widgets/pull/' + n;
+  const p = (n, o?) => Object.assign({ url: url(n), headRefName: 'mine', isCrossRepository: false }, o);
+  assert.strictEqual(byBranch([p(7)], 'mine').url, url(7));
+  assert.strictEqual(byBranch([p(8, { headRefName: 'other' }), p(9, { isCrossRepository: true }), p(10, { url: 'https://example.com/x' })], 'mine'), null);
+  assert.strictEqual(byBranch([p(9, { isCrossRepository: true }), p(7)], 'mine').url, url(7), 'a fork before it does not hide it');
+  assert.strictEqual(byBranch(undefined, 'mine'), null);
 });
