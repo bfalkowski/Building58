@@ -269,3 +269,22 @@ test('a title inside a string, and a call that does not start a line, are not re
   assert.deepStrictEqual(testsIn(text).map((t) => [t.name, t.state]), [['real', ''], ['indented', '']]);
   assert.deepStrictEqual(testsIn(fs.readFileSync(import.meta.filename, 'utf8')).filter((t) => t.state), [], 'this file holds no skip or only mark of its own');
 });
+
+test('a computed title, the table form of each, and describe.each are read, and a lost one is listed (2073)', () => {
+  const computed = "test(name, () => {});\ntest('a' + b, () => {});\ntest(titleFor(1, 2), () => {});\n";
+  assert.deepStrictEqual(testsIn(computed).map((t) => t.name), ['unread title: name', "unread title: 'a' + b", 'unread title: titleFor(1, 2)']);
+  assert.deepStrictEqual(lostTests(testsIn(computed), testsIn(T('other'))).length, 3, 'a computed test that is lost is listed');
+  assert.deepStrictEqual(lostTests(testsIn(computed), testsIn(computed)), [], 'the same computed titles are not listed');
+  const table = (head) => head + "`\n  a | b\n  ${1} | ${')'}\n`('case $a', ({ a }) => {});\n";
+  assert.deepStrictEqual(testsIn(table('test.each')).map((t) => [t.name, t.state]), [['case $a', '']]);
+  assert.deepStrictEqual(testsIn(table('it.skip.each')).map((t) => t.state), ['skipped']);
+  assert.deepStrictEqual(lostTests(testsIn(table('test.each')), testsIn(T('other'))), ['case $a (gone)'], 'a table-form test that is lost is listed');
+  assert.deepStrictEqual(lostTests(testsIn(table('test.each')), testsIn(table('test.each'))), []);
+  const eachGroup = (head) => head + "([[1], [2]])('group %s', (n) => {\n  test('inner', () => {});\n});\n" + T('after');
+  assert.deepStrictEqual(testsIn(eachGroup('describe.each')).map((t) => [t.name, t.state]), [['inner', ''], ['after', '']]);
+  assert.deepStrictEqual(testsIn(eachGroup('describe.skip.each')).map((t) => [t.name, t.state]), [['inner', 'skipped'], ['after', '']]);
+  assert.deepStrictEqual(lostTests(testsIn(eachGroup('describe.each')), testsIn(eachGroup('describe.skip.each'))), ['inner (skipped)']);
+  assert.deepStrictEqual(lostTests(testsIn(eachGroup('describe.each')), testsIn(T('after'))), ['inner (gone)']);
+  assert.deepStrictEqual(testsIn("describe(name, { skip: true }, () => {\n  test('a', () => {});\n});\n").map((t) => t.state), ['skipped'], 'a computed describe title still reads the skip');
+  assert.deepStrictEqual(testsIn('const s = "test.each`a`(\'x\', f)";\n' + T('real')).map((t) => t.name), ['real'], 'a string is not read');
+});
