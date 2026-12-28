@@ -1,0 +1,21 @@
+# The manager's pause: past pauses and the retro
+
+The manager may pause the room while the person allows it (**Let the manager pause the room**). Each such pause is an incident in `incidents.json` (`relay/incidents.ts`). After the person resumes, Needs you asks "Was this pause needed?" and keeps the answer as the person's verdict.
+
+## Commands (the manager's session)
+
+- `bun relay/ticket.ts incidents pauses`: the last 20 pauses, newest first. Each has an id (the pause's start in ms), the reason, the evidence, the person's verdict, the manager's retro, and what counts. A last line says how many judged pauses were needed.
+- `bun relay/ticket.ts retro pause ID --needed yes|no|partly --why 'one line'`: the manager's retro on a pause the person has resumed. A second retro replaces the first.
+- `bun relay/ticket.ts pause --why '...'`: once any pause exists, the `--why` must mention the past pauses (for example "past pauses: 2 of 3 judged needed"). Otherwise the relay answers 400 `past_pauses`. The first pause needs no mention.
+
+## What counts
+
+The retro is kept in its own field and never replaces the person's answer. The count uses the person's verdict when there is one, else the retro. Only `yes` counts as needed.
+
+## The push
+
+The ntfy message for a manager pause ends with "This is its first pause." or "Of its N past pauses, M were judged needed."
+
+## The routes
+
+`GET /pause/past` (the person and the manager) and `POST /pause/retro` (the manager only), in `relay/api-routes.json`. The manager's token reaches no other new route (`relay/token-routes.ts`, `relay/test/manager-token.test.ts`). The tests are `relay/test/pause-retro.test.ts`.
