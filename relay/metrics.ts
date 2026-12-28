@@ -12,6 +12,7 @@
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.ts), with its
 //     ticket and task, and a daily pass over the ticket history for Dev sessions finished before the room saw them
+//   each hour's requests to GitHub by kind (list, comments, read, write, merge), counted by relay/gh.ts and saved every minute
 //   each day's numbers for the Improving card, in RELAY_IMPROVING_FILE (improving.json), never pruned
 //     (relay/improving-plan.ts)
 //   each session's tokens by kind and its turns, with its role and its ticket
@@ -42,6 +43,7 @@ import * as roomHealth from './room-health.ts';
 import { localOnly } from './local-only.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
+import * as gh from './gh.ts';
 import * as tasks from './tasks.ts';
 import * as autopilot from './autopilot.ts';
 import * as mainCi from './main-ci.ts';
@@ -193,7 +195,15 @@ function backfillTraces(now) {
   if (changed) save();
   return changed;
 }
+let githubDirty = false;
+gh.tap((sort, at) => { if (plan.noteGithub(store, sort, at)) githubDirty = true; });
+function saveGithub() {
+  if (!githubDirty) return;
+  githubDirty = false;
+  save();
+}
 function start(channel) {
+  setInterval(saveGithub, 60 * 1000).unref();
   if (channel) channels.add(channel);
   roomNow(loopDelay());
   roomHealth.start();
@@ -241,7 +251,7 @@ function briefEvalReport() {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, briefEval: briefEvalReport(), jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -290,4 +300,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
