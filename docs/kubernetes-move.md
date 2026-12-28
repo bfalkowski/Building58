@@ -39,7 +39,7 @@ move. Do both on the same night only if you have a rehearsal of both.
    again (the way back). It dumps the database copy, restores it into `--target`, dumps that, restores it into `--back`, and compares each
    table by its row count and a digest of its rows. Every file or table that differs is printed with the step that found it, and the exit
    code is 1. It exits 0 only when nothing differs. It refuses a work folder or a database that is not new or empty. It does not compare
-   owners: check them yourself in step 5 of the move (the room runs as user 1000).
+   owners: check them yourself in step 6 of the move (the room runs as user 1000).
 4. Also rehearse the chart in a throwaway namespace (`helm install rehearsal ./deploy/k8s -n rehearsal --create-namespace -f my-room.yaml`)
    and run the copy steps below against it, with the copy of the state. Then `helm uninstall` and delete the claims.
 
@@ -112,6 +112,7 @@ k3s database into an empty compose database, then compares both with the source.
 
 ## What the rehearsal does not check
 
+- The runbook's own commands: the rehearsal copies with the Node file copy, not with `tar` and `kubectl`, and a green report is not proof that those commands work. Run each on a copy, in a throwaway namespace (Rehearse step 4).
 - Owners and the pod's own files: the copy pod's tar keeps owners (`--numeric-owner`), and a person checks them (step 6).
 - The chart itself, the network boundary and the keys: `docs/kubernetes.md` and its tests.
 - Time: the rehearsal says nothing about how long the room is down. Time the step 2 and step 5 commands on the copy.

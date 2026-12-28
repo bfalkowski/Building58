@@ -94,6 +94,22 @@ test('a target that holds tables, or the same database twice, is refused; empty 
   } finally { removeDir(root); }
 });
 
+test('a failure line holds none of the three database URLs or their passwords', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'b58-rehearsal-test-'));
+  const errors: string[] = [];
+  const e = console.error;
+  console.error = (m: string) => { errors.push(m); };
+  const urls = [['srcpw', 'one'], ['tgtpw', 'two'], ['backpw', 'three']].map(([pw, db]) => 'postgres://u' + ':' + pw + '@h/' + db);
+  try {
+    const dump = path.join(root, 'v'); fs.mkdirSync(dump);
+    const hooks = { read: async () => ({}), move: async (_f: string, t: string) => { throw new Error('restore failed on ' + t + ' with password tgtpw'); } };
+    const code = await main(['--volume', 'v=' + dump, '--work', path.join(root, 'w'), '--database', urls[0], '--target', urls[1], '--back', urls[2]], hooks);
+    assert.strictEqual(code, 2);
+    assert.ok(errors.join('\n').includes('The rehearsal stopped'));
+    for (const secret of ['srcpw', 'tgtpw', 'backpw']) assert.ok(!errors.join('\n').includes(secret));
+  } finally { console.error = e; removeDir(root); }
+});
+
 test('the command refuses a work folder that is not empty, and a missing volume, and runs on a good one', async () => {
   const v = volume();
   const errors: string[] = [];

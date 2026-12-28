@@ -135,7 +135,7 @@ function report(found: Difference[], urls: string[] = []): string {
   return urls.reduce((text, url) => (url ? text.split(url).join('[database]') : text), lines.join('\n'));
 }
 
-async function main(argv: string[]): Promise<number> {
+async function main(argv: string[], hooks: Hooks = {}): Promise<number> {
   const { values } = parseArgs({ args: argv, options: { volume: { type: 'string', multiple: true }, work: { type: 'string' }, database: { type: 'string' }, target: { type: 'string' }, back: { type: 'string' } } });
   const urls = [values.database, values.target, values.back];
   const given = urls.filter(Boolean).length;
@@ -154,9 +154,9 @@ async function main(argv: string[]): Promise<number> {
   const found: Difference[] = [];
   try {
     found.push(...rehearseFiles(volumes, work));
-    if (given) found.push(...await rehearseTables({ source: values.database!, target: values.target!, back: values.back! }, work));
+    if (given) found.push(...await rehearseTables({ source: values.database!, target: values.target!, back: values.back! }, work, hooks));
   } catch (e) {
-    console.error('The rehearsal stopped: ' + cleaned(e, values.database || ''));
+    console.error('The rehearsal stopped: ' + urls.reduce<string>((text, url) => (url ? cleaned(text, url) : text), String(e && (e as Error).message ? (e as Error).message : e)));
     return 2;
   }
   console.log(report(found, urls.filter(Boolean) as string[]));
