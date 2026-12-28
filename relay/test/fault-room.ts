@@ -24,6 +24,7 @@
 //   pm-never-answers      a Dev's proposal waits for the PM for good and holds the review of its PR (relay/proposal-wait.ts)
 //   relay-restarts        the relay stops in the middle of a step and is back 3 minutes later; what it keeps in files survives
 //   push-refused          the push webhook refuses for 10 minutes: a refused push is not counted and goes again after the wait
+//   main-red-fix-held     main goes red, the rerun is refused, and the one ticket that names the test is held back by a proposal (ticket 2060)
 //   main-red-one-test     main goes red on one test, stuck-message.test.ts, that no open ticket names (the way back is the revert at 60 minutes, relay/main-revert.ts)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
 // Ready empty with Triage full (1925) and the refused push (1927) are fixed, so the run passes them. A blocked Dev and a PM that
@@ -40,7 +41,7 @@ import { severityOf } from '../needs-you-plan.ts';
 import * as swarmPlan from '../swarm-plan.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -49,8 +50,8 @@ const RESTART_MIN = 3;
 const REFUSED_MIN = 10;
 const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, swarm: { due: Function, losers: Function } | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, swarm: swarmPlan };
+type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null };
+const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -62,6 +63,7 @@ const before1909: Rules = {
 
 const before1925: Rules = { ...realRules, approve: null };
 const before2044: Rules = { ...realRules, swarm: null };
+const before2060: Rules = { ...realRules, canStart: null };
 
 function rngOf(seed) {
   let a = seed >>> 0;
@@ -114,6 +116,15 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       touchWaiters();
       return true;
     }
+    if (kind === 'main-red-fix-held') {
+      if (room.red) return false;
+      room.runs++;
+      const name = 'relay/test/held-' + room.runs + '.test.ts > breaks on main';
+      add({ title: 'Flaky: ' + name, kind: 'flaky', body: 'It fails now and then on main.', proposal: { action: 'merge', ids: ['1'] }, heldByFault: true });
+      room.red = { tests: { names: [name], files: [] }, url: 'https://github.com/o/r/actions/runs/' + (9000 + room.runs), at: new Date(clock.now()).toISOString(), workflow: 'CI', branch: 'main', rerunAt: clock.now(), refused: true, fix: null, idleSince: null };
+      touchWaiters();
+      return true;
+    }
     if (kind === 'protected-file-pr') { const k = open.find((x) => !x.pr && !x.protectedFile); if (!k) return false; k.protectedFile = true; return true; }
     if (kind === 'dev-says-blocked') { const k = open.find((x) => x.devAlive && !x.pr && !x.blocked); if (!k) return false; k.blocked = true; return true; }
     if (kind === 'main-red-known-flaky') {
@@ -142,10 +153,11 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     const red = room.red;
     if (!red) return;
     if (!red.fix) {
-      const known = mainRed.fixOf(board, red);
+      const known = mainRed.fixOf(board, red, rules.canStart ? (t) => hasTask(t) || rules.canStart(t, board, now) : undefined);
       if (known) red.fix = known.id;
-      else if (mainRed.rerunStale(red, now)) {
-        const f = mainRed.filing(red, false);
+      else if (red.refused || mainRed.rerunStale(red, now)) {
+        const held = mainRed.fixOf(board, red);
+        const f = mainRed.filing(held ? { ...red, replaces: held.id } : red, false);
         red.fix = add({ title: f.title, body: f.text, kind: f.kind, priority: f.priority }).id;
         touchWaiters();
       }
@@ -228,7 +240,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   function track_(now) {
     const keys = new Set<string>();
     for (const k of tasks) if (k.open) keys.add('task:' + k.ticket);
-    for (const t of board) if (t.status === 'ready' && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
+    for (const t of board) if (t.status === 'ready' && !t.heldByFault && !hasTask(t) && (allowedBy(t) || fixes(t))) keys.add('ticket:' + t.id);
     for (const t of autoApprove.eligible(board.filter(allowedBy), APPROVE)) keys.add('ticket:' + t.id);
     for (const key of keys) if (!items.has(key)) items.set(key, { since: now, pushed: false });
     for (const key of [...items.keys()]) if (!keys.has(key)) items.delete(key);
@@ -291,5 +303,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, FAULTS, LIMIT_MIN };
 export type { Rules };

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, FAULTS, LIMIT_MIN } from './fault-room.ts';
+import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, before2060, FAULTS, LIMIT_MIN } from './fault-room.ts';
 
 const SEEDS = Math.max(1, Number(process.env.FAULT_SEEDS) || 20);
 const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
@@ -165,5 +165,18 @@ test('2044: main stays red 30 minutes with its first Dev stalled, a second and a
   assert.strictEqual(now.board.find((t) => t.id === fix.id).status, 'done');
   assert.strictEqual(group.filter((k) => k.closedBySwarm).length, 2, 'the first Dev and the other extra Dev are closed when one PR merges');
   assert.strictEqual(group.filter((k) => k.open).length, 0);
+  assert.strictEqual(now.ok, true, describe(now));
+});
+
+test('2060: main is red, the rerun is refused and the only ticket that names the test is held back by a proposal: the room starts a fix inside 5 minutes', () => {
+  const faults = [{ kind: 'main-red-fix-held', at: 10 }];
+  const fixTask = (r) => r.tasks.find((k) => r.board.find((t) => t.id === k.ticket && /held-1\.test\.ts/.test(t.title) && t.kind !== 'flaky'));
+  const before = runRoom({ seed: 3, rules: before2060, faults, minutes: 240 });
+  assert.strictEqual(fixTask(before), undefined, 'before the change no fix ever starts');
+  const now = runRoom({ seed: 3, rules: realRules, faults, minutes: 240 });
+  const task = fixTask(now);
+  assert.ok(task, 'the relay filed its own fix and started it');
+  assert.ok(task.startedAt - Date.parse('2026-12-25T00:10:00Z') <= 5 * 60000, 'inside 5 minutes of the red');
+  assert.strictEqual(now.board.find((t) => /held-1\.test\.ts/.test(t.title) && t.kind === 'flaky').status, 'ready', 'the held ticket stays held');
   assert.strictEqual(now.ok, true, describe(now));
 });
