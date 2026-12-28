@@ -2,6 +2,7 @@ import * as state from './state.ts';
 import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
 import * as skills from './skill-names.ts';
+import { realClock } from './clock.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
 
@@ -284,15 +285,15 @@ async function handle(req, res, channel, rest, rctx) {
   return true;
 }
 
-function every(name, fn, firstMs?, unitMs = 1000) {
+function every(name, fn, firstMs?, unitMs = 1000, clock = realClock) {
   let first = true, timer = null;
   const next = () => {
     const ms = get(name) * unitMs;
     const wait = ms > 0 ? (first && firstMs ? Math.min(ms, firstMs) : ms) : 5000;
-    timer = setTimeout(() => { if (get(name) > 0) { first = false; fn(); } next(); }, wait);
+    timer = clock.setTimeout(() => { if (get(name) > 0) { first = false; fn(); } next(); }, wait);
     timer.unref();
   };
-  onChange((names) => { if (names.includes(name)) { clearTimeout(timer); next(); } });
+  onChange((names) => { if (names.includes(name)) { clock.clear(timer); next(); } });
   next();
 }
 
