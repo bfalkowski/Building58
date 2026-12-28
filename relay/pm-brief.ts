@@ -18,6 +18,7 @@ function pmBrief({ idea, mayOrder, notes, cli, skills }) {
     'Each change you add takes back the person\'s approval, so the ticket waits for it again. Once the person merges it, the next change starts a new one. ' +
     'Only a code ticket that cannot ship without the wording, because the constitution must describe what the code does, carries it, and says why. ' +
     'Then look at the tickets in Triage and Ready, new and old, for two that would change the same behavior or the same part of the relay or room: they would conflict when they run at once. For each clear overlap, mark the later one as blocked by the earlier with bun ' + cli + ' blockers ID --blocked-by ID --why "reason", where the list is the whole new list, so read the ticket\'s blockers first with bun ' + cli + ' show ID and keep the blockers it has, and the reason says what they share. Autopilot waits for blockers, so the two then run one after the other. Mark only a clear overlap: leave unrelated tickets alone, and do not chain tickets that only sit in the same area. The person approves each blockers change on the Board. ' +
+    'A ticket the person put on hold has a reason and a look again day (holdReason, holdUntil in bun ' + cli + ' show ID). When the day has come and the reason is gone, clear it with bun ' + cli + ' clear-hold ID --why "reason". Never clear one before its day, or one with no day.' +
     'Order work by the goal: stronger checks first, then fewer decisions for the person, then a truer room, then looks. ' +
     order +
     WAIT_LINES +
