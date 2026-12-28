@@ -13,6 +13,7 @@ import * as restartMark from '../restart-mark.ts';
 
 const values = () => readYaml(path.join(CHART, 'values.yaml')).room;
 const bin = helmBin();
+const needHelm = bin ? {} : { skip: 'helm is not installed: set HELM or install it to run this test' };
 
 function probe(port: number, markFile: string, seconds = '300'): Promise<number | null> {
   const cmd: string[] = values().livenessCommand;
@@ -71,7 +72,7 @@ test('the relay writes the mark just before each exit for a restart', () => {
   assert.match(terminal, /if \(supervised\) restartMark\.set\(\);\n\s*process\.exit\(supervised \? supervisorModule\.RESTART/);
 });
 
-test('the chart gives the room a liveness probe with that command, after the startup probe', { skip: bin ? false : 'helm is not installed' }, () => {
+test('the chart gives the room a liveness probe with that command, after the startup probe', needHelm, () => {
   const room = render(bin!).find((d) => d.kind === 'Deployment' && d.metadata.name === 'room').spec.template.spec.containers[0];
   assert.deepStrictEqual(room.livenessProbe.exec.command, values().livenessCommand);
   assert.ok(room.startupProbe, 'the startup probe gates it');
