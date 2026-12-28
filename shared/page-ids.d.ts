@@ -52,6 +52,7 @@ interface PageIds {
   "chat-rooms": HTMLElementTagNameMap['ol'];
   "chat-text": HTMLElementTagNameMap['input'];
   "chat-title": HTMLElementTagNameMap['h2'];
+  "claude-usage": HTMLElementTagNameMap['p'];
   "coo-ask": HTMLElementTagNameMap['button'];
   "coo-close": HTMLElementTagNameMap['button'];
   "coo-last": HTMLElementTagNameMap['button'];

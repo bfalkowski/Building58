@@ -9,6 +9,10 @@
 // save: the file is written to a temporary file (0600), fsynced, renamed over the old one, and the folder
 // is fsynced, so a power loss leaves the old file or the new one, never an empty one. A new folder is 0700.
 // It throws when the save fails: the caller says what could not be saved.
+// saveAsync: the same save, with the file written, fsynced and renamed off the event loop (a slow disk can stall the relay's loop for
+// seconds when a 5 minute save runs on it). The value is turned to text when it is called, so a later change to it is not saved; saves to one file
+// are written one at a time, and a save that waits behind a running one is replaced by a newer one, whose callers all get its result.
+// flush (the files store) waits for the saves in flight, which the worker does at shutdown. A store without saveAsync gets save.
 // write: the same for text that is not JSON.
 // read: the text of a JSON-lines log (one JSON value a line), or null when there is none. append: one line added to a log
 // (the folder is made 0700, the file is 0600). A log is read once at start and appended to after, as lessons.jsonl and
@@ -70,6 +74,54 @@ function saveFile(file, value, options?) {
   writeFile(file, (options && options.compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n');
 }
 
+type Waiter = { resolve: () => void; reject: Parameters<ConstructorParameters<typeof Promise<void>>[0]>[1] };
+type Lane = { running: boolean; next: { text: string; waiters: Waiter[] } | null; idle: Waiter[] };
+const lanes = new Map<string, Lane>();
+
+async function writeFileAsync(file, text) {
+  const dir = path.dirname(file);
+  await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+  const tmp = file + '.' + process.pid + '.async.tmp';
+  try {
+    const handle = await fs.promises.open(tmp, 'w', 0o600);
+    try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }
+    await fs.promises.rename(tmp, file);
+  } catch (e) {
+    await fs.promises.unlink(tmp).catch(() => {});
+    throw e;
+  }
+  try {
+    const fd = await fs.promises.open(dir, 'r');
+    try { await fd.sync(); } finally { await fd.close(); }
+  } catch { return; }
+}
+
+async function drain(file, lane) {
+  while (lane.next) {
+    const { text, waiters } = lane.next;
+    lane.next = null;
+    try { await writeFileAsync(file, text); for (const w of waiters) w.resolve(); } catch (e) { for (const w of waiters) w.reject(e); }
+  }
+  lane.running = false;
+  lanes.delete(file);
+  for (const w of lane.idle.splice(0)) w.resolve();
+}
+
+function saveFileAsync(file, value, options?) {
+  const text = (options && options.compact ? JSON.stringify(value) : JSON.stringify(value, null, 2)) + '\n';
+  const lane = lanes.get(file) || { running: false, next: null, idle: [] };
+  lanes.set(file, lane);
+  return new Promise<void>((resolve, reject) => {
+    const waiter = { resolve, reject };
+    if (lane.next) { lane.next.text = text; lane.next.waiters.push(waiter); } else lane.next = { text, waiters: [waiter] };
+    if (!lane.running) { lane.running = true; void drain(file, lane); }
+  });
+}
+
+function settled() {
+  return Promise.all([...lanes.values()].map((lane) => new Promise<void>((resolve) => { lane.idle.push({ resolve, reject: resolve }); }))).then(() => {});
+}
+
 function secureDir(dir) {
   let names;
   const mode = sessionUser.on() ? 0o711 : 0o700;
@@ -93,9 +145,9 @@ function appendFile(file, line) {
   fs.appendFileSync(file, line + '\n', { mode: 0o600 });
 }
 
-type Store = { load: typeof loadFile; save: typeof saveFile; write: typeof writeFile; secure: typeof secureDir; read: typeof readFile; append: typeof appendFile };
+type Store = { load: typeof loadFile; save: typeof saveFile; saveAsync?: typeof saveFileAsync; flush?: () => Promise<void>; write: typeof writeFile; secure: typeof secureDir; read: typeof readFile; append: typeof appendFile };
 
-const files = (): Store => ({ load: loadFile, save: saveFile, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
+const files = (): Store => ({ load: loadFile, save: saveFile, saveAsync: saveFileAsync, flush: settled, write: writeFile, secure: secureDir, read: readFile, append: appendFile });
 let current: Store = files();
 const inUse = (): Store => current;
 async function flushWithin(kept: Store & { flush?: () => Promise<void> }, ms: number): Promise<boolean> {
@@ -108,6 +160,9 @@ function use(store: Store): Store { const before = current; current = store; ret
 
 const load: Store['load'] = (file, empty, isShape?) => current.load(file, empty, isShape);
 const save: Store['save'] = (file, value, options?) => current.save(file, value, options);
+const saveAsync = (file: string, value: unknown, options?: { compact?: boolean }): Promise<void> => {
+  try { return current.saveAsync ? current.saveAsync(file, value, options) : Promise.resolve(current.save(file, value, options)); } catch (e) { return Promise.reject(e); }
+};
 const write: Store['write'] = (file, text) => current.write(file, text);
 const secure: Store['secure'] = (dir) => current.secure(dir);
 const read: Store['read'] = (file) => current.read(file);
@@ -119,4 +174,4 @@ const isRecordOfRecords = isRecordOf(isRecord);
 const isListOfRecords = (v) => Array.isArray(v) && v.every(isRecord);
 const isRecordOfLists = isRecordOf(isListOfRecords);
 export type { Store };
-export { flushWithin, isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };
+export { saveAsync, flushWithin, isRecord, isRecordOf, isListOfRecords, isRecordOfRecords, isRecordOfLists, load, save, write, secure, read, append, files, use, inUse };

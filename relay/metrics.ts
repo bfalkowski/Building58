@@ -17,6 +17,7 @@
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
 //     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+// The file is saved with files.saveAsync, so the fsync of its several megabytes runs off the event loop, not on it every 5 minutes.
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
@@ -65,7 +66,7 @@ const ownsFile = claim(FILE);
 function save() {
   if (!ownsFile) return;
   try {
-    files.save(FILE, store, { compact: true });
+    files.saveAsync(FILE, store, { compact: true }).catch((e) => console.error('Could not save the metrics to ' + FILE + ': ' + e.message));
   } catch (e) { console.error('Could not save the metrics to ' + FILE + ': ' + e.message); }
 }
 
