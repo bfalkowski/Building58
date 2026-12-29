@@ -27,9 +27,9 @@ async function look(channel, now = Date.now()) {
     const unpushed = await unpushedIn(dir, '');
     const move = moveOf({ task: { state: task.state, pr: task.pr || null, refused: task.refused || null, told: task.told || null }, watch: !!config.get('prWatch'), dev: { live: lv.state, since: lv.since, turnAt: dev.turnAt || 0, denied: dev.denied || null }, unpushed: unpushed ? unpushed.count : 0, now, waitMs: WAIT_MS });
     if (!move) continue;
+    delivery.save(channel, { key: 'idle-dev ' + task.id + ' ' + move.key, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + KEEP, text: move.text });
     task.told = move.key;
     tasks.save();
-    delivery.save(channel, { key: 'idle-dev ' + task.id + ' ' + move.key, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + KEEP, text: move.text });
     log('Told the Dev of ' + (task.ticket || task.id) + ' (' + move.cause + ').');
   }
 }
