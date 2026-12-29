@@ -40,7 +40,7 @@ function seeded() {
   const row = (merged) => ({ merged, minutes: Array(merged).fill(60), prs: merged, rounds: merged, firstTry: merged, fixNow: 0, jams: 0, reds: 0, labels: {}, build: Array(merged).fill(30), review: Array(merged).fill(30), selfPrs: 0, selfMissed: 0 });
   fs.writeFileSync(path.join(dir, 'improving.json'), JSON.stringify({ days: { t: { [iso(NOW - 2 * 24 * HOUR).slice(0, 10)]: row(1) } } }));
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }, { at: iso(ago(2)), kind: 'merged-not-done', ticket: null, pr: null, since: null, fix: 'The relay did it.', by: 'the relay', worker: 'mechanic' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], proposals: [{ at: ago(2), outcome: 'filed-ready', source: 'dev' }, { at: ago(3), outcome: 'filed-triage', source: 'reviewer' }, { at: ago(4), outcome: 'noted', source: 'dev' }, { at: ago(5), outcome: 'dropped', source: 'lead' }, { at: ago(6), outcome: 'dropped', source: 'dev' }], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
     { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
     { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
     { id: 's3', at: ago(4), role: 'pm', ticket: null, tokens: { input: 10, cacheWrite: 0, cacheRead: 0, output: 5 }, turns: 0 }
@@ -107,6 +107,24 @@ pageTest('New tickets per merged PR shows the tickets sessions filed against the
   await metrics(bare, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
   assert.strictEqual(await p.page.locator('#chart-new-tickets').getAttribute('data-empty'), '1');
+});
+
+pageTest('Proposals by outcome and source shows the four outcomes and the three sources, and says so when none were decided (ticket 1651)', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-proposals');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.match(await card.locator('.q').innerText(), /5 proposals decided/);
+  assert.deepStrictEqual(await card.locator('.legend span').allInnerTexts(), ['dev', 'reviewer', 'lead']);
+  assert.ok(await card.locator('svg .mark').count() > 0);
+  await card.locator('.tbl-btn').click();
+  const rows = card.locator('table.data tr:has(td)');
+  assert.deepStrictEqual(await rows.locator('td:first-child').allInnerTexts(), ['Filed to Ready', 'Filed to Triage', 'Noted', 'Dropped']);
+  assert.deepStrictEqual(await rows.last().locator('td').allInnerTexts(), ['Dropped', '1', '0', '1', '2'], 'dev, reviewer, lead, all');
+  assert.deepStrictEqual(p.errors, []);
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-proposals').getAttribute('data-empty'), '1');
 });
 
 pageTest('the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record', () => full, async (p) => {
@@ -295,7 +313,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -401,7 +419,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
-  assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github', 'head-to-head']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses']);

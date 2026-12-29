@@ -485,6 +485,14 @@
     stackedBars(c, n.days.map(function (x) { return dayText(x.day); }), [{ name: 'New tickets', vals: n.days.map(function (x) { return x.filed; }) }], String, { whole: true, extra: function (i) { return [{ k: 'Merged PRs', v: String(n.days[i].merged) }]; } });
     table(c, ['Day', 'New tickets', 'Merged PRs'], n.days.map(function (x) { return [x.day, x.filed, x.merged]; }));
   }
+  function drawProposals(d) {
+    var n = d.proposals, c = card('proposals', 'Proposals by outcome and source', n.total ? n.total + ' proposals decided. Each bar is an outcome, split by who proposed it. Many dropped or noted proposals are noise the PM had to read.' : 'What the PM did with each proposal of a Dev, a reviewer or the Lead: filed to Ready, filed to Triage, noted or dropped.', true);
+    if (!n.total) return empty(c, 'No proposal was decided in this range.');
+    var names = n.sources.map(function (x) { return x.source; });
+    legend(c, names);
+    stackedBars(c, n.outcomes.map(function (o) { return o.label; }), names.map(function (name, i) { return { name: name, vals: n.outcomes.map(function (o) { return o.bySource[i].count; }) }; }), String, { whole: true });
+    table(c, ['Outcome'].concat(names, ['All']), n.outcomes.map(function (o) { return [o.label].concat(o.bySource.map(function (x) { return x.count; }), [o.count]); }));
+  }
   function drawPerTicket(d) {
     var c = card('per-ticket', 'Time per ticket', 'From start to merge, split into where the time went. The dashed line is the median.', true);
     var tickets = d.perTicket.tickets, parts = Object.keys(d.perTicket.parts), names = parts.map(function (p) { return d.perTicket.parts[p]; });
@@ -1046,7 +1054,7 @@
   }
 
   var DRAW = {
-    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, proposals: drawProposals, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, 'head-to-head': drawHeadToHead, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
@@ -1118,7 +1126,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

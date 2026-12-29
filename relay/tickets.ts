@@ -1414,6 +1414,7 @@ async function decideProposal(channel, p, body, agent) {
     }
     const done = proposals.decide(channel, p.id, { outcome, why, ticket: ticketId });
     if (!done) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already.' }];
+    metricsModule.noteProposal(outcome, p.source);
     try { tellProposer(channel, p, said); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
     return [200, { ok: true, proposal: proposals.view(done), message: p.id + ': ' + outcome + (ticketId ? ' ' + ticketId : '') + '.' }];
   } finally { deciding.delete(key); }
@@ -1434,6 +1435,7 @@ async function sweepProposals(channel, now = Date.now()) {
         if (made[0] !== 201) { proposals.mark(channel, p.id, { defaultAt: now }); continue; }
         const why = 'The PM did not decide it in time, so the relay filed it in Triage.';
         const done = proposals.decide(channel, p.id, { outcome: 'filed-triage', why, ticket: made[1].ticket.id });
+        if (done) metricsModule.noteProposal('filed-triage', p.source);
         if (done) try { tellProposer(channel, p, 'It was filed as ' + made[1].ticket.id + ', in Triage. Why: ' + why); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
       } catch (e) { console.error('Could not file ' + p.id + ' in Triage: ' + e.message); } finally { deciding.delete(key); }
     }
