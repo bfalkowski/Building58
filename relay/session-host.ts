@@ -66,7 +66,8 @@
 //                  { op: 'handoff', ok, why, socket, pid, count }. { op: 'adopt', ... }, { op: 'commit' } and { op: 'watch' }
 //                  are the steps of the new host's side, and only a host started by a handoff answers adopt.
 //   from the host: { op: 'list', version, sessions: [{ id, meta, cols, rows, exited, code, out (base64), jobs }] },
-//                  { op: 'out', id, data (base64) }, { op: 'exit', id, code },
+//                  { op: 'out', id, data (base64) }, { op: 'exit', id, code, oom? } (oom: { memoryMb } after a memory kill; the relay
+//                  puts it on the session as oomKilled, and relay/tasks.ts notes it on the task), the handoff snapshot also carries each session's cg,
 //                  { op: 'jobs', id, count, since, stuck: [{ pid, command, since }] }  when the commands its
 //                  claude started and that still run change, or one becomes stuck (relay/jobs.ts). jobs in the list is the last of these, or null.
 import { spawn } from 'child_process';
