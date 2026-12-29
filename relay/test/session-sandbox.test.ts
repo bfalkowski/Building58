@@ -79,7 +79,7 @@ test('real bubblewrap with the session\'s lists: outside the checkout and the st
   const run = (cmd) => spawnSync('bwrap', [...args, 'sh', '-c', cmd], { cwd: r.mine, encoding: 'utf8' });
   assert.equal(run('echo hi > ' + r.mine + '/ok.txt').status, 0, 'a write in the checkout works');
   assert.equal(run('git -c user.name=t -c user.email=t@t commit -q --allow-empty -m two').status, 0, 'a commit in the worktree works');
-  const open = spawnSync('bwrap', ['--unshare-user', '--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', ...s.filesystem.allowWrite.flatMap((d) => ['--bind', d, d]), 'sh', '-c', 'echo hi > ' + r.main + '/no.txt'], { cwd: r.mine, encoding: 'utf8' });
+  const open = spawnSync('bwrap', ['--unshare-user', '--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', ...s.filesystem.allowWrite.flatMap((d) => ['--bind', d, d]), 'sh', '-c', 'echo hi > ' + r.main + '/no.txt'], { cwd: r.mine, encoding: 'utf8' });
   assert.notEqual(open.status, 0, 'a write in the visible main checkout is refused');
   assert.equal(fs.existsSync(path.join(r.main, 'no.txt')), false);
   assert.notEqual(run('cat ' + r.state + '/tokens.json').status, 0, 'a read of the state folder is refused');
