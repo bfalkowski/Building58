@@ -5,7 +5,8 @@
 //   modeOf(files, own, entry, on?) -> 'off' | 'cleared' | 'held'
 //   look(link, head, files, own, diffOf, enabled?) -> the mode for this head, after reading the PR's diff once for each head
 //   modeFor(link, head, files, own) -> the mode a look already found; a head that was not looked at is 'held'
-//   itemOf(link, head) -> { files: [{ file, diff }], refusals } of a cleared head, for the Needs you item
+//   itemOf(link, head, enabled?) -> { files: [{ file, diff }] } of a cleared head while the rung is on, else null
+//   record(list, link, ticket, head, by, enabled?) -> the list of Needs you items with this merge added (none for a merge by the person, at most 20 kept)
 //
 // Off, or a PR outside the relay's own repo, or one that changes none of the three kinds of file: 'off', and the
 // locks stay as they were (relay/autopilot-plan.ts lockedOf). On, the PR's diff goes through the security officer's
@@ -22,6 +23,7 @@ import { keepLines } from './clean.ts';
 
 const DIFF_MAX = 400 * 1024;
 const KEPT = 200;
+const KEPT_ITEMS = 20;
 const seen = new Map<string, { head: string; verdict: string; diff: string; refusals: any[]; names: string[] }>();
 
 const on = () => !!config.get('autopilotSetupFiles');
@@ -49,18 +51,19 @@ function modeFor(link, head, files, own, enabled = on()) {
   const entry = seen.get(link);
   return modeOf(files, own, entry && entry.head === head ? entry : undefined, enabled);
 }
-function itemOf(link, head) {
+function itemOf(link, head, enabled = on()) {
   const entry = seen.get(link);
-  if (!entry || entry.head !== head || entry.verdict !== 'merge') return null;
+  if (!enabled || !entry || entry.head !== head || entry.verdict !== 'merge') return null;
   const names = new Set(entry.names);
   const parts = entry.diff.split(/^(?=diff --git )/m).filter((p) => /^diff --git /.test(p));
   const mine = parts.map((p) => ({ file: /^diff --git a\/.+? b\/(.+)$/m.exec(p)[1], diff: p })).filter((p) => names.has(p.file));
-  return { files: mine.map((p) => ({ file: p.file, diff: keepLines(p.diff, 6000) })), refusals: entry.refusals };
+  return { files: mine.map((p) => ({ file: p.file, diff: keepLines(p.diff, 6000) })) };
 }
-function refusalsOf(link, head) {
-  const entry = seen.get(link);
-  return entry && entry.head === head ? entry.refusals : [];
+function record(list, link, ticket, head, by, enabled = on()) {
+  const got = by === 'you' ? null : itemOf(link, head, enabled);
+  if (!got || !got.files.length) return list || [];
+  return [...(list || []), { id: 'setup-merged|' + link + '|' + String(head).slice(0, 12), pr: link, ticket: ticket || null, head: String(head), at: Date.now(), files: got.files }].slice(-KEPT_ITEMS);
 }
 const forget = () => seen.clear();
 
-export { modeOf, look, modeFor, itemOf, refusalsOf, forget, on };
+export { modeOf, look, modeFor, itemOf, record, forget, on };

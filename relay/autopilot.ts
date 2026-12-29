@@ -1147,10 +1147,7 @@ function counted(channel, task, rec, head, by = BY) {
   if (c.updating === task.pr) c.updating = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
-  const setup = by === 'you' ? null : setupRung.itemOf(task.pr, head);
-  if (setup && setup.files.length) {
-    c.setupMerges = [...(c.setupMerges || []), { id: 'setup-merged|' + task.pr + '|' + String(head).slice(0, 12), pr: task.pr, ticket: task.ticket || null, head: String(head), at: Date.now(), files: setup.files }].slice(-20);
-  }
+  c.setupMerges = setupRung.record(c.setupMerges, task.pr, task.ticket, head, by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
   save();
 }

@@ -58,19 +58,32 @@ test('an answer is kept for one head, a head never looked at is held, and an unr
   assert.strictEqual(rung.modeFor(LINK, H2, [WF], true, true), 'held', 'a different commit borrows nothing');
   assert.strictEqual(await rung.look(LINK, H2, [WF], true, async () => { throw new Error('gh failed'); }, true), 'held');
   assert.deepStrictEqual(lockedOf([WF], true, 'held'), [WF]);
-  assert.strictEqual(rung.itemOf(LINK, H2), null);
+  assert.strictEqual(rung.itemOf(LINK, H2, true), null);
 });
 
 test('a merge leaves a low Needs you item with the diff of the files', async () => {
   rung.forget();
   await rung.look(LINK, H, ['Dockerfile', 'relay/a.ts'], true, async () => diff('Dockerfile', ['RUN echo ok']) + diff('relay/a.ts', ['x']), true);
-  assert.strictEqual(rung.itemOf(LINK, H), null, 'a file outside the three kinds is refused, so there is no item');
+  assert.strictEqual(rung.itemOf(LINK, H, true), null, 'a file outside the three kinds is refused, so there is no item');
   await rung.look(LINK, H2, ['Dockerfile'], true, async () => diff('Dockerfile', ['RUN echo ok']), true);
-  const got = rung.itemOf(LINK, H2);
+  const got = rung.itemOf(LINK, H2, true);
   assert.deepStrictEqual(got.files.map((f) => f.file), ['Dockerfile']);
   const items = listOf({ setupMerges: [{ id: 'setup-merged|' + LINK, pr: LINK, ticket: '2119', head: H2, files: got.files }, { id: 'x', pr: 'nope', files: [] }] });
   const mine = items.filter((i) => i.kind === 'setup-merged');
   assert.strictEqual(mine.length, 1);
   assert.match(mine[0].line, /Autopilot merged PR 7, which changes Dockerfile/);
   assert.match(mine[0].files[0].diff, /RUN echo ok/);
+});
+
+test('a merge by Autopilot is recorded, one by the person is not, the list keeps 20, and a rung turned off records nothing', async () => {
+  rung.forget();
+  await rung.look(LINK, H, ['Dockerfile'], true, async () => diff('Dockerfile', ['RUN echo ok']), true);
+  assert.deepStrictEqual(rung.record([], LINK, '2119', H, 'you', true), [], 'the person\'s own merge leaves no item');
+  assert.deepStrictEqual(rung.record([], LINK, '2119', H, 'Autopilot', false), [], 'the rung off leaves none');
+  assert.deepStrictEqual(rung.record([], LINK, '2119', H2, 'Autopilot', true), [], 'a head never looked at leaves none');
+  const one = rung.record([], LINK, '2119', H, 'Autopilot', true);
+  assert.strictEqual(one.length, 1);
+  assert.strictEqual(one[0].id, 'setup-merged|' + LINK + '|' + H.slice(0, 12));
+  const many = Array.from({ length: 25 }, (_, i) => ({ id: 'x' + i })).reduce((list) => rung.record(list, LINK, null, H, 'Autopilot', true), [] as any[]);
+  assert.strictEqual(many.length, 20);
 });
