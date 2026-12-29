@@ -71,3 +71,27 @@ test('a quiet period is kept in the metrics store with its minutes from the firs
   assert.strictEqual(await require('../store.ts').flushWithin(require('../store.ts').inUse(), 5000), true);
   assert.ok(fs.readFileSync(metrics.FILE, 'utf8').includes('"quiet"'), 'saved to the store');
 });
+
+test('held tickets with a fake clock: the item at 15 minutes, the push at 30, neither while a task builds', async () => {
+  const pushed = [];
+  const T2 = T0 + 48 * 60 * MIN;
+  let building = false;
+  const look = async (c, now) => facts({ now, prs: [], ready: [], held: [{ id: '2186', why: 'In Triage' }], building, activeAt: T2 });
+  const run = (at) => quiet.sweep(at, async (l, title) => { pushed.push(title); return true; }, () => ['held'], look, async () => {});
+  await run(T2 + 14 * MIN);
+  assert.deepStrictEqual(quiet.needsOf('held'), []);
+  await run(T2 + 15 * MIN);
+  assert.strictEqual(quiet.needsOf('held').length, 1);
+  assert.match(quiet.needsOf('held')[0].line, /2186 \(In Triage\)/);
+  assert.strictEqual(pushed.length, 0);
+  await run(T2 + 30 * MIN);
+  assert.strictEqual(pushed.length, 1);
+  building = true;
+  await run(T2 + 31 * MIN);
+  assert.deepStrictEqual(quiet.needsOf('held'), [], 'a building task ends it');
+  const other = [];
+  building = true;
+  for (const m of [15, 30, 60]) await quiet.sweep(T2 + m * MIN, async (l, t) => { other.push(t); return true; }, () => ['busy'], look, async () => {});
+  assert.deepStrictEqual(other, []);
+  assert.deepStrictEqual(quiet.needsOf('busy'), []);
+});

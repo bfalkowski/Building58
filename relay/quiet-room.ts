@@ -6,6 +6,8 @@
 //   Second pass, still quiet: Needs you shows one item (kind quiet-room) with the time, Autopilot's idle line and what waits,
 //   a jam is logged by 'the relay', kind other, "quiet-room: " and the reason, and one push goes through relay/alert.ts
 //   (the one push channel, NTFY_TOPIC or RELAY_ALERT_URL; with none set nothing is sent), and one more every 6 hours.
+//   Held tickets count as work left too (Triage, or Ready but not startable, each with its cause from autopilotPlan.waitsWhy):
+//   with none startable and no task being built, the item comes after 15 minutes and the push and the jam after quietRoomMinutes.
 //   Work that moves again ends the period and the item goes. With no approved work and no open PR, Needs you shows
 //   "Autopilot has nothing it may start" and nothing is pushed.
 // The merge limit of the day, a pause and Autopilot off are not quiet. The Needs you state is kept in memory, and each quiet period is also noted in the metrics store (relay/metrics.ts noteQuiet), so its minutes survive a restart.
@@ -23,7 +25,7 @@ import * as mechanic from './mechanic.ts';
 import * as autopilotPlan from './autopilot-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { mergedAtOf } from './merged-at.ts';
-import { planOf, sent, retry } from './quiet-room-plan.ts';
+import { heldOf, planOf, sent, retry } from './quiet-room-plan.ts';
 
 const EVERY_MS = Number(process.env.RELAY_QUIET_ROOM_TICK_MS) > 0 ? Number(process.env.RELAY_QUIET_ROOM_TICK_MS) : 60 * 1000;
 const BOOT = Date.now();
@@ -46,10 +48,14 @@ async function factsOf(channel, now) {
   const list = tasks.list(channel);
   const prs = list.filter((t) => t.pr && t.state !== 'done' && !tasks.prMerged(channel, t)).map((t) => ({ ticket: t.ticket || null, pr: t.pr }));
   const looks = view.on && !pause.isPaused();
-  const next = looks ? autopilotPlan.nextTicket(await tickets.listAll(channel), (id) => !!tasks.ofTicket(channel, id), view.only) : null;
+  const all = looks ? await tickets.listAll(channel) : [];
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  const next = looks ? autopilotPlan.nextTicket(all, hasTask, view.only) : null;
+  const held = heldOf(all, hasTask, view.only, autopilotPlan.waitsWhy, autopilotPlan.allowed);
+  const building = tasks.building(channel) > 0;
   return {
     now, on: view.on, paused: pause.isPaused(), limitReached: view.maxMerges > 0 && view.mergedToday >= view.maxMerges,
-    ready: next ? [next.id] : [], prs, idle: view.idle,
+    ready: next ? [next.id] : [], prs, held, building, idle: view.idle,
     activeAt: activeAtOf(channel, now), mergedAt: Math.max(0, ...list.map((t) => Date.parse(mergedAtOf(t)) || 0)),
     quietMs: Number(config.get('quietRoomMinutes')) * 60000, canPush: alert.configured(),
   };

@@ -673,6 +673,13 @@
  },
  {
   "section": "routes",
+  "name": "postNeedsYouSeenTwice",
+  "method": "POST",
+  "path": "/channels/{channel}/needs-you/seen-twice",
+  "about": "Only with the relay key, from the room page on this computer. {\"lesson\", \"answer\", \"title\", \"text\", \"priority\", \"kind\"}: the answer to a Seen twice item, a lesson seen a second time with no check ticket. answer is file (files title and text, as the person edited them, in Triage as a ticket of kind feature or jam and priority high unless the person picks another, and sets it as the lesson's check), cannot (marks the lesson cannot check) or drop (retires it). Both texts are cleaned, and a key in them is 400 holds_a_secret. 400 bad_param for another answer, priority or kind, 404 no_lesson when that lesson is not waiting. See Seen twice."
+ },
+ {
+  "section": "routes",
   "name": "postNeedsYouPauseVerdict",
   "method": "POST",
   "path": "/channels/{channel}/needs-you/pause-verdict",
