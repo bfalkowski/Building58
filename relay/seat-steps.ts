@@ -107,7 +107,8 @@ function read(file, opts?) {
         const s = clean(p.text);
         if (!s) continue;
         if (e.type === 'assistant') { named(...skillSteps.runLine(s)); add('says', s); }
-        else { out.turns++; if (!briefed) out.typed = skillSteps.typedOf(s); if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); add(briefed ? 'prompt' : 'brief', s); briefed = true; }
+        else { out.turns++; if (!briefed) out.typed = skillSteps.typedOf(s); if (withCalls && !briefed) out.first = s.slice(0, MAX_FIRST); if (withCalls && briefed) { const asked = skillSteps.typedOf(s); if (asked) out.events.push({ k: 'skill', name: asked.slice(0, 100) }); }
+          add(briefed ? 'prompt' : 'brief', s); briefed = true; }
       } else if (p.type === 'tool_use') {
         if (p.name === 'Skill') {
           out.skills++;
