@@ -1111,11 +1111,11 @@
     delete document.body.dataset.drawn;
     var mine = ++reads;
     window.Loading.show(grid);
-    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer. Start it with bun run office, then press a range button to try again.' }, null]; }).then(function (both) {
+    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer. Start it with bun run office' }, null]; }).then(function (both) {
       if (mine !== reads) return;
       var r = both[0];
       window.Loading.hide(grid);
-      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay could not build the metrics. Press a range button to try again, and if this stays, check the relay\'s log.'); return; }
+      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(String(r.message || 'The relay could not build the metrics.').replace(/\.$/, '') + '. Press a range button to try again, and if this stays, check the relay\'s log.'); return; }
       problem('');
       data = r;
       data.cameBack = both[1];

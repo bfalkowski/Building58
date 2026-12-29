@@ -106,6 +106,6 @@ pageTest('Metrics says so, with what to do, when its first read fails', get, asy
   g.fail();
   const status = p.page.locator('#status');
   await status.waitFor({ state: 'visible' });
-  assert.strictEqual(await status.innerText(), 'The relay broke while it read.');
+  assert.strictEqual(await status.innerText(), 'The relay broke while it read. Press a range button to try again, and if this stays, check the relay\'s log.');
   assert.strictEqual(await p.page.locator('.loading').count(), 0, 'Loading is gone, the failure is shown');
 });
