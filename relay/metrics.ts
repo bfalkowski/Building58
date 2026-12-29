@@ -237,12 +237,12 @@ function noteFiled(role) {
 }
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
-  store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved'), hoursSaved: n('hoursSaved') });
+  store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved') });
   save();
 }
 
 function noteCheckBy(who) {
-  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, hoursSaved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
+  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
   save();
 }
 
