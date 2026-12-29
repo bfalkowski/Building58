@@ -1,5 +1,8 @@
 // A start the room refuses (relay/autopilot-plan.ts startRefusal, offItem). A refusal about the ticket alone (it waits for another ticket, is no longer Ready, already has a task, has no repo
 // or base) is skipped: Autopilot takes the next ticket and stays on. A refusal from the room (the Dev could not be made) is a fault: Autopilot turns off, with one Needs you item and a push at once.
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { startRefusal, offItem, nextTicket } from '../autopilot-plan.ts';
@@ -41,4 +44,22 @@ test('a fault turns Autopilot off with one Needs you item, high, and a push at o
   assert.strictEqual(first.send.length, 1, 'pushed with the wait at 0');
   assert.strictEqual(planOf({ items: [{ ...i, kind: 'merge', severity: 'normal' }], track: {}, now: 5000, waitMs: 0, leased: false }).send.length, 0, 'a normal item with the wait at 0 is not');
   assert.strictEqual(ROWS.filter((r) => r.wait === 'now').length, 1);
+});
+
+test('an autopilot-off push the webhook does not take is tried again after 5 minutes, not at the next look, and one it takes is not sent twice', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'office-refused-'));
+  Object.assign(process.env, { RELAY_STATE_DIR: home, RELAY_SETTINGS_FILE: path.join(home, 'settings.json'), RELAY_NEEDS_ALERT_FILE: path.join(home, 'needs-alert.json') });
+  const { sweep } = await import('../needs-alert.ts');
+  const items = () => [{ id: 'autopilot-off|2338|1', kind: 'autopilot-off', severity: 'high', line: 'l' }];
+  const sent = [];
+  const refuse = async (body, title) => { sent.push(title); return false; };
+  const take = async (body, title) => { sent.push(title); return true; };
+  await sweep(1e12, refuse, () => ['c1'], items);
+  await sweep(1e12 + 60000, refuse, () => ['c1'], items);
+  assert.strictEqual(sent.length, 1, 'no second try within 5 minutes');
+  await sweep(1e12 + 6 * 60000, take, () => ['c1'], items);
+  assert.strictEqual(sent.length, 2, 'tried again after 5 minutes');
+  await sweep(1e12 + 20 * 60000, take, () => ['c1'], items);
+  assert.strictEqual(sent.length, 2, 'taken once, never again');
+  fs.rmSync(home, { recursive: true, force: true });
 });
