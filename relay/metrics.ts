@@ -262,7 +262,7 @@ function notePm(channel, verdict) {
 }
 
 function noteCheckBy(who) {
-  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, [who === 'code' ? 'byCode' : 'toPm']: 1 });
+  store.pm.push({ at: Date.now(), checked: 0, held: 0, closed: 0, merged: 0, moved: 0, [who === 'code' ? 'byCode' : who === 'unanswered' ? 'unanswered' : 'toPm']: 1 });
   save();
 }
 

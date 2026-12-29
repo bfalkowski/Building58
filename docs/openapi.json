@@ -12023,7 +12023,7 @@
               },
               "checks": {
                 "type": "object",
-                "description": "Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; days, the same by day."
+                "description": "Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; unanswered, sent to the PM and not answered in time; days, the same by day."
               }
             },
             "required": [
