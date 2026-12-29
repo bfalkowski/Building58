@@ -140,7 +140,7 @@ test('through a real relay: a follow-up part waits in Triage while its blocker i
 
 test('an owner\'s GitHub issue labelled kind:feature stays in Triage, and one labelled kind:bug is approved', async (t) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-auto-gh-'));
-  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  t.after(() => H.removeDir(d));
   process.env.FAKE_GITHUB_DIR = d;
   const s = github.open({ repo: 'p=o/r', gh: path.join(import.meta.dirname, 'fake-github.ts'), cacheMs: 0, folder: '/home/repo', keyFile: path.join(d, 'key') });
   await s.create('p', { title: 'Ours', body: '', status: 'ready', priority: 'normal', blockedBy: [] });
