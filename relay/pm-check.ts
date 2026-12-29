@@ -15,6 +15,8 @@
 // Each answer the PM gives is kept as a verdict for the PM card on Metrics (notePm in relay/metrics.ts): one checked, plus moved for "first", held for a proposal or a block, closed or merged when the relay carried it out. Hours saved has no source, so it is not kept.
 // A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
 import * as waits from './waits.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
@@ -140,7 +142,7 @@ function consult(channel, ticket, all): Answer {
     p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
     waits.hold(channel, { kind: 'pm-check', id }, 'asked', 'pm-check', 'The PM is asked to check ' + id + ' before it starts, and the ticket does not start until it answers or the limit passes.', { at: p.askedAt, lookAt: p.askedAt + limitMs() });
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null })), expiresAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null, lessons: lessonsModule.blockFor('pm', pm, { repo: githubOf(ticket.repo), title: ticket.title, text: ticket.body }) })), expiresAt: p.askedAt + limitMs() });
     tally.note('pm');
   }
   const left = p.askedAt + limitMs() - Date.now();
