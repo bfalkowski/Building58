@@ -792,7 +792,7 @@
     var ck = d.pm.checks;
     var split = document.createElement('p');
     split.className = 'sub';
-    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM.';
+    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM, ' + (ck.unanswered || 0) + ' unanswered.';
     c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });

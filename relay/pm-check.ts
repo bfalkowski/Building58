@@ -13,6 +13,7 @@
 // relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
 // the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
 // Each answer the PM gives is kept as a verdict for the PM card on Metrics (notePm in relay/metrics.ts): one checked, plus moved for "first", held for a proposal or a block, closed or merged when the relay carried it out. Hours saved has no source, so it is not kept.
+// A check the PM did not answer in time is counted as unanswered (Metrics shows them a day). After SILENT_AFTER of them in a row the PM is silent: the relay tests that the PM's terminal takes input (relay/terminal.ts notSafeToType), and stops a PM that does not, so relay/pm-seat.ts starts it fresh, and until the PM answers one check, a check still goes to it but Autopilot does not wait: the answer is go at once. Any answer, to any ticket, ends it.
 // A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
 import * as lessonsModule from './lessons.ts';
@@ -38,6 +39,9 @@ const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 const MAX_CHAIN = 3;
 const HOLDING = ['not-needed', 'duplicate', 'part-of'];
+const SILENT_AFTER = 2;
+const DEAD = ['no_hooks', 'no_prompt', 'menu', 'trust'];
+const misses = new Map<string, number>();
 const asked = new Map<any, any>();
 const chains = new Map<any, any>();
 const preferred = new Map<any, any>();
@@ -79,6 +83,16 @@ function charge(id, base) {
   if (!now) return;
   const span = metricsPlan.spanOf(base, now);
   sink.note(id, base.session + ':check:' + id, Date.now(), span.tokens, span.models);
+}
+const silent = (channel) => (misses.get(channel) || 0) >= SILENT_AFTER;
+function missed(channel, pm): string {
+  misses.set(channel, (misses.get(channel) || 0) + 1);
+  tally.note('unanswered');
+  if (!silent(channel) || !pm) return '';
+  const problem = terminal.notSafeToType(pm);
+  if (!problem || !DEAD.includes(problem)) return ' Its terminal takes input.';
+  terminal.stop(pm);
+  return ' Its terminal did not take input (' + problem + '), so it is brought back fresh.';
 }
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));
@@ -148,8 +162,10 @@ function consult(channel, ticket, all): Answer {
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
     give(channel, id);
-    return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.');
+    const step = missed(channel, pm);
+    return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.' + step);
   }
+  if (silent(channel)) return GO('The PM has not answered the last ' + misses.get(channel) + ' checks, so ' + id + ' does not wait for it.');
   return { wait: 'Waiting for the PM to check ' + id + ' before it starts: it gives up in ' + Math.ceil(left / 60000) + ' min.' };
 }
 
@@ -172,6 +188,7 @@ function decide(channel, id, answer, rung, all): Answer {
 
 const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until the ticket named is done' };
 function answered(channel, id, answer, did) {
+  misses.delete(channel);
   verdicts.note(channel, verdictOf(answer, did));
   const p = asked.get(keyOf(channel, id));
   if (p && p.base) { charge(id, p.base); p.base = null; }
@@ -193,9 +210,9 @@ const takeHeld = (channel) => { const said = held.get(channel) || []; held.delet
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
-const forget = () => { for (const k of asked.keys()) { const at = String(k).indexOf('/'); waits.release(String(k).slice(0, at), 'pm-check', String(k).slice(at + 1)); } codeFacts.clear(); codeSkipped.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
+const forget = () => { for (const k of asked.keys()) { const at = String(k).indexOf('/'); waits.release(String(k).slice(0, at), 'pm-check', String(k).slice(at + 1)); } codeFacts.clear(); codeSkipped.clear(); misses.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
 
 for (const r of waits.list()) if (r.item.kind === 'pm-check') waits.release(r.channel, 'pm-check', r.item.id);
 hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
-export { onCheckSpend, onTally, onVerdict, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+export { onCheckSpend, onTally, onVerdict, heldByCode, holdFailed, consult, answered, takeHeld, silent, prefer, clearPrefer, waiting, seat, forget };
