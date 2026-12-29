@@ -17,7 +17,7 @@
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
-// last answer (relay/gh.ts). When a red starts, it also reads that run's failed log and the files of the commit once, and marks the red record timeout true when a test timed out in a file the merge did not change (relay/red-weeks-plan.ts, the Red runs on main card). A run that is still going changes nothing, so main stays red until a run passes.
+// last answer (relay/gh.ts). When a red starts, it also reads that run's failed log and the files of the commit once for each red (one try for each run, until the relay restarts), and marks the red record timeout true when a test timed out in a file the merge did not change (relay/red-weeks-plan.ts, the Red runs on main card). A run that is still going changes nothing, so main stays red until a run passes.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -72,14 +72,13 @@ async function readTimeout(repo, run) {
   const files = (JSON.parse(commit.stdout).files || []).map((f) => String(f.filename || ''));
   return redWeeks.timeoutOf(String(log.stdout).slice(-200000), files);
 }
-const reading = new Set();
+const tried = new Set();
 function mark(repo, branch, run) {
   const key = keyOf(repo, branch) + run.sha;
-  if (reading.has(key)) return;
-  reading.add(key);
+  if (tried.has(key)) return;
+  tried.add(key);
   readTimeout(repo, run).then((timeout) => { if (timeout !== undefined) updates.markRed(repo, branch, run.sha, timeout); })
-    .catch((e) => console.error('Main CI: could not read the failed log of ' + run.url + ': ' + e.message))
-    .finally(() => reading.delete(key));
+    .catch((e) => console.error('Main CI: could not read the failed log of ' + run.url + ': ' + e.message));
 }
 const asking = new Map();
 function ask(repo, branch) {
