@@ -305,7 +305,7 @@ const SCHEMAS = {
   ShadowSwitch: obj({ rung: N({ enum: [3, 4, 5], description: 'The rung: 3 the Lead starts tickets, 4 the Lead merges, 5 Autopilot.' }), on: B }, ['rung', 'on'], { examples: [{ rung: 5, on: true }] }),
   Shadow: okWith({
     window: N({ description: 'Minutes the person has to do what a rung would, before it counts as a wrong move.' }),
-    rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()), built: B }, ['rung', 'name', 'moves', 'on', 'active', 'since', 'built'])),
+    rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()) }, ['rung', 'name', 'moves', 'on', 'active', 'since'])),
     agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases']))
   }, ['window', 'rungs', 'agreement']),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })

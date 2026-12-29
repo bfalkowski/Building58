@@ -16,6 +16,7 @@ const fake = (name, exports) => plant(name.replace(/^\.\.\//, ''), exports);
 fake('../terminal.js', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onEnd() {}, all: () => [] });
 fake('../tasks.js', { channels: () => ['t'], list: () => taskList, events: new (require('events'))() });
 fake('../delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop() {}, onStuck() {} });
+fake('../shadow.js', { asks: () => '' });
 fake('../failures.js', { rooms: () => [], leadLines: () => [] });
 fake('../config.ts', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'pmTalkMinutes' ? 30 : n === 'leadUnstick' ? unstick : false), every() {}, onChange() {} });
 fake('../needs-you.js', { seatsOf: () => seats });

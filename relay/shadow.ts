@@ -9,11 +9,21 @@
 // Only the person turns a switch: a session's token gets 403 (relay/worker.ts), and so does a request that
 // carries a token here. A switch is off by default and can be on only while its rung is off: turning it on
 // while the rung is on answers 409 rung_on, and a switch that is on when the rung is turned on goes off at the
-// next look, with a line in the log. Rungs 3 and 4 (the Lead) answer 409 not_built: the Lead's answers at its
-// heartbeat come with ticket 1607, and until then no source decides for them. Rung 5 uses Autopilot's own plan
-// (autopilot.wouldStart and autopilot.wouldMerge), which read and do nothing else. They are an approximation of
+// next look, with a line in the log. Rung 5 uses Autopilot's own plan (autopilot.wouldStart and
+// autopilot.wouldMerge), which read and do nothing else. They are an approximation of
 // Autopilot: they skip the PM check, the hold for work left out of the PR and the last fresh gh read, so the
 // agreement is read as "close to Autopilot", not "exactly Autopilot".
+//
+//   POST /shadow/answer          { rung, id }  the Lead's answer for rung 3 (a ticket id) or rung 4 (a PR link or number)
+//
+// Rungs 3 and 4 have no plan of their own: the Lead is the source. While the shadow of one of them is active,
+// the Lead's heartbeat prompt (relay/lead-check.ts, asks()) asks which approved Ready ticket it would start next
+// and which open PR it would merge, and the Lead answers with ticket.ts shadow start <ticket> or ticket.ts shadow
+// merge <PR>. The answer is recorded as a decision and does nothing else: it starts no task, moves no card and
+// merges nothing, and the Lead's token keeps the rights the person gave it. Only the Lead's token reaches it.
+// It is refused with 409 not_active when that rung's shadow is not active, 404 not_found for an unknown ticket,
+// 409 not_approved for a ticket that is not in Ready with a person's approval, 409 started for a ticket that
+// has a task, and 409 not_open_pr for a PR no open task of the room holds. The same answer twice is recorded once.
 //
 // Each look (every Check every of Autopilot) for each channel with a switch on, for each active rung:
 //   1. record a decision for the ticket the rung would start next and each PR it would merge, once for each
@@ -37,12 +47,13 @@ import * as config from './config.ts';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
 import * as autopilot from './autopilot.ts';
+import * as tickets from './tickets.ts';
+import { approved } from './autopilot-plan.ts';
 import * as plan from './shadow-plan.ts';
 import { localOnly } from './local-only.ts';
 
 const FILE = state.file('shadow.jsonl', 'RELAY_SHADOW_FILE');
 const SWITCHES = state.file('shadow.json', 'RELAY_SHADOW_SWITCHES_FILE');
-const BUILT = new Set([5]);
 const WINDOW_MS = () => config.get('shadowMinutes') * 60 * 1000;
 
 let switches: Record<string, Record<string, { since: number }>> = files.load(SWITCHES, {}, files.isRecord);
@@ -80,7 +91,6 @@ const activeOf = (channel) => plan.RUNGS.filter((rung) => sinceOf(channel, rung)
 function turn(channel, rung, on) {
   if (!plan.RUNGS.includes(rung)) return [400, { ok: false, error: 'bad_param', message: '"rung" is 3, 4 or 5.' }];
   if (typeof on !== 'boolean') return [400, { ok: false, error: 'bad_param', message: '"on" is true or false.' }];
-  if (on && !BUILT.has(rung)) return [409, { ok: false, error: 'not_built', message: 'Shadow for rung ' + rung + ' needs the Lead\'s answers at its heartbeat (ticket 1607), which are not built yet.' }];
   if (on && rungOn(channel, rung)) return [409, { ok: false, error: 'rung_on', message: 'Rung ' + rung + ' (' + plan.NAMES[rung] + ') is on, so there is nothing to shadow. Turn it off first.' }];
   const was = switches[channel] ? switches[channel][rung] : undefined;
   if (on === !!was) return [200, { ok: true, ...view(channel) }];
@@ -96,15 +106,47 @@ function view(channel) {
   return {
     window: WINDOW_MS() / 60000,
     rungs: plan.RUNGS.map((rung) => ({ rung, name: plan.NAMES[rung], moves: plan.MOVES[rung], on: sinceOf(channel, rung) !== null, active: sinceOf(channel, rung) !== null && !rungOn(channel, rung),
-      since: sinceOf(channel, rung) === null ? null : new Date(sinceOf(channel, rung)).toISOString(), built: BUILT.has(rung) })),
+      since: sinceOf(channel, rung) === null ? null : new Date(sinceOf(channel, rung)).toISOString() })),
     agreement: plan.agreement(records, channel)
   };
 }
 
 function decide(channel, rung, move, id, kind, now) {
   const key = plan.keyOf({ channel, rung, move, id });
-  if (settled.has(key) || (decisions.get(key) || []).some((d) => Date.parse(d.at) >= sinceOf(channel, rung))) return;
-  if (plan.idOf(id)) append(plan.decision({ channel, rung, move, id, kind, at: now }));
+  if (settled.has(key) || (decisions.get(key) || []).some((d) => Date.parse(d.at) >= sinceOf(channel, rung))) return 'again';
+  if (!plan.idOf(id)) return 'unsafe';
+  return append(plan.decision({ channel, rung, move, id, kind, at: now })) ? 'recorded' : 'not_saved';
+}
+const LEAD_RUNGS = [3, 4];
+const asked = (channel) => LEAD_RUNGS.filter((rung) => activeOf(channel).includes(rung));
+function asks(channel) {
+  const rungs = asked(channel), out = [];
+  if (rungs.includes(3)) out.push('Shadow mode is on for rung 3, so you start nothing: name the approved Ready ticket you would start next with ticket.ts shadow start <ticket>, or say nothing if none.');
+  if (rungs.includes(4)) out.push('Shadow mode is on for rung 4, so you merge nothing: name the open PR you would merge next with ticket.ts shadow merge <PR link>, or say nothing if none. Both commands only record your answer.');
+  return out.join(' ');
+}
+async function answer(channel, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const rung = b.rung, id = typeof b.id === 'string' || typeof b.id === 'number' ? String(b.id).trim() : '';
+  if (!LEAD_RUNGS.includes(rung)) return [400, { ok: false, error: 'bad_param', message: '"rung" is 3 or 4. Rung 5 is Autopilot\'s own plan.' }];
+  if (!id) return [400, { ok: false, error: 'bad_param', message: '"id" is a ticket id for rung 3 or a PR link for rung 4.' }];
+  if (!asked(channel).includes(rung)) return [409, { ok: false, error: 'not_active', message: 'The shadow of rung ' + rung + ' is not on, or the rung itself is on, so there is nothing to record.' }];
+  let name, kind;
+  if (rung === 3) {
+    const ticket = (await tickets.listAll(channel)).find((t) => t.id === id);
+    if (!ticket) return [404, { ok: false, error: 'not_found', message: 'No ticket ' + id + '.' }];
+    if (ticket.status !== 'ready' || !approved(ticket)) return [409, { ok: false, error: 'not_approved', message: id + ' is not an approved Ready ticket, so the Lead would not start it.' }];
+    if (tasks.ofTicket(channel, id)) return [409, { ok: false, error: 'started', message: id + ' already has a task.' }];
+    name = ticket.id; kind = ticket.kind;
+  } else {
+    const task = tasks.list(channel).find((t) => t.pr && t.state !== 'done' && (t.pr === id || t.pr.endsWith('/pull/' + id.replace(/^#/, ''))));
+    if (!task) return [409, { ok: false, error: 'not_open_pr', message: 'No open task of this room holds ' + id + '.' }];
+    name = task.pr; kind = task.kind;
+  }
+  const result = decide(channel, rung, rung === 3 ? 'start' : 'merge', name, kind, Date.now());
+  if (result === 'unsafe') return [400, { ok: false, error: 'bad_param', message: '"id" is not one the records can hold.' }];
+  if (result === 'not_saved') return [500, { ok: false, error: 'not_saved', message: 'The answer could not be saved.' }];
+  return [200, { ok: true, recorded: result === 'recorded', rung, id: name, message: (result === 'recorded' ? 'Recorded: you would ' + (rung === 3 ? 'start ' : 'merge ') + name + '. ' : 'Already recorded or settled for ' + name + '. ') + 'Nothing was started, moved or merged.' }];
 }
 function act(channel, rung, move, id, kind, how, at) {
   const key = plan.keyOf({ channel, rung, move, id });
@@ -121,7 +163,7 @@ async function look(channel) {
   }
   const rungs = activeOf(channel), now = Date.now();
   if (!rungs.length) return;
-  const doing = (move) => rungs.filter((r) => plan.MOVES[r].includes(move));
+  const doing = (move) => rungs.filter((r) => r === 5 && plan.MOVES[r].includes(move));
   if (doing('start').length) {
     const next = await autopilot.wouldStart(channel).catch((e) => { console.error('Shadow could not read the next ticket: ' + e.message); return null; });
     if (next) for (const rung of doing('start')) decide(channel, rung, 'start', next.id, next.kind, now);
@@ -159,9 +201,16 @@ async function tick() {
 config.every('autopilotTickSeconds', tick);
 
 async function handle(req, res, channel, rest, ctx) {
-  if (rest !== '/shadow') return false;
+  if (rest !== '/shadow' && rest !== '/shadow/answer') return false;
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+  if (rest === '/shadow/answer') {
+    if (req.method !== 'POST') { ctx.problem(res, 405, 'method', 'POST records the Lead\'s shadow answer.'); return true; }
+    if (!ctx.agent || !ctx.agent.lead) { ctx.problem(res, 403, 'forbidden', 'Only the Lead answers for the shadow of rungs 3 and 4.'); return true; }
+    const [status, out] = await answer(channel, await ctx.readJson(req));
+    ctx.send(res, status, out);
+    return true;
+  }
   if (ctx.agent) { ctx.problem(res, 403, 'person_only', 'Only the person turns shadow mode on or off.'); return true; }
   if (req.method === 'GET') { ctx.send(res, 200, { ok: true, ...view(channel) }); return true; }
   if (req.method !== 'POST') { ctx.problem(res, 405, 'method', 'GET reads the shadow, POST turns a rung\'s shadow on or off.'); return true; }
@@ -172,4 +221,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const recordsOf = () => records;
-export { handle, view, look, rungOn, recordsOf };
+export { handle, view, look, rungOn, recordsOf, asks };

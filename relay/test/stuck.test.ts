@@ -15,10 +15,12 @@ fake('../delivery.js', { pending: () => pending, save: (c, d) => { saved.push(d)
 let channelOpen = false;
 fake('../failures.js', { rooms: () => (channelOpen ? [{ name: 'failure-browser', failure: { key: 'browser' } }] : []), leadLines: () => (channelOpen ? ['#failure-browser (browser): blocks PR #1.'] : []) });
 fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'leadUnstick' ? channelOpen : false), every() {}, onChange() {} });
+let shadowAsk = '';
+fake('../shadow.js', { asks: () => shadowAsk });
 const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');
 
-test.beforeEach(() => { channelOpen = false; stuck.reset(); saved.length = 0; pending.length = 0; });
+test.beforeEach(() => { shadowAsk = ''; channelOpen = false; stuck.reset(); saved.length = 0; pending.length = 0; });
 
 test('every jam kind has one owner', () => {
   for (const kind of Object.keys(JAM_KINDS)) assert.ok(['autopilot', 'lead', 'person'].includes(stuck.OWNERS[kind]), kind);
@@ -123,4 +125,22 @@ test('a file with junk loads what is good and drops the rest', () => {
   assert.deepStrictEqual(mixed.list('t').map((i) => i.id), ['pr ok']);
   assert.deepStrictEqual(mixed.list('u'), []);
   for (const text of ['not json', '[1,2]', 'null', '"x"']) assert.deepStrictEqual(load(text).list('t'), [], text);
+});
+
+test('an active shadow of rung 3 or 4 sends the heartbeat with the question and nothing else, and no shadow sends nothing', () => {
+  lead.heartbeat();
+  assert.strictEqual(saved.length, 0, 'nothing stuck, no shadow: nothing sent');
+  shadowAsk = 'Shadow mode is on for rung 3: ticket.ts shadow start <ticket>.';
+  lead.heartbeat();
+  assert.strictEqual(saved.length, 1);
+  assert.match(saved[0].text, /Nothing is stuck\.\nShadow mode is on for rung 3: ticket\.ts shadow start <ticket>\./);
+  assert.doesNotMatch(saved[0].text, /Act on those/);
+  stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'red-item' });
+  assert.match(pending[0].text, /red-item[\s\S]*Act on those[\s\S]*ticket\.ts shadow start/, 'with stuck items the question comes after them');
+  for (let i = 0; i < 6; i++) { pending.length = 0; saved.length = 0; lead.heartbeat(); assert.strictEqual(saved.length, 1, 'no back-off while the question is asked: ' + i); }
+  shadowAsk = '';
+  saved.length = 0; pending.length = 0;
+  stuck.clear('t', 'main 1');
+  lead.heartbeat();
+  assert.strictEqual(saved.length, 0, 'the shadow went off and nothing is stuck');
 });

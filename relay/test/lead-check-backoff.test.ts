@@ -11,6 +11,7 @@ plant('terminal.ts', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onEnd
 plant('tasks.ts', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 plant('delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop: (c, k) => { const i = pending.findIndex((d) => d.key === k); if (i >= 0) pending.splice(i, 1); }, onStuck() {} });
 let open = [], leadLinesCalls = 0;
+plant('shadow.ts', { asks: () => '' });
 plant('failures.ts', { rooms: () => open, leadLines: () => { leadLinesCalls++; return open.map((r) => '#' + r.name); } });
 plant('config.ts', { get: (n) => (n === 'leadCheckMinutes' ? minutes : n === 'leadUnstick'), every() {}, onChange() {} });
 const stuck = require('../stuck.ts');
