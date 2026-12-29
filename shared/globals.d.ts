@@ -39,6 +39,7 @@ interface Window {
   metricsLook: any;
   officeFold: any;
   officeTicketHistory: any;
+  officeHeadToHead: any;
   officeView3d: any;
   pageTheme: any;
   RelayStream: any;

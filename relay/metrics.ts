@@ -62,6 +62,8 @@ import * as seatSteps from './seat-steps.ts';
 import * as wakeSpend from './wake-spend.ts';
 import * as skills from './skills.ts';
 import * as history from './ticket-history.ts';
+import * as sideBySide from './head-to-head-compare.ts';
+import * as sideDiff from './head-to-head-diff.ts';
 import * as updates from './updates.ts';
 import * as movesOutcomeModule from './moves-outcome.ts';
 
@@ -266,10 +268,20 @@ function headToHeadPairs(channel) {
   const byId = new Map<string, any>();
   for (const task of tasks.list(channel)) if (task.headToHead && typeof task.headToHead.id === 'string') {
     const pair = byId.get(task.headToHead.id) || { id: task.headToHead.id, ticket: task.ticket, sides: [] };
-    pair.sides.push({ side: task.headToHead.side, task, verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
+    const session = task.owner && task.owner.sessionId;
+    pair.sides.push({ side: task.headToHead.side, task, spend: session && store.spend.find((x) => x.id === session), skills: session && store.skills.find((x) => x.id === session), verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
     byId.set(pair.id, pair);
   }
   return [...byId.values()];
+}
+
+async function withDiffs(pairs) {
+  for (const pair of pairs) for (const side of pair.sides) side.diff = sideBySide.diffOf(await sideDiff.textOf(side.task));
+  return pairs;
+}
+async function headToHeadOf(channel, ticket) {
+  const mine = headToHeadPairs(channel).filter((p) => p.sides.some((s) => s.task.ticket === ticket.id && s.task.ticketAt === ticket.createdAt));
+  return sideBySide.build({ pairs: await withDiffs(mine) });
 }
 
 function inputOf(channel, range, now) {
@@ -291,7 +303,9 @@ async function handle(req, res, channel, rest, ctx) {
   channels.add(channel);
   const now = Date.now();
   noteProgress(channel, now);
-  const data: Record<string, any> = plan.build(inputOf(channel, range, now));
+  const input = inputOf(channel, range, now);
+  await withDiffs(input.headToHead);
+  const data: Record<string, any> = plan.build(input);
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), wip: wipSnapshots.view() });
   data.pauses = incidents.pauseMonths(channel);
@@ -325,4 +339,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
+export { headToHeadOf, noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
