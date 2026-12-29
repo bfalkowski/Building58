@@ -23,6 +23,7 @@ import { planOf, sent, retry, titleOf } from './needs-alert-plan.ts';
 
 const FILE = state.file('needs-alert.json', 'RELAY_NEEDS_ALERT_FILE');
 const EVERY_MS = Number(process.env.RELAY_NEEDS_ALERT_TICK_MS) > 0 ? Number(process.env.RELAY_NEEDS_ALERT_TICK_MS) : 30 * 1000;
+const RETRY_NOW_MS = 5 * 60 * 1000;
 const ownsFile = claim(FILE);
 const store: Record<string, any> = ownsFile ? files.load(FILE, {}, files.isRecord) : {};
 
@@ -43,7 +44,7 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
     let track = plan.track;
     for (const s of plan.send) {
       const body = s.n > 1 ? 'Still waiting: open the room and look at Needs you.' : 'Open the room and look at Needs you.';
-      track = ((await push(body, titleOf(s))) ? sent : retry)(track, s.key, now, waitMs);
+      track = ((await push(body, titleOf(s))) ? sent : retry)(track, s.key, now, waitMs > 0 ? waitMs : RETRY_NOW_MS);
     }
     for (const k of Object.keys(store)) delete store[k];
     Object.assign(store, track);
