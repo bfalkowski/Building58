@@ -12,10 +12,11 @@ test('every row names a counted jam kind, the person, a wait and no PR', () => {
   for (const r of ROWS) {
     assert.ok(Object.hasOwn(JAM_KINDS, r.jam), r.id);
     assert.strictEqual(r.owner, 'person', r.id);
-    assert.strictEqual(r.wait, 'needsAlertMinutes', r.id);
+    assert.strictEqual(r.wait, r.id === 'autopilot-off' ? 'now' : 'needsAlertMinutes', r.id);
     assert.strictEqual(r.pr, 'none', r.id);
-    assert.strictEqual(r.pushes, 2, r.id);
+    assert.strictEqual(r.pushes, r.id === 'autopilot-off' ? 1 : 2, r.id);
   }
+  assert.deepStrictEqual(ROWS.filter((r) => r.wait === 'now').map((r) => r.id), ['autopilot-off']);
   assert.strictEqual(jamOf('main-red'), 'main-red');
   assert.strictEqual(jamOf('nothing'), 'other');
 });
