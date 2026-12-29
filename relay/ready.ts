@@ -21,6 +21,7 @@
 import * as state from './state.ts';
 import * as plan from './ready-plan.ts';
 import * as setupFiles from './setup-files.ts';
+import * as setupRung from './setup-rung.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
@@ -90,13 +91,14 @@ function holdOf(channel, pr) {
     return { hold: row ? row.mergeHold : null };
   } catch (e) { return { failed: oneLine(e.message, 200) || 'it failed' }; }
 }
-function whoOf(channel, pr, files) {
+function whoOf(channel, pr, files, head) {
   const task = tasks.list(channel).find((t) => t.pr === pr && t.state !== 'done');
   const lead = terminal.leadOf(channel);
   return plan.whoMerges(files, {
     autopilot: !!(task && autopilot.movesIt(channel, task)),
     leadMerges: !!(lead && lead.merge && !autopilot.isOn(channel)),
     own: setupFiles.ownPr(pr),
+    setup: setupRung.modeFor(pr, head, files, setupFiles.ownPr(pr)),
   });
 }
 
@@ -124,7 +126,7 @@ async function markNow(channel, body, agent) {
   const files = await filesOf(pr);
   if (files.failed) return [502, { ok: false, error: 'gh', message: 'gh could not list the files of ' + pr + ', so who merges it is not known: ' + files.failed }];
   const full = v.value.headRefOid;
-  const who = whoOf(channel, pr, files.value);
+  const who = whoOf(channel, pr, files.value, full);
   const posted = await gh(['pr', 'comment', pr, '--body-file', '-'], plan.noteOf({ head: full, who, text }));
   if (posted.failed) return [502, { ok: false, error: 'gh', message: 'gh could not post the note: ' + posted.failed }];
   const comment = oneLine(posted.out, 300);

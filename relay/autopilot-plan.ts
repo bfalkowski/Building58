@@ -1,8 +1,8 @@
-// Every 5 minutes Autopilot looks again at each task in waiting_on_you (handBackWhenClear in relay/autopilot.ts) and handedStillHolds says if its reason still holds (2116). red CI clears when a newer head is green or in CI; stalled clears on a push, a review, or when the stall waited on a red main and main is green; work-left-out clears when the checkout has no change to a tracked file (an untracked scratch file is no work) and holds nothing unpushed. Each task goes back to where it was with a note that says what changed. BACK_REASONS and ALSO_CHECKED have a check, PERSON_REASONS need the person, UNCHECKED_REASONS still have none (ticket P34 on the board).
+// Every 5 minutes Autopilot looks again at each task in waiting_on_you (handBackWhenClear in relay/autopilot.ts) and handedStillHolds says if its reason still holds (2116). red CI clears when a newer head is green or in CI; stalled clears on a push, a review, or when the stall waited on a red main and main is green; work-left-out clears when the checkout has no change to a tracked file (an untracked scratch file is no work) and holds nothing unpushed; update-stuck and update-failed clear when GitHub no longer says the PR is behind main; update-workflow clears when a person pushed and it is no longer behind. Each task goes back to where it was with a note that says what changed. BACK_REASONS and ALSO_CHECKED have a check, PERSON_REASONS need the person, UNCHECKED_REASONS (exhibit, no-ci, review-unlisted) still have none (ticket P34 on the board).
 // A wait for a PR whose Dev is not running, with review news the Dev was never told, becomes a bring-back for the news (newsBack): a Dev stopped to free a desk
 // is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
-// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
+// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. While Autopilot is on and the setting Approve Triage tickets by itself is on, renewal() lets Autopilot give that fresh approval (approvedVia auto) once the PM check has answered start for it. Normal and high are not affected.
 // A reviewer idle past IDLE_TELL_MS with no review posted is told once (idleTell) to post it or say why it cannot; a relay jam, no-first-review, logs the tell.
 // A reviewed PR whose newest commit has a red pipeline and a Dev that runs waits with a line that names the red pipeline, not a wait for a follow-up review (redWait).
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
@@ -194,10 +194,11 @@ function leftOutStep({ hold, workflow = undefined, seen = undefined, now, graceM
   return { act: 'wait', seen: first, why: 'Its Dev stopped, but ' + hold.why.replace(/^Its Dev (?:stopped|has ended), but /, '').replace(/, so the PR does not hold all its work\.$/, '') + ' yet, so Autopilot gives it ' + left + ' more minute' + (left === 1 ? '' : 's') + ' to push before it hands the task over.' };
 }
 
-const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone', 'work-left-out'];
+const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone', 'work-left-out', 'update-stuck', 'update-failed', 'update-workflow', 'main-kept-moving', 'queue-removed-twice', 'merge-failed'];
 const ALSO_CHECKED = ['no-self-review', 'dev-says-bug'];
 const PERSON_REASONS = ['protected-file', 'pr-closed', 'rounds', 'question', 'silent', 'reviewer-not-started'];
-const UNCHECKED_REASONS = ['exhibit', 'no-ci', 'main-kept-moving', 'update-stuck', 'update-failed', 'update-workflow', 'queue-removed-twice', 'merge-failed', 'review-unlisted'];
+const UNCHECKED_REASONS = ['exhibit', 'no-ci', 'review-unlisted'];
+const updateDone = (pr) => !!pr.mergeStateStatus && !['BEHIND', 'UNKNOWN'].includes(pr.mergeStateStatus);
 function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main = null, checkout = null }: { reason: string, head: string | null, pr: any, devRunning: boolean, review?: string | null, why?: string, main?: string | null, checkout?: string | null }) {
   if (!BACK_REASONS.includes(reason) || !pr || pr.state !== 'OPEN') return null;
   const now = String(pr.headRefOid || ''), at = now.slice(0, 7), pushed = !!head && now !== head;
@@ -206,11 +207,14 @@ function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main
   if (reason === 'stalled') return waitsOnRedMain(String(why).replace(/^.*?\((?=Waiting: main is red)/, '')) && main === 'green' ? 'main is green again' : null;
   if (reason === 'ci-red') return pushed && ciOf(pr.statusCheckRollup) !== 'red' ? 'CI is ' + (ciOf(pr.statusCheckRollup) === 'green' ? 'green' : 'running') + ' on ' + at + ', a newer commit than the one that failed' : null;
   if (reason === 'work-left-out') return checkout === 'clean' ? 'its Dev\'s checkout has no uncommitted change to a tracked file now' : null;
-  if (reason === 'conflict-dropped') return pr.mergeStateStatus && !['DIRTY', 'UNKNOWN'].includes(pr.mergeStateStatus) ? 'PR ' + String(pr.url || '').split('/').pop() + ' no longer conflicts with main' : null;
+  if (reason === 'update-stuck' || reason === 'update-failed') return updateDone(pr) ? 'PR ' + String(pr.url || '').split('/').pop() + ' is no longer behind main' : null;
+  if (reason === 'update-workflow') return pushed && updateDone(pr) ? 'a person updated PR ' + String(pr.url || '').split('/').pop() + ' with main (head ' + at + ') and it is no longer behind' : null;
+  if (reason === 'queue-removed-twice' || reason === 'merge-failed') return pushed && ciOf(pr.statusCheckRollup) !== 'red' && !['DIRTY', 'UNKNOWN'].includes(pr.mergeStateStatus || 'UNKNOWN') ? 'its Dev pushed ' + at + ', a newer commit than the one that ' + (reason === 'merge-failed' ? 'failed to merge' : 'the merge queue removed') + ', and CI is ' + (ciOf(pr.statusCheckRollup) === 'green' ? 'green' : 'running') + ' on it' : null;
+  if (reason === 'conflict-dropped' || reason === 'main-kept-moving') return pr.mergeStateStatus && !['DIRTY', 'UNKNOWN'].includes(pr.mergeStateStatus) ? 'PR ' + String(pr.url || '').split('/').pop() + ' no longer conflicts with main' : null;
   return devRunning ? 'its Dev is running again' : null;
 }
 
-function forPersonMerge(pr, locked, verdict, d) {
+function forPersonMerge(pr, locked, verdict, d, refusals: any[] = []) {
   const short = verdict && verdict.commit ? String(verdict.commit).slice(0, 7) : '';
   if (d.act === 'merge') return { ready: pr.headRefOid, main: true, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
   let now;
@@ -219,7 +223,7 @@ function forPersonMerge(pr, locked, verdict, d) {
   else if (verdict.kind === 'fix') now = 'The review of ' + short + ' says fix, so its Dev fixes it first.';
   else if (d.act === 'conflict' || (d.act === 'bring-back' && d.for === 'conflict')) now = 'The review of ' + short + ' says merge, but it conflicts with main.';
   else now = d.why;
-  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
+  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + (refusals.length ? ' The security list refused: ' + refusals.slice(0, 3).map((r) => r.rule + (r.file ? ' ' + r.file + ':' + r.line : '')).join('; ') + (refusals.length > 3 ? ' and ' + (refusals.length - 3) + ' more' : '') + '.' : '') + ' ' + now };
 }
 
 const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.ts'];
@@ -266,6 +270,14 @@ function approvalOld(t, now = Date.now()) {
   if (t.status !== 'ready' || t.priority !== 'low' || !approved(t)) return false;
   const since = Date.parse(t.approvedAt || t.createdAt);
   return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
+}
+function renewal({ ticket, advice, on, now = Date.now() }: { ticket: any; advice: any; on: boolean; now?: number }) {
+  if (!on) return { renew: false, why: 'The setting Approve Triage tickets by itself is off.' };
+  if (!approvalOld(ticket, now)) return { renew: false, why: ticket.id + ' is not a low-priority Ready ticket with an approval over ' + OLD_APPROVAL_DAYS + ' days old.' };
+  if (!advice) return { renew: false, why: 'The PM has not said whether ' + ticket.id + ' is still needed.' };
+  if (advice.answer !== 'start') return { renew: false, why: 'The PM says ' + ticket.id + ' is not needed as it stands (' + advice.answer + ').' };
+  if (!(Date.parse(advice.at) > Date.parse(ticket.approvedAt || ticket.createdAt))) return { renew: false, why: 'The PM answer for ' + ticket.id + ' is older than its approval.' };
+  return { renew: true, why: null };
 }
 const RED_FILED = 'Filed by the red-main rule.';
 const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
@@ -434,4 +446,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };
+export { renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };
