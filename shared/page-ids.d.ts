@@ -125,6 +125,8 @@ interface PageIds {
   "jamkinds-list": HTMLElementTagNameMap['div'];
   "jamkinds-said": HTMLElementTagNameMap['p'];
   "key-warn": HTMLElementTagNameMap['p'];
+  "lessons-counts": HTMLElementTagNameMap['div'];
+  "lessons-title": HTMLElementTagNameMap['h2'];
   "lobby": HTMLElementTagNameMap['div'];
   "metrics-link": HTMLElementTagNameMap['a'];
   "needs-you": HTMLElementTagNameMap['section'];
