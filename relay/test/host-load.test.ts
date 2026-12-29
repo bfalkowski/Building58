@@ -44,3 +44,30 @@ test('a load of 10 on 8 cores: the ticket starts', async (t) => {
   const { count } = await office(t, proc(8 * 1024 * 1024, '10.00'));
   await until(async () => (await count()) === 1, 'Autopilot to start the ticket');
 });
+
+test('the Needs you item shows after 15 minutes of refusal and goes when the server recovers, with no start look between', async () => {
+  const { gate, needsOf } = await import('../host-load.ts');
+  const before = process.env.RELAY_HOST_PROC_DIR, cores = process.env.RELAY_HOST_CORES;
+  process.env.RELAY_HOST_CORES = '8';
+  const busy = proc(8 * 1024 * 1024, '20.00'), calm = proc(8 * 1024 * 1024, '1.00');
+  try {
+    for (let round = 0; round < 2; round++) {
+      const t0 = round * 10 * 3600 * 1000 + 1000;
+      process.env.RELAY_HOST_PROC_DIR = busy;
+      assert.strictEqual(gate(t0).ok, false);
+      assert.deepStrictEqual(needsOf(t0 + 14 * 60 * 1000), []);
+      const shown = needsOf(t0 + 15 * 60 * 1000);
+      assert.strictEqual(shown.length, 1);
+      assert.match(shown[0].line, /load/);
+      process.env.RELAY_HOST_PROC_DIR = calm;
+      assert.deepStrictEqual(needsOf(t0 + 16 * 60 * 1000), []);
+      process.env.RELAY_HOST_PROC_DIR = busy;
+      assert.deepStrictEqual(needsOf(t0 + 17 * 60 * 1000), [], 'a new refusal starts a new 15 minutes');
+      process.env.RELAY_HOST_PROC_DIR = calm;
+      assert.deepStrictEqual(needsOf(t0 + 18 * 60 * 1000), []);
+    }
+  } finally {
+    if (before === undefined) delete process.env.RELAY_HOST_PROC_DIR; else process.env.RELAY_HOST_PROC_DIR = before;
+    if (cores === undefined) delete process.env.RELAY_HOST_CORES; else process.env.RELAY_HOST_CORES = cores;
+  }
+});
