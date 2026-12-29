@@ -66,7 +66,7 @@ test('progress comments go out through the mirror with the worker name, and a re
   await comments.observe('p', task, 'pr', false);
   await room.addNote('p', made.id, { by: 'PM', at: 'y', text: 'Between.' });
   task.state = 'done';
-  await comments.observe('p', task, 'state', true, 'Dev Ada');
+  await comments.observe('p', task, 'state', true);
   await mirror.idle();
   const all = texts();
   assert.strictEqual(all.length, 4);
