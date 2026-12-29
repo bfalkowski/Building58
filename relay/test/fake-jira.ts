@@ -6,6 +6,7 @@
 //   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
+// options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
@@ -35,7 +36,7 @@ function start(options?) {
     id: String(i.n), key: i.key, self: 'x/' + i.key,
     fields: {
       assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
-      summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
+      ...i.custom, summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
       comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: 'Task' },
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
     },
@@ -51,6 +52,7 @@ function start(options?) {
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, [{ id: '1', name: 'Task', statuses }]);
+    if (req.method === 'GET' && p === '/field') return send(res, 200, o.fields || []);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};
       if (!f.project || f.project.key !== o.project && o.project) return send(res, 400, { errors: { project: 'unknown project' } });
@@ -58,7 +60,7 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], assignee: null as string | null, histories: [] as any[] };
+      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
@@ -73,6 +75,7 @@ function start(options?) {
           if ('summary' in f) issue.summary = f.summary;
           if ('description' in f) issue.description = f.description;
           if ('labels' in f) issue.labels = f.labels.slice();
+          for (const k of Object.keys(f)) if (k.startsWith('customfield_')) { if (f[k] === null) delete issue.custom[k]; else issue.custom[k] = f[k]; }
           touch(issue);
           return send(res, 204);
         }

@@ -17,7 +17,7 @@ const iso = (at) => new Date(at).toISOString();
 const MERGED_AGO = [20, 1];
 const MERGED_TODAY = MERGED_AGO.slice(1).filter((h) => iso(ago(h)).slice(0, 10) === iso(NOW).slice(0, 10)).length;
 const PR = (n) => 'https://github.com/o/r/pull/' + n;
-const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0 };
+const ZERO = { npmInstalls: 0, packageNotFound: 0, noActionPrompts: 0, joinedPrompts: 0, blockedSleep: 0, monitorNoSchema: 0, wrongToolName: 0, ticketNoPriority: 0, ticketLongTitle: 0, spinning: 0 };
 const CHARTS = ['merged', 'per-ticket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'cpu', 'delay', 'memory', 'pm'];
 
 function seeded() {

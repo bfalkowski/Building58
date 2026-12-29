@@ -10,6 +10,17 @@
 //   queue   a list of writes in the order they were made, kept in ticket-mirror.json (RELAY_TICKET_MIRROR_FILE) with the map. One
 //           write is sent at a time, oldest first, so the mirror sees them in order. A write that fails stays at the head and is
 //           tried again after a wait that doubles from 1 second to 5 minutes (retryMs, maxRetryMs). retry() tries at once.
+//   failed  a write that fails with an error a retry cannot fix (a 4xx answer other than 401, 408 and 429, or a refusal with
+//           refused: true, such as a property the relay's key did not sign) 5 times (SET_ASIDE) moves from the queue to failed in the file
+//          , with its error, and the queue goes on with the next write. Later writes of the same ticket stay in the queue and
+//           are passed over, so order holds for each ticket. Any other failure (a 5xx, 401, 408, 429, no answer) keeps the write at the head.
+//           failed() lists them; retryFailed() puts them back in the queue, in order, and returns how many; attach() does it at each start, so a restart after the fix tries them again.
+//           drained() resolves when the queue is empty or holds only writes behind a failed one. length() counts the queue and
+//           failed, so the cutover refuses while either holds a write.
+//   signing the Jira store signs a room property that has none when the issue is in this map (store.owns, set here): see relay/ticket-stores/jira.ts.
+//   trouble() { since, queue, ticket, error } or null: since is when the oldest unsent write was made, ticket its ticket, error the last failure of
+//           the oldest write that failed. relay/store-health-plan.ts makes the Needs you item (kind ticket-mirror) at 15 minutes and the push at 60.
+//   log     the first failure of a write, and one more each hour it keeps failing, is one line in the log, with the Jira token taken out.
 //   map     { channel: { roomId: mirrorId } } in the same file. A ticket is made in the mirror once: a create (or the first update
 //           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
 //           the mirror's answer and that save is the one way a ticket could be made twice.
@@ -23,13 +34,16 @@
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
+import { oneLine } from './clean.ts';
+import { redactJira } from './jira-settings.ts';
 import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
-type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update'; fields: Record<string, any>; at: string; tries: number; error: string | null };
-type Saved = { swapped?: boolean; next: number; map: Record<string, Record<string, string>>; queue: Write[] };
+type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
+type Saved = { swapped?: boolean; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
+const SET_ASIDE = 5, LOG_EVERY = 60 * 60000;
 const PRIVATE = ['id', 'createdAt', 'updatedAt'];
 const without = (fields: Record<string, any>) => Object.fromEntries(Object.entries(fields).filter(([k]) => !PRIVATE.includes(k)));
 
@@ -39,13 +53,22 @@ function attach(store: any, mirror: any, options: Options = {}) {
   const base = options.retryMs || 1000, cap = options.maxRetryMs || 5 * 60000;
   const owns = claim(file);
   const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
-  const saved: Saved = { swapped: loaded.swapped === true, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [] };
+  const saved: Saved = { swapped: loaded.swapped === true, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
+  function restore(): number {
+    const back: Write[] = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 }));
+    saved.failed = [];
+    saved.queue = back.concat(saved.queue).sort((a, b) => a.seq - b.seq);
+    return back.length;
+  }
+  restore();
   let timer: Timer | null = null, running: Promise<void> | null = null, idleWaiters: Array<() => void> = [], emptyWaiters: Array<() => void> = [];
 
   function save() {
     if (!owns) return;
     try { files.save(file, saved); } catch (e) { console.error('Could not save the ticket mirror to ' + file + ': ' + e.message); }
   }
+  const permanent = (e: any) => !!e && (e.refused === true || (Number.isInteger(e.status) && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)));
+  const same = (a: Write, b: Write) => a.channel === b.channel && a.id === b.id;
   const mapOf = (channel: string) => (saved.map[channel] = saved.map[channel] || {});
   function push(channel: string, id: string, kind: Write['kind'], fields: Record<string, any>) {
     saved.queue.push({ seq: saved.next++, channel, id, kind, fields: JSON.parse(JSON.stringify(without(fields))), at: new Date(clock.now()).toISOString(), tries: 0, error: null });
@@ -80,14 +103,29 @@ function attach(store: any, mirror: any, options: Options = {}) {
       if (now) await make(w, now);
     }
   }
+  function report(w: Write, text: string) {
+    const now = clock.now();
+    if (w.logged !== undefined && now - w.logged < LOG_EVERY) return;
+    w.logged = now;
+    console.error('The ticket mirror could not send write ' + w.seq + ' (' + w.kind + ' of ticket ' + w.id + ', try ' + w.tries + '): ' + text);
+  }
   async function pass() {
-    while (saved.queue.length) {
-      const head = saved.queue[0];
+    for (;;) {
+      const held = saved.failed;
+      const head = saved.queue.find((w) => !held.some((f) => same(f, w)));
+      if (!head) break;
       try {
         await send(head);
       } catch (e) {
         head.tries++;
-        head.error = String((e && e.message) || e).slice(0, 200);
+        head.error = oneLine(redactJira((e && e.message) || e, process.env), 200);
+        report(head, head.error);
+        if (head.tries >= SET_ASIDE && permanent(e)) {
+          saved.queue.splice(saved.queue.indexOf(head), 1);
+          saved.failed = saved.failed.concat([head]);
+          save();
+          continue;
+        }
         save();
         const wait = Math.min(cap, base * 2 ** Math.min(head.tries - 1, 20));
         if (timer) clock.clear(timer);
@@ -95,7 +133,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
         timer.unref();
         return;
       }
-      saved.queue.shift();
+      saved.queue.splice(saved.queue.indexOf(head), 1);
       save();
     }
     const empty = emptyWaiters;
@@ -113,6 +151,8 @@ function attach(store: any, mirror: any, options: Options = {}) {
     });
     return running;
   }
+
+  if ('owns' in mirror) mirror.owns = (channel: string, key: string) => Object.values(mapOf(channel)).includes(key);
 
   const create = store.create.bind(store), update = store.update.bind(store);
   store.create = async (project: string, fields: any, ...rest: any[]) => {
@@ -139,9 +179,23 @@ function attach(store: any, mirror: any, options: Options = {}) {
     kick,
     retry: () => kick(),
     idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),
-    drained: (): Promise<void> => (saved.queue.length ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),
-    length: () => saved.queue.length,
-    oldest: (): string | null => (saved.queue.length ? saved.queue[0].at : null),
+    drained: (): Promise<void> => (saved.queue.length && saved.queue.some((w) => !saved.failed.some((f) => same(f, w))) ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),
+    length: () => saved.queue.length + saved.failed.length,
+    failed: (): Write[] => saved.failed.map((w) => ({ ...w })),
+    retryFailed(): number {
+      const n = restore();
+      save();
+      kick();
+      return n;
+    },
+    trouble: (): { since: number; queue: number; ticket: string; error: string | null } | null => {
+      const all = saved.failed.concat(saved.queue);
+      if (!all.length) return null;
+      const oldest = all.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
+      const failedOne = all.slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).find((w) => w.error);
+      return { since: Date.parse(oldest.at), queue: all.length, ticket: oldest.id, error: failedOne ? failedOne.error : null };
+    },
+    oldest: (): string | null => (saved.queue.length || saved.failed.length ? saved.failed.concat(saved.queue).map((w) => w.at).sort()[0] : null),
     mapped: (channel: string): number => Object.keys(mapOf(channel)).length,
     mirrorId: (channel: string, id: string): string | null => mapOf(channel)[id] || null,
     channels: (): string[] => Object.keys(saved.map),

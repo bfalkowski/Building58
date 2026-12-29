@@ -183,7 +183,7 @@
     },
     'card:tokens-cache': {
       measures: 'The share of the input each kind of session read from the cache, one dial or bar for each role.',
-      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns.',
+      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns. The tokens of a session\'s subagents count under that session, so under its role.',
       good: '85% or more for each role.',
       bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
     },
@@ -268,7 +268,7 @@
     },
     'card:traces': {
       measures: 'How many Dev sessions made each known mistake, per day.',
-      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep and tickets refused for no priority. A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
+      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep, tickets refused for no priority and spinning (the last 10 tool calls repeat a pattern of 1 to 3 calls). A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
       good: 'Every row at 0% or falling. A fix should show as a drop.',
       bad: 'A row that stays up is a mistake the brief does not stop. Fix the brief, or file a ticket for a check in the relay that blocks it.'
     },
@@ -430,7 +430,7 @@
     },
     'card:tokens-biggest': {
       measures: 'The sessions that used the most tokens in the range.',
-      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The top 5 are shown.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The tokens of a session\'s subagents count under that session, not as their own rows. The top 5 are shown.',
       good: 'No one session far above the rest.',
       bad: 'A giant session kept going and reread a big context each turn. Open its ticket to see why it ran long, and end such a session early, or split the work into smaller tickets.'
     },

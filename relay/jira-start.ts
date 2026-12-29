@@ -10,10 +10,9 @@
 // Tests: relay/test/jira-start.test.ts, with relay/test/fake-jira.ts.
 import { oneLine } from './clean.ts';
 import { readJira, redactJira } from './jira-settings.ts';
-import { DEFAULT_MAP } from './ticket-stores/jira.ts';
+import { KEYS, resolve, missing, lackingLine } from './jira-columns.ts';
 
 const isJira = (spec) => { const s = String(spec || '').trim(); return s === 'jira' || /(^|[\\/])ticket-stores[\\/]jira\.(ts|js)$/.test(s); };
-const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 async function check(env, doFetch: typeof fetch = fetch) {
   const e = env || {};
@@ -21,13 +20,11 @@ async function check(env, doFetch: typeof fetch = fetch) {
   if ('error' in read) return { error: oneLine(redactJira(read.error, e), 300) };
   const s = read.settings;
   const line = (text, down = false) => ({ error: oneLine(redactJira(text, e), 300), ...(down ? { down: true } : {}) });
-  let map = Object.assign({}, DEFAULT_MAP);
+  let given: Record<string, string> = {};
   if (e.RELAY_JIRA_STATUS_MAP) {
-    let given;
     try { given = JSON.parse(e.RELAY_JIRA_STATUS_MAP); } catch { return line('RELAY_JIRA_STATUS_MAP is not JSON.'); }
     if (!given || typeof given !== 'object' || Array.isArray(given)) return line('RELAY_JIRA_STATUS_MAP must be a JSON object from a room status to a Jira status.');
-    for (const [k, v] of Object.entries(given)) if (!(k in DEFAULT_MAP) || typeof v !== 'string' || !v) return line('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + Object.keys(DEFAULT_MAP).join(', ') + ') with a Jira status name.');
-    map = Object.assign(map, given);
+    for (const [k, v] of Object.entries(given)) if (!KEYS.includes(k) || typeof v !== 'string' || !v) return line('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name.');
   }
   const get = async (path) => {
     try {
@@ -51,9 +48,10 @@ async function check(env, doFetch: typeof fetch = fetch) {
   let types;
   try { types = await found.json(); } catch { return line('Jira at ' + s.host + ' gave statuses for ' + s.project + ' that are not JSON.'); }
   const names = [...new Set((Array.isArray(types) ? types : []).flatMap((t) => (t && Array.isArray(t.statuses) ? t.statuses : []).map((x) => String(x.name))))];
-  const missing = Object.keys(map).filter((k) => !names.some((n) => same(n, map[k])));
-  if (missing.length) return line('RELAY_JIRA_STATUS_MAP names a status the project ' + s.project + ' does not have: ' + missing.map((k) => k + ' to "' + map[k] + '"').join(', ') + '. The project has: ' + names.join(', ') + '.');
-  return { ok: true };
+  const lacks = missing(given, names);
+  if (lacks.length) return line('RELAY_JIRA_STATUS_MAP names a status the project ' + s.project + ' does not have: ' + lacks.join(', ') + '. The project has: ' + names.join(', ') + '.');
+  const note = lackingLine(resolve(given, names).lacking);
+  return note ? { ok: true as const, note } : { ok: true as const };
 }
 
 export { check, isJira };

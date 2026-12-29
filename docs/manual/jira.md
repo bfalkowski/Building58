@@ -26,7 +26,36 @@ In the project `RELAY_JIRA_PROJECT`, the account needs these project permissions
 
 ## The status map
 
-`RELAY_JIRA_STATUS_MAP` is JSON that says which Jira status each room status (`triage`, `ready`, `parked`, `started`, `done`, `rejected`) is. It is laid over the default: `triage`, `ready` and `parked` are `To Do`, `started` is `In Progress`, `done` and `rejected` are `Done`. The default works in a project with only those three statuses.
+`RELAY_JIRA_STATUS_MAP` is JSON that says which Jira status each room status (`triage`, `ready`, `parked`, `started`, `done`, `rejected`) is. It may also name the three stages of a started ticket: `building`, `in_review` and `needs_you`. It is laid over the default: `triage`, `ready` and `parked` are `To Do`, `started` is `In Progress`, `done` and `rejected` are `Done`. The default works in a project with only those three statuses.
+
+Before the default, the room looks in the project for a status called like each room state (matched without case): `Triage`, `Ready`, `Building`, `In review`, `Needs you`, `Done`, `Rejected`, `Parked`. It uses the one it finds. A state with no status of its own is shown with a default status (a started ticket in review or handed to the person stays in `In Progress`) and its `b58-` label, which says the room state. The map wins over both. Nothing needs adding in Jira for the room to work.
+
+## Columns of the board
+
+Add these statuses to the project's workflow, then one column for each, in this order, on a team-managed board (Board, then Configure board or the board's column settings, then Add status):
+
+1. `Triage`
+2. `Ready`
+3. `Building`
+4. `In review`
+5. `Needs you`
+6. `Done`
+7. `Rejected`
+8. `Parked`
+
+Keep `To Do` and `In Progress` if you like: the room uses them for any state the project has no status for. Every status needs a transition from each other status (team-managed projects allow any move by default), since the room moves a ticket straight to the status of its state. The start check says in one line which of the eight the project lacks, and the room works without them.
+
+## Who works on a ticket
+
+A started ticket shows the name of the session that has it: the Dev, and the reviewer while a review runs. A session is not a Jira user, so the room makes none. It writes:
+
+- a label `b58-dev-<name>` (lower case, letters, digits, `-` and `_`). It is replaced when another session takes the ticket, and removed when the ticket is done, handed back or no longer started. A ticket in Ready has none.
+- the same name at the end of the progress comment, as `By: <name>.`
+- with `RELAY_JIRA_AGENT_FIELD` set to the name of a text field in the project (for example `Agent`; empty by default, which writes nothing), that field too, and clears it when the label goes. A field the project does not have is skipped.
+
+Only the name and the state go to Jira, never a word a session said.
+
+To group the board by who works on a ticket, open the board's **Group by** and choose **Labels**, or **Agent** if the project has the field, or search with `labels = b58-dev-<name>`. To see the room state of a ticket the project has no column for, group by the label `b58-started`, `b58-ready` and the rest.
 
 ## The start check
 

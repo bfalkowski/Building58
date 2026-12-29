@@ -11,6 +11,7 @@
 //   RELAY_JIRA_STATUS_MAP  JSON that maps a room status to the name of a status in the project, merged over the default:
 //                       triage, ready and parked to To Do, started to In Progress, done and rejected to Done. The default
 //                       works in a project with only those three statuses and no change in Jira.
+//   RELAY_JIRA_AGENT_FIELD the name of a text field (such as Agent) to fill with the worker's name; empty by default, which writes none
 //   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files (Task)
 //   RELAY_JIRA_CACHE_MS (10 seconds) and RELAY_JIRA_FULL_READ_MS (5 minutes), as for the GitHub store.
 //
@@ -31,6 +32,9 @@
 //              label, or whose label does not fit its Jira status (someone moved it in Jira), shows the first room status the
 //              map sends to its Jira status. check() reads the project's statuses and throws, with the list of them, when a
 //              status the map names is not there. Every call runs it first, so a bad map is an error at start.
+//   stage      building, in_review or needs_you: where a started ticket is in the room's flow (relay/jira-board.ts). With the status label b58-started the issue is moved to the project's status of that state (the map, else a status called Building, In review or Needs you, else the status of started); relay/jira-columns.ts.
+//   worker     the name of the session that has a started ticket. It is the label b58-dev-NAME, replaced when the worker changes and gone when the ticket is not started, and, when
+//              RELAY_JIRA_AGENT_FIELD (or open()'s agentField) names a text field of the project, that field's value. Only the name. No Jira user is made for it.
 //   b58-test   the one label with the b58- prefix that is kept when a write sets the labels: the rehearsal (relay/jira-rehearsal.ts) marks its issues with it
 //   priority   the label b58-priority-high, -normal or -low
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
@@ -39,7 +43,10 @@
 //              property, b58, signed with a key kept on this computer (RELAY_TICKET_KEY_FILE, jira-store.key in the state
 //              folder, or RELAY_TICKET_KEY, which wins), as the GitHub store signs its note. A property whose signature does not
 //              hold is not read: the ticket has no room fields and no approval, and a write that would change one is refused
-//              unless it is the person's (update with { person: true }), which signs a new property.
+//              unless it is the person's (update with { person: true }), which signs a new property. A property with no signature at all
+//              (made before signing existed) on an issue the ticket mirror made itself is not foreign: the mirror sets
+//              store.owns(project, key), and the first update of such an issue reads the property as the relay's, writes the change and
+//              signs it. A wrong signature is still refused, owns or not.
 //              approvedAt is stamped when approvedBy becomes you or Lead, and approvedText keeps a hash of the title and the body
 //              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
 //              changedOnJira: { fields }, until it is approved again.
@@ -61,9 +68,8 @@ import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
 import * as state from '../state.ts';
 import { reader } from '../jira-changes.ts';
+import { DEFAULT_MAP, STATUSES, STAGES, KEYS, resolve, missing, workerLabel } from '../jira-columns.ts';
 
-const DEFAULT_MAP = { triage: 'To Do', ready: 'To Do', parked: 'To Do', started: 'In Progress', done: 'Done', rejected: 'Done' };
-const STATUSES = Object.keys(DEFAULT_MAP);
 const PRIORITIES = ['high', 'normal', 'low'];
 const LABEL = 'b58-';
 const TEST_LABEL = 'b58-test';
@@ -71,7 +77,7 @@ const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
 const NATIVE = ['changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
-const FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment';
+const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
 const clean = (v) => noHidden(keepLines(v));
@@ -179,8 +185,9 @@ function open(options?) {
   if (given === undefined && process.env.RELAY_JIRA_STATUS_MAP) {
     try { given = JSON.parse(process.env.RELAY_JIRA_STATUS_MAP); } catch (e) { throw new Error('RELAY_JIRA_STATUS_MAP is not JSON: ' + e.message); }
   }
-  const map = Object.assign({}, DEFAULT_MAP, given || {});
-  for (const k of Object.keys(map)) if (!STATUSES.includes(k) || typeof map[k] !== 'string' || !map[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + STATUSES.join(', ') + ') with a Jira status name');
+  const explicit = Object.assign({}, given || {});
+  for (const k of Object.keys(explicit)) if (!KEYS.includes(k) || typeof explicit[k] !== 'string' || !explicit[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name');
+  const AGENT = pick(o.agentField, 'RELAY_JIRA_AGENT_FIELD');
   const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task';
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
@@ -240,27 +247,46 @@ function open(options?) {
     }
   }
 
-  let me = null;
-  const checked = new Map();
+  let me = null, agentId = null, agentLooked = false;
+  const checked = new Map(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
+  const fallback = resolve(explicit, []);
+  const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
+  const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '');
+  async function lookAgent() {
+    if (!AGENT || agentLooked) return;
+    const all = await call('GET', '/field');
+    const hit = (Array.isArray(all) ? all : []).find((x) => x && x.custom && same(x.name, AGENT) && (!x.schema || x.schema.type === 'string'));
+    agentId = hit ? String(hit.id) : null;
+    agentLooked = true;
+  }
   async function check(project) {
     const key = keyOf(project);
     if (!key) throw new Error('No Jira project keeps the tickets of channel ' + project + '. Set RELAY_JIRA_PROJECT.');
     if (!me) me = (await call('GET', '/myself')).accountId;
+    await lookAgent();
     if (!checked.has(key)) {
       const found = await call('GET', '/project/' + key + '/statuses');
-      const names = [...new Set((found || []).flatMap((t) => (t.statuses || []).map((s) => s.name)))];
-      const missing = STATUSES.filter((s) => !names.some((n) => same(n, map[s])));
-      if (missing.length) throw new Error('RELAY_JIRA_STATUS_MAP names a status the Jira project ' + key + ' does not have: ' + missing.map((s) => s + ' to "' + map[s] + '"').join(', ') + '. The project\'s statuses are: ' + names.join(', ') + '.');
+      const names: string[] = [...new Set<string>((found || []).flatMap((t) => (t.statuses || []).map((s) => s.name)))];
+      const got = resolve(explicit, names), lacks = missing(explicit, names);
+      if (lacks.length) throw new Error('RELAY_JIRA_STATUS_MAP names a status the Jira project ' + key + ' does not have: ' + lacks.join(', ') + '. The project\'s statuses are: ' + names.join(', ') + '.');
+      resolved.set(key, got);
       checked.set(key, true);
     }
   }
 
-  const statusOf = (labels, jira) => {
+  const jiraNames = (status, cols) => (status === 'started' ? [cols.base.started, ...STAGES.map((s) => cols.stage[s])] : [cols.base[status]]);
+  const statusOf = (labels, jira, key) => {
+    const cols = columnsOf(key);
     const mine = labels.map((l) => l.slice(LABEL.length)).find((s, i) => labels[i].startsWith(LABEL) && STATUSES.includes(s));
-    if (mine && same(map[mine], jira)) return mine;
-    return STATUSES.find((s) => same(map[s], jira)) || 'triage';
+    if (mine && jiraNames(mine, cols).some((n) => same(n, jira))) return mine;
+    return STATUSES.find((s) => jiraNames(s, cols).some((n) => same(n, jira))) || 'triage';
   };
-  const labelsOf = (ticket, labels) => labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority);
+  const workerOf = (ticket) => (ticket.status === 'started' && typeof ticket.worker === 'string' ? ticket.worker : null);
+  const labelsOf = (ticket, labels) => {
+    const dev = workerLabel(workerOf(ticket));
+    return labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority, dev ? [dev] : []);
+  };
+  const stageOf = (ticket) => (ticket.status === 'started' ? (STAGES.includes(ticket.stage) ? ticket.stage : 'building') : null);
   const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
   function notesOf(f, key) {
     return ((f.comment && f.comment.comments) || []).filter((c) => c.author && c.author.accountId === me).flatMap((c) => {
@@ -276,7 +302,7 @@ function open(options?) {
     const rest: Record<string, any> = {};
     for (const [k, v] of Object.entries(room)) if (!NATIVE.includes(k)) rest[k] = v;
     const text = { title: oneLine(f.summary), body: clean(fromAdf(f.description)) };
-    const status = statusOf(labels, f.status && f.status.name);
+    const status = statusOf(labels, f.status && f.status.name, issue.key);
     const changed = status === 'triage' || status === 'ready' ? differing(rest.approvedText, text) : [];
     return Object.assign(rest, text, {
       id: issue.key, status: changed.length ? 'triage' : status, priority,
@@ -284,6 +310,7 @@ function open(options?) {
       notes: notesOf(f, issue.key), createdAt: new Date(f.created).toISOString(), updatedAt: new Date(f.updated).toISOString(), issueUrl: url + '/browse/' + issue.key
     }, changed.length ? { approvedBy: 'none', changedOnJira: { fields: changed } } : {});
   }
+  const unsigned = (issue) => { const prop = issue.properties && issue.properties[PROP]; return !!prop && typeof prop === 'object' && !Array.isArray(prop) && Object.keys(prop).length > 0 && !('_sig' in prop); };
   const foreignRoom = (issue) => { const prop = issue.properties && issue.properties[PROP]; return !!prop && Object.keys(prop).length > 0 && !trustedRoom(prop, issue.key); };
   const copy = (t) => JSON.parse(JSON.stringify(t));
   const roomOf = (ticket) => {
@@ -300,14 +327,15 @@ function open(options?) {
     if (!PRIORITIES.includes(ticket.priority)) ticket.priority = 'normal';
     return ticket;
   };
-  const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS + '&properties=' + PROP, undefined, allow);
+  const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS() + '&properties=' + PROP, undefined, allow);
 
-  async function transition(key, status, current?) {
-    const want = map[status];
+  async function transition(key, status, stage, current?) {
+    const cols = columnsOf(key);
+    const want = status === 'started' ? cols.stage[stageOf({ status, stage }) as string] : cols.base[status];
     if (current && same(current, want)) return null;
     const found = await call('GET', '/issue/' + key + '/transitions');
     const hit = ((found && found.transitions) || []).find((t) => t.to && same(t.to.name, want));
-    if (!hit) throw new Error('Jira has no transition for ' + key + ' to "' + want + '" (room status ' + status + ').');
+    if (!hit) throw new Error('Jira has no transition for ' + key + ' to "' + want + '" (room status ' + status + (stage && status === 'started' ? ', ' + stage : '') + ').');
     return () => call('POST', '/issue/' + key + '/transitions', { transition: { id: hit.id } });
   }
   async function blockersCheck(project, ticket, now) {
@@ -330,7 +358,7 @@ function open(options?) {
     const jql = 'project = ' + keyOf(project) + (full ? '' : ' AND updated >= -' + (Math.ceil((began - c.listedAt) / 60000) + 2) + 'm') + ' ORDER BY created ASC';
     const got = [];
     for (let token = null; ;) {
-      const page = await call('GET', '/search/jql?jql=' + encodeURIComponent(jql) + '&maxResults=100&fields=' + FIELDS + '&properties=' + PROP + (token ? '&nextPageToken=' + encodeURIComponent(token) : ''));
+      const page = await call('GET', '/search/jql?jql=' + encodeURIComponent(jql) + '&maxResults=100&fields=' + FIELDS() + '&properties=' + PROP + (token ? '&nextPageToken=' + encodeURIComponent(token) : ''));
       got.push(...(page.issues || []));
       if (page.isLast || !page.nextPageToken) break;
       token = page.nextPageToken;
@@ -342,7 +370,7 @@ function open(options?) {
   }
   const keep = (project, t) => { cacheOf(project).tickets.set(t.id, t); return copy(t); };
 
-  async function write(project, key, ticket, issue, person?) {
+  async function write(project, key, ticket, issue, person?, repair?) {
     const f = issue ? issue.fields : null;
     const before = issue ? ticketOf(issue) : null;
     const now = f ? blockerKeys(f) : [];
@@ -352,7 +380,7 @@ function open(options?) {
       if (held.length) throw Object.assign(new Error('Issue ' + key + ' has a property this relay\'s key did not sign, so its ' + held.join(', ') + ' cannot change. Check RELAY_TICKET_KEY_FILE, or take the property out of the issue.'), { refused: true });
     }
     const links = await blockersCheck(project, ticket, now);
-    const move = await transition(key, ticket.status, f && f.status.name);
+    const move = await transition(key, ticket.status, ticket.stage, f && f.status.name);
     if (move) await move();
     await linkBlockers(key, links);
     const labels = labelsOf(ticket, (f && f.labels) || []);
@@ -360,15 +388,20 @@ function open(options?) {
     if (!before || before.title !== ticket.title) fields.summary = ticket.title;
     if (!before || before.body !== ticket.body) fields.description = toAdf(ticket.body);
     if (!f || JSON.stringify(labels.slice().sort()) !== JSON.stringify(f.labels.slice().sort())) fields.labels = labels;
+    if (agentId) {
+      const want = workerOf(ticket), have = (f && typeof f[agentId] === 'string' && f[agentId]) || null;
+      if (have !== want) fields[agentId] = want;
+    }
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
     const room = roomOf(ticket);
-    if (!foreign && (!before || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
+    if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
   }
 
   const readers = new Map();
-  return {
+  const self: any = {
     name: 'jira',
+    owns: null,
     check,
     async account(project) { await check(project); return me; },
     async changes(project, since?, room?) {
@@ -423,8 +456,10 @@ function open(options?) {
       const key = idOf(project, id);
       if (!key) return null;
       await check(project);
-      const issue = await readOne(key, [404]);
+      let issue = await readOne(key, [404]);
       if (!issue) return null;
+      const repair = unsigned(issue) && !!self.owns && !!self.owns(project, key);
+      if (repair) issue = { ...issue, properties: { ...issue.properties, [PROP]: { ...issue.properties[PROP], _sig: roomSign(issue.properties[PROP], key) } } };
       const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
       const before = ticketOf(issue);
       const ticket = fresh(Object.assign({}, before, rest));
@@ -433,8 +468,9 @@ function open(options?) {
         ticket.approvedAt = approves(rest.approvedBy) ? new Date(clock()).toISOString() : null;
         if (approves(rest.approvedBy)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText;
       } else if (ticket.approvedText && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
-      return write(project, key, ticket, issue, !!(options && options.person));
+      return write(project, key, ticket, issue, !!(options && options.person), repair);
     }
   };
+  return self;
 }
 export { open, fromAdf, toAdf, DEFAULT_MAP };

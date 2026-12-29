@@ -5,6 +5,7 @@
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
 // With the Postgres store, backup.begin starts the daily database dump (relay/backup.ts).
+// At start storeHealth.begin checks pg_dump (relay/backup-tools.ts) and the image version file (relay/image-need.ts) gives Needs you its item.
 // GET /health with the key adds store and ticketStore (relay/store-health.ts): the store in use, the last save, the saves waiting and the last backup.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
@@ -493,6 +494,7 @@ server.listen(PORT, HOST, async () => {
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    office.refused.begin({ log });
     if (databaseUrl()) backup.begin(databaseUrl());
     office.mechanic.begin({ log });
     office.ladder.begin({ log });

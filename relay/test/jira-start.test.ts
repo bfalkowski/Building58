@@ -14,7 +14,8 @@ const oneLine = (r) => { assert.ok('error' in r, JSON.stringify(r)); assert.ok(!
 
 test('good settings pass; a wrong project key stops the start with one clear line', async () => {
   const f = await fake({ project: 'ABC' });
-  assert.deepStrictEqual(await check(env(f), via(f)), { ok: true });
+  const good: any = await check(env(f), via(f));
+  assert.strictEqual(good.ok, true);
   const line = oneLine(await check(env(f, { RELAY_JIRA_PROJECT: 'NOPE' }), via(f)));
   assert.match(line, /^RELAY_JIRA_PROJECT NOPE is not a project of acme\.atlassian\.net/);
   assert.ok(!line.includes(f.token));
@@ -37,9 +38,21 @@ test('a status map that names a status the project lacks gives the line with the
   const line = oneLine(await check(env(f), via(f)));
   assert.match(line, /started to "In Progress"/);
   assert.match(line, /The project has: To Do, Done\./);
-  assert.deepStrictEqual(await check(env(f, { RELAY_JIRA_STATUS_MAP: '{"started":"done"}' }), via(f)), { ok: true });
+  assert.strictEqual(((await check(env(f, { RELAY_JIRA_STATUS_MAP: '{"started":"done"}' }), via(f))) as any).ok, true);
   assert.match(oneLine(await check(env(f, { RELAY_JIRA_STATUS_MAP: '{"doing":"Done"}' }), via(f))), /doing is not a room status/);
   assert.match(oneLine(await check(env(f, { RELAY_JIRA_STATUS_MAP: 'nope' }), via(f))), /is not JSON/);
+});
+
+test('a project that lacks the room\'s columns passes with one note that names them; one that has them all has no note', async () => {
+  const lean = await fake({ project: 'ABC' });
+  const note = ((await check(env(lean), via(lean))) as any).note;
+  assert.match(note, /no status for Triage, Ready, Building, In review, Needs you, Rejected, Parked\./);
+  assert.ok(!/\n/.test(note));
+  const full = await fake({ project: 'ABC', statuses: ['To Do', 'In Progress', 'Triage', 'Ready', 'Building', 'In review', 'Needs you', 'Done', 'Rejected', 'Parked'] });
+  const got: any = await check(env(full), via(full));
+  assert.deepStrictEqual(got, { ok: true });
+  const some = await fake({ project: 'ABC', statuses: ['To Do', 'In Progress', 'In review', 'Done'] });
+  assert.ok(!/In review/.test(((await check(env(some), via(some))) as any).note), 'a status the project has is not listed as lacking');
 });
 
 test('isJira knows the word and the path of the store, and no other', () => {

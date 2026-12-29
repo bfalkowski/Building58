@@ -5,7 +5,7 @@
 // loading, and adding a callback here is safe at any time. The module that calls the callbacks reads them here.
 //
 //   list()      many callbacks: hooks.sessionEnd(fn) adds one, hooks.sessionEnd.fns are all of them
-//   slot(def)   one callback: hooks.sessionNamed(fn) sets it, hooks.sessionNamed.fn is it (def until set)
+//   slot(def)   one callback: hooks.workOf(fn) sets it, hooks.workOf.fn is it (def until set)
 //   taskEvents  the events of relay/tasks.ts ('created', 'pr', 'state', 'found'), the same object as tasks.events
 //   deliveryDrop(test)  drops each held delivery whose key passes test, now and from the file relay/delivery.ts loads
 import { EventEmitter } from 'events';
@@ -23,7 +23,7 @@ function slot<F>(def: F): Slot<F> {
 const sessionEnd = list<OnSessionEnd>();
 const sessionMoved = list<OnSessionMoved>();
 const refreshHolds = list<RefreshHold>();
-const sessionNamed = slot<OnSession | null>(null);
+const sessionNamed = list<OnSession>();
 const promptAnswered = list<OnPromptAnswered>();
 const reviewPosted = list<OnSession>();
 const reviewDone = list<OnReviewDone>();
