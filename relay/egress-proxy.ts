@@ -17,7 +17,7 @@
 // forwarder (relay/container-forward.ts) follows the file and prints its lines in the relay's log
 // (relay/egress-tail.ts). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
 // A refusal answers 403 with one line, as the status text and the body: "Egress refused <host>:443: ..." with the reason. A tool
-// that prints the proxy's answer, such as curl, shows it to the session that was refused. Each log line starts with the date and
+// that prints the proxy's answer shows it to the session that was refused; one that keeps only the code does not. Each log line starts with the date and
 // time (UTC), so relay/egress-refused.ts can count a week of refusals for Health. EGRESS_MODE is the person's setting on the
 // server: the room never changes it.
 // EGRESS_PORT sets the port (3128). The list is read once at start, so a change to it needs a new image.

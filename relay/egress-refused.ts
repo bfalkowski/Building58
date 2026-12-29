@@ -6,9 +6,8 @@
 //                          text. reasons lists the words the proxy gave (a port, an address, no public address), empty for a host that is only off the list.
 //                          A line with no date (written before the proxy stamped dates) is not counted.
 //   view(env, now, days)   health.egress: { mode, days, hosts }. mode is EGRESS_MODE (enforce when unset), days the window (7), hosts as parse gives them.
-//                          With no EGRESS_LOG, or a file that cannot be read, hosts is empty.
+//                          With no EGRESS_LOG, or a file that cannot be read, hosts is empty. A file is read again only when its size or time changes.
 //   bun relay/egress-refused.ts [file] [days]   prints the hosts of that log (default EGRESS_LOG, 7 days) not yet on relay/egress-hosts.json, as JSON lines: only port 443 and only a refusal with no reason, since a host that adding cannot fix is not listed.
-//                          A file is read again only when its size or time changes.
 import fs from 'fs';
 import path from 'path';
 
