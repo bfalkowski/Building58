@@ -359,3 +359,29 @@ test('a ticket already high or whose priority the person set is not changed by t
     assert.strictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.priority, set, label);
   }
 });
+
+const SLOW_LOG = 'error: Test "slow" timed out after 5000ms\n' + LOG;
+const COMPARE = 'repos/acme/widgets/compare/' + 'b'.repeat(40) + '~1...' + 'b'.repeat(40);
+const redRecord = (R) => {
+  const file = path.join(R.home, '.office-world', 'updates.json');
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).reds.find((r) => r.sha === 'b'.repeat(40)) : null;
+};
+
+test('a new red whose log says a test timed out in a file the merge did not change is marked a timeout, and one whose merge changed it is not', async (t) => {
+  const { R, answer, ticket } = await room(t);
+  await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()], logs: { 42: SLOW_LOG }, api: { [COMPARE]: { files: [{ filename: 'relay/other.ts' }] } } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => redRecord(R) && redRecord(R).timeout === true, 'the red marked a timeout');
+  await until(async () => (await R.call('GET', '/tasks')).body.tasks.length === 1, 'the next ticket to start');
+});
+
+test('a new red whose compare gh refused stays unmarked, so it counts as red only', async (t) => {
+  const { R, answer, ticket, reruns } = await room(t);
+  await ticket({ title: 'Next work' });
+  answer({ runs: [FAILED, run()], logs: { 42: SLOW_LOG }, failApi: { [COMPARE]: 'HTTP 404' } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().length === 1, 'the red looked at');
+  assert.strictEqual(redRecord(R).timeout, undefined);
+  await until(async () => (await R.call('GET', '/tasks')).body.tasks.length === 1, 'the next ticket to start');
+});
