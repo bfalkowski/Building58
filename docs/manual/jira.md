@@ -79,8 +79,6 @@ Add these statuses to the project's workflow, then one column for each, in this 
 
 Keep `To Do` and `In Progress` if you like: the room uses them for any state the project has no status for. Every status needs a transition from each other status (team-managed projects allow any move by default), since the room moves a ticket straight to the status of its state. The start check says in one line which of the eight the project lacks, and the room works without them.
 
-## Who works on a ticket
-
 ## Priority, resolution, components and the room's own fields
 
 Works the same when Jira is the store and when it is the mirror. The room reads what the project has first. A thing the project lacks is left out and today's behavior stays; the start check names what is missing in one line of its note.
@@ -105,7 +103,9 @@ The settings for the room's own fields, each the name of a field in the project:
 | `RELAY_JIRA_FIELD_TOKENS` | tokens used | number |
 | `RELAY_JIRA_FIELD_MERGE_COMMIT` | the merge commit | text |
 
-The room sends the PR address, the merge commit and the changed folders with every PR link today. The reviewer, the rounds, the findings fixed, the tokens and the fix version are accepted by the store but the room does not yet send them (filed as "2258 part 5b"). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+The room sends the PR address, the merge commit and the changed folders with every PR link today. The reviewer, the rounds, the findings fixed, the tokens and the fix version are accepted by the store but the room does not yet send them (ticket 2358). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+
+## Who works on a ticket
 
 A started ticket shows the name of the session that has it: the Dev, and the reviewer while a review runs. A session is not a Jira user, so the room makes none. It writes:
 
