@@ -37,6 +37,8 @@
 //   stopped is still ending: the one relay/stop-verdict.ts forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
 //
+// A reviewer refused by auto mode (relay/refused.ts, reviewRefused) is stopped and one fresh review of the same head is queued, not counted; a second refusal on the same head sets the PR's failed mark with the command and the reason.
+//
 // Every review that starts, first, follow-up or Get a review, is told to the PR's Dev as a saved message:
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
 // starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.

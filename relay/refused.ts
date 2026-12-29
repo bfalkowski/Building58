@@ -57,8 +57,8 @@ function lookReviewers(channel, now = Date.now()) {
     const got = reviews.refusedOf(channel, t.reviewOf);
     const move = reviewerMoveOf({ rec: got, reviewer: { live: livenessOf(t, now).state, denied: t.denied || null, posted: t.posted || null } });
     if (!move) continue;
-    terminal.stop(t);
     reviews.reviewRefused(channel, t.reviewOf, move);
+    terminal.stop(t);
     log(t.reviewOf + ': ' + (move.act === 'hand' ? move.why : 'Stopped its reviewer, refused ' + oneLine(move.refused.command, 120) + '. A new review starts.'));
   }
 }
