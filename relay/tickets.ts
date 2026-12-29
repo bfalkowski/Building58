@@ -1495,7 +1495,7 @@ async function startByAssignee(channel) {
   if (!room || typeof store.changes !== 'function') return [];
   const me = await store.account(channel);
   const changes = await store.changes(channel);
-  return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me }));
+  return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
 export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

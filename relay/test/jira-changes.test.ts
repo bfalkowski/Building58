@@ -83,3 +83,14 @@ test('a ticket sent back to Triage while still assigned is not approved again, a
   assert.deepStrictEqual(await go(), []);
   assert.strictEqual((await s.get('p', a.id)).status, 'triage');
 });
+test('a feature ticket, or one that is busy, is not approved by assignment; a plain one is, and approved() runs once', async () => {
+  const { f, s } = await room();
+  const feat = await s.create('p', { title: 'F', body: 'x', status: 'triage', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [], kind: 'feature' });
+  const busy = await file(s, 'Busy'), plain = await file(s, 'Plain');
+  const changes = await s.changes('p', BEFORE);
+  for (const t of [feat, busy, plain]) f.assign(t.id, 'acct-room', 'acct-boss');
+  const seen: string[] = [];
+  const out = await run({ store: s, project: 'p', changes, room: 'acct-room', me: 'acct-me', busy: (t) => t.id === busy.id, approved: (t) => seen.push(t.id) });
+  assert.deepStrictEqual([out, seen], [[plain.id], [plain.id]]);
+  assert.deepStrictEqual((await Promise.all([feat, busy, plain].map((t) => s.get('p', t.id)))).map((t) => t.status), ['triage', 'triage', 'ready']);
+});
