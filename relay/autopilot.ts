@@ -63,7 +63,7 @@
 //      order, each on its own checks as always. A person's own merge is not held.
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
-//   1f. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 30 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
+//   1f. A review that cannot start now (its Dev is in a turn) holds no start. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 10 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
 //   1d2. Before that it reads the server (relay/host-load.ts, docs/manual/host-load.md): free memory under Least free memory, or the 5 minute load over Most load for each core times the cores, starts nothing and the idle line names memory or load.
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
@@ -609,7 +609,9 @@ async function handBackWhenClear(channel, task) {
   const dir = task.worktree || (dev && dev.cwd);
   const main = reason === 'stalled' && plan.waitsOnRedMain(String(rec.handedOver).replace(/^.*?\((?=Waiting: main is red)/, '')) ? await mainCi.check(channel, task.repo, task.base || 'main').catch(() => null) : null;
   const checkout = reason === 'work-left-out' && dir && fs.existsSync(dir) ? (unsavedWork(dir, pr.headRefOid) === null ? 'clean' : 'dirty') : null;
-  const why = plan.handedStillHolds({ reason, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
+  const ex = reason === 'exhibit' && config.get('autopilotExhibit') ? await exhibit.read(task.pr, task.repo, pr.headRefOid).catch(() => null) : null;
+  if (!rec.handedOver || task.state !== 'waiting_on_you') return;
+  const why = plan.handedStillHolds({ reason, exhibit: ex, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
   if (!why) return;
   giveBack(channel, task, rec, why);
 }
@@ -1291,9 +1293,9 @@ async function redFixOf(channel, only) {
 }
 const REVIEW_LIMIT = () => Number(process.env.RELAY_REVIEW_START_LIMIT_MS) > 0 ? Number(process.env.RELAY_REVIEW_START_LIMIT_MS) : undefined;
 function waitingReviews(channel) {
-  const c = chOf(channel), queued = [...new Set(reviews.waiting(channel).concat(reviews.startingOf(channel)))];
+  const c = chOf(channel), starting = reviews.startingOf(channel), queued = [...new Set(reviews.waiting(channel).concat(starting))];
   const limits = REVIEW_LIMIT() ? { reviewMs: REVIEW_LIMIT() } : undefined;
-  const r = reviewWait.stepOf(c.reviewWait, queued, Date.now(), limits);
+  const r = reviewWait.holdsOf(c.reviewWait, queued.map((pr) => ({ pr, canStart: starting.includes(pr) || reviews.canStartNow(channel, pr) })), Date.now(), limits);
   const changed = JSON.stringify(r.state) !== JSON.stringify(c.reviewWait);
   c.reviewWait = r.state;
   const minutes = reviewWait.minutesOf(limits ? limits.reviewMs : waitLadder.LIMITS.reviewMs);
@@ -1303,7 +1305,7 @@ function waitingReviews(channel) {
     note(channel, 'The review of ' + pr + ' did not start in ' + minutes + ' minutes, so Autopilot starts the next ticket without waiting for it.');
   }
   if (changed) save();
-  return queued.filter((pr) => !r.stuck.includes(pr));
+  return r.holds;
 }
 const reviewStuckItems = (channel) => {
   const w = store[channel] && store[channel].reviewWait;

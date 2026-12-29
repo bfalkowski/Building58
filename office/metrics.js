@@ -315,7 +315,7 @@
 
   var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
   var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review'];
-  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev PRs never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
+  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev sessions that opened a PR never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
   function tileList(d) {
     var n = d.numbers;
     return [
@@ -695,7 +695,7 @@
     series.push({ name: 'rest', vals: f.days.map(function (x) { return Object.keys(x.counts).filter(function (k) { return names.indexOf(k) < 0; }).reduce(function (a, k) { return a + x.counts[k]; }, 0); }) });
     legend(c, series.map(function (x) { return x.name; }));
     stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
-    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
+    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed', 'Unmeasured', 'False alarms of decided (%)'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed, l.unmeasured, l.falseAlarmShare === null ? '' : l.falseAlarmShare]; }));
     table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
   }
   function drawRefused(d) {
