@@ -752,7 +752,7 @@ function build(input) {
   });
   const checkDays = perDay(from, now, (day) => {
     const mine = (input.pm || []).filter((x) => dayOf(x.at) === day), sum = (k) => mine.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-    return { day, byCode: sum('byCode'), toPm: sum('toPm') };
+    return { day, byCode: sum('byCode'), toPm: sum('toPm'), unanswered: sum('unanswered') };
   });
   return {
     ok: true, at: iso(now), range: key, days: size.days, since: iso(from), keptDays: KEEP_DAYS, bucketMinutes: size.bucket / 60000,
@@ -792,7 +792,7 @@ function build(input) {
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
     redWeeks: redWeeks.weeks(input.reds, now),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
-    pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved) || checkDays.some((d) => d.byCode || d.toPm), days: pmDays, checks: { byCode: checkDays.reduce((a, d) => a + d.byCode, 0), toPm: checkDays.reduce((a, d) => a + d.toPm, 0), days: checkDays } }
+    pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved) || checkDays.some((d) => d.byCode || d.toPm || d.unanswered), days: pmDays, checks: { byCode: checkDays.reduce((a, d) => a + d.byCode, 0), toPm: checkDays.reduce((a, d) => a + d.toPm, 0), unanswered: checkDays.reduce((a, d) => a + d.unanswered, 0), days: checkDays } }
   };
 }
 
@@ -848,7 +848,7 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'median_minutes', d4.enough ? d4.restore.medianMinutes : na);
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved']) add('pm', d.day, '', s, d[s]);
-  for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
+  for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm', 'unanswered']) add('pm_checks', d.day, '', s, d[s]);
   for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed', 'unmeasured']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) for (const k of ['sessions', 'turns', 'tokens', ...TOKEN_KINDS]) add('tokens_by_role', '', r, k, data.spend.roles[r][k]);
