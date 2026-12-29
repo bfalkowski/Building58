@@ -782,3 +782,11 @@ test('github: approvedAt is stamped on approval, kept on a resend, cleared on un
   assert.strictEqual((await s.update('p', t.id, { approvedBy: 'you' })).approvedAt, '2020-01-01T00:00:00.000Z', 'a resend does not renew an approval');
   assert.notStrictEqual((await s.update('p', t.id, { approvedBy: 'none' })).approvedAt, '2020-01-01T00:00:00.000Z', 'un-approval clears it');
 });
+
+test('github: the Ready count is null before the store has listed, then the count of Ready tickets', async () => {
+  const s = onGithub();
+  assert.strictEqual(s.readyCount('p'), null, 'nothing listed yet is not zero Ready tickets');
+  await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
+  await s.list('p');
+  assert.strictEqual(s.readyCount('p'), 1);
+});
