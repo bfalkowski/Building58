@@ -1,3 +1,5 @@
+// A reviewer refused by auto mode (ticket 2289) is stopped, and a fresh review of the same head starts once (relay/reviews.ts reviewRefused); a second refusal on the same head
+// marks the PR's review failed with the command and the reason, one Needs you item (rules in relay/refused-plan.ts).
 // A Dev refused by auto mode is marked refused (ticket 2276 part 2). Every 5 seconds, for each task that is building or at changes requested
 // with a Dev session, relay/refused-plan.ts says what to do when the Dev is idle and its last tool call was refused (t.denied of relay/terminal.ts):
 //   - a rule covers it (the rule-table row pr-create-refused, relay/rule-table.ts: gh pr create, the relay opens the PR, relay/pr-watch.ts): the
@@ -12,7 +14,8 @@ import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
 import * as table from './rule-table.ts';
 import { livenessOf } from './liveness.ts';
-import { moveOf } from './refused-plan.ts';
+import { moveOf, reviewerMoveOf } from './refused-plan.ts';
+import * as reviews from './reviews.ts';
 import * as seatSteps from './seat-steps.ts';
 import * as prGate from './pr-gate.ts';
 import fs from 'fs';
@@ -59,12 +62,24 @@ function look(channel, now = Date.now()) {
   }
 }
 
+function lookReviewers(channel, now = Date.now()) {
+  for (const t of terminal.all(channel)) {
+    if (!t.reviewOf || t.stopped) continue;
+    const got = reviews.refusedOf(channel, t.reviewOf);
+    const move = reviewerMoveOf({ rec: got, reviewer: { live: livenessOf(t, now).state, denied: t.denied || null, posted: t.posted || null } });
+    if (!move) continue;
+    reviews.reviewRefused(channel, t.reviewOf, move);
+    terminal.stop(t);
+    log(t.reviewOf + ': ' + (move.act === 'hand' ? move.why : 'Stopped its reviewer, refused ' + oneLine(move.refused.command, 120) + '. A new review starts.'));
+  }
+}
+
 function tick() {
-  try { for (const channel of tasks.channels()) look(channel); } catch (e) { log(e.message); }
+  try { for (const channel of tasks.channels()) { look(channel); lookReviewers(channel); } } catch (e) { log(e.message); }
 }
 function begin(relayCtx) {
   ctx = relayCtx;
   setInterval(tick, EVERY_MS).unref();
 }
 
-export { begin, look, tick };
+export { begin, look, lookReviewers, tick };

@@ -1,7 +1,7 @@
 // 2276 part 2: a Dev whose turn ended on a command auto mode refused is marked refused (relay/refused-plan.ts).
 import test from 'node:test';
 import assert from 'node:assert';
-import { moveOf } from '../refused-plan.ts';
+import { moveOf, reviewerMoveOf } from '../refused-plan.ts';
 import { listOf } from '../needs-you-plan.ts';
 
 const denied = { tool: 'Bash', command: 'git push origin HEAD', reason: 'pushes to a shared branch', at: 100 };
@@ -65,4 +65,32 @@ test('the handed task is one Needs you item with the command and the reason, sho
   const clean = listOf({ tasks: [{ id: 't1', state: 'building' }], seats: [{ ...seat, task: 't1' }] });
   assert.strictEqual(clean.length, 1, 'a Dev idle with no PR is the prompt item, not a refusal');
   assert.notStrictEqual(clean[0].kind, 'denied');
+});
+
+const rdenied = { tool: 'Bash', command: 'gh pr comment 5 --body-file r.md', reason: 'writes to a PR', at: 100 };
+const rfacts = (over = {}) => ({ rec: { head: 'aaa', refused: null }, reviewer: { live: 'idle', denied: rdenied, posted: null }, ...over });
+
+test('a refused reviewer is restarted once, handed over on the second refusal of the same head, and a new head starts over', () => {
+  const first = reviewerMoveOf(rfacts());
+  assert.strictEqual(first.act, 'restart');
+  assert.deepStrictEqual(first.refused, { head: 'aaa', count: 1, at: 100, command: 'gh pr comment 5 --body-file r.md', reason: 'writes to a PR' });
+  assert.strictEqual(reviewerMoveOf(rfacts({ rec: { head: 'aaa', refused: first.refused } })), null, 'the same refusal is not acted on twice');
+  const next = { ...rdenied, at: 200 };
+  const second = reviewerMoveOf(rfacts({ rec: { head: 'aaa', refused: first.refused }, reviewer: { live: 'idle', denied: next, posted: null } }));
+  assert.strictEqual(second.act, 'hand');
+  assert.strictEqual(second.refused.count, 2);
+  assert.match(second.why, /gh pr comment 5/);
+  assert.match(second.why, /writes to a PR/);
+  const third = { ...rdenied, at: 300 };
+  assert.strictEqual(reviewerMoveOf(rfacts({ rec: { head: 'aaa', refused: second.refused }, reviewer: { live: 'idle', denied: third, posted: null } })), null, 'one item, not one for each refusal');
+  const fresh = reviewerMoveOf(rfacts({ rec: { head: 'bbb', refused: second.refused }, reviewer: { live: 'idle', denied: third, posted: null } }));
+  assert.strictEqual(fresh.act, 'restart', 'a new head starts over');
+  assert.strictEqual(fresh.refused.count, 1);
+});
+
+test('a reviewer that is working, has posted, or was not refused is left alone', () => {
+  assert.strictEqual(reviewerMoveOf(rfacts({ reviewer: { live: 'idle', denied: null, posted: null } })), null);
+  assert.strictEqual(reviewerMoveOf(rfacts({ reviewer: { live: 'working', denied: rdenied, posted: null } })), null);
+  assert.strictEqual(reviewerMoveOf(rfacts({ reviewer: { live: 'idle', denied: rdenied, posted: { kind: 'merge' } } })), null);
+  assert.strictEqual(reviewerMoveOf(rfacts({ rec: { head: null, refused: null } })), null);
 });

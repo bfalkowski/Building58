@@ -37,6 +37,8 @@
 //   stopped is still ending: the one relay/stop-verdict.ts forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
 //
+// A reviewer refused by auto mode (relay/refused.ts, reviewRefused) is stopped and one fresh review of the same head is queued, not counted; a second refusal on the same head sets the PR's failed mark with the command and the reason.
+//
 // Every review that starts, first, follow-up or Get a review, is told to the PR's Dev as a saved message:
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
 // starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.
@@ -838,6 +840,28 @@ function reviewEmpty(channel, pr, fault = null) {
   return true;
 }
 
+const refusedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return r ? { head: r.head || null, refused: r.refused || null } : null; };
+function reviewRefused(channel, pr, move) {
+  const rec = recOf(channel, pr);
+  if (!rec) return false;
+  rec.refused = move.refused;
+  const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
+  if (move.act === 'hand' || !from) {
+    rec.failed = oneLine(move.why || 'Auto mode refused its reviewer, and the relay has nothing to start a new review from. Press Get a review on its session.', 300);
+    rec.pending = null;
+    save();
+    say(channel, 'The reviewer of PR ' + number(pr) + ' was refused by auto mode. ' + rec.failed, 'off');
+    return false;
+  }
+  const queued = !rec.first && !rec.pending;
+  if (queued) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
+  rec.why = null;
+  save();
+  if (!queued) { say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A review already waits to start.', 'wait'); return true; }
+  say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A new review of the same commit starts.', 'wait');
+  return true;
+}
+
 const failedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return (r && r.failed) || null; };
 
 function setSwitch(channel, k, on) {
@@ -858,4 +882,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
