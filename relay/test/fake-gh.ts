@@ -33,7 +33,8 @@
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
 // `gh pr create ... --body-file -` appends its arguments and its body to created.log, one entry between lines of ---, and prints the link
 // https://github.com/acme/widgets/pull/<100 + the entries so far>, or fails with answers.failCreate.
-// `gh pr merge <link> --merge` appends `<link> --merge` to merged.log.
+// `gh pr merge <link> --merge` appends `<link> --merge` to merged.log. With "gateMerge": "/a/file" it then waits until the file exists
+// (it gives up if the file's folder is gone), so a test can hold several merges at once.
 // `gh pr edit <link> ...` appends its arguments to edited.log, and adds or removes the label on that PR in answers.json. With "labels": [...] in answers.json, adding a
 // label not in the list fails as gh does, and `gh label create <name>` adds it to the list, or fails with "failLabel".
 import fs from 'fs';
@@ -123,6 +124,8 @@ if (verb === 'pr' && sub === 'list') {  // prints answers.lists[<--head branch>]
 }
 if (verb === 'pr' && sub === 'merge') {  // appends its arguments to merged.log
   fs.appendFileSync(path.join(dir, 'merged.log'), process.argv.slice(4).join(' ') + '\n');
+  const gate = answers.gateMerge;
+  while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'create') {
