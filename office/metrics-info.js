@@ -211,6 +211,12 @@
       good: 'Well under one new ticket for each merged PR, and flat.',
       bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
     },
+    'card:proposals': {
+      measures: 'What the PM did with each proposal of a Dev, a reviewer or the Lead, and who proposed it.',
+      counted: 'Each time a proposal is decided (relay/proposals.ts), the relay adds one for its outcome and its source on that day: Filed to Ready, Filed to Triage, Noted (added to a ticket) or Dropped. It counts when decided, so old decisions stay counted. Proposals the relay makes itself are not counted.',
+      good: 'Most proposals filed, few dropped.',
+      bad: 'Many dropped or noted proposals from one source are noise the PM had to read. Look at what that source proposes and fix its brief.'
+    },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',
       counted: 'From each task\'s history: the minutes from start to merge, in Building, Waiting for a review, In review, Fixing and Waiting on you. Only the last 300 merged tickets are drawn. The dashed line is the median.',

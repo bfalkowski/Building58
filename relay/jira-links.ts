@@ -2,6 +2,7 @@
 // through sink.putLink: the PR address, the PR title, the status (open, merged or closed), the branch and, once merged, the merge commit.
 //   info    { title, state, branch, mergeCommit } read from GitHub by relay/tickets.ts (gh pr view). Any part may be missing: the title falls back to "PR <number>", the branch and
 //           the commit are left out, and the status falls back to open, or to merged / closed from info.merged / the task's own end. A task with no PR or no ticket gives nothing.
+//           files (the paths the PR changed) and facts (reviewer, fixVersion, reviewRounds, findingsFixed, tokens) go on the link as given, cleaned, for the Jira fields, components and fix version of relay/jira-facts.ts.
 //   once    the link has the PR address as its id, so Jira updates the one link and never makes a second (relay/ticket-stores/jira.ts putLink). The last link sent for each task is also
 //           kept in a file (RELAY_JIRA_LINKS_FILE), and the same link twice in a row is not sent again, also after a restart.
 //   modes   the sink is the Jira store itself (through its write queue), or while Jira is the mirror { putLink: mirror.link } (relay/ticket-mirror.ts): the same link reaches Jira both ways.
@@ -16,6 +17,14 @@ import { scrub } from './scrub.ts';
 const PR = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/([1-9]\d{0,9})$/;
 const text = (value: any, limit: number) => oneLine(scrub(String(value || '')), limit);
 
+const FACT_TEXT = ['reviewer', 'fixVersion'], FACT_COUNT = ['reviewRounds', 'findingsFixed', 'tokens'];
+function factsOf(given: any) {
+  const out: Record<string, string | number> = {};
+  for (const k of FACT_TEXT) if (given[k]) out[k] = text(given[k], 100);
+  for (const k of FACT_COUNT) if (Number.isInteger(given[k]) && given[k] >= 0) out[k] = given[k];
+  return out;
+}
+
 function linkOf(task: any, info: any = {}) {
   const match = PR.exec(task && task.pr || '');
   if (!match) return null;
@@ -27,6 +36,8 @@ function linkOf(task: any, info: any = {}) {
     title: text(info.title, 255) || 'PR ' + match[1],
     status,
     ...(info.branch ? { branch: text(info.branch, 200) } : {}),
+    ...(Array.isArray(info.files) ? { files: info.files.map((f) => text(f, 300)).filter(Boolean).slice(0, 300) } : {}),
+    ...(info.facts && typeof info.facts === 'object' ? { facts: factsOf(info.facts) } : {}),
     ...(status === 'merged' && typeof commit === 'string' && /^[0-9a-f]{7,64}$/i.test(commit) ? { mergeCommit: commit } : {})
   };
 }
