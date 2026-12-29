@@ -238,7 +238,7 @@ const SCHEMAS = {
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
-    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']) }, ['points', 'delay']),
+    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']), baseline: obj({ current: orNull(obj({ key: obj({}), baseline: obj({}) }, [])), others: list(obj({})) }, ['current', 'others']) }, ['points', 'delay', 'baseline']),
     relayFixed: obj({ days: list(S()), rows: list(obj({ worker: S(), workerLabel: S(), kind: S(), label: S(), days: list(N()), total: N() }, ['worker', 'workerLabel', 'kind', 'label', 'days', 'total'])) }, ['days', 'rows']),
     lead: obj({
       available: B,
@@ -255,6 +255,7 @@ const SCHEMAS = {
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
     newTickets: obj({ total: N(), byRole: list({ type: 'object' }), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'byRole', 'merged', 'perMergedPr', 'days']),
+    proposals: obj({ total: N(), outcomes: list({ type: 'object' }), sources: list({ type: 'object' }) }, ['total', 'outcomes', 'sources']),
     github: obj({ total: N(), sorts: { type: 'object' }, counts: { type: 'object' }, busiest: N(), hours: list({ type: 'object' }) }, ['total', 'sorts', 'counts', 'busiest', 'hours']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
     headToHead: list({ type: 'object' }),
@@ -288,7 +289,7 @@ const SCHEMAS = {
       ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

@@ -193,11 +193,11 @@ function commentOnJira(sink) {
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
   const prOf = async (task) => {
     if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '')) return null;
-    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup,title,state,headRefName,mergeCommit'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
+    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup,title,state,headRefName,mergeCommit,files'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
   };
   const link = async (channel, task) => {
     const pr = await prOf(task);
-    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit } : {}) });
+    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
   };
   const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); };
   const merged = async (channel, task) => {
@@ -339,7 +339,8 @@ const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type 
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
 const holdLookOf = (channel, now) => lookAgainOf(typeof store.held === 'function' ? store.held(channel) : [], now);
-const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : 0);
+const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) ?? 0 : 0);
+const readySampleOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : null);
 const changedWords = (fields) => 'the ' + fields.join(' and the ');
 const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
 const builtFromOf = (t) => (t.status === 'started' && t.builtFrom && t.builtFrom.at ? { at: t.builtFrom.at, changed: t.changedSinceStart ? t.changedSinceStart.fields.slice() : [] } : null);
@@ -349,10 +350,11 @@ const needsYouOf = (channel) => needsYouModule.boardOf(channel, Date.now());
 async function view(channel, ticket, all, needs?) {
   const task = tasks.ofTicket(channel, ticket);
   const { assignee, history: steps } = history.view(channel, ticket, task);
+  const sideBySide = task && task.headToHead ? (await metricsModule.headToHeadOf(channel, ticket))[0] : undefined;
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -1415,6 +1417,7 @@ async function decideProposal(channel, p, body, agent) {
     }
     const done = proposals.decide(channel, p.id, { outcome, why, ticket: ticketId });
     if (!done) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already.' }];
+    metricsModule.noteProposal(outcome, p.source);
     try { tellProposer(channel, p, said); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
     return [200, { ok: true, proposal: proposals.view(done), message: p.id + ': ' + outcome + (ticketId ? ' ' + ticketId : '') + '.' }];
   } finally { deciding.delete(key); }
@@ -1435,6 +1438,7 @@ async function sweepProposals(channel, now = Date.now()) {
         if (made[0] !== 201) { proposals.mark(channel, p.id, { defaultAt: now }); continue; }
         const why = 'The PM did not decide it in time, so the relay filed it in Triage.';
         const done = proposals.decide(channel, p.id, { outcome: 'filed-triage', why, ticket: made[1].ticket.id });
+        if (done) metricsModule.noteProposal('filed-triage', p.source);
         if (done) try { tellProposer(channel, p, 'It was filed as ' + made[1].ticket.id + ', in Triage. Why: ' + why); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
       } catch (e) { console.error('Could not file ' + p.id + ' in Triage: ' + e.message); } finally { deciding.delete(key); }
     }
@@ -1619,5 +1623,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

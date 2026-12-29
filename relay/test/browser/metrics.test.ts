@@ -40,7 +40,7 @@ function seeded() {
   const row = (merged) => ({ merged, minutes: Array(merged).fill(60), prs: merged, rounds: merged, firstTry: merged, fixNow: 0, jams: 0, reds: 0, labels: {}, build: Array(merged).fill(30), review: Array(merged).fill(30), selfPrs: 0, selfMissed: 0 });
   fs.writeFileSync(path.join(dir, 'improving.json'), JSON.stringify({ days: { t: { [iso(NOW - 2 * 24 * HOUR).slice(0, 10)]: row(1) } } }));
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [{ at: iso(ago(1)), kind: 'no-first-review', ticket: null, pr: null, since: iso(ago(3)), fix: 'Pressed Get a review.', by: 'you' }, { at: iso(ago(2)), kind: 'merged-not-done', ticket: null, pr: null, since: null, fix: 'The relay did it.', by: 'the relay', worker: 'mechanic' }] }));
-  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
+  fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ desks: { t: desks }, room, reviews: [], proposals: [{ at: ago(2), outcome: 'filed-ready', source: 'dev' }, { at: ago(3), outcome: 'filed-triage', source: 'reviewer' }, { at: ago(4), outcome: 'noted', source: 'dev' }, { at: ago(5), outcome: 'dropped', source: 'lead' }, { at: ago(6), outcome: 'dropped', source: 'dev' }], ready: [{ at: ago(24 * 3), channel: 't', count: 3 }, { at: ago(24 * 2), channel: 't', count: 6 }, { at: ago(24), channel: 't', count: 5 }], filed: [{ at: ago(2), role: 'dev' }, { at: ago(3), role: 'pm' }, { at: ago(5), role: 'dev' }], traces: [{ id: 'd1', at: ago(5), ticket: 'T-1', task: 'a1b2c1', counts: { ...ZERO, blockedSleep: 2 } }, { id: 'd2', at: ago(4), ticket: 'T-2', task: 'a1b2c2', counts: ZERO }], spend: [
     { id: 's1', at: ago(5), role: 'dev', ticket: 'T-1', tokens: { input: 1000, cacheWrite: 4000, cacheRead: 95000, output: 500 }, turns: 10, models: { 'claude-sonnet-5-5': { std: { input: 1000000, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }, long: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 } } } },
     { id: 's2', at: ago(30), role: 'reviewer', ticket: 'T-1', tokens: { input: 2000, cacheWrite: 8000, cacheRead: 40000, output: 300 }, turns: 5 },
     { id: 's3', at: ago(4), role: 'pm', ticket: null, tokens: { input: 10, cacheWrite: 0, cacheRead: 0, output: 5 }, turns: 0 }
@@ -109,6 +109,44 @@ pageTest('New tickets per merged PR shows the tickets sessions filed against the
   assert.strictEqual(await p.page.locator('#chart-new-tickets').getAttribute('data-empty'), '1');
 });
 
+pageTest('Proposals by outcome and source shows the four outcomes and the three sources, and says so when none were decided (ticket 1651)', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-proposals');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.match(await card.locator('.q').innerText(), /5 proposals decided/);
+  assert.deepStrictEqual(await card.locator('.legend span').allInnerTexts(), ['dev', 'reviewer', 'lead']);
+  assert.ok(await card.locator('svg .mark').count() > 0);
+  await card.locator('.tbl-btn').click();
+  const rows = card.locator('table.data tr:has(td)');
+  assert.deepStrictEqual(await rows.locator('td:first-child').allInnerTexts(), ['Filed to Ready', 'Filed to Triage', 'Noted', 'Dropped']);
+  assert.deepStrictEqual(await rows.last().locator('td').allInnerTexts(), ['Dropped', '1', '0', '1', '2'], 'dev, reviewer, lead, all');
+  assert.deepStrictEqual(p.errors, []);
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-proposals').getAttribute('data-empty'), '1');
+});
+
+pageTest('Merged per day draws the Ready line next to the merges, with a Ready column in its table (ticket 1550)', () => full, async (p) => {
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-merged');
+  assert.strictEqual(await card.getAttribute('data-empty'), null);
+  assert.strictEqual(await card.locator('svg').count(), 2, 'the bars and the line');
+  assert.strictEqual(await card.locator('svg polyline.mark[data-series="Ready"]').count(), 1);
+  assert.ok((await card.locator('.legend').allInnerTexts()).some((t) => t.includes('Ready')));
+  await card.locator('.tbl-btn').click();
+  const rows = card.locator('table.data tr:has(td)');
+  const ready = [];
+  for (let i = 0; i < await rows.count(); i++) { const t = await rows.nth(i).locator('td').nth(3).innerText(); if (t !== '') ready.push(Number(t)); }
+  assert.deepStrictEqual(ready, [3, 6, 5], 'the samples, in day order');
+  assert.deepStrictEqual(p.errors, []);
+  await metrics(bare, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.strictEqual(await p.page.locator('#chart-merged').getAttribute('data-empty'), '1');
+  assert.strictEqual(await p.page.locator('#chart-merged svg').count(), 0, 'no sample, no line');
+});
+
 pageTest('the DORA panel shows the four measures, each with how it is counted, and says not enough data on an empty record', () => full, async (p) => {
   await metrics(full, p);
   await p.page.waitForSelector('body[data-drawn="7d"]');
@@ -145,10 +183,10 @@ pageTest('a number shows on hover, and Table shows the same numbers as text', ()
   const card = p.page.locator('#chart-merged');
   await card.locator('.tbl-btn').click();
   await card.locator('table.data').waitFor();
-  assert.deepStrictEqual((await card.locator('table.data tr').first().locator('th').allInnerTexts()), ['Day', 'By Autopilot', 'By you']);
-  assert.ok(await card.locator('svg').isHidden());
+  assert.deepStrictEqual((await card.locator('table.data tr').first().locator('th').allInnerTexts()), ['Day', 'By Autopilot', 'By you', 'Ready']);
+  assert.ok(await card.locator('svg').first().isHidden());
   await card.locator('.tbl-btn').click();
-  assert.ok(await card.locator('svg').isVisible());
+  assert.ok(await card.locator('svg').first().isVisible());
 });
 
 pageTest('the range switch asks again, and the downloads give the same numbers as CSV and JSON', () => full, async (p) => {
@@ -295,7 +333,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -401,7 +439,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) assert.ok(inLobby.includes(id), id + ' is in the Lobby');
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
-  assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'per-ticket', 'where']);
+  assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github', 'head-to-head']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses']);
@@ -506,4 +544,48 @@ pageTest('the Merges today dial takes its cap from the Merges a day setting, and
   await p.page.waitForSelector('body[data-drawn="7d"][data-look="lobby"]');
   assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 10 a day');
   assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '10');
+});
+
+const withLoad = async (p, change) => {
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    const last = body.load.points[body.load.points.length - 1];
+    Object.assign(last, { programMb: 512, limitMb: 2048, memoryShare: 0.25, cpuShare: 0.5, memoryPressure: 0.012, cpuPressure: 0.034 });
+    body.load.baseline = change;
+    await route.fulfill({ response: got, json: body });
+  });
+};
+const keyOf = { id: 'h|4|2048|host', host: 'h', cpus: 4, memoryMb: 2048, container: false };
+
+pageTest('the Room memory card shows real use against the limit, the pressures and each normal range once learned', () => full, async (p) => {
+  const median = { memory: 0.2, cpu: 0.4, memoryPressure: 0.005, cpuPressure: 0.02 }, top = { memory: 0.3, cpu: 0.9, memoryPressure: 0.05, cpuPressure: 0.1 };
+  await withLoad(p, { current: { key: keyOf, baseline: { id: keyOf.id, state: 'ready', days: 4.2, needsDays: 3, samples: 900, median, top } }, others: [] });
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-memory .normal-range');
+  assert.strictEqual(await card.getAttribute('data-state'), 'ready');
+  assert.match(await card.locator('p').first().innerText(), /Real memory use: 512 MB of 2 GB \(25%\), without the file cache\./);
+  const rows = (await card.locator('tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1), [['Memory use', '25%', '20%', '30%'], ['CPU use', '50%', '40%', '90%'], ['Memory pressure', '1.2%', '0.5%', '5%'], ['CPU pressure', '3.4%', '2%', '10%']]);
+  assert.match(await card.locator('p').last().innerText(), /900 samples over 4.2 days/);
+  assert.ok(!(await card.innerText()).includes('still learning'));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Room memory card says still learning with the days so far under 3 days, and gives no range', () => full, async (p) => {
+  await withLoad(p, { current: { key: keyOf, baseline: { id: keyOf.id, state: 'learning', days: 1.5, needsDays: 3, samples: 40, median: null, top: null } }, others: [] });
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-memory .normal-range');
+  assert.strictEqual(await card.getAttribute('data-state'), 'learning');
+  const rows = (await card.locator('tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1).map((r) => r.slice(1)), [['25%', 'still learning', 'still learning'], ['50%', 'still learning', 'still learning'], ['1.2%', 'still learning', 'still learning'], ['3.4%', 'still learning', 'still learning']]);
+  assert.match(await card.locator('p').last().innerText(), /Still learning what is normal: 1.5 of 3 days so far/);
+  await p.page.unroute(/\/metrics\?(?!.*format=)/);
+  await withLoad(p, { current: null, others: [] });
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.match(await p.page.locator('#chart-memory .normal-range p').last().innerText(), /0 of 3 days so far/);
+  assert.deepStrictEqual(p.errors, []);
 });

@@ -4,7 +4,10 @@
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
-//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
+//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
+//     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key). The answer's load.baseline is that
+//     baseline's view (current key and the frozen others), which the Metrics page shows as each value's normal range or still learning
+//   the tickets in Ready, one sample for each channel and UTC day (relay/metrics-plan.ts noteReady), read through useReady (relay/worker.ts), the line beside Merged per day
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
 //   the PM's verdicts, kept by relay/pm-check.ts when the PM answers a check (notePm)
@@ -34,6 +37,7 @@ import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as roomPressure from './room-pressure.ts';
+import * as loadBaseline from './load-baseline.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -59,6 +63,8 @@ import * as seatSteps from './seat-steps.ts';
 import * as wakeSpend from './wake-spend.ts';
 import * as skills from './skills.ts';
 import * as history from './ticket-history.ts';
+import * as sideBySide from './head-to-head-compare.ts';
+import * as sideDiff from './head-to-head-diff.ts';
 import * as updates from './updates.ts';
 import * as movesOutcomeModule from './moves-outcome.ts';
 
@@ -122,7 +128,9 @@ function roomNow(delay) {
   const cpus = roomPressure.readCpus(CGROUP);
   const real = parts ? parts.anon : memory;
   const share = roomPressure.shares({ used: real, limit, cpu, cpus });
+  const machine = loadBaseline.machineOf(cpus, limit);
   const out = {
+    machine,
     cpu: cpu === null ? null : Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99,
     memoryPressure: wasP ? roomPressure.pressureShare(wasP.memory, nowP.memory, elapsed) : null,
     cpuPressure: wasP ? roomPressure.pressureShare(wasP.cpu, nowP.cpu, elapsed) : null,
@@ -146,14 +154,19 @@ function desksOf(channel, now) {
   const taken = row.working + row.idle + row.waiting + row.stuck;
   return [row.working, row.idle, row.waiting, row.stuck, Math.max(0, terminal.desks() - taken), mainCi.redOf(channel).length];
 }
+let readyCountOf: any = () => 0;
+function useReady(fn) { readyCountOf = fn; }
 function tick(now) {
   const rows: Record<string, any> = {};
   for (const t of terminal.everyone()) channels.add(t.channel);
+  let sampled = false;
+  for (const c of channels) sampled = plan.noteReady(store, c, readyCountOf(c), now) || sampled;
+  if (sampled) { plan.prune(store, now); save(); }
   for (const c of channels) rows[c] = desksOf(c, now);
   const delay = loopDelay(), room = roomNow(delay);
   if (plan.take(store, now, rows, room)) {
     if (delay.max !== null) console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
-    if (room) resetLoopDelay();
+    if (room) { resetLoopDelay(); loadBaseline.note(store.room, store.desks, room.machine, now); }
     save();
   }
 }
@@ -238,6 +251,9 @@ function noteRefused(limit) {
 function noteFiled(role) {
   if (plan.noteFiled(store, role, Date.now())) save();
 }
+function noteProposal(outcome, source) {
+  if (plan.noteProposal(store, outcome, source, Date.now())) save();
+}
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
   store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved') });
@@ -253,16 +269,26 @@ function headToHeadPairs(channel) {
   const byId = new Map<string, any>();
   for (const task of tasks.list(channel)) if (task.headToHead && typeof task.headToHead.id === 'string') {
     const pair = byId.get(task.headToHead.id) || { id: task.headToHead.id, ticket: task.ticket, sides: [] };
-    pair.sides.push({ side: task.headToHead.side, task, verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
+    const session = task.owner && task.owner.sessionId;
+    pair.sides.push({ side: task.headToHead.side, task, spend: session && store.spend.find((x) => x.id === session), skills: session && store.skills.find((x) => x.id === session), verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
     byId.set(pair.id, pair);
   }
   return [...byId.values()];
 }
 
+async function withDiffs(pairs) {
+  for (const pair of pairs) for (const side of pair.sides) side.diff = sideBySide.diffOf(await sideDiff.textOf(side.task));
+  return pairs;
+}
+async function headToHeadOf(channel, ticket) {
+  const mine = headToHeadPairs(channel).filter((p) => p.sides.some((s) => s.task.ticket === ticket.id && s.task.ticketAt === ticket.createdAt));
+  return sideBySide.build({ pairs: await withDiffs(mine) });
+}
+
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, proposals: store.proposals, ready: store.ready, channel, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -278,7 +304,10 @@ async function handle(req, res, channel, rest, ctx) {
   channels.add(channel);
   const now = Date.now();
   noteProgress(channel, now);
-  const data: Record<string, any> = plan.build(inputOf(channel, range, now));
+  const input = inputOf(channel, range, now);
+  await withDiffs(input.headToHead);
+  const data: Record<string, any> = plan.build(input);
+  data.load.baseline = loadBaseline.view(store.room, store.desks);
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), wip: wipSnapshots.view() });
   data.pauses = incidents.pauseMonths(channel);
@@ -312,4 +341,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
+export { headToHeadOf, noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

@@ -485,3 +485,44 @@ test('briefs: the size of each Dev brief delivered in the range, its median and 
   assert.deepStrictEqual(b, { count: 3, medianBytes: 5000, largestBytes: 6000, largestTicket: 'T-1' });
   assert.deepStrictEqual(plan.build({ ...INPUT, tasks: [] }).briefs, { count: 0, medianBytes: null, largestBytes: null, largestTicket: null });
 });
+
+test('Proposals by outcome and source counts each decision once, from made-up decisions (ticket 1651)', () => {
+  const store = plan.blank();
+  for (const [outcome, source, h] of [['filed-ready', 'dev', 2], ['filed-ready', 'dev', 3], ['filed-triage', 'reviewer', 4], ['noted', 'lead', 5], ['dropped', 'dev', 6], ['dropped', 'reviewer', 24 * 20]]) assert.strictEqual(plan.noteProposal(store, outcome, source, ago(h)), true);
+  assert.strictEqual(plan.noteProposal(store, 'merged', 'dev', ago(1)), false, 'an outcome of the four');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'relay', ago(1)), false, 'the relay is not a source');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'dev', NaN), false);
+  const built = plan.build({ now: NOW, range: '7d', proposals: store.proposals }).proposals;
+  assert.strictEqual(built.total, 5, 'older than the range is not counted');
+  assert.deepStrictEqual(built.outcomes.map((o) => [o.outcome, o.count]), [['filed-ready', 2], ['filed-triage', 1], ['noted', 1], ['dropped', 1]]);
+  assert.deepStrictEqual(built.outcomes[0].bySource, [{ source: 'dev', count: 2 }, { source: 'reviewer', count: 0 }, { source: 'lead', count: 0 }]);
+  assert.deepStrictEqual(built.sources, [{ source: 'dev', count: 3 }, { source: 'reviewer', count: 1 }, { source: 'lead', count: 1 }]);
+  assert.strictEqual(plan.build({ now: NOW, range: '7d' }).proposals.total, 0);
+  assert.ok(plan.csv(plan.build({ now: NOW, range: '7d', proposals: store.proposals })).includes('proposals'));
+});
+
+test('the Ready count is kept once a day for each channel and read back in order, with a null where a day has no sample (ticket 1550)', () => {
+  const store = plan.blank();
+  const day = (n) => NOW - n * 24 * HOUR;
+  assert.strictEqual(plan.noteReady(store, 't', 5, day(3)), true);
+  assert.strictEqual(plan.noteReady(store, 't', 9, day(3) + HOUR), false, 'a second sample on the same UTC day is refused');
+  assert.strictEqual(plan.noteReady(store, 'other', 2, day(3)), true, 'another channel has its own sample');
+  assert.strictEqual(plan.noteReady(store, 't', 8, day(1)), true);
+  assert.strictEqual(plan.noteReady(store, 't', 7, day(2)), true, 'a sample out of order is kept');
+  assert.strictEqual(plan.noteReady(store, 't', -1, NOW), false);
+  assert.strictEqual(plan.noteReady(store, 't', 1.5, NOW), false);
+  assert.strictEqual(plan.noteReady(store, 't', null, NOW), false, 'a store that is not ready gives no sample, so no false 0 is kept for the day');
+  assert.strictEqual(plan.noteReady(store, 't', 1, NaN), false);
+  assert.strictEqual(plan.noteReady(store, '', 1, NOW), false);
+  const built = plan.build({ ...INPUT, ready: store.ready, channel: 't', range: '7d' });
+  const got = built.ready.days.filter((d) => d.ready !== null);
+  assert.deepStrictEqual(got.map((d) => d.ready), [5, 7, 8], 'in day order, this channel only');
+  assert.ok(built.ready.days.some((d) => d.ready === null), 'a day with no sample has null');
+  assert.deepStrictEqual(built.ready.days.map((d) => d.merged), built.merged.days.map((d) => d.autopilot + d.person), 'beside the merges of the same days');
+  assert.strictEqual(plan.csv(built).split('\n').filter((l) => l.startsWith('ready_tickets,')).length, 3);
+  const kept = plan.shape(JSON.parse(JSON.stringify(store)));
+  assert.strictEqual(kept.ready.length, 4);
+  assert.deepStrictEqual(plan.shape({}).ready, []);
+  plan.prune(store, NOW + 100 * 24 * HOUR);
+  assert.strictEqual(store.ready.length, 0, 'older than 90 days is dropped');
+});

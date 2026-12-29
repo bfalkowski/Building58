@@ -200,16 +200,22 @@
       bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
     },
     'card:merged': {
-      measures: 'How many tickets were merged each day, and how many of those a person had to merge.',
-      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise.',
+      measures: 'How many tickets were merged each day, and how many of those a person had to merge. The Ready line under the bars is how many approved tickets waited in Ready that day.',
+      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise. The Ready line is one sample a day, the count of tickets in Ready the first time the relay looked on that UTC day (relay/metrics-plan.ts, noteReady). A day the relay did not run has no point. See docs/manual/ready-line.md.',
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
-      bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
+      bad: 'A Ready line that climbs while the bars stay flat means approved work grows faster than the room finishes it: check the Tickets at once and Merges a day settings. Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
     'card:new-tickets': {
       measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
       counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
       good: 'Well under one new ticket for each merged PR, and flat.',
       bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
+    },
+    'card:proposals': {
+      measures: 'What the PM did with each proposal of a Dev, a reviewer or the Lead, and who proposed it.',
+      counted: 'Each time a proposal is decided (relay/proposals.ts), the relay adds one for its outcome and its source on that day: Filed to Ready, Filed to Triage, Noted (added to a ticket) or Dropped. It counts when decided, so old decisions stay counted. Proposals the relay makes itself are not counted.',
+      good: 'Most proposals filed, few dropped.',
+      bad: 'Many dropped or noted proposals from one source are noise the PM had to read. Look at what that source proposes and fix its brief.'
     },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',

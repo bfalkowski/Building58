@@ -113,3 +113,11 @@ test('the store refuses a link that is not a GitHub PR and sends nothing', async
   await assert.rejects(() => r.settle().then(() => (r as any).made && jira.open({ url: r.f.url, project: 'p=B58', user: r.f.user, token: r.f.token, key: 'k', cacheMs: 0 }).putLink('p', r.key, { url: 'https://evil.example/x' })), /not a GitHub PR/);
   assert.strictEqual(r.f.issues.get(r.key).links.length, 0);
 });
+
+test('linkOf carries the changed files and the facts cleaned, and drops a fact that is not a count or a name', () => {
+  const task = { pr: PR, ticket: 'B58-1' };
+  const got: any = linkOf(task, { state: 'OPEN', files: ['relay/a.ts', '', 'docs/b.md'], facts: { reviewer: 'Rae\nBo', tokens: 12, reviewRounds: -1, findingsFixed: 'x' } });
+  assert.deepStrictEqual(got.files, ['relay/a.ts', 'docs/b.md']);
+  assert.deepStrictEqual(got.facts, { reviewer: 'Rae Bo', tokens: 12 });
+  assert.strictEqual('files' in (linkOf(task, { state: 'OPEN' }) as any), false);
+});

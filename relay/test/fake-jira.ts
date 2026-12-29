@@ -9,6 +9,8 @@
 // options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
 // GET /issueLinkType answers options.linkTypes ({ name, inward, outward }; Blocks, Duplicate and Relates by default; a POST /issueLink of another type is a 400), GET /resolution options.resolutions (Done and Duplicate by default),
 // and a transition may carry fields.resolution (a name not in the list is a 400; issue.resolution keeps it). A POST or PUT of fields.parent needs an Epic as the parent, or the issue to be of a type named Sub-task; a Sub-task made with no parent is a 400. A PUT of fields.issuetype changes the type to one of the project's (a Sub-task cannot change). A search understands parent = KEY.
+// GET /priority answers options.priorities (Highest, High, Medium, Low and Lowest by default), GET /project/KEY/components and /versions options.components and options.versions (none by default); a PUT keeps fields.priority, components and fixVersions (names), and answers 400 for any PUT that holds a key of options.refuseFields.
+// GET /configuration answers { timeTrackingEnabled: options.timeTracking === true } (403 when options.refuseConfiguration); GET and POST /issue/KEY/worklog keep { timeSpentSeconds, started, comment } in issue.worklogs (a POST is a 400 when time tracking is off or when options.refuseWorklog).
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
@@ -43,7 +45,7 @@ function start(options?) {
       assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
       ...i.custom, summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
       comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: i.type },
-      ...(i.parent ? { parent: { key: i.parent } } : {}), ...(i.resolution ? { resolution: { name: i.resolution } } : {}),
+      ...(i.parent ? { parent: { key: i.parent } } : {}), ...(i.priority ? { priority: { name: i.priority } } : {}), components: i.components.map((name) => ({ name })), fixVersions: i.fixVersions.map((name) => ({ name })), ...(i.resolution ? { resolution: { name: i.resolution } } : {}),
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: l.type, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: l.type, outwardIssue: { key: l.inward } }] : []))
     },
     properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
@@ -67,6 +69,9 @@ function start(options?) {
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, types.map((name, n) => ({ id: String(1 + n), name, statuses })));
     if (req.method === 'GET' && p === '/issueLinkType') return send(res, 200, { issueLinkTypes: linkTypes.map((t, n) => ({ id: String(n + 1), ...t })) });
     if (req.method === 'GET' && p === '/resolution') return send(res, 200, resolutions.map((name, n) => ({ id: String(n + 1), name })));
+    if (req.method === 'GET' && p === '/priority') return send(res, 200, (o.priorities || ['Highest', 'High', 'Medium', 'Low', 'Lowest']).map((name, n) => ({ id: String(n + 1), name })));
+    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/(components|versions)$/.exec(p))) return send(res, 200, ((m[2] === 'components' ? o.components : o.versions) || []).map((name, n) => ({ id: String(n + 1), name })));
+    if (req.method === 'GET' && p === '/configuration') return o.refuseConfiguration ? send(res, 403, { errorMessages: ['You do not have permission.'] }) : send(res, 200, { timeTrackingEnabled: o.timeTracking === true });
     if (req.method === 'GET' && p === '/field') return send(res, 200, o.fields || []);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};
@@ -80,11 +85,11 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, parent: (f.parent && f.parent.key) as string | null, resolution: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
+      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [], worklogs: [] as any[], links: [] as any[], assignee: null as string | null, parent: (f.parent && f.parent.key) as string | null, resolution: null as string | null, histories: [] as any[], custom: {} as Record<string, any>, priority: null as string | null, components: [] as string[], fixVersions: [] as string[] };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
-    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|remotelink|properties\/([\w.-]+)))?$/.exec(p))) {
+    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|worklog|remotelink|properties\/([\w.-]+)))?$/.exec(p))) {
       const issue = issues.get(m[1]);
       if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'] });
       if (!m[2]) {
@@ -104,6 +109,10 @@ function start(options?) {
             if (wrong) return send(res, 400, { errors: { parent: wrong } });
             issue.parent = f.parent.key;
           }
+          if (o.refuseFields && Object.keys(f).some((k) => o.refuseFields.includes(k))) return send(res, 400, { errors: { [Object.keys(f)[0]]: 'Field cannot be set. It is not on the appropriate screen.' } });
+          if (f.priority) issue.priority = f.priority.name;
+          if (f.components) issue.components = f.components.map((c) => c.name);
+          if (f.fixVersions) issue.fixVersions = f.fixVersions.map((c) => c.name);
           for (const k of Object.keys(f)) if (k.startsWith('customfield_')) { if (f[k] === null) delete issue.custom[k]; else issue.custom[k] = f[k]; }
           touch(issue);
           return send(res, 204);
@@ -127,6 +136,14 @@ function start(options?) {
           if (at >= 0) issue.links[at] = link; else issue.links.push(link);
           touch(issue);
           return send(res, at >= 0 ? 200 : 201, { id: link.id, self: 'x' });
+        }
+      } else if (m[2] === 'worklog') {
+        if (req.method === 'GET') return send(res, 200, { worklogs: issue.worklogs, total: issue.worklogs.length });
+        if (req.method === 'POST') {
+          if (o.timeTracking !== true || o.refuseWorklog) return send(res, 400, { errorMessages: ['Time tracking is not enabled.'] });
+          issue.worklogs.push({ id: String(issue.worklogs.length + 1), timeSpentSeconds: body.timeSpentSeconds, started: body.started, comment: body.comment });
+          touch(issue);
+          return send(res, 201, { id: String(issue.worklogs.length) });
         }
       } else if (m[2] === 'comment') {
         if (req.method === 'GET') return send(res, 200, { comments: issue.comments, total: issue.comments.length });

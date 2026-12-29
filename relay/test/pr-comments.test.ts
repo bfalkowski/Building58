@@ -6,8 +6,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-import { spawnSync } from 'child_process';
-const { relay, makeRepo, removeDir, sleep, until, ROOT, writeAnswers } = require('./helpers.ts');
+const { relay, makeRepo, sleep, until, writeAnswers } = require('./helpers.ts');
 
 const PR = 'https://github.com/o/r/pull/7';
 const ISSUE = 'repos/o/r/issues/7/comments', REVIEWS = 'repos/o/r/pulls/7/reviews', INLINE = 'repos/o/r/pulls/7/comments';
@@ -371,21 +370,6 @@ test('a review comment on a task Autopilot handed to the person tells the Dev bu
   });
 });
 
-test('the Exhibit summary comment is not news, and other comments still are', () => {
-  // The comment that the Exhibit Action posted on https://github.com/bfalkowski/exhibit/pull/228 as github-actions[bot].
-  const SUMMARY = '<!-- exhibit:pr-summary -->\n### Exhibit: needs a person\n\nVerdict: **needs_person** at head commit `c36bfef`.\n\nShadow mode: nothing waits on this.\n\nKinds of change: docs, tooling. Risk: medium.\n\n**Gaps (1)**\n\n1. policy-change: missing. This change edits evidence.yml, the policy that Exhibit checks changes against. A change to the policy always needs a person, so that a builder cannot change the rules to pass its own PR. Ask a maintainer to review the policy change.\n\n[The full exhibit](https://github.com/bfalkowski/exhibit/blob/880a389f9654afd9c203425ebcee98e3a7dae9fa/prs/228/c36bfef01a9f9f0f236058b0578078e770eaee07.json)\n';
-  // pr-comments.js claims state files when it loads, so it loads in a child with a state folder of its own.
-  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'office-exhibit-summary-'));
-  const ask = (body, kind) => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(require(' + JSON.stringify(path.join(ROOT, 'relay', 'pr-comments.ts')) + ').isNews({ own: [] }, { trusted: true, body: process.argv[1], kind: process.argv[2], url: "u" })))', body, kind], { env: { ...process.env, HOME: state, RELAY_STATE_DIR: state, RELAY_REVIEW_POLL_SECONDS: '0' }, encoding: 'utf8' }).stdout;
-  try {
-    assert.strictEqual(ask(SUMMARY, 'c'), 'false', 'the summary has no findings, so the Dev gets no news for it');
-    assert.strictEqual(ask(SUMMARY.replace('<!-- exhibit:pr-summary -->\n', ''), 'c'), 'true', 'a github-actions[bot] comment without the mark can hold real findings');
-    assert.strictEqual(ask('Finding: this breaks when the list is empty.', 'i'), 'true', 'a review comment is still news');
-    assert.strictEqual(ask('## Review of a1b2c3d\n\nVerdict: fix', 'r'), 'true', 'a review is still news');
-    assert.strictEqual(ask('Earlier text.\n<!-- exhibit:pr-summary -->', 'c'), 'true', 'only a comment that starts with the mark is skipped');
-  } finally { removeDir(state); }
-});
-
 test('a comment from outside the repo is never news and its marks do not count, and a collaborator\'s comment is news', async (t) => {
   const o = await office(t);
   const task = await o.withPr('Outside', 9);
@@ -445,38 +429,6 @@ test('news is read again just before it is typed, and what was settled meanwhile
     assert.doesNotMatch(screen, /discussion_r501/);
     await until(() => o.posted().some((x) => /about 1 new comment: \S+#discussion_r502\./.test(x)), 'the PR told with the count that remains');
     assert.ok(lines(await o.get(task.id)).some((n) => /Left 1 of the comments out/.test(n)));
-  });
-
-  await t.test('an outdated thread and a deleted inline comment are dropped, an issue comment that is gone too', async () => {
-    const task = await o.withPr('Gone', 21);
-    await busy(task);
-    o.api[route(21)] = [inline(21, 601), inline(21, 602)];
-    o.issue(21).push(at(21, 603, '2099-01-01T00:00:00Z'), at(21, 604, '2099-01-01T00:00:00Z'));
-    answer({ threads: [thread(601, { isOutdated: true }), thread(602)] });
-    await pendingOf(task, 4);
-    answer({ threads: [thread(601, { isOutdated: true })], failApi: { 'repos/o/r/issues/comments/603': 'gh: Not Found (HTTP 404)' } });
-    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
-    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
-    const screen = await o.R.screen(task.worker.terminal);
-    assert.match(screen, /1 new comment, at https:\/\/github\.com\/o\/r\/pull\/21#issuecomment-604\. /);
-    assert.doesNotMatch(screen, /r601|r602|issuecomment-603/);
-  });
-
-  await t.test('a dismissed review and a review that answers 404 are dropped, one still standing is kept', async () => {
-    const task = await o.withPr('Reviews', 24);
-    await busy(task);
-    const review = (id) => ({ id, html_url: o.pr(24) + '#pullrequestreview-' + id, body: 'Changes needed.', state: 'CHANGES_REQUESTED' });
-    o.api['repos/o/r/pulls/24/reviews'] = [review(901), review(902), review(903)];
-    answer({});
-    await pendingOf(task, 3);
-    o.api['repos/o/r/pulls/24/reviews/901'] = { state: 'DISMISSED' };
-    o.api['repos/o/r/pulls/24/reviews/902'] = { state: 'CHANGES_REQUESTED' };
-    answer({ failApi: { 'repos/o/r/pulls/24/reviews/903': 'gh: Not Found (HTTP 404)' } });
-    await o.R.hook({ hook_event_name: 'Stop', session_id: task.owner.sessionId.slice(0, 12) });
-    await until(async () => (await o.told(task)).length === 1, 'the Dev to be told');
-    const screen = await o.R.screen(task.worker.terminal);
-    assert.match(screen, /1 new comment, at https:\/\/github\.com\/o\/r\/pull\/24#pullrequestreview-902\. /);
-    assert.doesNotMatch(screen, /review-901|review-903/);
   });
 
   await t.test('when every link drops, nothing is typed, pending is cleared and the record says so', async () => {

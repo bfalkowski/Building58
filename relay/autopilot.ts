@@ -4,6 +4,7 @@
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+// When it turned itself off for a start the start check refused (c.off.cause, start_check), each look asks the start check again (reviveOff); once it passes Autopilot is on, the autopilot-off item is gone and the chat says so. Another cause stays for the person.
 // With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
@@ -277,7 +278,7 @@ const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', args
 
 const verdictAsk = () => ' Mark each finding blocking, fix now or follow-up. Blocking: a bug, or something that does not do what the PR says. ' +
   'Fix now: small and safe to fix in this PR, such as a wording fix, a missing test case, a named const or a doc line. Follow-up: real work outside this PR. ' +
-  'Before you post, run bun ' + JSON.stringify(tickets.CLI) + ' verdict merge only if no finding is blocking or fix now, or verdict fix if one is, so the Dev fixes it in this PR. Then post. ' +
+  'Before you post, run bun ' + JSON.stringify(tickets.CLI) + ' verdict merge only if no finding is blocking or fix now, or verdict fix if one is, so the Dev fixes it in this PR. Run it as a line of its own: your shell already starts in your checkout, so no cd, no &&, no ; and no | on that line, and no gh call after it, because auto mode refuses a chained line. Then post. ' +
   'Post one comment that starts with the line ## Review of <the commit you read>, says what you checked, and has a line Verdict: merge or Verdict: fix that matches the command. ' +
   'Post it with gh pr comment <PR> --body-file - and the text in a quoted heredoc (<<\'EOF\'), never with --body -, which posts a dash. A comment with no verdict line or no words does not count as a review, and the room starts the review again.';
 hooks.autopilotView({ owed: (channel) => !!owedFirst.canStart(tasks.list(channel).filter((t) => open(channel, t))), follows: isOn, ask: () => verdictAsk(), verdictOf: (channel, pr) => verdictOf(channel, pr),
@@ -648,6 +649,7 @@ async function tick() {
     await findLatePosts();
     for (const channel of proposals.channels()) await tickets.sweepProposals(channel).catch((e) => { if (ctx) ctx.log('Could not sweep the proposals: ' + e.message); });
     for (const channel of Object.keys(store)) await tickets.startByAssignee(channel).catch((e) => { if (ctx) ctx.log('Could not start by assignee: ' + e.message); });
+    for (const channel of Object.keys(store)) await reviveOff(channel).catch((e) => { if (ctx) ctx.log('Could not check why Autopilot is off: ' + e.message); });
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
@@ -1331,6 +1333,10 @@ const reviewStuckItems = (channel) => {
 };
 const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
+  const skip = new Set<string>();
+  for (let seen = -1; seen !== skip.size;) { seen = skip.size; await maybeStartOnce(channel, skip); }
+}
+async function maybeStartOnce(channel, skip: Set<string>) {
   const c = chOf(channel);
   for (const said of pmCheck.takeHeld(channel)) note(channel, said);
   if (starting || tasks.busy() || update.restarting()) return;
@@ -1365,7 +1371,7 @@ async function maybeStart(channel) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
+    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) {
       const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.';
@@ -1385,7 +1391,7 @@ async function maybeStart(channel) {
       if (main && main.state === 'red') {
         const rec = await mainRed.look(channel, main);
         const hasTask = (t) => !!tasks.ofTicket(channel, t);
-        const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
+        const fix = rec && plan.fixTicket(await tickets.listAll(channel), (t) => skip.has(t.id) || hasTask(t), c.only, (t) => mainRedPlan.fixes(t, rec));
         if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
       }
     }
@@ -1424,9 +1430,30 @@ async function maybeStart(channel) {
       return;
     }
     if (out.task) runsOf(channel)[out.task.id] = runs.start({ task: out.task.id, ticket: next.id, kind: next.kind, at: out.task.createdAt || Date.now() });
-    if (status >= 400) { note(channel, 'Could not start ' + next.id + ': ' + out.message); c.on = false; save(); terminal.rebriefLead(channel); note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.'); return; }
+    const refusal = plan.startRefusal(status, out);
+    if (refusal.act === 'skip') {
+      skip.add(next.id);
+      const said = next.id + ': ' + out.message;
+      if (c.skipped !== said) { c.skipped = said; note(channel, 'Did not start ' + said + ' Autopilot takes the next ticket.'); }
+      return;
+    }
+    if (refusal.act === 'off') {
+      note(channel, 'Could not start ' + next.id + ': ' + out.message);
+      c.on = false; c.off = plan.offItem(next.id, out, Date.now(), next.repo); save(); terminal.rebriefLead(channel);
+      note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.');
+      return;
+    }
     note(channel, 'Started ' + next.id + ': ' + next.title);
   } finally { starting = false; }
+}
+
+async function reviveOff(channel) {
+  const c = chOf(channel), off = c.off, cause = !c.on && off && off.cause;
+  if (!cause) return;
+  const answer = await startCheck.gate(channel, cause.repo);
+  if (!answer.ok || c.on || c.off !== off) return;
+  c.on = true; c.off = null; c.idle = null; save(); terminal.rebriefLead(channel);
+  note(channel, 'Autopilot turned on again by itself: the start check that stopped it passes now.');
 }
 
 const STOP_WAIT = 5000;
@@ -1554,6 +1581,7 @@ function liftHold(channel) {
   const item = noPrHold.itemOf(hold);
   if (dismissedItems.has(channel, item.id, dismissedItems.causeOf(item))) streak(channel, { kind: 'answered' });
 }
+const offItems = (channel) => { const c = store[channel]; return c && !c.on && c.off ? [c.off] : []; };
 const noPrHoldItems = (channel) => { const h = store[channel] && store[channel].noPrHold; return h && h.hold ? [noPrHold.itemOf(h.hold)] : []; };
 const noPrHanded = (channel, task) => {
   const c = chOf(channel), h = c.noPr && c.noPr[task.id];
@@ -1743,6 +1771,7 @@ async function handle(req, res, channel, rest, rctx) {
     if (body.on !== undefined && body.on !== c.on) {
       c.on = body.on;
       c.idle = null;
+      c.off = null;
       terminal.rebriefLead(channel);
       note(channel, 'Turned ' + (c.on ? 'on' : 'off') + ' by the person' + (c.on && c.only ? ', for ' + c.only.join(', ') + ' only' : '') + '.');
     }
@@ -1923,4 +1952,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

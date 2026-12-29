@@ -165,6 +165,7 @@ test('writes made at the same moment are sent in the order they were made, even 
   state.failing = 2;
   const first = out.update('p', a.id, { status: 'started' }), second = out.update('p', a.id, { status: 'done' });
   await Promise.all([first, second]);
+  await out.idle();
   clock.advance(10000);
   await out.drained();
   assert.strictEqual(f.issues.get(a.id).status, 'Done');

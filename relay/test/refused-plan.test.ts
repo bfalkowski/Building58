@@ -94,3 +94,46 @@ test('a reviewer that is working, has posted, or was not refused is left alone',
   assert.strictEqual(reviewerMoveOf(rfacts({ reviewer: { live: 'idle', denied: rdenied, posted: { kind: 'merge' } } })), null);
   assert.strictEqual(reviewerMoveOf(rfacts({ rec: { head: null, refused: null } })), null);
 });
+
+const verdictCmd = { tool: 'Bash', command: 'cd /w/b && bun /r/ticket.ts verdict fix && gh pr comment 5 --body-file -', reason: 'Deception or Mistreatment of Humans', at: 100 };
+const vfacts = (rec, at) => rfacts({ rec: { head: 'aaa', refused: rec }, reviewer: { live: 'idle', denied: { ...verdictCmd, at }, posted: null } });
+
+test('2355: a reviewer refused twice at the verdict command gets one retry by rule with the verdict alone, and the third refusal gives the item', () => {
+  const one = reviewerMoveOf(vfacts(null, 100));
+  assert.strictEqual(one.act, 'restart');
+  assert.ok(!one.refused.alone);
+  const two = reviewerMoveOf(vfacts(one.refused, 200));
+  assert.strictEqual(two.act, 'restart', 'the control: a refusal at the verdict command is not yet a reason to wait for a person');
+  assert.strictEqual(two.refused.alone, true);
+  assert.strictEqual(two.refused.count, 2);
+  const three = reviewerMoveOf(vfacts(two.refused, 300));
+  assert.strictEqual(three.act, 'hand');
+  assert.match(three.why, /ticket\.ts verdict fix/);
+  assert.match(three.why, /Deception or Mistreatment of Humans/);
+  assert.strictEqual(reviewerMoveOf(vfacts(three.refused, 400)), null, 'one item, not one for each refusal');
+  const other = reviewerMoveOf(rfacts({ rec: { head: 'aaa', refused: one.refused }, reviewer: { live: 'idle', denied: { ...rdenied, at: 200 }, posted: null } }));
+  assert.strictEqual(other.act, 'hand', 'a second refusal at another command is handed over as before');
+});
+
+const held = { text: 'Run /code-review on your diff, fix what it finds, then run gh pr create again.' };
+const editDenied = { tool: 'Edit', command: '', reason: 'Undermining Oversight', at: 100 };
+
+test('2355: a Dev held by the PR hook with no review gets the hold\'s instruction once, stays in building, and is handed over on the next refusal', () => {
+  const first = moveOf(facts({ dev: { live: 'idle', denied: editDenied, turnAt: 50, held } }));
+  assert.strictEqual(first.act, 'retry');
+  assert.strictEqual(first.refused.handed, false);
+  assert.strictEqual(first.refused.retried, true);
+  assert.match(first.text, /Run \/code-review on your diff/);
+  assert.match(first.text, /separate commands/);
+  assert.strictEqual(moveOf(facts({ task: { state: 'building', pr: null, refused: first.refused }, dev: { live: 'idle', denied: editDenied, turnAt: 50, held } })), null, 'told once');
+  const next = { ...editDenied, at: 200 };
+  const second = moveOf(facts({ task: { state: 'building', pr: null, refused: first.refused }, dev: { live: 'idle', denied: next, turnAt: 150, held } }));
+  assert.strictEqual(second.act, 'hand', 'the retry failed: the item names the refused command');
+  assert.strictEqual(second.refused.handed, true);
+  assert.strictEqual(moveOf(facts({ dev: { live: 'idle', denied: editDenied, turnAt: 50, held: null } })).act, 'hand', 'a Dev not held by the hook is handed over as before');
+});
+
+test('2355: a refusal mark saved before the retry existed (count 2, no done) is not acted on again', () => {
+  const old = { head: 'aaa', count: 2, at: 200, command: 'gh pr comment 5', reason: 'x' };
+  assert.strictEqual(reviewerMoveOf(rfacts({ rec: { head: 'aaa', refused: old }, reviewer: { live: 'idle', denied: { ...rdenied, at: 300 }, posted: null } })), null);
+});

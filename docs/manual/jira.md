@@ -79,6 +79,43 @@ Add these statuses to the project's workflow, then one column for each, in this 
 
 Keep `To Do` and `In Progress` if you like: the room uses them for any state the project has no status for. Every status needs a transition from each other status (team-managed projects allow any move by default), since the room moves a ticket straight to the status of its state. The start check says in one line which of the eight the project lacks, and the room works without them.
 
+## Priority, resolution, components and the room's own fields
+
+Works the same when Jira is the store and when it is the mirror. The room reads what the project has first. A thing the project lacks is left out and today's behavior stays; the start check names what is missing in one line of its note.
+
+| What | In Jira |
+| --- | --- |
+| priority | Jira's priority: high is `High`, normal `Medium`, low `Low`, set when the project has a priority of that name and set again when it changes. The label `b58-priority-*` stays the room's own record. |
+| resolution | set when the ticket ends: `Done` for done, `Duplicate` for a ticket rejected as replaced or merged, `Won't Do` for any other rejected ticket. A resolution the project lacks is not sent, and the ticket still moves. |
+| components | the PR's changed folders `relay`, `office`, `shared`, `docs` and `deploy`, each as the component of that name, set when the PR link is sent. A component the project lacks is left out. |
+| fix version | the project's version of the name the room gives (the image release that first holds the merge), when the project has it. |
+| the room's own facts | fields you add to the project and name in a setting, one for each. A fact with no setting, a field the project lacks, or an empty value is skipped. |
+
+The settings for the room's own fields, each the name of a field in the project:
+
+| Setting | Fact | Field type |
+| --- | --- | --- |
+| `RELAY_JIRA_AGENT_FIELD` | the Agent (see below) | text |
+| `RELAY_JIRA_FIELD_REVIEWER` | the reviewer | text |
+| `RELAY_JIRA_FIELD_PR_LINK` | the PR address | text |
+| `RELAY_JIRA_FIELD_REVIEW_ROUNDS` | review rounds | number |
+| `RELAY_JIRA_FIELD_FINDINGS_FIXED` | findings fixed | number |
+| `RELAY_JIRA_FIELD_TOKENS` | tokens used | number |
+| `RELAY_JIRA_FIELD_MERGE_COMMIT` | the merge commit | text |
+
+The room sends the PR address, the merge commit and the changed folders with every PR link today. The reviewer, the rounds, the findings fixed, the tokens and the fix version are accepted by the store but the room does not yet send them (ticket 2358). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+
+## Start date, time in each state and work logged
+
+With Jira as the ticket store, or as the mirror, the ticket in Jira carries the dates that Jira's own reports (cycle time, control chart, cumulative flow) need, with no extra tool.
+
+- **Start date.** When the room starts the ticket, it sets the project's date field called `Start date` to that day. It is set once: a field that already has a date is left alone, also when the ticket goes back and starts again. To use another field, set `RELAY_JIRA_START_FIELD` to its name. It must be a date field. The room also keeps the start time in its own record of the ticket.
+- **Time in each state.** Each status the room moves the ticket to (see the status map and the columns above) is a real transition in Jira, so Jira's changelog holds how long the ticket stayed in each one. Add the statuses to the project's workflow and the reports show them. A project with only To Do, In Progress and Done reports those three.
+- **Work logged.** When the PR merges and the ticket is done, the room logs one worklog on the ticket: the minutes from the start to the merge, starting at the start time, with a short comment. It does this only when the project has time tracking on. It logs once, and never adds a second worklog with the room's comment. A ticket with no recorded start gets none.
+- The room reads whether time tracking is on from Jira's `GET /configuration`. That call needs the Administer Jira permission in some sites. When the account cannot read it, the room treats time tracking as off and logs nothing.
+- The start check lists a missing `Start date` field and time tracking in its one line (the same line as the priority and the fields above) and does not stop the start. Without them the room works as before.
+- A write that Jira refuses (a field not on the screen, a worklog not allowed) is logged in one line and the queue goes on. While Jira does not answer, the writes wait in the queue and are sent in order.
+
 ## Who works on a ticket
 
 A started ticket shows the name of the session that has it: the Dev, and the reviewer while a review runs. A session is not a Jira user, so the room makes none. It writes:
