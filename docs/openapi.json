@@ -12659,6 +12659,57 @@
                 ],
                 "additionalProperties": true
               },
+              "egress": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "enforce",
+                      "log"
+                    ]
+                  },
+                  "days": {
+                    "type": "number"
+                  },
+                  "hosts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "host": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "last": {
+                          "type": "string"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "host",
+                        "count",
+                        "last",
+                        "reasons"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "mode",
+                  "days",
+                  "hosts"
+                ],
+                "additionalProperties": true
+              },
               "wip": {
                 "type": "object",
                 "properties": {
