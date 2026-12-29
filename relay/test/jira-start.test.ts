@@ -57,6 +57,15 @@ test('a project that lacks the room\'s columns passes with one note that names t
   assert.ok(!/In review/.test(((await check(env(some), via(some))) as any).note), 'a status the project has is not listed as lacking');
 });
 
+test('the note names the missing permission to attach files, and only when Jira says it is missing', async () => {
+  for (const [refuseAttachments, named] of [[true, true], [false, false]] as const) {
+    const f = await fake({ project: 'ABC', refuseAttachments });
+    const got: any = await check(env(f), via(f));
+    assert.strictEqual(got.ok, true);
+    assert.strictEqual(/permission to attach files/.test(got.note || ''), named);
+  }
+});
+
 test('isJira knows the word and the path of the store, and no other', () => {
   for (const s of ['jira', 'relay/ticket-stores/jira.ts', '/x/relay/ticket-stores/jira.js']) assert.ok(isJira(s), s);
   for (const s of ['', 'local', 'relay/ticket-stores/github.ts', 'other/jira.ts', undefined]) assert.ok(!isJira(s), String(s));
