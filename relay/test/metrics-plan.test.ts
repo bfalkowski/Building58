@@ -486,6 +486,21 @@ test('briefs: the size of each Dev brief delivered in the range, its median and 
   assert.deepStrictEqual(plan.build({ ...INPUT, tasks: [] }).briefs, { count: 0, medianBytes: null, largestBytes: null, largestTicket: null });
 });
 
+test('Proposals by outcome and source counts each decision once, from made-up decisions (ticket 1651)', () => {
+  const store = plan.blank();
+  for (const [outcome, source, h] of [['filed-ready', 'dev', 2], ['filed-ready', 'dev', 3], ['filed-triage', 'reviewer', 4], ['noted', 'lead', 5], ['dropped', 'dev', 6], ['dropped', 'reviewer', 24 * 20]]) assert.strictEqual(plan.noteProposal(store, outcome, source, ago(h)), true);
+  assert.strictEqual(plan.noteProposal(store, 'merged', 'dev', ago(1)), false, 'an outcome of the four');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'relay', ago(1)), false, 'the relay is not a source');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'dev', NaN), false);
+  const built = plan.build({ now: NOW, range: '7d', proposals: store.proposals }).proposals;
+  assert.strictEqual(built.total, 5, 'older than the range is not counted');
+  assert.deepStrictEqual(built.outcomes.map((o) => [o.outcome, o.count]), [['filed-ready', 2], ['filed-triage', 1], ['noted', 1], ['dropped', 1]]);
+  assert.deepStrictEqual(built.outcomes[0].bySource, [{ source: 'dev', count: 2 }, { source: 'reviewer', count: 0 }, { source: 'lead', count: 0 }]);
+  assert.deepStrictEqual(built.sources, [{ source: 'dev', count: 3 }, { source: 'reviewer', count: 1 }, { source: 'lead', count: 1 }]);
+  assert.strictEqual(plan.build({ now: NOW, range: '7d' }).proposals.total, 0);
+  assert.ok(plan.csv(plan.build({ now: NOW, range: '7d', proposals: store.proposals })).includes('proposals'));
+});
+
 test('the Ready count is kept once a day for each channel and read back in order, with a null where a day has no sample (ticket 1550)', () => {
   const store = plan.blank();
   const day = (n) => NOW - n * 24 * HOUR;
