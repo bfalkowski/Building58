@@ -315,7 +315,7 @@
 
   var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
   var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review'];
-  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev PRs never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
+  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev sessions that opened a PR never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
   function tileList(d) {
     var n = d.numbers;
     return [
