@@ -37,6 +37,7 @@ const PARAMS = {
 
 const TAGS = {
   calls: ['Calls', 'Calls any caller uses: commands, events and the page.'],
+  acceptance: ['Acceptance', 'One hidden scenario run by hand on one PR, in its own session, and its score on the PR.'],
   autopilot: ['Autopilot', 'Autopilot, which starts and merges work by itself, and the verdicts and fixes it asks for.'],
   chat: ['Chat', 'The chat channels: #office, one for each ticket, and fun ones.'],
   checkouts: ['Checkouts', 'Sessions that start in a new checkout of their own, and cleaning a checkout up.'],
