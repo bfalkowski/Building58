@@ -135,6 +135,7 @@ function deskOf(d) {
   if (role === 'PM') return d.pmIdle ? step('Waiting on you: the PM is idle and no ticket waits in Triage or Ready. Talk to it or stop it', 'you') : step('The PM sorts tickets when you talk them through with it', 'PM');
   if (role === 'COO') return t.state === 'working' ? step('The COO writes its report on the room', 'COO') : step('Waiting on you: read the COO report', 'you');
   if (role === 'Security') return t.state === 'working' ? step('The security officer writes its report on access', 'Security') : step('Waiting on you: read the Security report', 'you');
+  if (role === 'Acceptance') return t.state === 'working' ? step('The acceptance runner checks one hidden scenario on the room page', 'Acceptance') : step('Waiting on you: read the score on the PR', 'you');
   if (isReviewer) {
     if (t.posted) return safe ? step('Done, safe to stop', 'you') : step('Review posted', 'you');
     if (t.state === 'working') return step('The reviewer posts its review of PR ' + numberOf(pr), 'reviewer');

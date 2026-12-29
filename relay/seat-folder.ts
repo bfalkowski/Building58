@@ -21,7 +21,9 @@
 // allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
 // checkout is not denied as a whole and only the other checkouts and the .env are.
 // Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
-// person's hidden scenarios are kept, so the session that builds a change cannot read what will check it.
+// person's hidden scenarios are kept, so the session that builds a change cannot read what will check it. The same rules cover the sessions and deliveries files (the delivery queue keeps the runner's typed brief there until its first turn ends).
+// The acceptance runner (relay/acceptance-run.ts) has the same wall as the manager and the security officer, and is denied the
+// acceptance folder too, so it holds its own scenario in its brief and cannot read the others.
 // Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
 // that means to get round them.
 import fs from 'fs';
@@ -98,13 +100,15 @@ function devDeny(cwd) {
   }
   return rules;
 }
-const hidden = () => acceptance.denied().flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d + '/**')));
+const queued = () => [...new Set([state.file('sessions.json', 'RELAY_SESSIONS_FILE'), state.file('deliveries.json', 'RELAY_DELIVERIES_FILE')].flatMap(variants))];
+const hidden = () => [...acceptance.denied().map((d) => d + '/**'), ...queued()].flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d)));
 const ASK = 'AskUserQuestion';
 function deny(role, cwd?) {
   if (role === 'reviewer') return ['Edit', 'Write', ASK, ...hidden()];
   if (role === 'dev') return [...(cwd ? devDeny(cwd) : []), ASK, ...hidden()];
-  if (!ROLES.includes(role)) return [];
-  return variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
+  if (!ROLES.includes(role) && role !== 'acceptance') return [];
+  const walls = variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
+  return role === 'acceptance' ? [...walls, ASK, ...hidden()] : walls;
 }
 
 function outside(role, cwd) {
