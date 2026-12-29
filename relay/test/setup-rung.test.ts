@@ -118,3 +118,27 @@ test('with the rung clearing a Dockerfile PR, the watch and the ready note do no
   assert.match(whoMerges(files, { autopilot: true, own: true, setup: 'held' }), /^the person/);
   assert.match(whoMerges(files, { autopilot: true, own: true, setup: 'cleared' }), /^Autopilot/);
 });
+
+test('the PR watch asks the rung for the mode of the head it reads, and only when it has the files', async () => {
+  const { setupOf } = await import('../pr-watch.ts');
+  const own = process.cwd();
+  const task = { pr: LINK, repo: own };
+  rung.forget();
+  {
+    assert.strictEqual(setupOf(task, H, ['Dockerfile'], true), 'held', 'a head never looked at is held');
+    await rung.look(LINK, H, ['Dockerfile'], true, async () => diff('Dockerfile', ['RUN echo ok']), true);
+    assert.strictEqual(setupOf(task, H, ['Dockerfile'], true), 'cleared');
+    assert.strictEqual(setupOf(task, H2, ['Dockerfile'], true), 'held', 'a different head borrows nothing');
+    assert.strictEqual(setupOf(task, H, null, true), undefined, 'no files, no mode');
+  }
+});
+
+test('the hand-over reason cuts the refusals at three, counts the rest, and leaves a missing file out', () => {
+  const r = (rule, file?, line?) => ({ rule, file: file || '', line: line || 0, text: '' });
+  const w = { act: 'wait', why: 'Waiting.' };
+  const four = forPersonMerge(pr(), [WF], merge, w, [r('a', 'f1', 1), r('b', 'f2', 2), r('c', 'f3', 3), r('d', 'f4', 4)]).why;
+  assert.match(four, /refused: a f1:1; b f2:2; c f3:3 and 1 more\./);
+  assert.doesNotMatch(four, /f4/);
+  assert.match(forPersonMerge(pr(), [WF], merge, w, [r('unreadable')]).why, /refused: unreadable\./);
+  assert.doesNotMatch(forPersonMerge(pr(), [WF], merge, w, []).why, /refused/);
+});
