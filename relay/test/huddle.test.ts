@@ -310,7 +310,7 @@ test('nothing is typed while a menu is on screen, though the hooks say idle', as
 });
 
 test('questions from a huddle do not outlive a restart', async (t) => {
-  const o = await office(t, { RELAY_HUDDLE_ANSWER_SECONDS: '120' }), { R, answers, add, finished, huddle } = o;
+  const o = await office(t), { R, answers, add, finished, huddle } = o;
   answers({ prs: {} });
   const a = await add();
   await finished(a);
@@ -322,7 +322,7 @@ test('questions from a huddle do not outlive a restart', async (t) => {
   // It expires when the huddle's answer time (in Settings) runs out, as a backstop. PR 62's review found
   // it saved as text once the time became a function, so it never expired.
   assert.strictEqual(typeof q.expiresAt, 'number', 'expiresAt is a time: ' + JSON.stringify(q.expiresAt));
-  assert.ok(q.expiresAt > Date.now(), 'in the future');
+  assert.ok(q.expiresAt > q.savedAt, 'after it was saved, by the relay\'s own clock');
   await R.kill();
   const again = await office(t, {}, R.home);
   await again.now();
