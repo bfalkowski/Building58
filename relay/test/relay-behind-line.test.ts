@@ -1,11 +1,11 @@
 // The line "behind by N merges since T" (relay/relay-behind.ts lineOf) shows while the relay is behind main and not when it is up to date,
-// and the manager's behind sign (relay/manager-watch-plan.ts) shows only after managerBehindMinutes.
+// and the manager's behind sign (relay/manager-rules.ts) shows only after managerBehindMinutes.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { fake } = require('./fake-module.ts');
 const test = require('node:test');
 const assert = require('node:assert');
-const { findings } = require('../manager-watch-plan.ts');
+const { findings } = require('../manager-rules.ts');
 const config = require('../config.ts');
 
 const MIN = 60000, NOW = 1e12;
