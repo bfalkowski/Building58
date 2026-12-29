@@ -310,9 +310,10 @@ const atLimit = () => [409, { ok: false, error: 'wip_limit', message: terminal.w
 const leadRefusal = (channel, lead) => (!lead.lead || lead.exited || !(lead.starts > 0)
   ? [403, { ok: false, error: 'not_allowed', message: 'The person has not let you start tickets, or has taken it back.' }]
   : autopilotModule.leadRefusal(channel, 'start', false) || (building(channel) >= lead.starts ? [409, { ok: false, error: 'lead_limit', message: building(channel) + ' tasks are building, and the person lets you start one only while fewer than ' + lead.starts + ' are. Wait for one to finish.' }] : null));
-function reserveProblem(channel) {
-  const capUsd = config.get('spendCapUsd');
-  const list = tasksOf(channel).filter((t) => counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))).map((t) => ({ spentUsd: t.spentUsd, capUsd: t.spendCapUsd || capUsd }));
+const holdsRoom = (channel, t) => (counts(t) && (t.bringBack || terminal.find(channel, t.owner && t.owner.terminal))) || (t.spendHold && !t.spendHold.kept);
+function reserveProblem(channel, resuming?, newCapUsd?) {
+  const capUsd = newCapUsd || config.get('spendCapUsd');
+  const list = tasksOf(channel).filter((t) => t !== resuming && holdsRoom(channel, t)).map((t) => ({ spentUsd: t.spentUsd, capUsd: t.spendCapUsd || config.get('spendCapUsd') }));
   return spendPlan.startProblem({ on: config.get('spendCap'), totalUsd: config.get('spendCapTotalUsd'), capUsd, reservePercent: config.get('spendCapReservePercent'), list });
 }
 async function create(channel, body, ctx) {
@@ -777,4 +778,4 @@ const channels = () => Object.keys(store);
 
 const linking = (channel, task) => hooking.has(channel + '/' + task.id);
 const busy = () => [...creating.values()].reduce((a, b) => a + b, 0);
-export { attach, abandon, clean, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, allOfTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
+export { reserveProblem, attach, abandon, clean, deliver, briefing, begin, followAll, findPrs, handle, checkRemote, askRemote, noteHook, headOf, linking, noteMerged, mergedFor, stoppedByPerson, prMerged, ofHook, setState, moveBack, record, save, channels, create, resume, discard, workDone, pipelineOf, busy, building, leadRefusal, list, ofTicket, allOfTicket, workOf, mainCheckout, writeStubEnv, branchOf, defaultBranch, hasBranch, baseProblem, git, excludeWorktrees, linkModules, statusOf, refuseNested, unagreedIgnored, events, onClean, onRemove, wipLimit, counted, WORKTREES, STATES };
