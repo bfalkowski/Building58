@@ -93,6 +93,53 @@ test('github: a ticket with a kind has the label kind:<kind>, a changed kind swa
   await s.update('p', plain.id, { status: 'ready' });
   assert.ok(!s.state().issues[1].labels.some((l) => l.startsWith('kind:')));
 });
+function filed(s, labels, body?) {
+  const file = path.join(s.dir, 'state.json'), state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const issues = state['o/r'].issues, number = issues.length + 1;
+  issues.push({ number, id: 9000 + number, title: 'Filed on GitHub', body: body || '', state: 'open', labels: ['office:triage', ...labels], user: { login: 'acme' }, blockedBy: [], created_at: 'x', updated_at: 'x' });
+  state['o/r'].next = number + 1;
+  fs.writeFileSync(file, JSON.stringify(state));
+  return String(number);
+}
+test('github: a ticket with no kind in its note takes the kind from one known kind: label, and feature always wins', async () => {
+  const s = onGithub();
+  await s.create('p', { title: 'Ours', body: '', status: 'ready', priority: 'normal', blockedBy: [] });
+  const ids = { bug: filed(s, ['kind:bug']), none: filed(s, []), unknown: filed(s, ['kind:wibble']), both: filed(s, ['kind:bug', 'kind:feature']), two: filed(s, ['kind:bug', 'kind:docs']), upper: filed(s, ['Kind:Feature']) };
+  const kind = async (id) => (await s.get('p', id)).kind;
+  assert.strictEqual(await kind(ids.bug), 'bug');
+  assert.strictEqual(await kind(ids.none), undefined);
+  assert.strictEqual(await kind(ids.unknown), undefined);
+  assert.strictEqual(await kind(ids.both), 'feature');
+  assert.strictEqual(await kind(ids.two), undefined);
+  assert.strictEqual(await kind(ids.upper), 'feature');
+});
+test('github: a kind in the note wins over a label, except that kind:feature always wins', async () => {
+  const s = onGithub();
+  const d = s.dir, fresh = () => github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 0, folder: '/home/repo', keyFile: path.join(d, 'key') });
+  const t = await s.create('p', { title: 'A', body: 'B', status: 'triage', priority: 'low', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [], kind: 'bug' });
+  const file = path.join(s.dir, 'state.json'), state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state['o/r'].issues[0].labels = ['office:triage', 'office:priority-low', 'kind:docs'];
+  fs.writeFileSync(file, JSON.stringify(state));
+  assert.strictEqual((await fresh().get('p', t.id)).kind, 'bug');
+  state['o/r'].issues[0].labels = ['office:triage', 'office:priority-low', 'kind:feature'];
+  state['o/r'].issues[0].updated_at = 'y';
+  fs.writeFileSync(file, JSON.stringify(state));
+  assert.strictEqual((await fresh().get('p', t.id)).kind, 'feature');
+});
+test('github: the next write of a ticket filed with a kind label keeps the kind in the note and the label', async () => {
+  const s = onGithub();
+  await s.create('p', { title: 'Ours', body: '', status: 'ready', priority: 'normal', blockedBy: [] });
+  const id = filed(s, ['kind:bug']);
+  await s.update('p', id, { priority: 'high' });
+  const issue = s.state().issues[1];
+  assert.ok(issue.labels.includes('kind:bug'));
+  assert.match(issue.body, /"kind":"bug"/);
+  assert.strictEqual((await s.get('p', id)).kind, 'bug');
+  const file = path.join(s.dir, 'state.json'), state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state['o/r'].issues[1].labels = state['o/r'].issues[1].labels.filter((l) => !l.startsWith('kind:'));
+  fs.writeFileSync(file, JSON.stringify(state));
+  assert.strictEqual((await s.get('p', id)).kind, 'bug', 'the kind now comes from the note');
+});
 test('github: blockers are issue dependencies, and the rest is hidden in the body', async () => {
   const s = onGithub();
   const f = { title: 'A', body: 'Do it.', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you' };

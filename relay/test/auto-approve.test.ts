@@ -9,7 +9,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as H from './helpers.ts';
+import { createRequire } from 'node:module';
 import { refusal, eligible } from '../auto-approve.ts';
+
+const require = createRequire(import.meta.url);
+const github = require('../ticket-stores/github.ts');
 
 const BODY = 'What to build: a plain job.\nAcceptance criteria: it works.\nBlocked by: none\nOut of scope: the rest.';
 const NOBODY = { logins: [], standing: [] };
@@ -132,4 +136,18 @@ test('through a real relay: a follow-up part waits in Triage while its blocker i
   await H.until(async () => (await ticket(waits)).approvedVia === 'auto', 'the approval of the part whose blocker is set aside');
   assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
   for (const task of (await R.call('GET', '/tasks')).body.tasks) await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
+});
+
+test('an owner\'s GitHub issue labelled kind:feature stays in Triage, and one labelled kind:bug is approved', async (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'office-auto-gh-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  process.env.FAKE_GITHUB_DIR = d;
+  const s = github.open({ repo: 'p=o/r', gh: path.join(import.meta.dirname, 'fake-github.ts'), cacheMs: 0, folder: '/home/repo', keyFile: path.join(d, 'key') });
+  await s.create('p', { title: 'Ours', body: '', status: 'ready', priority: 'normal', blockedBy: [] });
+  const file = path.join(d, 'state.json'), state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [number, kind] of [[2, 'feature'], [3, 'bug']] as [number, string][]) state['o/r'].issues.push({ number, id: 9000 + number, title: 'Filed ' + kind, body: BODY, state: 'open', labels: ['office:triage', 'kind:' + kind], user: { login: 'acme' }, blockedBy: [], created_at: 'x', updated_at: 'x' });
+  fs.writeFileSync(file, JSON.stringify(state));
+  const logins = { logins: ['Acme'], standing: [] };
+  assert.match(refusal(await s.get('p', '2'), logins), /The person approves every ticket of kind feature/);
+  assert.strictEqual(refusal(await s.get('p', '3'), logins), null);
 });

@@ -42,6 +42,10 @@
 //              a folder.
 //   status     triage, ready, parked and started are the labels office:triage, office:ready, office:parked, office:started.
 //              done is closed as completed, and rejected is closed as not planned.
+//   kind       the relay's note keeps it. A note with no kind takes it from the label kind:<kind> when the label
+//              names one kind the room knows (docs, tests, bug, feature, jam), so a ticket filed on GitHub has one. Two
+//              kind labels with feature among them make it feature. The label kind:feature always wins, even over a
+//              kind in the note, so a feature waits for the person. The next write keeps the kind in the note.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
 //   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
@@ -105,6 +109,7 @@ import { likelyTwins } from '../ticket-twins.ts';
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
 const KIND_PREFIX = 'kind:';
+const LABEL_KINDS = ['docs', 'tests', 'bug', 'feature', 'jam'];
 const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:parked': 'bfd4f2', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
@@ -302,6 +307,9 @@ function open(options) {
       : (Object.keys(STATUS_LABELS).find((s) => labels.includes(STATUS_LABELS[s])) || 'triage');
     const priority = PRIORITIES.find((p) => labels.includes('office:priority-' + p)) || 'normal';
     const { blockedBy: extra, ...rest } = note;
+    const named = [...new Set(labels.filter((l) => l.startsWith(KIND_PREFIX)).map((l) => l.slice(KIND_PREFIX.length)).filter((k) => LABEL_KINDS.includes(k)))];
+    if (named.includes('feature')) rest.kind = 'feature';
+    else if (!(typeof rest.kind === 'string' && rest.kind) && named.length === 1) rest.kind = named[0];
     if ('repo' in rest) rest.repo = folderOf(rest.repo);
     const text = {
       title: clean(issue.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE),
