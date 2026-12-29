@@ -9,14 +9,14 @@
 // code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
 // While Use lessons is on, the brief carries the lessons block for the Dev role and the ticket's repo in the
 // place of the list of what reviewers find most often (relay/lessons.ts), and each block's lesson ids are kept
-// in task.lessonBriefs. When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
+// in task.lessonBriefs once the brief is delivered, not when it is made (a brief that is never delivered records none). When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
 // (bytes), so the room's metrics show how the Dev brief grows. No test caps that size: a paste arrives whole at any length
 // (relay/typed.ts, relay/test/tasks.test.ts). With the switch off the brief carries that list as it was.
 // The Dev's rules say what to run after a merge of the base that changes none of the Dev's files: the tests of its own files, push, stop (shortRun).
 // The brief is made in named parts (briefing(task, sink)), and deliver() adds each part, each lesson and each skill to the session's
 // context receipt by size and hash, marked loaded once the brief is delivered (relay/receipt.ts, relay/test/receipt.test.ts).
 // The Dev's rules go to the session in --append-system-prompt, at each start and each resume (relay/terminal.ts), so they
-// stay for the whole session and a compaction does not drop them. briefing(task) gives { rules, typed }: only typed, the
+// stay for the whole session and a compaction does not drop them. briefing(task) gives { rules, typed, lessons } (lessons: the ids in the block): only typed, the
 // first step and the ticket's title and text, is typed into the session (ticket 1367, relay/test/rules-in-flag.test.ts).
 // The flag shows in the process list, so rules hold no key.
 // A new worktree links the node_modules of the checkout it came from, after the room installs them there when bun.lock
@@ -211,11 +211,9 @@ function lintLine(folder) {
 
 const MODULES_LINE = ' Your node_modules is a link to packages the room installed, dev tools included, shared with other Devs: do not run npm ci or bun install while it is a link, and never delete or edit inside it. If your change touches bun.lock, run rm node_modules once, then bun install --frozen-lockfile for your own copy.';
 const MAX_LESSON_BRIEFS = 20;
-function lessonsOf(task, sink?) {
+function lessonsOf(task, sink?, ids?: string[]) {
   const got = lessonsModule.briefBlock('dev', { repo: githubOf(task.repo), title: task.title, text: task.brief });
-  if (got.ids.length) {
-    task.lessonBriefs = (task.lessonBriefs || []).concat({ at: now(), brief: 'dev', ids: got.ids }).slice(-MAX_LESSON_BRIEFS);
-  }
+  if (ids) ids.push(...got.ids);
   if (sink) {
     const byId = new Map(lessonsModule.list().map((l) => [l.id, l]));
     for (const id of got.ids) if (byId.has(id)) sink.push({ kind: 'lesson', name: id, text: id + ' ' + byId.get(id).text, how: 'flag' });
@@ -243,6 +241,7 @@ function setDesk(channel, task, body, by) {
 
 type Sink = { kind: string; name: string; text: string; how: string };
 function briefing(task, sink?: Sink[]) {
+  const lessonIds: string[] = [];
   const kept = (name: string, text: string, how = 'flag') => { if (sink && text) sink.push({ kind: 'brief', name, text, how }); return text; };
   const brief = kept('ticket', task.brief ? ' ' + task.brief : '', 'typed') + kept('swarm', task.swarm ? swarmPlan.line(task.swarm.n, task.swarm.of) : '');
   const skills = skillsModule;
@@ -268,7 +267,7 @@ function briefing(task, sink?: Sink[]) {
   const haveSkills = new Map([...skills.installed().skills, ...skills.repoSkills(task.worktree)]);
   const skillLabel = (n) => { const k = haveSkills.get(n); return k && k.manual ? n + ' (it cannot be called, so read ' + k.file + ' and follow it)' : n; };
   const desk = kept('desk', deskProfiles.line(deskOf(task), skillLabel));
-  const common = config.get('lessons') ? lessonsOf(task, sink) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
+  const common = config.get('lessons') ? lessonsOf(task, sink, lessonIds) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
   const report = kept('report', lessonsModule.reportAsk('dev'));
   const bake = kept('bake', task.ticket ? ' If your change adds, moves or removes a solid part of the main floor, it needs a Blender bake no session can run (office/baked/README.md). Before you build, run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and says the ticket needs a bake. Start the PR body with "Needs a bake".' : '');
   const openapi = kept('openapi', ' After a merge of ' + task.base + ' that touched docs/openapi.json, take either side if it conflicts, then run bun run openapi and commit the result.');
@@ -284,7 +283,7 @@ function briefing(task, sink?: Sink[]) {
   const typed = skills.startWith(first, kept('task', 'Your task is to build this now: ' + task.title + '.', 'typed') + brief + setup).replace(/\s+/g, ' ').trim();
   const rules = ('You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
     ', so stay in it.' + base + ' If you find other work, do not do it here: file it with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + bake + notHere + already + openapi + shortRun + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + link + ' Do not merge it.' + desk + prBody + common + report + workflows + lint + browserTests + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note).replace(/\s+/g, ' ').trim();
-  return { rules, typed };
+  return { rules, typed, lessons: lessonIds };
 }
 
 function baseProblem(base) {
@@ -443,7 +442,10 @@ function deliver(channel, task, terminalId, brief) {
   delivery.save(channel, { key: BRIEF_KEY(task), terminal: t.id, sessionId: t.sessionId, text, first: true, untilTurn: true, on: (what, why) => {
     t.owesTaskBrief = false;
     receipt.delivered(t.sessionId, what === 'delivered', why);
-    if (what === 'delivered') task.briefed = true;
+    if (what === 'delivered') {
+      task.briefed = true;
+      if (brief.lessons.length) task.lessonBriefs = (task.lessonBriefs || []).concat({ at: now(), brief: 'dev', ids: brief.lessons }).slice(-MAX_LESSON_BRIEFS);
+    }
     record(task, what === 'delivered' ? { type: 'briefed', bytes } : { type: 'note', note: 'The brief was not delivered in a day' + (why ? ': ' + why : '') + '.' });
     save();
   } });

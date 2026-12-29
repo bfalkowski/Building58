@@ -66,6 +66,7 @@ test('the third review of a PR is given rounds 1 and 2, and the first is not', a
   const s3 = await screenOf(third, true);
   for (const word of ['ALPHA-FINDING', 'ALPHA-ANSWER', 'BETA-FINDING', 'Round 1', 'Round 2', 'verdict fix', 'verdict merge']) assert.ok(s3.includes(word), word + ' is in the third review\'s prompt: ' + s3);
   assert.ok(!s3.includes('GAMMA-NOTE'), 'a follow-up note is not in the brief');
+  assert.ok(s3.indexOf('Lessons: mistakes') > s3.indexOf('Round 2'), 'the lessons block ends the follow-up prompt, after the history');
   await stop(third);
   await stop(d);
 });

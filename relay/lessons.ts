@@ -39,7 +39,7 @@
 //
 // The lessons block (briefBlock) is what a Dev's and a reviewer's brief carries while Use lessons is on, kept to
 // the setting Lessons in a brief at most (1,500 bytes). Only open lessons for that role (or all) and that repo (or
-// all) go in. A rule always goes in, the person's own first, newest first. A finding goes in only when its text
+// all) go in. A rule always goes in, the person's own first, newest first, then the house rules (written by the relay, source session) in the order of their seed number, so a tight budget drops the last house rule first. A finding goes in only when its text
 // shares a word of 3 or more letters with the ticket's title or body, compared without case and leaving out the
 // words in COMMON. Text that is the same after case and spacing shows once. What does not fit is left out, and
 // the block says how many and that ticket.js lessons lists them all. It names the ids it holds, so the task can
@@ -246,14 +246,16 @@ const HOUSE_RULES = [
   'No dead branch.',
 ];
 const SEED = /^seed:\d+$/;
+const seedNo = (l: Lesson) => { const m = l.seen.length === 1 && l.seen[0].ticket ? /^seed:(\d+)$/.exec(l.seen[0].ticket) : null; return m ? Number(m[1]) : 0; };
 function seed(now = Date.now()) {
   if (!ownsFile) return;
   const have = new Set<string>();
   for (const l of byId.values()) for (const s of l.seen) if (s.ticket && SEED.test(s.ticket)) have.add(s.ticket);
+  for (const l of [...byId.values()]) if (l.source === 'person' && seedNo(l)) saved(() => put({ ...copy(l), source: 'session' }));
   HOUSE_RULES.forEach((text, i) => {
     const mark = 'seed:' + (i + 1);
     if (have.has(mark)) return;
-    const lesson: Lesson = { id: nextId(), text, tier: 'rule', repo: 'all', roles: ['dev', 'reviewer'], source: 'person', seen: [{ at: new Date(now).toISOString(), ticket: mark, pr: null, quote: null }], check: null, cannotCheck: false, retired: null };
+    const lesson: Lesson = { id: nextId(), text, tier: 'rule', repo: 'all', roles: ['dev', 'reviewer'], source: 'session', seen: [{ at: new Date(now).toISOString(), ticket: mark, pr: null, quote: null }], check: null, cannotCheck: false, retired: null };
     saved(() => put(lesson));
   });
 }
@@ -297,7 +299,7 @@ function briefBlock(role: string, about: { repo?: string | null; title?: string;
   const seen = new Set<string>();
   const fit: Lesson[] = [];
   const pool = [...byId.values()].filter((l) => !l.retired && (l.roles.includes(role) || l.roles.includes('all')) && (l.repo === 'all' || (!!repo && l.repo.toLowerCase() === repo)));
-  const rules = pool.filter((l) => l.tier === 'rule').sort((a, b) => Number(b.source === 'person') - Number(a.source === 'person') || newest(a, b));
+  const rules = pool.filter((l) => l.tier === 'rule').sort((a, b) => Number(b.source === 'person') - Number(a.source === 'person') || (seedNo(a) && seedNo(b) ? seedNo(a) - seedNo(b) : newest(a, b)));
   const findings = pool.filter((l) => l.tier !== 'rule' && [...wordsOf(l.text)].some((w) => mine.has(w))).sort(newest);
   for (const l of [...rules, ...findings]) { const k = sameText(l.text); if (!seen.has(k)) { seen.add(k); fit.push(copy(l)); } }
   const line = (l: Lesson) => ' ' + l.id + ' ' + stop(l.text);

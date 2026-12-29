@@ -41,7 +41,7 @@
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
 // starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.
 //
-// While Use lessons is on, each reviewer's prompt, first, follow-up or the Lead's, ends with the lessons block for the
+// While Use lessons is on, each reviewer's prompt, first, follow-up or the Lead's, ends with (in a follow-up, after the history) the lessons block for the
 // reviewer role and the PR's repo (relay/lessons.ts), and the lesson ids that went in are kept on the PR's task
 // (task.lessonBriefs) once the reviewer has started. Get a review from the page builds its prompt in the page and
 // carries no block.
@@ -251,10 +251,10 @@ async function followUp(channel, pr, from) {
   let base, prompt;
   const lessons = lessonsFor(channel, pr);
   try {
-    const extra = hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr) + lessons.text;
-    base = (p.same ? await replyBrief(pr, extra.length) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + extra;
-    prompt = base + await history(channel, pr, base.length);
-    if (prompt.length > terminal.MAX_PROMPT) prompt = base;
+    const extra = hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr);
+    base = (p.same ? await replyBrief(pr, extra.length + lessons.text.length) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + extra;
+    prompt = base + await history(channel, pr, base.length + lessons.text.length) + lessons.text;
+    if (prompt.length > terminal.MAX_PROMPT) prompt = base + lessons.text;
   } finally { briefing.delete(key); }
   const out = await startReview(channel, { from, pr, prompt, lessons: lessons.ids, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
