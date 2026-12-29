@@ -322,4 +322,4 @@ function begin(relayCtx) {
 }
 
 const lowerings = (channel) => chOf(channel).lowered;
-export { handle, begin, tick, fileJam, chOf, seatView, needsItems, lowerings, save };
+export { handle, begin, tick, fileJam, wakeManager, chOf, seatView, needsItems, lowerings, save };
