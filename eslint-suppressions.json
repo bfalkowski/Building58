@@ -219,11 +219,6 @@
       "count": 1
     }
   },
-  "relay/test/browser/room-pause.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/browser/session-title.test.ts": {
     "local/no-fixed-wait": {
       "count": 2

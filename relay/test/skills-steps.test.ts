@@ -301,3 +301,34 @@ test('a Dev transcript reaches the stored session entry with its steps and its t
     assert.strictEqual(r.steps, undefined);
   } finally { terminal.everyone = was; tasks.list = wasList; delete process.env.CLAUDE_CONFIG_DIR; fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('each step of each role reaches that role\'s brief with its why, and a step with no why is refused', (t) => {
+  const { STEPS, stepsOk } = require('../skill-names.ts');
+  const byPlugin: Record<string, Set<string>> = {};
+  for (const st of Object.values<any>(STEPS).flat()) {
+    const [plugin, name] = st.skill.split(':');
+    const id = plugin === 'pstack' ? 'pstack@cursor-plugins' : 'mattpocock-skills@claude-plugins-official';
+    (byPlugin[id] = byPlugin[id] || new Set()).add(name);
+  }
+  const dir = fakeClaude(Object.fromEntries(Object.entries(byPlugin).map(([id, names]) => [id, [...names]])));
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(dir, { recursive: true, force: true }); });
+  const skills = require('../skills.ts'), config = require('../config.ts');
+  const roles = Object.keys(STEPS);
+  assert.ok(roles.length >= 5, 'every role with steps: ' + roles.join(' '));
+  for (const role of roles) {
+    const optional = STEPS[role].filter((st) => st.optional).map((st) => st.skill);
+    if (optional.length) config.set({ values: { [role + 'ExtraSkills']: optional.join(', ') } });
+    const brief = skills.brief(role);
+    for (const st of STEPS[role]) {
+      assert.ok(typeof st.why === 'string' && st.why.trim(), role + ' ' + st.skill + ' has a why');
+      assert.ok(brief.includes('Why: ' + st.why.replace(/\.$/, '') + '.'), role + ' brief carries the why of ' + st.skill + ': ' + brief);
+      const bare = { ...st };
+      delete bare.why;
+      assert.strictEqual(stepsOk([bare]), false, st.skill + ' with no why is refused');
+      assert.strictEqual(stepsOk([st]), true, st.skill + ' as it is passes');
+    }
+    if (optional.length) config.set({ reset: [role + 'ExtraSkills'] });
+  }
+});

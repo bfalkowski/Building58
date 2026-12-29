@@ -278,3 +278,20 @@ With Jira as the ticket store, or as the mirror, a test run's output or a browse
 - The files wait in the write queue while Jira does not answer, and go in order. A file Jira refuses (a 4xx) is logged and the queue goes on.
 - The account needs the project permission **Create attachments**. The start check names a missing one in its one line (the same line as the fields above), and the room works without it.
 - The Jira site address and the account email stay in settings, never in a ticket, a PR or these docs.
+
+## The record audit
+
+`bun relay/ticket.ts jira-audit [N]` reads the N newest finished tickets (the label `b58-done`, 20 by default, at most 100) from the Jira project and says, for each, which part of its record is missing. It needs `RELAY_JIRA_URL`, `RELAY_JIRA_PROJECT`, `RELAY_JIRA_USER` and `RELAY_JIRA_TOKEN` in its environment, the same settings as the room. It only reads, and it reads Jira itself, so it works the same with Jira as the ticket store and as the mirror.
+
+| Part | Where the audit finds it |
+| --- | --- |
+| PR link | A remote link to a GitHub PR, or a value in the PR link field. |
+| Evidence | The room's comment "Evidence from the PR description". The comment that says none was given counts as missing. |
+| Review verdict | The room's comment "Review verdict". |
+| CI line | The room's comment "CI at the merge". |
+| Agent | The agent field, the label `b58-dev-NAME`, or a room comment that ends "By: NAME.". |
+| Times | The Start date field with a date, or a worklog. A project with neither a Start date field nor time tracking is not audited for times, and the answer says so. |
+
+Only a comment that starts "office-note by" counts, so a line typed in Jira never fills a part. The audit does not fix a record. Exit 0 when every record is complete, 1 when one misses a part, 2 when Jira cannot be read.
+
+Health shows **Complete Jira records, last 7 days**: the share of the tickets finished in the last 7 days (up to 50) whose record is complete. The relay reads it in the background at most every 15 minutes (`RELAY_JIRA_AUDIT_MS`), only while Jira is the store or the mirror, and shows the last error when Jira cannot be read. It is in `GET /channels/{channel}/metrics` as `health.records`.

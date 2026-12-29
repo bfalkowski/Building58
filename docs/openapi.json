@@ -12882,6 +12882,50 @@
                   "since"
                 ],
                 "additionalProperties": true
+              },
+              "records": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "days": {
+                    "type": "number"
+                  },
+                  "checked": {
+                    "type": "number"
+                  },
+                  "complete": {
+                    "type": "number"
+                  },
+                  "share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "days",
+                  "checked",
+                  "complete",
+                  "share",
+                  "error"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
