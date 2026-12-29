@@ -589,3 +589,24 @@ pageTest('the Room memory card says still learning with the days so far under 3 
   assert.match(await p.page.locator('#chart-memory .normal-range p').last().innerText(), /0 of 3 days so far/);
   assert.deepStrictEqual(p.errors, []);
 });
+
+pageTest('an Improving tile reads its target as met, not met or no number yet, and the label table has the Missed by self-review columns', () => full, async (p) => {
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    const states = [true, false, null];
+    body.improving.measures.forEach((m, i) => { m.target = i < 3 ? { text: 'Goal ' + i, met: states[i], moves: 'Moves: ' + m.name } : null; });
+    body.improving.labels = [{ label: 'test-weak', fixNowPerPr: 0.5, lastFixNowPerPr: null, falseAlarms: 1, lastFalseAlarms: 2, unmeasured: 0, lastUnmeasured: 0, missedBySelfReview: 3, lastMissedBySelfReview: 4 }];
+    await route.fulfill({ response: got, json: body });
+  });
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const tiles = p.page.locator('#chart-improving .improve');
+  const [a, b, c] = await Promise.all([0, 1, 2].map((i) => tiles.nth(i).locator('.d').last().textContent()));
+  assert.deepStrictEqual([a, b, c], ['Goal 0 met. Moves: ' + (await tiles.nth(0).locator('.k').textContent()), 'Goal 1 not met. Moves: ' + (await tiles.nth(1).locator('.k').textContent()), 'Goal 2 no number yet. Moves: ' + (await tiles.nth(2).locator('.k').textContent())]);
+  assert.strictEqual(await tiles.nth(3).locator('.d', { hasText: /^Goal / }).count(), 0, 'a measure with no target has no target line');
+  const head = await p.page.locator('#chart-improving table.data th').allTextContents();
+  assert.deepStrictEqual(head.slice(-2), ['Missed by self-review', 'Last week']);
+  assert.deepStrictEqual(await p.page.locator('#chart-improving table.data tr').nth(1).locator('td').allTextContents(), ['test-weak', '0.5', '', '1', '2', '3', '4']);
+  assert.deepStrictEqual(p.errors, []);
+});

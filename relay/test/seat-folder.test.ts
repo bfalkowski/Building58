@@ -267,3 +267,15 @@ test('with no CLAUDE_CONFIG_DIR the trust goes to ~/.claude.json, and a config t
     fs.rmSync(home, { recursive: true, force: true });
   }
 }));
+
+test('a Dev gets no rule for a locked checkout whose folder is missing, and still one for a live checkout', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seat-dev-')));
+  try {
+    const { git, main, mine, live, gone } = repoWith(base);
+    git(main, 'worktree', 'lock', gone);
+    assert.ok(!/prunable/.test(git(main, 'worktree', 'list', '--porcelain')), 'git keeps a locked checkout, so it is not marked prunable');
+    const rules = seat.deny('dev', mine);
+    assert.ok(rules.includes('Edit(/' + live + '/**)'), 'the live checkout is walled: ' + rules.join(' '));
+    assert.ok(!rules.some((r) => r.includes(gone)), 'the missing locked one is not: ' + rules.join(' '));
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
