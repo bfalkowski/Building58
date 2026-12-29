@@ -119,7 +119,8 @@ function sweep(root, keep: string[] = []) {
   let n = 0;
   for (const name of dirs(parent)) {
     if (kept.has(name)) continue;
-    if (quiet(() => { put(path.join(parent, name, 'cgroup.kill'), 1); fs.rmdirSync(path.join(parent, name)); })) n++;
+    const dir = path.join(parent, name);
+    if (quiet(() => fs.rmdirSync(dir))) n++; else quiet(() => put(path.join(dir, 'cgroup.kill'), 1));
   }
   return n;
 }
