@@ -96,6 +96,8 @@ test('a Dev started through the relay gets the walls of its checkout in its sett
   for (const tool of ['Edit', 'Write']) assert.ok(rules.includes(tool + '(/' + repo + '/**)'), 'the main checkout is denied for ' + tool + ': ' + rules.join(' '));
   assert.ok(rules.includes('Read(/' + repo + '/.env)'));
   assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
+  const pre = walls(screen).hooks.PreToolUse.filter((h) => h.hooks.some((x) => x.command.includes('pr-gate.ts') && !x.async));
+  assert.strictEqual(pre.length, 1, 'the first gh pr create gate is in the Dev\'s own settings');
 });
 
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {

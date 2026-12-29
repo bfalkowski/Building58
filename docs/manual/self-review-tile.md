@@ -2,7 +2,7 @@
 
 Metrics page, Skills group. It counts Dev sessions that opened a PR (ran `gh pr create`), once per session, in the last range.
 
-One rule (`groupOf` in `relay/self-review.ts`) sorts each session into one of three groups. The review hold in the same file asks a different question, per head: is there a review call after the head's newest commit. It cannot use `groupOf`, which reads one record for the whole session, with no commit times. Both count the same calls (a Skill call or a typed slash command) as a review. The gate on `gh pr create` is ticket 2203.
+One rule (`groupOf` in `relay/self-review.ts`) sorts each session into one of three groups. The review hold in the same file asks a different question, per head: is there a review call after the head's newest commit. It cannot use `groupOf`, which reads one record for the whole session, with no commit times. Both count the same calls (a Skill call or a typed slash command) as a review. The gate on `gh pr create` is in [pr-gate.md](pr-gate.md).
 
 | Group | Meaning |
 | --- | --- |
