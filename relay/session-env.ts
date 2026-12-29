@@ -10,7 +10,8 @@
 //   conversation, so it could never be brought back.
 // With the setting Keep keys out of each session (relay/config.ts, RELAY_SESSION_KEYS, ticket 2302, epic 2284 part 4) on, build also takes out
 //   every RELAY_JIRA_ variable (the Jira token, user, address and room user), so a session reads no Jira key and calls the relay for what Jira holds, and
-//   GH_TOKEN and GITHUB_TOKEN when the room is a GitHub App, so a session has only its role's one-hour token in its own gh folder, which gh and git's credential helper read.
+//   GH_TOKEN and GITHUB_TOKEN when the room is a GitHub App and the session has a role folder of its own (set.GH_CONFIG_DIR, a Dev or a reviewer, relay/gh-roles.ts), so it has only its role's one-hour token in that folder, which gh and git's credential helper read.
+//   A Lead, PM, manager, officer or plain session has no role folder, so it keeps GH_TOKEN: taking it out would leave it gh's default folder, the relay's own wider login.
 //   The way back is one step: the setting off, and the next session starts with them as before. Where the room has no App, GH_TOKEN is the only GitHub login, so it stays.
 //   CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY stay: Claude Code itself needs them.
 // and the room's own variables added: for a Dev or a reviewer in a room that is a GitHub App, GH_CONFIG_DIR, the
@@ -51,15 +52,15 @@ const LOGIN_LIKE = /TOKEN|SECRET|PASSW|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENT
 const JIRA = /^RELAY_JIRA_/;
 const GITHUB_LOGIN = ['GH_TOKEN', 'GITHUB_TOKEN'];
 
-function keyNames(base, on) {
+function keyNames(base, on, roleLogin) {
   if (!on) return [];
-  const own = base && base.GITHUB_APP_ID ? GITHUB_LOGIN : [];
+  const own = roleLogin && base && base.GITHUB_APP_ID ? GITHUB_LOGIN : [];
   return Object.keys(base || {}).filter((n) => JIRA.test(n)).concat(own.filter((n) => base[n] !== undefined));
 }
 
 function build(base, set, keysOut = false) {
   const env = Object.assign({}, base);
-  for (const name of REMOVED.concat(keyNames(base, keysOut))) delete env[name];
+  for (const name of REMOVED.concat(keyNames(base, keysOut, !!(set && set.GH_CONFIG_DIR)))) delete env[name];
   return Object.assign(env, set);
 }
 
@@ -95,7 +96,7 @@ function gitEnv(base: Record<string, string | undefined>): Record<string, string
 
 function names(base, keysOut = false) {
   const has = Object.keys(base || {});
-  const gone = REMOVED.concat(keyNames(base, keysOut));
+  const gone = REMOVED.concat(keyNames(base, keysOut, true));
   const passedOn = has.filter((n) => !gone.includes(n) && !ADDED.includes(n)).sort();
   return {
     removed: has.filter((n) => gone.includes(n)).sort(),

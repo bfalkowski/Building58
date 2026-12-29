@@ -55,6 +55,22 @@ test('with the setting on a Dev has no Jira key and no GH_TOKEN, and still gets 
   assert.match(pushLogin(off, bin), /ghp-room-token/);
 });
 
+test('a reviewer loses GH_TOKEN and gets its login; a Lead, a PM and a plain session have no role folder, so they keep GH_TOKEN and lose the Jira key', () => {
+  const base = roomEnv();
+  const bin = fakeGh(dirOf('reviewer', base));
+  const reviewer = sessionEnv.build(base, { ...sessionEnv.ghEnv('reviewer', base), ...sessionEnv.gitEnv(base) }, true);
+  assert.strictEqual(reviewer.GH_TOKEN, undefined);
+  assert.match(pushLogin(reviewer, bin), /one-hour-app-token/);
+  for (const role of ['lead', 'pm', 'manager', null]) {
+    const set = role === null ? {} : sessionEnv.ghEnv(role, base);
+    assert.deepEqual(set, {});
+    const env = sessionEnv.build(base, { ...set, ...sessionEnv.gitEnv(base) }, true);
+    assert.strictEqual(env.GH_TOKEN, KEYS.GH_TOKEN, String(role));
+    assert.strictEqual(env.RELAY_JIRA_TOKEN, undefined, String(role));
+    assert.match(pushLogin(env, bin), /ghp-room-token/);
+  }
+});
+
 test('env piped to grep for the Jira settings prints nothing with the setting on', () => {
   const on = sessionEnv.build(roomEnv(), {}, true);
   const printed = execFileSync('sh', ['-c', 'env | grep -i jira || true'], { env: { PATH: process.env.PATH || '', ...on }, encoding: 'utf8' });
