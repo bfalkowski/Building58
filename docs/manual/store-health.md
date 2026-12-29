@@ -21,7 +21,8 @@ Without the key it still answers only `{"ok": true}`.
 One item and one push (through the push module, `relay/alert.ts`) for each of these, for as long as it holds:
 
 - **store-queue**: saves wait and the store has written none for 5 minutes. A save that is written, or an empty queue, starts the count again. A relay that stops now loses the saves that wait.
-- **store-backup**: with postgres, the newest good dump is more than 36 hours old (35 hours is fine). With no dump at all, the age counts from the relay's start.
+- **store-backup**: with postgres, the newest good dump is more than 36 hours old (35 hours is fine). With no dump at all, the age counts from the relay's start, unless the last try failed: a backup that never worked shows at once. The push repeats every 24 hours while it holds.
+- **backup-tool** (high): with postgres, at start `pg_dump --version` does not run or is older than the server's major version. One log line, `store.backup` red in Health, and the item "No database backup can be made", with no store-backup item beside it. The check runs again each minute while it fails (`relay/backup-tools.ts`).
 
 The item goes when the cause clears. A push that fails is offered again at the next minute. The rule is in `relay/store-health-plan.ts`, the watch in `relay/store-health.ts`.
 

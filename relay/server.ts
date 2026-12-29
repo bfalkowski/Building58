@@ -17,7 +17,7 @@ if (!process.versions.bun) {
     if ('error' in checked) {
       console.error('Jira ticket store: ' + checked.error + (checked.down ? ' The room starts anyway and keeps writes until Jira answers.' : ''));
       if (!checked.down) process.exit(1);
-    }
+    } else if ('note' in checked) console.log('Jira ticket store: ' + checked.note);
   }
   await import('./worker.ts');
 }

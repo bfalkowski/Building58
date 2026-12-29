@@ -21,7 +21,7 @@
 // A desk is only a name, lines of text, skills and a model for the brief. It holds no permission and nothing in this file reads who
 // starts, moves or merges, so a desk cannot change that (relay/test/desk-profiles.test.ts).
 import { state, SKILL, MODEL } from './skill-names.ts';
-import { priceOf } from './prices.ts';
+import { priceOf, guessOf } from './prices.ts';
 const GENERAL = 'general';
 const MAX_DESKS = 8, MAX_KINDS = 8, MAX_LINES = 300, MAX_TEXT = 2000;
 const NAME = /^[A-Za-z][A-Za-z0-9-]{0,23}$/;
@@ -57,7 +57,7 @@ function parse(text: unknown): { desks: Desk[]; problem: string | null } {
   return { desks, problem: null };
 }
 
-const known = (m: string) => ALIASES.includes(m.toLowerCase()) || !!priceOf(m);
+const known = (m: string) => ALIASES.includes(m.toLowerCase()) || !!priceOf(m) || !!guessOf(m);
 
 function check(text: unknown): string | null {
   const { desks, problem } = parse(text);

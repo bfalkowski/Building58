@@ -21,9 +21,17 @@ nobody walks.
 
 Click the button on the page and it opens the same choice as the Pause bar: Pause, Pause now, and a time
 to pause until. While the room is paused, it shows the reason and Resume. One click never pauses by itself.
+The page shows the times of the reason in your browser's time zone. The relay's own lines (the Lead's idle line and the console) say UTC.
 
 ## Where it stands
 
 The pedestal is a solid rectangle in the office. It is clear of the door, the desk and the paths between
 the spots in the office. `window.run.button()` reports its place, whether it is lit, and the rectangles
 the test (`relay/test/browser/big-red-button.test.ts`) checks.
+
+## Model prices
+
+A model id matches a row of the price table by its name, with an optional date or `[1m]` tail. A new minor version
+such as `claude-fable-5-2` does not match `claude-fable-5`: it is priced at the dearest model of its family and
+marked as a guess until its row is added, in the Metrics figures, in a seat's cost and in the models a desk profile may name. In the cache hit rate and biggest sessions cards, a session's subagents
+count under that session.

@@ -58,22 +58,23 @@ test('a note carrying a key is scrubbed before it is sent', async () => {
 
 test('progress comments go out through the mirror with the worker name, and a repeat gives none', async () => {
   const { room, mirror, made, texts } = await rig();
-  const comments = create({ store: { addNote: async (c, id, note) => { mirror.comment(c, id, note); } }, file: path.join(dir, 'c-' + n++ + '.json'), log: () => {} });
+  const comments = create({ who: () => 'Dev Ada', store: { addNote: async (c, id, note) => { mirror.comment(c, id, note); } }, file: path.join(dir, 'c-' + n++ + '.json'), log: () => {} });
   const task: any = { id: 't', ticket: made.id, ticketAt: 'x', state: 'building', pr: null };
-  await comments.observe('p', task, 'created', false, 'Dev Ada');
-  await comments.observe('p', task, 'created', false, 'Dev Ada');
+  await comments.observe('p', task, 'created', false);
+  await comments.observe('p', task, 'created', false);
   task.pr = 'https://github.com/o/r/pull/7';
-  await comments.observe('p', task, 'pr', false, 'Dev Ada');
+  await comments.observe('p', task, 'pr', false);
   await room.addNote('p', made.id, { by: 'PM', at: 'y', text: 'Between.' });
   task.state = 'done';
   await comments.observe('p', task, 'state', true, 'Dev Ada');
   await mirror.idle();
   const all = texts();
   assert.strictEqual(all.length, 4);
-  assert.match(all[0], /Started.*Worker: Dev Ada\./);
-  assert.match(all[1], /PR opened.*pull\/7.*Worker: Dev Ada\./);
+  assert.match(all[0], /Started.*By: Dev Ada\./);
+  assert.match(all[1], /PR opened.*pull\/7.*By: Dev Ada\./);
   assert.match(all[2], /Between/);
   assert.match(all[3], /Merged/);
+  assert.doesNotMatch(all[3], /By:/);
 });
 
 test('a comment Jira refuses is set aside after its tries, and a note of another ticket still arrives', async () => {

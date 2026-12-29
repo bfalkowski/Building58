@@ -12,6 +12,7 @@ KEY="smoke-test-key-for-the-image-$$"
 NAME="building58-smoke-$$"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(docker run --rm --entrypoint claude "$IMAGE" --version | cut -d' ' -f1)
+docker run --rm --entrypoint pg_dump "$IMAGE" --version || { echo "FAIL the image has no pg_dump"; exit 1; }
 docker run -d --name "$NAME" \
   -p "127.0.0.1:$PORT:8800" \
   -e PORT="$PORT" \

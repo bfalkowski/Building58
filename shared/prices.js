@@ -6,6 +6,7 @@
 // A kind of token has its own rate: input, output, cacheRead, cacheWrite5m and cacheWrite1h. A model with a long-context
 // tier has an over block, with the rates of a request whose prompt (input, cache writes and cache reads) is over
 // LONG_FROM tokens. A row keeps those requests apart (kinds.long), so the tier's rates can change but its limit cannot.
+// A model id matches a row by its name, with a date or a [1m] tail (claude-sonnet-5-5-20260101). A tail that is a minor version (claude-fable-5-2 against claude-fable-5) is a new model, so it is not exact.
 // A model not in the table is priced at the dearest model of its family (guessOf) and the figure says it is a guess.
 // A model with no family in the table, and a row with no model, is unpriced: it adds no dollars and is never $0.
 // It is a plain script, like the other files in shared/: it sets globalThis.Prices, and the relay reads it from there.
@@ -27,10 +28,16 @@ const PRICES = [
 ];
 const TABLE = { version: VERSION, checked: CHECKED, long: LONG_FROM, prices: PRICES };
 
+function matches(id, model) {
+  if (id === model || id.startsWith(model + '[')) return true;
+  if (!id.startsWith(model + '-')) return false;
+  return !/^\d{1,2}(-|\[|$)/.test(id.slice(model.length + 1));
+}
+
 function priceOf(model, table = TABLE) {
   const id = String(model || '').toLowerCase();
   let best = null;
-  for (const p of table.prices) if ((id === p.model || id.startsWith(p.model + '-') || id.startsWith(p.model + '[')) && (!best || p.model.length > best.model.length)) best = p;
+  for (const p of table.prices) if (matches(id, p.model) && (!best || p.model.length > best.model.length)) best = p;
   return best;
 }
 
@@ -84,7 +91,7 @@ function priceModels(models, table = TABLE) {
 }
 
 function costOf(model, u, table = TABLE) {
-  const p = priceOf(model, table);
+  const p = priceOf(model, table) || guessOf(model, table);
   if (!p) return null;
   const row = addUsage({}, model, u, table)[model];
   return dollars(p, row.std) + dollars(p.over || p, row.long);
