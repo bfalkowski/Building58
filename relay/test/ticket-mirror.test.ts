@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import * as memory from './memory-store.ts';
 import * as mirrors from '../ticket-mirror.ts';
+import { fakeClock } from './fake-clock.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ticket-mirror-'));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -169,4 +170,125 @@ test('a note added through addNote, as the GitHub store takes notes, reaches the
   assert.strictEqual(await room.addNote('p', 'NOPE', { text: 'x' }).catch(() => 'threw'), 'threw');
   await mirror.idle();
   assert.strictEqual(mirror.length(), 0);
+});
+
+const spin = async (clock: any, mirror: any, until: () => boolean, max = 60) => { for (let i = 0; i < max && !until(); i++) { await mirror.idle(); clock.advance(1000); } await mirror.idle(); };
+const refusal = (status: number) => Object.assign(new Error('Jira said ' + status + ' to PUT /issue/B58-1'), { status });
+function failing(jira: any, fails: any) {
+  const real = jira.update.bind(jira), seen = new Map<string, number>(), sent: string[] = [];
+  jira.update = async (channel: string, id: string, ...rest: any[]) => {
+    const n = (seen.get(id) || 0) + 1;
+    seen.set(id, n);
+    const e = fails({ id, n });
+    if (e) throw e;
+    sent.push(id);
+    return real(channel, id, ...rest);
+  };
+  return { sent, seen };
+}
+const made = async (room: any, mirror: any) => {
+  const a = await room.create('p', fields({ title: 'a' })), b = await room.create('p', fields({ title: 'b' }));
+  await mirror.idle();
+  return { a, b, ma: mirror.mirrorId('p', a.id), mb: mirror.mirrorId('p', b.id) };
+};
+
+test('a write Jira refuses with a 400 five times is set aside, and the next ticket\'s write is sent; a write that fails with a 503 stays at the head and is tried again', async () => {
+  const clock = fakeClock(), { room, jira, mirror } = rig({ clock, retryMs: 1000, maxRetryMs: 1000 });
+  const { a, b, ma, mb } = await made(room, mirror);
+  const probe = failing(jira, ({ id, n }) => (id === ma ? refusal(400) : id === mb && n <= 3 ? refusal(503) : null));
+  await room.update('p', a.id, { title: 'a2' });
+  await room.update('p', b.id, { title: 'b2' });
+  await room.update('p', a.id, { title: 'a3' });
+  await spin(clock, mirror, () => mirror.length() === 2);
+  assert.strictEqual(probe.seen.get(ma), 5, 'five tries, then set aside');
+  assert.strictEqual(probe.seen.get(mb), 4, 'the 503 was tried again until it went through');
+  assert.strictEqual((await jira.get('p', mb)).title, 'b2');
+  assert.strictEqual((await jira.get('p', ma)).title, 'a', 'the later write of the same ticket waits behind the failed one');
+  assert.deepStrictEqual(mirror.failed().map((w) => [w.id, w.tries, /400/.test(w.error)]), [[a.id, 5, true]]);
+  assert.strictEqual(mirror.length(), 2, 'one failed write and one waiting behind it still count, so the cutover refuses');
+  assert.strictEqual(mirror.queued('p').has(a.id), true);
+});
+
+test('a 503 alone never moves a write out of the queue, however many tries it has', async () => {
+  const clock = fakeClock(), { room, jira, mirror } = rig({ clock, retryMs: 1000, maxRetryMs: 1000 });
+  const { a, ma } = await made(room, mirror);
+  const probe = failing(jira, ({ id }) => (id === ma ? refusal(503) : null));
+  await room.update('p', a.id, { title: 'a2' });
+  await spin(clock, mirror, () => false, 12);
+  assert.ok((probe.seen.get(ma) as number) > 5);
+  assert.deepStrictEqual([mirror.failed().length, mirror.length()], [0, 1]);
+});
+
+test('a signature refusal and a 429 are told apart: the refusal is set aside, the 429 is tried again', async () => {
+  const clock = fakeClock(), { room, jira, mirror } = rig({ clock, retryMs: 1000, maxRetryMs: 1000 });
+  const { a, b, ma, mb } = await made(room, mirror);
+  failing(jira, ({ id, n }) => (id === ma ? Object.assign(new Error('Issue B58-5 has a property this relay\'s key did not sign'), { refused: true }) : id === mb && n <= 6 ? refusal(429) : null));
+  await room.update('p', a.id, { title: 'a2' });
+  await room.update('p', b.id, { title: 'b2' });
+  await spin(clock, mirror, () => mirror.length() === 1);
+  assert.deepStrictEqual(mirror.failed().map((w) => w.id), [a.id]);
+  assert.strictEqual((await jira.get('p', mb)).title, 'b2');
+});
+
+test('the log has one line for the first failure of a write and one each hour after, with the token taken out', async () => {
+  const clock = fakeClock();
+  const { room, jira, mirror } = rig({ clock, retryMs: 60000, maxRetryMs: 60000 });
+  const { a, ma } = await made(room, mirror);
+  failing(jira, ({ id }) => (id === ma ? Object.assign(new Error('Jira said 503 for token secret-token-9'), { status: 503 }) : null));
+  const said: string[] = [], err = console.error, env = process.env.RELAY_JIRA_TOKEN;
+  console.error = (m: string) => said.push(String(m));
+  process.env.RELAY_JIRA_TOKEN = 'secret-token-9';
+  try {
+    await room.update('p', a.id, { title: 'a2' });
+    await mirror.idle();
+    for (let i = 0; i < 70; i++) { clock.advance(60000); await mirror.idle(); }
+  } finally { console.error = err; if (env === undefined) delete process.env.RELAY_JIRA_TOKEN; else process.env.RELAY_JIRA_TOKEN = env; }
+  const lines = said.filter((m) => /ticket mirror could not send/.test(m));
+  assert.strictEqual(lines.length, 2, 'the first failure, and one more an hour later: ' + JSON.stringify(said));
+  assert.ok(!said.join('\n').includes('secret-token-9'));
+});
+
+test('trouble() names the oldest unsent write with its ticket, its error and the queue, and is null when nothing waits', async () => {
+  const clock = fakeClock();
+  const { room, jira, mirror } = rig({ clock, retryMs: 60000, maxRetryMs: 60000 });
+  const { a, ma } = await made(room, mirror);
+  assert.strictEqual(mirror.trouble(), null);
+  failing(jira, ({ id }) => (id === ma ? refusal(503) : null));
+  const at = clock.now();
+  await room.update('p', a.id, { title: 'a2' });
+  await mirror.idle();
+  clock.advance(16 * 60000);
+  assert.deepStrictEqual(mirror.trouble(), { since: at, queue: 1, ticket: a.id, error: 'Jira said 503 to PUT /issue/B58-1' });
+});
+
+test('retryFailed puts the set-aside writes back at the head of the queue', async () => {
+  const clock = fakeClock(), { room, jira, mirror } = rig({ clock, retryMs: 1000, maxRetryMs: 1000 });
+  const { a, ma } = await made(room, mirror);
+  let broken = true;
+  failing(jira, ({ id }) => (id === ma && broken ? refusal(400) : null));
+  await room.update('p', a.id, { title: 'a2' });
+  await spin(clock, mirror, () => mirror.failed().length === 1);
+  assert.strictEqual(mirror.failed().length, 1);
+  broken = false;
+  assert.strictEqual(mirror.retryFailed(), 1);
+  await mirror.drained();
+  assert.deepStrictEqual([mirror.failed().length, (await jira.get('p', ma)).title], [0, 'a2']);
+});
+
+test('a restart tries the set-aside writes again, and drained() does not hang on writes held behind a failed one', async () => {
+  const clock = fakeClock(), { room, jira, mirror, file } = rig({ clock, retryMs: 1000, maxRetryMs: 1000 });
+  const { a, ma } = await made(room, mirror);
+  let fixed = false;
+  failing(jira, ({ id }) => (id === ma && !fixed ? refusal(400) : null));
+  await room.update('p', a.id, { title: 'a2' });
+  await room.update('p', a.id, { title: 'a3' });
+  await spin(clock, mirror, () => mirror.failed().length === 1);
+  await mirror.drained();
+  assert.deepStrictEqual([mirror.failed().length, mirror.length()], [1, 2]);
+  fixed = true;
+  const again = mirrors.attach(room, jira, { file, clock, retryMs: 1000, maxRetryMs: 1000 });
+  assert.deepStrictEqual([again.failed().length, again.length()], [0, 2], 'back in the queue after a start');
+  again.kick();
+  await spin(clock, again, () => again.length() === 0, 30);
+  assert.strictEqual((await jira.get('p', ma)).title, 'a3');
 });

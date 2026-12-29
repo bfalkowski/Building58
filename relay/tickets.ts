@@ -201,7 +201,7 @@ const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
 if (mirror) mirror.kick();
 cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
-if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view);
+if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view, mirror.trouble);
 if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.begin();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);

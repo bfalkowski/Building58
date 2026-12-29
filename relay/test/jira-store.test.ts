@@ -203,3 +203,21 @@ test('jira: a body that would not read back as typed is kept as plain lines, so 
   assert.strictEqual(jira.toAdf('2. a\n3. b').content[0].type, 'orderedList');
   assert.deepStrictEqual(jira.toAdf('1. a\n3. b').content.map((n) => n.attrs.order), [1, 3]);
 });
+
+test('jira: a property with no signature, on an issue the mirror made itself, is signed and the write goes through; a wrong signature is still refused', async () => {
+  const f = await fake(), s = on(f);
+  const a = await s.create('p', fields({ title: 'old', kind: 'bug' })), b = await s.create('p', fields({ title: 'forged', kind: 'bug' }));
+  const { _sig: _a, ...bare } = f.issues.get(a.id).props.b58;
+  f.issues.get(a.id).props.b58 = bare;
+  f.issues.get(b.id).props.b58 = { ...f.issues.get(b.id).props.b58, _sig: '0'.repeat(32), codeOnMain: true };
+  const foreign = await s.update('p', a.id, { codeOnMain: true }).then(() => 'sent', (e) => e.refused === true && /did not sign/.test(e.message) ? 'refused' : 'other');
+  assert.strictEqual(foreign, 'refused', 'a store that does not know the issue as its own still refuses');
+  s.owns = (_project, key) => key === a.id;
+  const done = await s.update('p', a.id, { codeOnMain: true });
+  assert.strictEqual(done.codeOnMain, true);
+  assert.ok(f.issues.get(a.id).props.b58._sig, 'the property is signed now');
+  assert.strictEqual((await on(f).get('p', a.id)).codeOnMain, true, 'and reads as the relay\'s');
+  await assert.rejects(s.update('p', b.id, { codeOnMain: true }), (e: any) => e.refused === true && /did not sign/.test(e.message));
+  s.owns = (_project, key) => key === b.id;
+  await assert.rejects(s.update('p', b.id, { codeOnMain: true }), (e: any) => e.refused === true, 'a wrong signature is not repaired even on the mirror\'s own issue');
+});
