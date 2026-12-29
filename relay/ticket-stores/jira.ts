@@ -373,7 +373,7 @@ function open(options?) {
     async account(project) { await check(project); return me; },
     async changes(project, since?, room?) {
       await check(project);
-      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock, room }));
+      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock, room, text: fromAdf }));
       return readers.get(project);
     },
     async list(project) {

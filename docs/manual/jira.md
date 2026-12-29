@@ -67,6 +67,16 @@ The rule: a ticket in Triage that a person assigns to the room user counts as th
 - its title or body names `docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys, or a session edited its text after it was filed. It stays in Triage with one note that says why, and the person approves it there;
 - it is no longer assigned to the room user, or is not in Triage.
 
+## Mentions of the room
+
+With `RELAY_JIRA_ROOM_USER` set, a comment on a ticket of the project that mentions the room user (a `@` mention in Jira) and is written by a person is added to the room's ticket as a note for the Dev. The same look as above reads it, so it comes within one Autopilot tick.
+
+- The note starts with `Jira comment <id> by <name> on <time> mentioned the room`, then the comment text. Each comment gives one note, also after a restart, since the id is in the note.
+- The text is cleaned: control characters go, line breaks stay, and it is cut to 1500 characters. The name goes through the one-line clean-up.
+- It is a note and nothing more: it never changes a status or a priority, and never starts a ticket. To start one, assign it to the room user.
+- A comment by the room's own account (the API token's account) or by the room user is ignored. So are the room's own notes.
+- A ticket that is done or rejected, or already holds the most notes a ticket may, gets no note. A mention made while the relay was down, before its first look, is not read: mention again.
+
 ## Comments on the ticket
 
 With Jira as the ticket store, the room adds one short comment to the Jira ticket at each change of state of its task, from the account of the API token. The comment says the state and, once the task has one, the PR link:
