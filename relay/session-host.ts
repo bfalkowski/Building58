@@ -66,8 +66,8 @@
 //                  { op: 'handoff', ok, why, socket, pid, count }. { op: 'adopt', ... }, { op: 'commit' } and { op: 'watch' }
 //                  are the steps of the new host's side, and only a host started by a handoff answers adopt.
 //   from the host: { op: 'list', version, sessions: [{ id, meta, cols, rows, exited, code, out (base64), jobs }] },
-//                  { op: 'out', id, data (base64) }, { op: 'exit', id, code, oom? } (oom: { memoryMb } after a memory kill; the relay
-//                  puts it on the session as oomKilled, and relay/tasks.ts notes it on the task), the handoff snapshot also carries each session's cg,
+//                  { op: 'out', id, data (base64) }, { op: 'exit', id, code, oom? } (oom: { memoryMb } after a memory kill; relay/tasks.ts notes it on the task, and
+//                  one the relay missed stays in the next list as oom), { op: 'limit', id, why } when a session starts with no cgroup, the handoff snapshot also carries each session's cg,
 //                  { op: 'jobs', id, count, since, stuck: [{ pid, command, since }] }  when the commands its
 //                  claude started and that still run change, or one becomes stuck (relay/jobs.ts). jobs in the list is the last of these, or null.
 import { spawn } from 'child_process';
@@ -159,20 +159,22 @@ function serve(socket) {
   }
   const say = (s, text) => out(s, Buffer.from(text));
   function ended(s) {
+    if (s.oom) return s.oom;
     if (!s.cg) return null;
     const r = cgroups.stop(s.cg, s.id);
     if (r.oomKills <= 0) return null;
     const mb = r.memoryMax ? Math.round(r.memoryMax / 1048576) : null;
     say(s, '\r\nThis session hit its memory limit' + (mb ? ' of ' + mb + ' MB' : '') + ', and the system ended it and every program it started.\r\n');
-    return { memoryMb: mb };
+    return (s.oom = { memoryMb: mb });
   }
   function place(m, note) {
     const c = m.cgroup;
     if (!c || typeof c.root !== 'string' || !(c.memoryMax > 0)) return null;
     const ready = cgroups.prepare(c.root, { reservedCores: Number(c.reservedCores) || 0 });
-    if (ready.ok) cgroups.sweep(c.root, [...sessions.keys()]);
+    if (ready.ok) cgroups.sweep(c.root, [...sessions.keys(), m.id]);
     const made = ready.ok ? cgroups.create(c.root, m.id, { memoryMax: c.memoryMax, cpuWeight: Number(c.cpuWeight) || 100 }) : ready;
     if (made.ok) return c.root;
+    note.why = made.why;
     note.late.push('\r\nThis session runs with no cgroup limit: ' + made.why + '\r\n');
     return null;
   }
@@ -224,6 +226,7 @@ function serve(socket) {
     const s: any = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, sock, holder, out: [], outSize: 0, offset: 0, exited: false, code: null, conn: null, attached: false, early: [], child: null, cg };
     sessions.set(m.id, s);
     for (const text of note.late) say(s, text);
+    if (note.why) send({ op: 'limit', id: m.id, why: note.why });
     holder.on('error', (err: any) => { say(s, '\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n'); finish(s, 1); });
     holder.on('close', (code) => { if (!s.attached) { if (!s.exited) say(s, '\r\nCould not start the terminal: its holder stopped.\r\n'); finish(s, code === null ? 1 : code); } });
     holder.stdout.once('data', () => {
@@ -232,7 +235,7 @@ function serve(socket) {
     holder.stdout.resume();
   }
 
-  const view = (x) => ({ id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, exited: x.exited, code: x.code, out: Buffer.concat(x.out).toString('base64'), jobs: x.jobs || null });
+  const view = (x) => ({ id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, exited: x.exited, code: x.code, oom: x.oom || null, out: Buffer.concat(x.out).toString('base64'), jobs: x.jobs || null });
 
   function handle(m, conn) {
     const s = sessions.get(m.id);

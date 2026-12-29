@@ -159,3 +159,24 @@ test('a folder with no programs left is hidden from Health and removed by the ne
   assert.strictEqual(cg.sweep(root, ['live']), 1);
   assert.ok(!fs.existsSync(cg.dirOf(root, 'gone')));
 });
+
+test('a memory kill the relay was not connected for stays in the next list', async (t) => {
+  const root = fakeRoot();
+  const host = launch();
+  t.after(() => new Promise<any>((r) => host.stop(r)));
+  assert.strictEqual(await host.ready, true);
+  const first = await connect(host.socket);
+  const dir = cg.dirOf(root, 'ffffffffffff');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'memory.events'), 'oom_kill 1\n');
+  first.send({ op: 'spawn', id: 'ffffffffffff', cwd: process.cwd(), env: process.env, cmd: ['/bin/sh', '-c', 'sleep 1'], cols: 80, rows: 24, meta: { channel: 'x' }, cgroup: { root, memoryMax: 64 * 1048576, cpuWeight: 100, reservedCores: 1 } });
+  await until(() => fs.existsSync(path.join(dir, 'memory.max')), 'the folder');
+  first.close();
+  await until(() => fs.existsSync(path.join(dir, 'cgroup.kill')), 'the session to end with no relay connected');
+  const second = await connect(host.socket);
+  second.send({ op: 'list' });
+  const list = await until(() => second.got.find((m) => m.op === 'list'), 'the list');
+  const row = list.sessions.find((x) => x.id === 'ffffffffffff');
+  assert.deepStrictEqual([row.exited, row.oom], [true, { memoryMb: 64 }]);
+  second.close();
+});

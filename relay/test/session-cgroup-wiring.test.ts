@@ -49,3 +49,13 @@ test('with the setting off, which is the default, no folder is made', async (t) 
   const health = (await R.call('GET', '/metrics?range=1d')).body.health.cgroups;
   assert.deepStrictEqual([health.enabled, health.ready, health.sessions], [false, false, []]);
 });
+
+test('a session that gets no cgroup says so on its task, not only in its terminal', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cgw-'));
+  fs.writeFileSync(path.join(root, 'cgroup.controllers'), 'io');
+  const R = await relay({ RELAY_SESSION_CGROUP: '1', ROOM_SESSION_CGROUP_DIR: root });
+  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); fs.rmSync(root, { recursive: true, force: true }); });
+  const task = await devOf(R, makeRepo(R.home), 'No limit');
+  const note = await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.history.find((x) => x.type === 'note' && /no memory or CPU limit/.test(x.note || '')), 'the note on the task');
+  assert.match(note.note, /no cpu or memory controller/);
+});

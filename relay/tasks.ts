@@ -448,10 +448,12 @@ function deliver(channel, task, terminalId, brief) {
     save();
   } });
 }
-hooks.sessionEnd((channel, t) => {
-  const task = t.oomKilled && t.task && tasksOf(channel).find((x) => x.id === t.task);
+hooks.sessionCgroup((channel, id, event) => {
+  const task = tasksOf(channel).find((x) => x.owner && x.owner.terminal === id);
   if (!task) return;
-  record(task, { type: 'note', note: 'The session was ended by the system: it hit its memory limit' + (t.oomKilled.memoryMb ? ' of ' + t.oomKilled.memoryMb + ' MB' : '') + ', and so did every program it started. Raise Session memory limit in Settings, or ask the Dev to run less at once, then Bring back.' });
+  record(task, { type: 'note', note: event.kind === 'oom'
+    ? 'The session was ended by the system: it hit its memory limit' + (event.memoryMb ? ' of ' + event.memoryMb + ' MB' : '') + ', and so did every program it started. Raise Session memory limit in Settings, or ask the Dev to run less at once, then Bring back.'
+    : 'The session runs with no memory or CPU limit, although Put each session in its own cgroup is on: ' + event.why });
   save();
 });
 hooks.sessionEnd((channel, t, code, closing) => {

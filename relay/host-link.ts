@@ -11,6 +11,7 @@
 // the host's version does not know is not sent.
 // versions() gives the relay's and the host's (null before the host answers), and held() the sessions this relay thinks
 // it has, taken back or waiting to be, for the Health floor of Metrics (relay/uptime-plan.ts).
+import * as hooks from './hooks.ts';
 import net from 'net';
 import * as host from './session-host.ts';
 import * as liveness from './liveness.ts';
@@ -45,7 +46,7 @@ function receive(m) {
   if (m.op === 'list') {
     hostVersion = Number.isInteger(m.version) && m.version > 0 ? m.version : 1;
     for (const s of m.sessions || []) {
-      if (s.exited) continue;
+      if (s.exited) { if (s.oom && s.meta && s.meta.channel) for (const fn of hooks.sessionCgroup.fns) fn(s.meta.channel, s.id, Object.assign({ kind: 'oom' }, s.oom)); continue; }
       live.set(s.id, { meta: s.meta, cols: s.cols, rows: s.rows, out: [Buffer.from(s.out || '', 'base64')] });
       if (s.jobs) jobs.set(s.id, jobOf(s.jobs));
     }
@@ -54,6 +55,7 @@ function receive(m) {
   }
   const mine = sessions.get(m.id), waiting = live.get(m.id);
   if (m.op === 'jobs') { jobs.set(m.id, jobOf(m)); return; }
+  if (m.op === 'limit') { if (mine && mine.handlers.limit) mine.handlers.limit(String(m.why || '')); return; }
   if (m.op === 'exit') jobs.delete(m.id);
   if (m.op === 'out') {
     const buf = Buffer.from(String(m.data || ''), 'base64');

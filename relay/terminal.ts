@@ -470,7 +470,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   };
   const ended = (code, oom?) => {
     t.exited = true; t.exitCode = t.stopped ? null : code;
-    if (oom) t.oomKilled = oom;
+    if (oom) for (const fn of hooks.sessionCgroup.fns) fn(channel, id, Object.assign({ kind: 'oom' }, oom));
     clearTimeout(t.menuLook);
     reseat(channel);
     keepReviewer(t);
@@ -534,7 +534,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
     const cgroup = sessionCgroup.limitsOf(config.get);
-    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}), { out: emitOut, exit: ended });
+    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
   saveSessions();
