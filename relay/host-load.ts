@@ -1,6 +1,6 @@
 // The start check for the server's own strain (the rule is relay/host-load-plan.ts): gate() reads the free memory and the 5 minute load
 // and gives { ok: true } or { ok: false, idle }. Free memory is MemAvailable in meminfo, else os.freemem(); load is the second
-// number of loadavg, else os.loadavg(); cores are os.cpus(). RELAY_PROC_DIR names another /proc and RELAY_HOST_CORES another core count, for the tests.
+// number of loadavg, else os.loadavg(); cores are os.cpus(). RELAY_HOST_PROC_DIR names another /proc and RELAY_HOST_CORES another core count, for the tests.
 // The limits are the settings Least free memory and Most load for each core (0 is off). A refusal that lasts 15 minutes shows as one
 // Needs you item (needsOf, kind start-check); it goes when a look passes.
 import fs from 'fs';
@@ -8,7 +8,7 @@ import os from 'os';
 import * as config from './config.ts';
 import { refusalOf, itemOf } from './host-load-plan.ts';
 
-const PROC = () => process.env.RELAY_PROC_DIR || '/proc';
+const PROC = () => process.env.RELAY_HOST_PROC_DIR || '/proc';
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };
 let since = 0;
 let last = null;

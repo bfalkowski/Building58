@@ -14,7 +14,7 @@ function proc(availKb, load5) {
   return dir;
 }
 async function office(t, dir) {
-  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '200', RELAY_PROC_DIR: dir, RELAY_HOST_CORES: '8', RELAY_MIN_FREE_MEMORY_MB: '1024', RELAY_MAX_LOAD_PER_CORE: '2' });
+  const R = await relay({ RELAY_AUTOPILOT_TICK_MS: '200', RELAY_HOST_PROC_DIR: dir, RELAY_HOST_CORES: '8', RELAY_MIN_FREE_MEMORY_MB: '1024', RELAY_MAX_LOAD_PER_CORE: '2' });
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
   assert.strictEqual((await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo })).status, 201);
