@@ -1,0 +1,15 @@
+# The tile "PRs with no self-review"
+
+Metrics page, Skills group. It counts Dev sessions that opened a PR (ran `gh pr create`), once per session, in the last range.
+
+One rule sorts each session into one of three groups. The review hold (`relay/self-review.ts`) and the tile use it (`groupOf`).
+
+| Group | Meaning |
+| --- | --- |
+| Before the PR | The session ran code-review (Skill call, whole SKILL.md read, Agent call, or typed first message) before its first `gh pr create`. |
+| After the relay asked | The review ran only after the PR was open. This is the Dev that opened the PR first, and then ran the review the relay typed into its session. |
+| Never | No code-review in the session, or Autopilot handed the task to you as `no-self-review`. |
+
+The big number is the share in Never. The line under it shows the three counts. The target is 0 in Never, and a high After group means the Dev brief is not followed: the Dev opens the PR before it reviews.
+
+Sessions recorded before this tile had three groups hold no After group, so they count as Before or Never as they did.

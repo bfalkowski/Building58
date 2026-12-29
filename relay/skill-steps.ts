@@ -11,7 +11,8 @@
 // The skills a session was asked for come from the Dev skills list at read time, so a changed setting re-measures a session on its next size change.
 // A Dev change owes /verify when the session edited a file under office/ or relay/ of its checkout (not relay/test or office/baked).
 // The record holds skill names and flags only, no words from the session. The share of PRs opened with no
-// self-review (code-review before the first gh pr create) is on the Metrics page.
+// self-review is on the Metrics page, in three groups from one rule (groupOf in relay/self-review.ts): review is a code-review before
+// the first gh pr create, late is one after it (the relay types the skill once the PR is open), and a session with neither never ran it.
 
 import path from 'path';
 
@@ -87,7 +88,8 @@ function measure(events, first, wanted) {
   const verify = list.some((e) => e && ((e.k === 'skill' && e.name === VERIFY) || (e.k === 'read' && e.whole && e.skill === VERIFY)));
   const pr = list.findIndex((e) => e && e.k === 'pr');
   const review = at.has(SELF_REVIEW) && (pr < 0 || at.get(SELF_REVIEW) < pr);
-  return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review, owes, verify: owes && verify };
+  const late = at.has(SELF_REVIEW) && pr >= 0 && at.get(SELF_REVIEW) > pr;
+  return { asked, ran: want.filter((n) => at.has(n)), pr: pr >= 0, review, late, owes, verify: owes && verify };
 }
 
 const skillOfPath = (file) => { const m = typeof file === 'string' && SKILL_PATH.exec(file); return m ? m[1] : null; };
