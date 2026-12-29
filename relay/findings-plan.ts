@@ -60,6 +60,7 @@ function hunksOf(text) {
   for (const l of String(text == null ? '' : text).split('\n')) {
     const d = l.match(/^diff --git a\/(.+) b\/\1$/);
     if (d) { file = d[1]; files[file] = files[file] || []; continue; }
+    if (l.startsWith('diff --git ')) { file = null; continue; }
     const h = l.match(/^@@ -(\d+)(?:,(\d+))? /);
     if (h && file) { const a = Number(h[1]), n = h[2] === undefined ? 1 : Number(h[2]); files[file].push([a, n ? a + n - 1 : a]); }
   }
