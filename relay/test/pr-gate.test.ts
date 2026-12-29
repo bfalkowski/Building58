@@ -151,3 +151,14 @@ test('a skill call followed at once by an edit of the body is no review, and a c
   refused(run(dir, [call(5), said(8, 'No findings.')].join('\n')));
   refused(run(dir, [call(5), tool(5.5, 'r1'), tool(6, 'r2'), tool(7, 'r3')].join('\n')));
 });
+
+test('2355: heldNoReview names the hold\'s own line when the Dev was held and has no counted review, and is null otherwise', () => {
+  const noWork = [call(1), create(2, 'c1'), answered(3, 'c1', gate.NO_WORK, true)].join('\n');
+  const held = gate.heldNoReview(noWork, 0);
+  assert.strictEqual(held.text, gate.NO_WORK);
+  assert.strictEqual(gate.heldNoReview([create(2, 'c1'), answered(3, 'c1', gate.REASON, true)].join('\n'), 0).text, gate.REASON);
+  assert.strictEqual(gate.heldNoReview([rev(0), create(6, 'c1'), answered(7, 'c1', gate.AFTER_FIRST + ' (x)', true)].join('\n'), 0), null, 'a counted review exists: not "did no review"');
+  assert.strictEqual(gate.heldNoReview([create(2, 'c1'), answered(3, 'c1', 'Something else failed', true)].join('\n'), 0), null, 'a refusal that is not ours');
+  assert.strictEqual(gate.heldNoReview(noWork, T0 + 20 * 60000), null, 'the Dev has moved on since');
+  assert.strictEqual(gate.heldNoReview('', 0), null);
+});

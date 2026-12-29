@@ -16,6 +16,7 @@
 // A create answered since (a refusal) makes the next commit ask for a new review, with AFTER_FIRST, which names the commit and the review time.
 // refusalsOf counts the answered gh pr create calls this hook refused (a tool_result with is_error and one of the messages), for relay/refused.ts:
 // a second refusal with a counted review before it is handed over like a refusal by auto mode.
+// heldNoReview (ticket 2355) is the other shape for relay/refused.ts: a Dev held by this hook with no counted review at all, and the hold's own line, so a refusal of auto mode after it is answered by the relay sending that line once more.
 // A refusal is one line on stdout as a permissionDecision deny that names the command to run, and the hook exits 0 whatever
 // happens. A transcript or a commit time it cannot read, a command that is not gh pr create, bad input or a git that takes
 // longer than GIT_MS lets the command through.
@@ -118,6 +119,15 @@ function deniedBy(transcript, turnAt) {
   return { tool: 'Bash', command: 'gh pr create', reason: 'The self-review hold refused gh pr create ' + list.length + ' times, after a counted review.', at: last.at };
 }
 
+function heldNoReview(transcript, turnAt) {
+  const list = refusalsOf(transcript);
+  if (!list.length || countedAfter(transcript, 0) > 0) return null;
+  const last = list[list.length - 1];
+  if (last.at < turnAt) return null;
+  const own = OURS.find((m) => last.text.includes(m.split(' (')[0]));
+  return { text: own, at: last.at };
+}
+
 function decide({ command, transcript, commitAt }) {
   if (!skillSteps.classify('Bash', { command }, '').some((x) => x.k === 'pr')) return { ok: true };
   if (!commitAt || prOpenIn(transcript)) return { ok: true };
@@ -169,4 +179,4 @@ if (import.meta.main) {
   process.stdin.on('error', () => process.exit(0));
 }
 
-export { NO_WORK, AFTER_FIRST, refusalsOf, deniedBy, countedAfter, decide, answer, prOpenIn, hookSettings, merge, REASON };
+export { NO_WORK, AFTER_FIRST, refusalsOf, deniedBy, heldNoReview, countedAfter, decide, answer, prOpenIn, hookSettings, merge, REASON };
