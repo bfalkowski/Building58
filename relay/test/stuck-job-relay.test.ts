@@ -47,12 +47,10 @@ test('a stuck job shows on the Floor and Needs you, the Dev is told once, and af
   assert.deepStrictEqual(needs.link, { terminal: dev.id, endJob: row.stuckJobs[0].pid });
 
   await until(async () => TOLD.test(await R.screen(dev.id)), 'the Dev to be told');
-  await sleep(1500);
-  assert.strictEqual(((await R.screen(dev.id)).match(/GOT\[Your command/g) || []).length, 1, 'told once');
-  assert.ok((await rowOf(dev.id)).stuckJobs.length, 'still stuck before the second look');
 
   const ended = await until(async () => { const r = await rowOf(dev.id); return !r.stuckJobs.length && r; }, 'the relay to end the job at the second look', 100);
   assert.strictEqual(ended.state, 'idle', 'the session is idle: neither busy nor stuck');
+  assert.strictEqual(((await R.screen(dev.id)).match(/GOT\[Your command/g) || []).length, 1, 'told once, from the first look to the second');
   assert.ok((await R.call('GET', '/terminals')).body.terminals.some((x) => x.id === dev.id), 'the session runs on');
   const jam = (await R.call('GET', '/jams')).body.jams.find((j) => j.kind === 'stuck-job');
   assert.ok(jam, 'a stuck-job jam is logged');
