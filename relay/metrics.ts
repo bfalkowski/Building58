@@ -4,7 +4,8 @@
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
-//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
+//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
+//     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key)
 //   the tickets in Ready, one sample for each channel and UTC day (relay/metrics-plan.ts noteReady), read through useReady (relay/worker.ts), the line beside Merged per day
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
@@ -35,6 +36,7 @@ import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as roomPressure from './room-pressure.ts';
+import * as loadBaseline from './load-baseline.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -123,7 +125,9 @@ function roomNow(delay) {
   const cpus = roomPressure.readCpus(CGROUP);
   const real = parts ? parts.anon : memory;
   const share = roomPressure.shares({ used: real, limit, cpu, cpus });
+  const machine = loadBaseline.machineOf(cpus, limit);
   const out = {
+    machine,
     cpu: cpu === null ? null : Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99,
     memoryPressure: wasP ? roomPressure.pressureShare(wasP.memory, nowP.memory, elapsed) : null,
     cpuPressure: wasP ? roomPressure.pressureShare(wasP.cpu, nowP.cpu, elapsed) : null,
@@ -159,7 +163,7 @@ function tick(now) {
   const delay = loopDelay(), room = roomNow(delay);
   if (plan.take(store, now, rows, room)) {
     if (delay.max !== null) console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
-    if (room) resetLoopDelay();
+    if (room) { resetLoopDelay(); loadBaseline.note(store.room, store.desks, room.machine, now); }
     save();
   }
 }
@@ -244,6 +248,9 @@ function noteRefused(limit) {
 function noteFiled(role) {
   if (plan.noteFiled(store, role, Date.now())) save();
 }
+function noteProposal(outcome, source) {
+  if (plan.noteProposal(store, outcome, source, Date.now())) save();
+}
 function notePm(channel, verdict) {
   const n = (k) => Math.max(0, Number(verdict[k]) || 0);
   store.pm.push({ at: Date.now(), checked: n('checked'), held: n('held'), closed: n('closed'), merged: n('merged'), moved: n('moved') });
@@ -268,7 +275,7 @@ function headToHeadPairs(channel) {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, ready: store.ready, channel, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, proposals: store.proposals, ready: store.ready, channel, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -318,4 +325,4 @@ function noteCheck(ticket, session, at, tokens, models) {
   return changed;
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
-export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
+export { noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

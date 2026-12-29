@@ -193,11 +193,11 @@ function commentOnJira(sink) {
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
   const prOf = async (task) => {
     if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '')) return null;
-    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup,title,state,headRefName,mergeCommit'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
+    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup,title,state,headRefName,mergeCommit,files'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
   };
   const link = async (channel, task) => {
     const pr = await prOf(task);
-    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit } : {}) });
+    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
   };
   const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); };
   const merged = async (channel, task) => {
@@ -1415,6 +1415,7 @@ async function decideProposal(channel, p, body, agent) {
     }
     const done = proposals.decide(channel, p.id, { outcome, why, ticket: ticketId });
     if (!done) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already.' }];
+    metricsModule.noteProposal(outcome, p.source);
     try { tellProposer(channel, p, said); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
     return [200, { ok: true, proposal: proposals.view(done), message: p.id + ': ' + outcome + (ticketId ? ' ' + ticketId : '') + '.' }];
   } finally { deciding.delete(key); }
@@ -1435,6 +1436,7 @@ async function sweepProposals(channel, now = Date.now()) {
         if (made[0] !== 201) { proposals.mark(channel, p.id, { defaultAt: now }); continue; }
         const why = 'The PM did not decide it in time, so the relay filed it in Triage.';
         const done = proposals.decide(channel, p.id, { outcome: 'filed-triage', why, ticket: made[1].ticket.id });
+        if (done) metricsModule.noteProposal('filed-triage', p.source);
         if (done) try { tellProposer(channel, p, 'It was filed as ' + made[1].ticket.id + ', in Triage. Why: ' + why); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
       } catch (e) { console.error('Could not file ' + p.id + ' in Triage: ' + e.message); } finally { deciding.delete(key); }
     }
