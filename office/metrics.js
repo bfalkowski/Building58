@@ -397,7 +397,9 @@
     box.className = 'improving';
     box.innerHTML = x.measures.map(function (m) {
       var first = m.first === null ? 'no number' : m.first + m.unit;
-      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + targetHtml(m) + '<div class="how">First week recorded: ' + esc(first) + '.' + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
+      var firstLine = m.first === null && m.firstRaw ? 'First week recorded: not enough to compare (' + m.firstRaw + ').' : 'First week recorded: ' + first + '.';
+      var raw = m.raw ? '<div class="d">Count: ' + esc(m.raw) + '. Not judged.</div>' : '';
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + raw + targetHtml(m) + '<div class="how">' + esc(firstLine) + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
     }).join('');
     c.appendChild(box);
     if (x.labels.length) {
