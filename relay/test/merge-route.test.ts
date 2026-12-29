@@ -222,7 +222,13 @@ test('two merge calls at once for one PR count the merge once and write one note
   await told(o);
   const on = await lead(o, true);
   assert.strictEqual((await o.R.call('POST', '/settings', { values: { autopilotMerges: 5 } })).status, 200);
-  const both = await Promise.all([ask(o, on.headers, { pr: PR, why: 'Twice at once' }), ask(o, on.headers, { pr: PR, why: 'Twice at once' })]);
+  const gate = path.join(o.ghDir, 'merge-gate');
+  const base = { state: 'OPEN', headRefOid: o.head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN };
+  writeAnswers(o.ghDir, JSON.stringify({ gateMerge: gate, prs: { [PR]: base }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': o.comments } }));
+  const calls = [ask(o, on.headers, { pr: PR, why: 'Twice at once' }), ask(o, on.headers, { pr: PR, why: 'Twice at once' })];
+  await until(() => merged(o).length === 2, 'both merges to be running before either is counted');
+  fs.writeFileSync(gate, '');
+  const both = await Promise.all(calls);
   assert.ok(both.some((r) => r.status === 200), JSON.stringify(both.map((r) => r.body)));
   const ap = (await o.R.call('GET', '/autopilot')).body;
   assert.strictEqual(ap.mergedToday, 1, 'counted once');
