@@ -236,7 +236,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
     save();
     return queued;
   }
-  if (!saved.parented) backfillParts().catch((e) => console.error('The ticket mirror could not queue the parents of old parts: ' + e.message));
+  if (owns && !saved.parented) backfillParts().catch((e) => console.error('The ticket mirror could not queue the parents of old parts: ' + e.message));
 
   if ('owns' in mirror) mirror.owns = (channel: string, key: string) => Object.values(mapOf(channel)).includes(key);
 
