@@ -20,6 +20,7 @@
 // needs no list. A follow-up review (ctx.earlier, the lists of the earlier reviews that counted, newest first) lists only what was not met or what the new commits touch,
 // and each criterion it leaves out takes its line from the last earlier list that has one; so one the last list marked not met, and this one leaves out, still stops the merge.
 // A PR with no ticket, or a ticket with no criteria (ctx missing or count 0), is checked as before. The fault names the criterion, and takes the path of an empty review.
+//   Heading (ticket 2222): the list opens on any line that starts with Criteria (heading marks, bold marks, words and a colon after it are fine). A merge verdict whose ticket has criteria and whose review has no such line gets one tell to the reviewer, CRITERIA_TELL, sent by autopilot.ts (tellCriteria). tellCriteria also keeps the reviewer's session open (terminal.keepReviewer), so it can take the tell and post a corrected comment; a second unreadable post is not told again and ends as an empty review does.
 // A reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase. GitHub reports BEHIND only when the branch
 // requires up-to-date branches (with the rule off a PR behind main is CLEAN), so BEHIND is the sign and nothing reads the branch protection. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
 // While one PR updates with main (updateTurnOf), no other PR in the channel is updated or merged, so main holds still for it and its CI run is not wasted.
@@ -359,12 +360,15 @@ function criteriaListOf(body) {
     if (/^ {0,3}(```|~~~)/.test(raw)) { fenced = !fenced; continue; }
     if (fenced) continue;
     const line = raw.replace(/[*_`]/g, '').replace(/^[ \t>]+/, '');
-    if (/^#*[ \t]*criteria[ \t]*:?[ \t]*$/i.test(line)) { open = true; continue; }
+    if (/^(?:#+[ \t]*|[-+][ \t]+)?criteria\b(?![ \t]+(?:are|is)\b)[^\n]*$/i.test(line) && !STATUS.test(line)) { open = true; continue; }
     const m = open && line.match(STATUS);
     if (m) list.set(Number(m[1]), { status: m[2].toLowerCase().replace(/\s+/g, ' '), text: m[3].replace(/[^\p{L}\p{N}]+/gu, ' ').trim() });
   }
   return open ? list : null;
 }
+const CRITERIA_TELL = 'The relay found no line that starts with "Criteria:" in your review, so it cannot read your list: post the review again with that heading on its own line and the numbered lines under it.';
+const criteriaTell = (told, unreadable) => !told && !!unreadable;
+const criteriaUnreadable = (text, said, ctx) => said === 'merge' && !!(ctx && ctx.count) && criteriaListOf(text) === null;
 function criteriaFault(text, said, ctx) {
   const count = ctx && ctx.count;
   if (said !== 'merge' || !count) return null;
@@ -446,4 +450,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };
+export { renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, criteriaUnreadable, criteriaTell, CRITERIA_TELL, emptyNote, PROTECTED, WORDING_TICKET };
