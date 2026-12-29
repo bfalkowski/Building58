@@ -21,6 +21,7 @@
 //   dev-says-blocked      a Dev stops and waits on the person: Needs you shows a question line, at the severity the code gives it
 //   main-red-known-flaky  main goes red on a test an open flaky ticket already names, so that ticket is the fix
 //   triage-not-approved   Ready empties into Triage: the tickets wait for approval, which only the rule of 1925 gives by itself
+//   triage-mixed          Triage gets two tickets the rule of 1925 may approve and two it may not (kind feature, a text that names CLAUDE.md): the first are Ready within 10 minutes (FREE_MIN, else unfreed:), and once the room is quiet 16 minutes the one quiet-room item (relay/quiet-room-plan.ts, 15 minutes) names each of the rest with its cause (else unnamed:)
 //   pm-never-answers      a Dev's proposal waits for the PM for good and holds the review of its PR (relay/proposal-wait.ts)
 //   relay-restarts        the relay stops in the middle of a step and is back 3 minutes later; what it keeps in files survives
 //   push-refused          the push webhook refuses for 10 minutes: a refused push is not counted and goes again after the wait
@@ -49,23 +50,27 @@ import * as mainRed from '../main-red-plan.ts';
 import * as devGone from '../dev-gone-plan.ts';
 import * as alert from '../needs-alert-plan.ts';
 import * as autoApprove from '../auto-approve.ts';
+import * as quietRoom from '../quiet-room-plan.ts';
 import * as proposalWait from '../proposal-wait.ts';
 import { severityOf } from '../needs-you-plan.ts';
 import * as swarmPlan from '../swarm-plan.ts';
 import * as turnEnded from '../turn-ended.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed', 'handed-exhibit', 'handed-review-unlisted'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'triage-mixed', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed', 'handed-exhibit', 'handed-review-unlisted'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
 const ALERT_WAIT = 15 * MINUTE;
 const RESTART_MIN = 3;
 const REFUSED_MIN = 10;
+const FREE_MIN = 10;
+const QUIET_NAMED_MIN = 16;
+const QUIET_MS = 30 * MINUTE;
 const APPROVE = { logins: [] as string[], standing: [] as RegExp[] };
 
-type Rules = { fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null, idleFound: Function | null, handedStillHolds: Function | null };
-const realRules: Rules = { fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan, idleFound: turnEnded.screenIdle, handedStillHolds: autopilot.handedStillHolds };
+type Rules = { quiet: { heldOf: Function, planOf: Function, waitsWhy: Function, allowed: Function } | null, fixTicket: Function, nextTicket: Function, forPr: Function, unbuiltLine: Function | null, approve: Function | null, canStart: Function | null, swarm: { due: Function, losers: Function } | null, idleFound: Function | null, handedStillHolds: Function | null };
+const realRules: Rules = { quiet: { heldOf: quietRoom.heldOf, planOf: quietRoom.planOf, waitsWhy: autopilot.waitsWhy, allowed: autopilot.allowed }, fixTicket: autopilot.fixTicket, nextTicket: autopilot.nextTicket, forPr: autopilot.forPr, unbuiltLine: mainRed.unbuiltLine, approve: autoApprove.eligible, canStart: autopilot.canStart, swarm: swarmPlan, idleFound: turnEnded.screenIdle, handedStillHolds: autopilot.handedStillHolds };
 const before1909: Rules = {
   ...realRules,
   unbuiltLine: null,
@@ -80,6 +85,7 @@ const before2044: Rules = { ...realRules, swarm: null };
 const before2060: Rules = { ...realRules, canStart: null };
 const before1968: Rules = { ...realRules, idleFound: null };
 const before2116: Rules = { ...realRules, handedStillHolds: null };
+const before2187: Rules = { ...realRules, quiet: null };
 const PASS_EVERY = 5;
 const IDLE_SCREEN = '❯';
 
@@ -103,11 +109,11 @@ function scheduleOf(seed, kinds, minutes) {
 
 const green = (at) => [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: new Date(at).toISOString(), completedAt: new Date(at).toISOString() }];
 
-function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3, stallFix = false }: { stallFix?: boolean, seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
+function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, only = null, faults = null, tickets = 3, stallFix = false, arrivals = true }: { arrivals?: boolean, stallFix?: boolean, seed?: number, kinds?: string[], minutes?: number, rules?: Rules, only?: string[] | null, faults?: { kind: string, at: number }[] | null, tickets?: number } = {}) {
   const clock = fakeClock(Date.parse('2026-12-25T00:00:00Z'));
   const rng = rngOf(seed);
   const schedule = faults ? [...faults] : scheduleOf(seed, kinds, minutes);
-  const room = { only, red: null as any, nextId: 100, runs: 0, downUntil: 0, refusedUntil: 0 };
+  const room = { only, mixed: null as any, quietSince: 0, activeAt: 0, quietTrack: null as any, quietLines: [] as string[], red: null as any, nextId: 100, runs: 0, downUntil: 0, refusedUntil: 0 };
   const board: any[] = [], tasks: any[] = [], fresh = new Map<string, number>(), items = new Map<string, { since: number, pushed: boolean }>();
   const pushes: { at: number, key: string, line: string }[] = [], injected: string[] = [], violations: { item: string, waited: number, at: number }[] = [], told = new Set<string>();
   const earlyRelease = new Set<string>();
@@ -159,6 +165,15 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       const idle = board.filter((t) => t.status === 'ready' && !hasTask(t));
       for (const t of idle) { t.status = 'triage'; t.approvedBy = null; }
       add({ status: 'triage', approvedBy: null, title: 'Idea in Triage' });
+      return true;
+    }
+    if (kind === 'triage-mixed') {
+      if (room.mixed) return false;
+      const base = { status: 'triage', approvedBy: null };
+      const free = [add({ ...base, title: 'Fix a typo in a message', kind: 'bug' }), add({ ...base, title: 'Tidy a log line', kind: 'chore' })];
+      const held = [add({ ...base, title: 'A new view', kind: 'feature' }), add({ ...base, title: 'Reword the rules', kind: 'docs', body: 'Change CLAUDE.md so it says more.' })];
+      room.mixed = { at: clock.now(), free: free.map((t) => t.id), held: held.map((t) => t.id) };
+      room.activeAt = clock.now();
       return true;
     }
     if (kind === 'pm-never-answers') { const k = open.find((x) => !x.verdict && !x.proposal); if (!k) return false; k.proposal = { id: 'P' + room.runs++, at: clock.now() }; return true; }
@@ -252,6 +267,21 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     }
   }
 
+  function quietStep(now, needs) {
+    const open = tasks.filter((k) => k.open);
+    if (open.length) room.activeAt = now;
+    if (!room.mixed || !rules.quiet) return;
+    const q = rules.quiet;
+    const next = rules.nextTicket(board, hasTask, room.only, undefined, now);
+    const prs = open.filter((k) => k.pr).map((k) => ({ ticket: k.ticket, pr: 'https://github.com/o/r/pull/' + k.ticket }));
+    const held = q.heldOf(board, hasTask, room.only, q.waitsWhy, q.allowed);
+    const plan = q.planOf({ now, on: true, paused: false, limitReached: false, ready: next ? [next.id] : [], prs, held, building: open.some((k) => !k.pr), activeAt: room.activeAt, mergedAt: 0, quietMs: QUIET_MS, idle: 'nothing to start', track: room.quietTrack, canPush: true });
+    room.quietTrack = plan.track;
+    if (!plan.item) return;
+    if (!room.quietLines.includes(plan.item.line)) room.quietLines.push(plan.item.line);
+    needs.push({ id: plan.item.id, severity: 'high', line: plan.item.line, credit: 'quiet-room' });
+  }
+
   function watchdog() {
     for (const k of tasks.filter((x) => x.open && x.stopLost)) if (rules.idleFound && rules.idleFound(k.screen)) { k.stopLost = false; k.devAlive = false; }
     for (const k of tasks.filter((x) => x.open && !x.devAlive && !x.pr)) {
@@ -302,6 +332,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
     for (const k of tasks.filter((x) => x.open && x.proposal)) {
       for (const late of proposalWait.lateOf([{ id: k.proposal.id, title: 'Leave a part out', at: k.proposal.at, fromPr: 'https://github.com/o/r/pull/' + k.ticket }], now, LIMIT_MIN * MINUTE)) needs.push({ id: late.id, severity: severityOf('proposal-late'), line: late.line, credit: 'task:' + k.ticket });
     }
+    quietStep(clock.now(), needs);
     return needs;
   }
 
@@ -334,6 +365,20 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
   }
 
   function check(now) {
+    const m = room.mixed;
+    if (m) {
+      const idle = !tasks.some((k) => k.open) && !rules.nextTicket(board, hasTask, room.only, undefined, now);
+      room.quietSince = idle ? room.quietSince || now : 0;
+      for (const id of m.free) {
+        const t = board.find((x) => x.id === id);
+        if (now - m.at > FREE_MIN * MINUTE && t.approvedVia !== 'auto' && !violations.some((v) => v.item === 'unfreed:' + id)) violations.push({ item: 'unfreed:' + id, waited: Math.floor((now - m.at) / MINUTE), at: now });
+      }
+      for (const id of m.held) {
+        const t = board.find((x) => x.id === id);
+        const named = room.quietLines.some((l) => l.includes(id + ' (' + (rules.quiet ? rules.quiet.waitsWhy(t, board) : '')) );
+        if (room.quietSince && now - room.quietSince >= QUIET_NAMED_MIN * MINUTE && !named && !violations.some((v) => v.item === 'unnamed:' + id)) violations.push({ item: 'unnamed:' + id, waited: Math.floor((now - room.quietSince) / MINUTE), at: now });
+      }
+    }
     for (const k of tasks) if (k.open && k.handed && k.handed.missed > 0 && !violations.some((v) => v.item === 'stale-handover:' + k.ticket)) violations.push({ item: 'stale-handover:' + k.ticket, waited: 0, at: now });
     for (const ticket of earlyRelease) if (!violations.some((v) => v.item === 'early-release:' + ticket)) violations.push({ item: 'early-release:' + ticket, waited: 0, at: now });
     for (const [key, it] of items) {
@@ -344,7 +389,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
 
   for (let minute = 1; minute <= minutes; minute++) {
     clock.advance(MINUTE);
-    if (minute % 25 === 0) add({ title: 'Ticket at ' + minute });
+    if (arrivals && minute % 25 === 0) add({ title: 'Ticket at ' + minute });
     const now = clock.now();
     track_(now);
     for (const f of [...pending]) if (f.at <= minute && inject(f.kind)) { pending.splice(pending.indexOf(f), 1); injected.push(f.kind); }
@@ -367,7 +412,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
 function describe(r) {
   if (r.ok) return 'seed ' + r.seed + ' ok';
   return 'seed ' + r.seed + ' broke the invariant. Faults: ' + (r.faults.map((f) => f.kind + ' at minute ' + f.at).join(', ') || 'none') + '. ' +
-    r.violations.map((v) => /^(stale-handover|early-release):/.test(v.item) ? v.item.replace(/:.*/, '') === 'stale-handover' ? v.item + ': its hand-over reason ended and one pass did not bring it back' : v.item + ': a hand-over whose reason still holds was given back' : v.item + ' waited ' + v.waited + ' minutes with no move and no push').join('; ') + '.';
+    r.violations.map((v) => /^(stale-handover|early-release):/.test(v.item) ? v.item.replace(/:.*/, '') === 'stale-handover' ? v.item + ': its hand-over reason ended and one pass did not bring it back' : v.item + ': a hand-over whose reason still holds was given back' : /^unfreed:/.test(v.item) ? v.item + ': a ticket the rule may approve was still in Triage ' + v.waited + ' minutes after it came' : /^unnamed:/.test(v.item) ? v.item + ': the room was quiet ' + v.waited + ' minutes and no quiet-room item names it with its cause' : v.item + ' waited ' + v.waited + ' minutes with no move and no push').join('; ') + '.';
 }
 
 function gapsCheck(broken, listed) {
@@ -375,5 +420,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, before2116, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, before2116, before2187, FAULTS, LIMIT_MIN };
 export type { Rules };

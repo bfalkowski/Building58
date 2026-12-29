@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, before2060, before1968, before2116, FAULTS, LIMIT_MIN } from './fault-room.ts';
+import { runRoom, describe, gapsCheck, realRules, before1909, before1925, before2044, before2060, before1968, before2116, before2187, FAULTS, LIMIT_MIN } from './fault-room.ts';
 
 const SEEDS = Math.max(1, Number(process.env.FAULT_SEEDS) || 20);
 const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
@@ -244,4 +244,25 @@ test('2116: a hand-over whose reason still holds stays, and a rule that gives it
     const kept = seeds.map((seed) => runRoom({ seed, rules: { ...realRules, handedStillHolds: (a) => (realRules.handedStillHolds as Function)({ ...a, pr: { ...a.pr, state: 'CLOSED' } }) }, faults: [{ kind, at: 10 }] }));
     assert.ok(kept.every((r2) => r2.tasks.some((k) => k.handed)), kind + ': a reason that does not end keeps the task handed');
   }
+});
+
+test('mixed Triage: the tickets a rule may approve are Ready within 10 minutes and the quiet-room item names the rest with their cause', () => {
+  const faults = [{ kind: 'triage-mixed', at: 5 }];
+  const room = { seed: 3, faults, tickets: 0, arrivals: false, minutes: 200 };
+  const now = runRoom(room);
+  assert.deepStrictEqual(now.injected, ['triage-mixed']);
+  const free = now.board.filter((t) => ['Fix a typo in a message', 'Tidy a log line'].includes(t.title));
+  const held = now.board.filter((t) => ['A new view', 'Reword the rules'].includes(t.title));
+  assert.strictEqual(free.length, 2);
+  assert.ok(free.every((t) => t.approvedVia === 'auto' && t.status !== 'triage'), 'both were approved by the rule');
+  assert.ok(held.every((t) => t.status === 'triage'), 'the others stay in Triage');
+  assert.strictEqual(now.ok, true, describe(now));
+  assert.ok(now.pushes.some((p) => held.every((t) => p.line.includes(t.id + ' (In Triage)'))), 'the push names each held ticket with its cause');
+
+  const noRule = runRoom({ ...room, rules: before1925 });
+  assert.ok(noRule.violations.some((v) => v.item.startsWith('unfreed:')), 'without the rule the first tickets stay in Triage');
+  assert.match(describe(noRule), /unfreed:\d+: a ticket the rule may approve was still in Triage/);
+  const noNaming = runRoom({ ...room, rules: before2187 });
+  assert.deepStrictEqual(noNaming.violations.map((v) => v.item.replace(/\d+/, '')), ['unnamed:', 'unnamed:']);
+  assert.match(describe(noNaming), /no quiet-room item names it with its cause/);
 });
