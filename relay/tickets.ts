@@ -6,7 +6,7 @@
 // See relay/test/main-red-rule.test.ts.
 // A second exception, The PM may approve (setting pmMayApprove, empty by default): the standing PM moves a Triage ticket of a listed kind
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
-// approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket.
+// approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket. renewApproval gives a low ticket whose approval is over 14 days old a fresh one (approvedVia auto) after the PM check said start (relay/autopilot.ts renewOld).
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
 // A hold the person sets has a reason and a look again day (holdReason, holdUntil, relay/ticket-hold.ts): a day with none given is 7 days on, and on that day Needs you gets one item (hold-look). The standing PM may clear a hold, with a why, only from that day on (the edit route with mark null alone). A ticket marked container (the person only) is an epic: heldBack says so, and no start, Autopilot's or the person's, takes it.
@@ -1248,6 +1248,16 @@ async function approveByItself(channel, only = null) {
   return done;
 }
 
+async function renewApproval(channel, id) {
+  return inTurn(channel, async () => {
+    const now = (await listAll(channel)).find((t) => t.id === id);
+    if (!now || !approvalOld(now) || starting.has(channel + '/' + id) || tasks.ofTicket(channel, now)) return false;
+    await store.update(channel, id, { approvedBy: 'you', approvedVia: 'auto', approvedAt: new Date().toISOString() }, { person: true });
+    history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
+    return true;
+  });
+}
+
 const proposalOf = (p) => '"' + oneLine(p.title, 80) + '"';
 function tellProposer(channel, p, text) {
   if (!p.terminal && !p.sessionId) return;
@@ -1468,5 +1478,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { mirror, mirrorCompare, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { mirror, mirrorCompare, sweepProposals, approveByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
