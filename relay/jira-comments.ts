@@ -118,4 +118,4 @@ function create(options: { store: any; file?: string; log?: Function; who?: Func
   return { observe, evidence, review, ci };
 }
 
-export { create, line, evidenceOf };
+export { create, line };

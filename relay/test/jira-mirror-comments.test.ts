@@ -95,3 +95,21 @@ test('a comment Jira refuses is set aside after its tries, and a note of another
   assert.strictEqual(texts().length, 0);
   assert.match(JSON.stringify((f.issues.get(mirror.mirrorId('p', other.id)).comments as any[]).map((c) => c.body)), /After\./);
 });
+
+test('evidence, review and CI comments go out through the mirror, in order, once each', async () => {
+  const { mirror, made, texts } = await rig();
+  const comments = create({ store: { addNote: async (c, id, note) => { mirror.comment(c, id, note); } }, file: path.join(dir, 'c-' + n++ + '.json'), log: () => {} });
+  const PR = 'https://github.com/o/r/pull/7';
+  const task: any = { id: 't', ticket: made.id, ticketAt: 'x', state: 'in_review', pr: PR };
+  const review = ['Verdict: merge', '', 'Criteria:', '1. Met: evidence is sent', '2. Not met: CI line'].join('\n');
+  await comments.evidence('p', task, { body: 'no section here', head: 'a1' });
+  await comments.evidence('p', task, { body: 'no section here', head: 'a1' });
+  await comments.review('p', task, { url: PR + '#issuecomment-1', kind: 'merge', body: review });
+  await comments.ci('p', task, { checks: [{ name: 'pipeline', conclusion: 'SUCCESS' }], url: 'https://github.com/o/r/actions/runs/3' });
+  await mirror.idle();
+  const all = texts();
+  assert.strictEqual(all.length, 3);
+  assert.match(all[0], /none was given/);
+  assert.match(all[1], /not met: CI line/);
+  assert.match(all[2], /all green.*runs\/3/);
+});
