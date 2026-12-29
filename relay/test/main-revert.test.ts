@@ -135,3 +135,15 @@ test('an open PR of the ticket that fixes the red, with a green pipeline, stops 
   await until(() => created().length === 1, 'the revert, once the fix PR is red');
   assert.match(created()[0].split('\n')[0], /--head revert-7-4[34] /);
 });
+
+test('an open PR with a green pipeline whose ticket does not name the red does not stop the revert', async (t) => {
+  const { R, answer, created } = await room(t, undefined, { RELAY_GH_FRESH_MS: '0' });
+  const FIX = 'https://github.com/acme/widgets/pull/9';
+  const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task of the other ticket');
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((y) => y.id === x.worker.terminal);
+  answer({ prs: { [FIX]: { state: 'OPEN', headRefOid: 'c'.repeat(40), mergeStateStatus: 'CLEAN', statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }] } } });
+  await R.hook({ hook_event_name: 'PostToolUse', session_id: dev.sessionId.slice(0, 12), pr_url: FIX, cwd: x.worktree });
+  await until(async () => ((await R.call('GET', '/autopilot')).body.prs || []).some((y) => y.pr === FIX), 'Autopilot to have read the PR');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { revertRedMain: true } })).status, 200);
+  await until(() => created().length === 1, 'the revert, as the open PR does not fix the red');
+});
