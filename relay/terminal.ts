@@ -165,7 +165,7 @@ function reseat(channel) {
     if (seat !== (t.seat || null)) { t.seat = seat; moved = true; }
     if (who !== (t.who || null)) { t.who = who; moved = true; if (who && isPooled(who)) { record[who] = now; stamped = true; } }
     if (who) names.add(who);
-    if (t.who && hooks.sessionNamed.fn) hooks.sessionNamed.fn(channel, t);
+    if (t.who) for (const fn of hooks.sessionNamed.fns) { try { fn(channel, t); } catch (e) { console.error('Could not follow a session name: ' + e.message); } }
   }
   for (const n of inUse.get(channel) || []) if (!names.has(n) && isPooled(n)) { record[n] = now; stamped = true; }
   inUse.set(channel, names);
@@ -783,7 +783,7 @@ function noteHook(channel, ev) {
       moved.sessionId = UUID.test(ev.full_session_id || '') ? ev.full_session_id : sid; moved.talked = ev.source === 'resume' || (ev.source === 'compact' && moved.sessionId === was && moved.talked); if (!moved.task && !moved.role && !(ev.source === 'compact' && moved.sessionId === was)) moved.title = null;
       if ((moved.board || moved.starts || moved.merge) && moved.sessionId !== was) { try { clearSavedGrants(channel); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
       if (moved.sessionId !== was) { moved.state = 'idle'; moved.message = null; moved.customTitle = null; subagents.clear(moved); }
-      if (moved.who && hooks.sessionNamed.fn) hooks.sessionNamed.fn(channel, moved);
+      if (moved.who) for (const fn of hooks.sessionNamed.fns) { try { fn(channel, moved); } catch (e) { console.error('Could not follow a session name: ' + e.message); } }
       if (moved.sessionId !== was) for (const fn of movers) { try { fn(channel, moved, was); } catch (e) { console.error('Could not follow a new session: ' + e.message); } }
       if (moved.lead && (moved.sessionId !== was || ev.source === 'compact')) briefLead(channel, moved);
     }

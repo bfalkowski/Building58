@@ -45,6 +45,7 @@ import * as ticketMirror from './ticket-mirror.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as jiraComments from './jira-comments.ts';
+import * as jiraBoard from './jira-board.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
 import * as storeHealth from './store-health.ts';
@@ -181,7 +182,7 @@ const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? ji
 const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 if (outbox) {
-  const comments = jiraComments.create({ store });
+  const comments = jiraComments.create({ store, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
   hooks.taskEvents.on('created', comment('created'));
   hooks.taskEvents.on('pr', comment('pr'));
@@ -235,9 +236,28 @@ function askForParts(channel, ticket, m) {
   const text = ticket.id + ' "' + oneLine(ticket.title, 80) + '" merged as part ' + m.n + ' of ' + m.of + ', and ' + m.short + ' of the ' + m.need + ' later parts is not a ticket on the Board. The code is on main, so the tickets it blocks already start. File each missing part as a ticket blocked by the part before it, and ' + ticket.id + ' closes.';
   addProposal(channel, { title, text, priority: ticket.priority || 'normal', repo: ticket.repo, base: ticket.base, blockedBy: [ticket.id], shapes: [], kind: null, labels: [], fromPr: null }, PARTS_FROM);
 }
+const onJira = [firstStore, secondStore].some((s) => s && s.name === 'jira');
+const boardOf = (channel, task): { stage?: string | null; worker?: string | null } => (onJira ? jiraBoard.changeOf(task, terminal.all(channel)) : {});
+const boardSent = new Map();
+const boardKey = (channel, task) => channel + '/' + task.ticket + ' ' + task.ticketAt;
+async function boardSync(channel, task) {
+  if (!onJira || !task || !task.ticket || task.state === 'done') return;
+  const change = jiraBoard.changeOf(task, terminal.all(channel)), key = boardKey(channel, task), text = JSON.stringify(change);
+  if (!change.worker || boardSent.get(key) === text) return;
+  boardSent.set(key, text);
+  try {
+    const t = await store.get(channel, task.ticket);
+    if (!t || t.createdAt !== task.ticketAt || t.status !== 'started') { boardSent.delete(key); return; }
+    await store.update(channel, t.id, change);
+  } catch (e) { boardSent.delete(key); if (!e.waits) console.error('Ticket store (' + store.name + ') could not show who works on ' + task.ticket + ': ' + e.message); }
+}
+hooks.sessionNamed((channel, t) => {
+  const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : (t.reviewOf || t.role === 'reviewer') && (t.reviewOf || t.pr) ? tasks.list(channel).find((x) => x.pr && x.pr === (t.reviewOf || t.pr)) : null;
+  boardSync(channel, task);
+});
 const closeChange = async (channel, task, ticket) => {
   const owes = task.state === 'done' ? await partsOwed(channel, task, ticket) : null;
-  return { status: task.state === 'done' && !owes ? 'done' : 'started', codeOnMain: task.state === 'done' && !!owes };
+  return { status: task.state === 'done' && !owes ? 'done' : 'started', codeOnMain: task.state === 'done' && !!owes, ...boardOf(channel, task) };
 };
 
 hooks.taskEvents.on('state', async (channel, task) => {
@@ -247,7 +267,11 @@ hooks.taskEvents.on('state', async (channel, task) => {
   }
   try {
     const t = await store.get(channel, task.ticket);
-    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, await closeChange(channel, task, t), { pr: task.pr });
+    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) {
+      const change = await closeChange(channel, task, t);
+      await store.update(channel, t.id, change, { pr: task.pr });
+      if (onJira) boardSent.set(boardKey(channel, task), JSON.stringify({ stage: change.stage, worker: change.worker }));
+    }
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
