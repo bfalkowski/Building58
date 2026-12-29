@@ -32,7 +32,7 @@
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
 // With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
-// With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts).
+// With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts), and also while Jira is the mirror (RELAY_TICKET_MIRROR=jira), through the mirror queue.
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
@@ -180,13 +180,15 @@ const chosen = swapped ? secondStore : firstStore;
 const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
 const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
-if (outbox) {
-  const comments = jiraComments.create({ store });
-  const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
+const workerOf = (channel, task) => { const t = terminal.find(channel, task.owner && task.owner.terminal); return t ? oneLine(t.customTitle || t.who || t.title || '', 60) : ''; };
+function commentOnJira(sink) {
+  const comments = jiraComments.create({ store: sink });
+  const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task), workerOf(channel, task)).catch(() => {}); };
   hooks.taskEvents.on('created', comment('created'));
   hooks.taskEvents.on('pr', comment('pr'));
   hooks.taskEvents.on('state', comment('state'));
 }
+if (outbox) commentOnJira(store);
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
@@ -198,6 +200,7 @@ store.update = async (project, id, changes, options?) => {
 
 const mirrorStore = secondStore ? (swapped ? firstStore : secondStore) : null;
 const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
+if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); } });
 if (mirror) mirror.kick();
 cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
