@@ -9,6 +9,7 @@
 // A room sample row is [at, cpu, memory, limit, delayMs, anon, file, oomKill, max, memoryPressure, cpuPressure, cpus,
 // memoryShare, cpuShare] (989): the last five come from relay/room-pressure.ts, pressure is the share of time work waited,
 // and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
+// New tickets (1781): newTickets.byRole counts what a Dev, a reviewer, the PM and the manager filed, once each; a Lead's, the person's own and the relay's tickets are not counted (relay/tickets.ts calls noteFiled).
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
 import * as dora from './dora.ts';
@@ -291,8 +292,9 @@ function refusedOf(list, from, now) {
   for (const k of Object.keys(REFUSED_LIMITS)) counts[k] = mine.filter((x) => x.limit === k).length;
   return { total: mine.length, limits: REFUSED_LIMITS, counts, days: perDay(from, now, (day) => { const row = { day }; for (const k of Object.keys(REFUSED_LIMITS)) row[k] = mine.filter((x) => x.limit === k && dayOf(x.at) === day).length; return row; }) };
 }
+const ROLES_FILED = ['dev', 'reviewer', 'pm', 'manager'];
 function noteFiled(store, role, at) {
-  if (!/^[a-z-]{1,24}$/.test(String(role)) || !Number.isFinite(at)) return false;
+  if (!ROLES_FILED.includes(role) || !Number.isFinite(at)) return false;
   store.filed.push({ at, role });
   return true;
 }
@@ -300,7 +302,7 @@ function newTicketsOf(list, from, now, mergedDays) {
   const mine = (list || []).filter((x) => x.at >= from);
   const merged = mergedDays.reduce((a, d) => a + d.autopilot + d.person, 0);
   return {
-    total: mine.length, merged, perMergedPr: merged ? round1(mine.length / merged) : null,
+    total: mine.length, byRole: ROLES_FILED.map((role) => ({ role, count: mine.filter((x) => x.role === role).length })), merged, perMergedPr: merged ? round1(mine.length / merged) : null,
     days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
   };
 }

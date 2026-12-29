@@ -53,7 +53,7 @@ function seeded() {
 }
 
 let full, bare, home;
-test.before(async () => { home = seeded(); full = await office({ home }); bare = await office(); });
+test.before(async () => { home = seeded(); full = await office({ home }); bare = await office({ scene: false }); });
 test.after(async () => { if (full) await full.stop(); if (bare) await bare.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 const address = (o, query?) => 'http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key-for-the-relay-tests' + (query || '');
@@ -97,7 +97,9 @@ pageTest('New tickets per merged PR shows the tickets sessions filed against the
   assert.match(await card.locator('.q').innerText(), /3 new tickets from sessions for 2 merged PRs, 1\.5 for each PR/);
   assert.ok(await card.locator('svg .mark').count() > 0);
   await card.locator('.tbl-btn').click();
-  const rows = card.locator('table.data tr:has(td)');
+  const roles = card.locator('table.data').first().locator('tr:has(td)');
+  assert.deepStrictEqual(await roles.locator('td:first-child').allInnerTexts(), ['dev', 'reviewer', 'pm', 'manager'], 'a row for each role');
+  const rows = card.locator('table.data').nth(1).locator('tr:has(td)');
   const total = async (col) => { let sum = 0; for (let i = 0; i < await rows.count(); i++) sum += Number(await rows.nth(i).locator('td').nth(col).innerText()); return sum; };
   assert.strictEqual(await total(1), 3, 'new tickets in the table');
   assert.strictEqual(await total(2), 2, 'merged PRs in the table');

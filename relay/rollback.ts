@@ -3,7 +3,7 @@
 // checks that the relay answers /health, serves the room page, and brings back the sessions it
 // saved, within RELAY_ROLLBACK_SECONDS. A pass records the commit as the last good one, in
 // good-commit.json in the state folder. A fail after an Update's restart checks that commit out in the
-// relay's folder and starts the relay again on it, at most once in a row, and never over changes to
+// relay's folder and starts the relay again on it (a folder on a branch whose upstream has every commit of it stays on the branch, which goes back to that commit, so Update still works there and retries the failed commit only once main has moved past it; any other folder is detached), at most once in a row, and never over changes to
 // tracked files. It keeps the last lines the failed relay printed (tail), with keys and tokens taken out
 // (relay/scrub.ts), in the record of the rollback. The file also keeps a short list of each rollback (failed commit, commit it went back to, time; the newest 200), which history() returns and the COO counts. The relay that comes back tells the page (relay/update.ts). The install step loads relay/install-deps.ts only when it runs, and
 // before the checkout, since the commit it goes back to may not have that file. The supervisor does not load relay/tasks.ts with it.
@@ -81,7 +81,18 @@ async function check({ port, key, alive, within }: { port: string | number, key:
 }
 
 function onBranch() { try { git(['symbolic-ref', '-q', 'HEAD']); return true; } catch (e) { return false; } }
-function checkout(commit) { git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]); }
+function branchToKeep() {
+  try {
+    const branch = git(['symbolic-ref', '--short', '-q', 'HEAD']);
+    git(['merge-base', '--is-ancestor', branch, branch + '@{upstream}']);
+    return branch;
+  } catch (e) { return null; }
+}
+function checkout(commit) {
+  const branch = branchToKeep();
+  if (branch) git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '-B', branch, commit]);
+  else git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', commit]);
+}
 async function checkoutAndInstall(commit, from, why, run?, log?) {
   let load = null, installIfLockChanged = null;
   try { installIfLockChanged = installDepsModule.installIfLockChanged; } catch (e) { load = e; }

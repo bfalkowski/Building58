@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 pageTest('with no relay the page says so, turns off what needs one, and its Run a demo starts the demo', () => o, async (p) => {

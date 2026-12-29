@@ -9,7 +9,7 @@ import { office, pageTest } from './page.ts';
 import { makeRepo, until } from '../helpers.ts';
 
 let o;
-test.before(async () => { o = await office({ env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });
+test.before(async () => { o = await office({ scene: false, env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
@@ -55,7 +55,7 @@ function installed(skillsByPlugin) {
 let withSkills, claudeDir;
 test.before(async () => {
   claudeDir = installed({ 'mattpocock-skills@claude-plugins-official': ['implement', 'diagnosing-bugs', 'pr', 'code-review', 'codebase-design'], 'pstack@cursor-plugins': ['blast-radius', 'sharpen', 'recall'], 'extras@somewhere': ['zzz-extra'] });
-  withSkills = await office({ env: { CLAUDE_CONFIG_DIR: claudeDir, RELAY_WIP_LIMIT: '5' } });
+  withSkills = await office({ scene: false, env: { CLAUDE_CONFIG_DIR: claudeDir, RELAY_WIP_LIMIT: '5' } });
 });
 test.after(async () => { if (withSkills) await withSkills.stop(); if (claudeDir) fs.rmSync(claudeDir, { recursive: true, force: true }); });
 

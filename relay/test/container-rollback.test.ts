@@ -92,7 +92,7 @@ test('a container room goes back to its last good commit, keeps its sessions, re
   }, 'an incident of kind rollback');
   const again = await R.call('POST', '/update', {});
   assert.strictEqual(again.status, 409);
-  assert.strictEqual(again.body.error, 'not_main');
+  assert.strictEqual(again.body.error, 'pull_failed');
 });
 
 for (const { value, ran } of [{ value: '1', ran: true }, { value: '0', ran: false }]) {

@@ -32,7 +32,7 @@
 //   map     { channel: { roomId: mirrorId } } in the same file. A ticket is made in the mirror once: a create (or the first update
 //           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
 //           the mirror's answer and that save is the one way a ticket could be made twice.
-//   ids     blockedBy of a write is turned to mirror ids when it is sent; a blocker not in the map keeps its room id.
+//   ids     blockedBy, closedFor and fromTicket of a write are turned to mirror ids when it is sent; an id not in the map keeps its room id. A write whose title is "N part K: ..." carries partParent, the mirror id of ticket N, when N is in the map, so the part gets its parent in Jira (ticket 2258, part 4; relay/jira-relations.ts).
 //   fill    fill(channel, { done }) queues a create for each open ticket (with done, each ticket) not in the map yet.
 //   views   channels(), ids(channel), queued(channel) and total() read the map and queue for the compare tool and Health; none changes them.
 //   drained drained() resolves when the queue is empty.
@@ -46,6 +46,7 @@ import { claim } from './lockfile.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { scrub } from './scrub.ts';
 import { redactJira } from './jira-settings.ts';
+import { partOfTitle } from './jira-relations.ts';
 import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
@@ -104,9 +105,14 @@ function attach(store: any, mirror: any, options: Options = {}) {
     return true;
   }
   const toMirrorIds = (channel: string, fields: Record<string, any>) => {
-    if (!Array.isArray(fields.blockedBy)) return fields;
-    const map = mapOf(channel);
-    return { ...fields, blockedBy: fields.blockedBy.map((b: string) => map[b] || b) };
+    const map = mapOf(channel), out = { ...fields };
+    const ids = (list: unknown) => (Array.isArray(list) ? list.map((b: string) => map[b] || b) : list);
+    if (Array.isArray(out.blockedBy)) out.blockedBy = ids(out.blockedBy);
+    if (Array.isArray(out.closedFor)) out.closedFor = ids(out.closedFor);
+    if (typeof out.fromTicket === 'string') out.fromTicket = map[out.fromTicket] || out.fromTicket;
+    const part = typeof out.title === 'string' ? partOfTitle(out.title) : null;
+    if (part && map[part.of]) out.partParent = map[part.of];
+    return out;
   };
   async function make(w: Write, fields: Record<string, any>) {
     const map = mapOf(w.channel);

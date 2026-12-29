@@ -7,7 +7,7 @@ import assert from 'node:assert';
 const { office, pageTest } = await import('./page.ts');
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 const HOLD = () => {

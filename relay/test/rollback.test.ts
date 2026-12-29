@@ -96,16 +96,19 @@ test('Update goes back to the last good commit when the new relay fails its chec
     assert.strictEqual(good().rollback.failed, broken);
   });
 
-  await t.test('and Update pulls nothing more until a person checks out main, and says why', async () => {
+  await t.test('the folder stays on main after a rollback, and the next update starts with no person once main has moved past the failed commit', async () => {
     await settled();
+    assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    const stale = await R.call('POST', '/update', {});
+    assert.strictEqual(stale.status, 409); assert.notStrictEqual(stale.body.error, 'not_main');
+    assert.match(stale.body.message, /the one that failed its check/);
+    fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replace('throw new Error(\'a broken relay\');\n', ''));
+    second = push('relay/floor.ts', '// fixed\n', 'main fixed');
     const r = await R.call('POST', '/update', {});
-    assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error, 'not_main');
-    assert.match(r.body.message, new RegExp('went back to ' + second.slice(0, 7) + ' when [0-9a-f]{7} failed its check'));
-  });
-
-  await t.test('once a person checks out main, the page no longer says it rolled back', async () => {
-    sh(dir, 'checkout', '-q', 'main');
-    assert.strictEqual((await R.call('GET', '/update')).body.rollback, null);
+    assert.strictEqual(r.status, 202, r.body.message);
+    await waitFor(() => good().commit === second, 'the fix to be recorded');
+    assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    await settled();
   });
 
   await t.test('a fail while the relay still runs: it is stopped, saves its sessions, and Update goes back', async () => {
