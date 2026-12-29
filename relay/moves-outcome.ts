@@ -9,7 +9,8 @@
 // A "no change" outcome also files one ticket in Triage (never Ready), named for the merged ticket, with the tile, the
 // two numbers and what the merged ticket tried, with no priority set by the room (the person sets it in Triage). The
 // result keeps filed: the new ticket's id, so it is filed once; a filing that fails or takes over 15 seconds is tried
-// again on the next read, and the outcome post is not held by it. "kept" and "no number" file nothing.
+// again on the next read, and the outcome post is not held by it. A full Triage (100 tickets) refuses the filing, so it waits, and
+// is tried on each read, until there is room. "kept" and "no number" file nothing.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 import * as tickets from './tickets.ts';
