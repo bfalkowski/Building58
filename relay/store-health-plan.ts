@@ -15,6 +15,9 @@
 //
 //   ticketTrouble { since, queue, error } or null, from the Jira ticket store (relay/jira-outbox.ts trouble): since is when Jira first failed to answer. After TICKET_MS
 //                 (15 minutes) of it, one Needs you item (kind ticket-store, id ticket-store|since) for as long as it holds; 14 minutes 59 seconds is none. No push.
+//   mirrorTrouble { since, queue, ticket, error } or null, from the ticket mirror (relay/ticket-mirror.ts trouble): since is when the oldest unsent write was
+//                 made. After MIRROR_MS (15 minutes) one Needs you item (kind ticket-mirror, id ticket-mirror|since) for as long as it holds, naming the ticket, the last error and the
+//                 count of writes; 14 minutes 59 seconds is none. After MIRROR_PUSH_MS (60 minutes) one push for each time it starts to hold (track.mirrorPushed), when canPush.
 // A queue is stuck when saves wait and the store has written none for QUEUE_MS (5 minutes). A save that is written, or an empty queue,
 // starts the count again, so a queue that drains never shows. A backup is old when its age is more than BACKUP_MS (36 hours): 36 hours exactly is not.
 // Each is one Needs you item (kind store-queue, store-backup) for as long as it holds, and one push for each time it starts to hold.
@@ -26,10 +29,12 @@ const HOUR = 60 * MINUTE;
 const QUEUE_MS = 5 * MINUTE;
 const BACKUP_MS = 36 * HOUR;
 const TICKET_MS = 15 * MINUTE;
+const MIRROR_MS = 15 * MINUTE;
+const MIRROR_PUSH_MS = HOUR;
 const PUSH_EVERY_MS = 24 * HOUR;
 
 const when = (at) => new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-const blank = () => ({ queueSince: null, mark: null, queuePushed: false, backupPushedAt: null });
+const blank = () => ({ queueSince: null, mark: null, queuePushed: false, backupPushedAt: null, mirrorPushed: false });
 
 function planOf(i) {
   const was = { ...blank(), ...(i.track || {}) };
@@ -54,6 +59,14 @@ function planOf(i) {
     items.push({ id: 'ticket-store|' + trouble.since, kind: 'ticket-store', line });
   }
 
+  const stuck = i.mirrorTrouble;
+  if (stuck && Number.isFinite(stuck.since) && i.now - stuck.since >= MIRROR_MS) {
+    const minutes = Math.floor((i.now - stuck.since) / MINUTE);
+    const line = oneLine('The ticket mirror has sent nothing to Jira for ' + minutes + ' minutes: ' + stuck.queue + (stuck.queue === 1 ? ' write waits' : ' writes wait') + ', the oldest for ticket ' + stuck.ticket + '. The last error: ' + (stuck.error || 'none') + '. See Health on the Metrics page.', 400);
+    items.push({ id: 'ticket-mirror|' + stuck.since, kind: 'ticket-mirror', line });
+    if (i.canPush && !track.mirrorPushed && i.now - stuck.since >= MIRROR_PUSH_MS) pushes.push({ kind: 'mirror', title: 'ticket mirror is stuck', line: 'The ticket mirror has sent nothing to Jira for ' + minutes + ' minutes. ' + stuck.queue + (stuck.queue === 1 ? ' write waits.' : ' writes wait.') });
+  } else if (!stuck) track.mirrorPushed = false;
+
   const toolBad = i.store === 'postgres' && !!i.tool && i.tool.ok === false && !!i.tool.line;
   const checked = i.store === 'postgres' && i.backupKnown !== false && !toolBad;
   const neverWorked = checked && !Number.isFinite(i.lastBackupAt) && !!i.lastTry && i.lastTry.ok === false;
@@ -71,6 +84,6 @@ function planOf(i) {
   return { track, items, pushes };
 }
 
-const sent = (track, kind, now = Date.now()) => ({ ...track, ...(kind === 'queue' ? { queuePushed: true } : { backupPushedAt: now }) });
+const sent = (track, kind, now = Date.now()) => ({ ...track, ...(kind === 'queue' ? { queuePushed: true } : kind === 'mirror' ? { mirrorPushed: true } : { backupPushedAt: now }) });
 
-export { planOf, sent, blank, QUEUE_MS, BACKUP_MS, TICKET_MS, PUSH_EVERY_MS };
+export { planOf, sent, blank, QUEUE_MS, BACKUP_MS, TICKET_MS, MIRROR_MS, MIRROR_PUSH_MS, PUSH_EVERY_MS };

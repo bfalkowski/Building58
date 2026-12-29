@@ -12298,6 +12298,9 @@
                       "null"
                     ]
                   },
+                  "stuck": {
+                    "type": "boolean"
+                  },
                   "compare": {
                     "type": [
                       "object",
@@ -12322,6 +12325,7 @@
                   "tickets",
                   "queue",
                   "oldest",
+                  "stuck",
                   "compare"
                 ],
                 "additionalProperties": true

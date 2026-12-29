@@ -22,7 +22,7 @@
 // setupMerges is [{ id, pr, ticket, head, files: [{ file, diff }] }] from relay/autopilot.ts: a PR that Autopilot merged under the Let Autopilot merge a Dockerfile, compose or CI PR rung, kind setup-merged, low, with the diff of those files.
 // oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
 // image is [{ id, line }] from relay/image-need.ts: kind image-old, the running image is older than the code needs.
-// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, store-backup, the last database backup is older than 36 hours or never worked, backup-tool (high), pg_dump is missing or older than the server (relay/backup-tools.ts), and ticket-store, Jira has not answered for 15 minutes.
+// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours or never worked, and backup-tool (high), pg_dump is missing or older than the server (relay/backup-tools.ts), and ticket-store, Jira has not answered for 15 minutes, and ticket-mirror (high), the ticket mirror's oldest unsent write is older than 15 minutes.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
@@ -144,13 +144,13 @@ import { oneLine, keepLines } from './clean.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
-  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'backup-tool'],
+  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool'],
   low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -280,6 +280,7 @@ const WHY = {
   'image-old': 'Only you can pull a new image and start the room from it.',
   'store-queue': 'Only you can fix the database the room saves to.',
   'ticket-store': 'Only you can fix the Jira address, the login or the site that does not answer.',
+  'ticket-mirror': 'Only you can fix what Jira refuses, or take the property out of the issue, and then restart the relay so it tries the set-aside writes again.',
   'backup-tool': 'Only you can put the right pg_dump in the image: pull a new image or install postgresql-client at the server\'s version.',
   'store-backup': 'Only you can fix the database backup: it needs the database and its disk.',
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
@@ -449,7 +450,7 @@ function listOf(input) {
     if (n && n.id && n.line && ticket) items.push({ kind: 'hold-look', who: 'the PM', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.storeHealth) || []) {
-    if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup' || n.kind === 'backup-tool' || n.kind === 'ticket-store')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+    if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup' || n.kind === 'ticket-store' || n.kind === 'backup-tool' || n.kind === 'ticket-mirror')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.image) || []) {
     if (n && n.id && n.line) items.push({ kind: 'image-old', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });

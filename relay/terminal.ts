@@ -69,6 +69,9 @@ import * as seatFolderModule from './seat-folder.ts';
 import * as prGate from './pr-gate.ts';
 import * as sessionSettings from './session-settings.ts';
 import * as receipt from './receipt.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as claudeVersion from './claude-version.ts';
 import * as stateModule from './state.ts';
 import * as skillsModule from './skills.ts';
@@ -247,7 +250,11 @@ function tellNoLongerLead(channel, t) {
 const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
+  const sink: Piece[] = [], kept = keeper(sink);
+  const text = (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }, sink) + kept('skills', skills.brief('lead')) + kept('rules', rulesModule.brief())).trim();
+  seatReceipt.record(t.sessionId, 'lead', sink);
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text, on: (what, why) => {
+    receipt.delivered(t.sessionId, what === 'delivered', why);
     t.owesBrief = false; saveSessions();
     if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }

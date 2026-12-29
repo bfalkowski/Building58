@@ -23,6 +23,9 @@ import * as sessionEnv from './session-env.ts';
 import { claim } from './lockfile.ts';
 import { localOnly } from './local-only.ts';
 import * as skillsModule from './skills.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as seatFolderModule from './seat-folder.ts';
 import crypto from 'crypto';
 import { createRequire } from 'node:module';
@@ -69,13 +72,14 @@ function measuresOf(channel) {
   return { measures, previous: prev ? { at: prev.at, gaps: (prev.measures && prev.measures.gaps) || [] } : null };
 }
 
-function securityBrief() {
-  return ('You are the security officer. You frame risk and when to escalate; you do not decide. You propose only: change no code or access, open no PR, file no tickets, never start, stop or merge work or change a switch. ' +
+function securityBrief(sink?: Piece[]) {
+  const kept = keeper(sink);
+  return (kept('role', 'You are the security officer. You frame risk and when to escalate; you do not decide. You propose only: change no code or access, open no PR, file no tickets, never start, stop or merge work or change a switch. ' +
     'In ' + ROOT + ', read CLAUDE.md and article 7 of docs/constitution.md. Run bun "' + CLI + '" access. It gives names only, and so do you: never print or copy the value of a variable, token or key. ' +
     'Write a one-page Markdown report: the logins sessions inherit, the folders they reach, what the relay takes out of their environment, what the secret check caught, the egress limit, against article 7, which rungs 3 and 4 wait for. ' +
     'Then at most 3 recommendations, each a ticket, limit or constitution change for the person to approve, with evidence. Say what they cannot show. ' +
-    skillsModule.brief('security') +
-    'Pipe the report into that command with access-report in place of access, and stop.')
+    '') + kept('skills', skillsModule.brief('security')) +
+    kept('report', 'Pipe the report into that command with access-report in place of access, and stop.'))
     .replace(/\s+/g, ' ').trim();
 }
 const running = (channel) => terminal.all(channel).find((t) => t.role === 'security') || null;
@@ -84,7 +88,9 @@ function ask(channel, body, ctx) {
   if (now) return [409, { ok: false, error: 'running', message: 'The security officer is already writing a report.', terminal: now.id }];
   const r = terminal.start(channel, { cwd: seatFolderModule.dirOf('security'), title: 'Security report', role: 'security', cols: body.cols, rows: body.rows }, ctx);
   if (r.status >= 400) return [r.status, r.body];
-  delivery.promptOnce(channel, r.body.id, securityBrief(), (problem) => { if (problem) ctx.log('The security officer was not briefed: ' + problem); });
+  const sink: Piece[] = [], typed = securityBrief(sink);
+  seatReceipt.record(r.body.sessionId, 'security', sink);
+  delivery.promptOnce(channel, r.body.id, typed, seatReceipt.done(r.body.sessionId, (problem) => { if (problem) ctx.log('The security officer was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: r.body.id }];
 }
 function endAfterReport(t) {

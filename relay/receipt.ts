@@ -7,6 +7,9 @@
 // loaded, why }. kind is brief (a piece of the typed brief), skill, lesson, claude-md or settings. how is typed
 // (the relay typed it into the session), flag (the --append-system-prompt of a Dev's rules), settings (the --settings argument) or file (Claude Code or the session reads
 // it from a file). sha256 is the hash of the part's bytes. why is a short reason, set only when loaded is false.
+// A Dev started from a task gets its brief, lesson and skill parts from relay/tasks.ts. The Lead, the PM, a reviewer, the manager, the COO
+// and the security officer get theirs from relay/seat-receipt.ts, from their briefs made in named parts (relay/brief-parts.ts): the same
+// kinds, and the lesson parts only where the brief carries lessons (a reviewer's). The PM's per-ticket check and sort prompts are not parts.
 // A receipt that cannot be written is logged and the session starts anyway: a receipt never stops work.
 // The receipt holds no text of a part: not the part, not a prefix of it.
 //
@@ -27,6 +30,8 @@
 //   version(sessionId, v)                         fills in the Claude Code version when it was not known at the start
 //   delivered(sessionId, ok, why?)                marks each typed part as loaded, or not loaded with why
 //   read(sessionId)                               the receipt, or null
+//   prune(now?)                                   deletes each receipt file last written more than KEEP_DAYS (30) ago, and returns how many; begin runs it
+//                                                 at most once an hour, so the folder does not grow without end. A failure to delete is logged, never thrown.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -36,6 +41,8 @@ import * as files from './store.ts';
 type Part = { kind: string; name: string; bytes: number; sha256: string; how: string; loaded: boolean; why: string | null };
 type Receipt = { sessionId: string; role: string | null; model: string; claudeVersion: string | null; at: string; parts: Part[] };
 
+const KEEP_DAYS = 30, PRUNE_EVERY = 60 * 60 * 1000;
+let prunedAt = 0;
 const sha = (data: string | Buffer) => crypto.createHash('sha256').update(data).digest('hex');
 const dir = () => path.join(state.dir(), 'receipts');
 const fileOf = (sessionId: string) => path.join(dir(), String(sessionId).replace(/[^\w.-]/g, '_') + '.json');
@@ -62,7 +69,24 @@ function write(r: Receipt) {
   } catch (e) { console.error('Could not keep the receipt of session ' + r.sessionId + ': ' + e.message); }
 }
 
+function prune(now = Date.now()) {
+  let gone = 0;
+  let names: string[] = [];
+  try { names = fs.readdirSync(dir()); } catch (e) { return 0; }
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    const file = path.join(dir(), name);
+    try {
+      if (now - fs.statSync(file).mtimeMs <= KEEP_DAYS * 86400000) continue;
+      fs.rmSync(file);
+      gone++;
+    } catch (e) { console.error('Could not prune the receipt ' + name + ': ' + e.message); }
+  }
+  return gone;
+}
+
 function begin(sessionId: string, info: { role: string | null; model: string | null; claudeVersion: string | null; parts: Part[] }) {
+  if (Date.now() - prunedAt > PRUNE_EVERY) { prunedAt = Date.now(); prune(); }
   const was = read(sessionId);
   if (was) {
     if (info.model) was.model = info.model;
@@ -101,4 +125,4 @@ function delivered(sessionId: string, ok: boolean, why?: string) {
 }
 
 export type { Part, Receipt };
-export { sha, part, filePart, begin, add, version, delivered, read, fileOf };
+export { sha, part, filePart, begin, add, version, delivered, read, fileOf, prune, KEEP_DAYS };

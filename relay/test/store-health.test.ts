@@ -81,3 +81,19 @@ test('with pg_dump missing at start the relay says so in one line, Health shows 
   await watch.checkAtStart({ name: 'files', check: missing, log: (l) => more.push(l) });
   assert.deepStrictEqual(more, [], 'the files store makes no dump, so no check');
 });
+
+test('a stuck ticket mirror reaches Needs you through setMirror: the oldest write of 16 minutes gives a high item, 14 minutes none', async () => {
+  const at = Date.UTC(2026, 11, 29, 0, 0);
+  let trouble: any = { since: at, queue: 380, ticket: '1963', error: 'did not sign' };
+  watch.setMirror(() => null, () => trouble);
+  const push = async () => true;
+  await watch.sweep(at + 14 * MIN, push);
+  assert.deepStrictEqual(watch.needsOf(), []);
+  await watch.sweep(at + 16 * MIN, push);
+  const listed = needsPlan.listOf({ seats: [], tasks: [], storeHealth: watch.needsOf() });
+  assert.deepStrictEqual([listed.length, listed[0].kind, needsPlan.severityOf(listed[0].kind)], [1, 'ticket-mirror', 'high']);
+  trouble = null;
+  await watch.sweep(at + 17 * MIN, push);
+  assert.deepStrictEqual(watch.needsOf(), []);
+  watch.setMirror(() => null);
+});
