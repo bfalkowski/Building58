@@ -37,7 +37,7 @@
 //   stopped is still ending: the one relay/stop-verdict.ts forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
 //
-// A reviewer refused by auto mode (relay/refused.ts, reviewRefused) is stopped and one fresh review of the same head is queued, not counted; a second refusal on the same head sets the PR's failed mark with the command and the reason.
+// A reviewer refused by auto mode (relay/refused.ts, reviewRefused) is stopped and one fresh review of the same head is queued, not counted; a second refusal on the same head sets the PR's failed mark with the command and the reason, except a second refusal at ticket.ts verdict (ticket 2355): that queues one more review whose brief says to run the verdict command as a line of its own (pending.alone, ALONE), and a third sets the failed mark.
 //
 // Every review that starts, first, follow-up or Get a review, is told to the PR's Dev as a saved message:
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
@@ -93,6 +93,7 @@ import * as pause from './pause.ts';
 import { livenessOf } from './liveness.ts';
 import { samePr } from './desk.ts';
 import * as tasks from './tasks.ts';
+import * as headToHead from './head-to-head.ts';
 import * as checkouts from './checkouts.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
@@ -151,7 +152,7 @@ function say(channel, text, state?, id?) {
   if (ctx) ctx.log(text);
 }
 
-const isReviewer = (t) => t.role === 'reviewer' || !!t.reviewOf;
+const isReviewer = (t) => !headToHead.isInfo(t) && (t.role === 'reviewer' || !!t.reviewOf);
 function sessionOf(channel, ev) {
   const sid = String(ev.session_id || '');
   return terminal.all(channel).find((t) => (ev.terminal && t.id === ev.terminal) || (sid && t.sessionId.startsWith(sid))) || null;
@@ -186,14 +187,20 @@ async function startReview(channel, body) {
   } finally { starting.delete(key); }
 }
 const startedNews = (channel, out, what) => say(channel, 'A reviewer is starting ' + what + '. Click them to watch.', 'wait', out.id);
+async function startTrial(channel, pr, held, lessons) {
+  const task = tasks.list(channel).find((t) => t.pr === pr);
+  if (!headToHead.isTrial(task)) return;
+  const out = await startReview(channel, headToHead.trialBody(task, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids }));
+  say(channel, out.ok ? 'A second reviewer, for information only, is reading PR ' + number(pr) + '. Its verdict does not count.' : 'The second reviewer of PR ' + number(pr) + ' did not start, so only the counted review runs: ' + (out.message || 'no reason given') + '.', out.ok ? 'wait' : 'off', out.id);
+}
 async function firstReview(channel, pr, held) {
   const c = chOf(channel);
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
+  const out = await startReview(channel, { from: held.from, pr, prompt: headToHead.blindFor(tasks.list(channel).find((t) => t.pr === pr)) + prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
-  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
+  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); await startTrial(channel, pr, held, lessons); return; }
   const rec = c.prs[pr];
   if (!rec) return;
   rec.count = Math.max(0, rec.count - 1);
@@ -225,6 +232,7 @@ async function history(channel, pr, used) {
   } catch (e) { return ''; }
 }
 const REPLY_MAX = 3000;
+const ALONE = ' Auto mode refused the reviewer before you at the verdict command, twice. Run the verdict command (verdict merge or verdict fix) as the only command of its line, with nothing before it and nothing after it: no cd, no &&, no ; and no gh call on that line. Then post your review comment as a separate command.';
 async function replyBrief(pr, others = 0) {
   let reply = '';
   try {
@@ -253,7 +261,7 @@ async function followUp(channel, pr, from) {
   let base, prompt;
   const lessons = lessonsFor(channel, pr);
   try {
-    const extra = hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr);
+    const extra = hooks.autopilotView.fn.ask(channel) + (p.alone ? ALONE : '') + hooks.autopilotView.fn.gateNote(channel, pr);
     base = (p.same ? await replyBrief(pr, extra.length + lessons.text.length) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + extra;
     prompt = base + await history(channel, pr, base.length + lessons.text.length) + lessons.text;
     if (prompt.length > terminal.MAX_PROMPT) prompt = base + lessons.text;
@@ -854,7 +862,8 @@ function reviewRefused(channel, pr, move) {
     return false;
   }
   const queued = !rec.first && !rec.pending;
-  if (queued) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
+  if (queued) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true, ...(move.refused.alone ? { alone: true } : {}) };
+  if (!queued && rec.pending && move.refused.alone) rec.pending.alone = true;
   rec.why = null;
   save();
   if (!queued) { say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A review already waits to start.', 'wait'); return true; }
@@ -882,4 +891,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

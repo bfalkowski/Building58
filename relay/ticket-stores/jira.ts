@@ -44,6 +44,10 @@
 //   the room's facts, components and fix version come with putLink: link.facts { reviewer, reviewRounds, findingsFixed, tokens, fixVersion } and link.files (the paths the PR changed). PR link and merge commit are filled from the
 //              link itself. Each field that has a setting is written in its own PUT, so one Jira refuses (a 4xx) is logged and the others go on. The components are the project's own components named relay, office, shared, docs or deploy
 //              for a changed folder of that name; the fix version is the project's version of that name. A component or version the project lacks is left out.
+//   start date  when a ticket is first written as started, the room keeps startedAt in its property and sets the project's date field called Start date (RELAY_JIRA_START_FIELD, open()'s startField) to that day, once: a field that already has a date is left alone, and a project with no such date field gets none.
+//   time in each state  Jira's own changelog holds it: each status the room moves a ticket to (the map, and the stage statuses of relay/jira-columns.ts) is a real transition, so cycle time, the control chart and the cumulative flow need no other tool.
+//   work logged  when a started ticket is first written as done and the project has time tracking on (GET /configuration says timeTrackingEnabled; a login that cannot read it counts as off), one worklog of the minutes from startedAt to now, starting at startedAt, once (workLogged in the property; a worklog with the room's text is never added again).
+//               Both writes are tolerated: a refusal by Jira is logged and the queue goes on.
 //   b58-test   the one label with the b58- prefix that is kept when a write sets the labels: the rehearsal (relay/jira-rehearsal.ts) marks its issues with it
 //   priority   the label b58-priority-high, -normal or -low (the room reads this one back)
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
@@ -72,6 +76,7 @@
 //   links      the Duplicate link ("duplicates") from a ticket rejected as replaced or merged to each ticket in closedFor, and its transition to Done carries the resolution Duplicate when the project has it (sent again without it if Jira refuses it).
 //              The Relates link ("relates to") from a follow-up to fromTicket, the ticket it came from, and a remote link of that relationship to fromPr, the PR. Each is made once: a link already there is not made again. A project with no such link type
 //              (GET /issueLinkType) makes none, and a project with no Blocks type keeps blockedBy in the room's property. A refusal of such a link by Jira (a 4xx) is logged and does not fail the write.
+//   attachments  putAttachment(project, id, { name, data }) posts one file (data is base64) to the issue's attachments (ticket 2258, part 7; relay/jira-attachments.ts decides what and how big).
 //   PR links   putLink(project, id, { url, title, status, branch, mergeCommit }) posts a remote link (ticket 2258): the GitHub icon, the title, the status of open,
 //              merged or closed, with the branch and merge commit in its summary. Its globalId is the PR address, so Jira updates the one link and never makes a second. A url that is not a GitHub PR is refused.
 //
@@ -105,6 +110,8 @@ const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
 const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
+const WORKLOG = 'Time from start to merge, logged by the room.';
+const jiraTime = (ms: number) => new Date(ms).toISOString().replace('Z', '+0000');
 const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
@@ -216,6 +223,7 @@ function open(options?) {
   const explicit = Object.assign({}, given || {});
   for (const k of Object.keys(explicit)) if (!KEYS.includes(k) || typeof explicit[k] !== 'string' || !explicit[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name');
   const NAMES = namesOf(process.env, Object.assign({}, o.fieldNames, o.agentField !== undefined ? { agent: o.agentField } : {}));
+  const START_FIELD = pick(o.startField, 'RELAY_JIRA_START_FIELD') || 'Start date';
   const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task', JAM = pick(o.jamType, 'RELAY_JIRA_JAM_TYPE');
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
@@ -253,11 +261,12 @@ function open(options?) {
   const keyOf = (project) => keys.get(project) || null;
   const idOf = (project, id) => { const k = keyOf(project); const m = ISSUE.exec(String(id)); return k && m && m[1] === k ? String(id) : null; };
 
-  async function call(method, path, body?, allow?) {
+  async function call(method, path, body?, allow?, form?: FormData) {
     for (let tries = 1; ; tries++) {
       let res;
       try {
-        res = await doFetch(url + '/rest/api/3' + path, { method, headers: { authorization: auth, accept: 'application/json', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
+        const headers: Record<string, string> = { authorization: auth, accept: 'application/json', ...(form ? { 'x-atlassian-token': 'no-check' } : { 'content-type': 'application/json' }) };
+        res = await doFetch(url + '/rest/api/3' + path, { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)), signal: AbortSignal.timeout(TIMEOUT) });
       } catch (e) {
         throw Object.assign(new Error('Jira did not answer ' + method + ' ' + path.split('?')[0] + ': ' + oneLine(e && e.message, 200)), { down: true });
       }
@@ -280,7 +289,8 @@ function open(options?) {
   const checked = new Map(), projectTypes = new Map<string, string[]>(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
   const fallback = resolve(explicit, []);
   const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
-  const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '');
+  let startId: string | null = null, timeOn = false, timingLooked = false;
+  const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '') + (startId ? ',' + startId : '');
   async function lookAgent() {
     if (!Object.keys(NAMES).length || agentLooked) return;
     const all = (await call('GET', '/field')) || [];
@@ -292,6 +302,15 @@ function open(options?) {
       if (f) factFields.set(k, { id: String(f.id), type: f.schema ? f.schema.type : 'string' });
     }
     agentLooked = true;
+  }
+  async function lookTiming() {
+    if (timingLooked) return;
+    let all: any = [];
+    try { all = (await call('GET', '/field')) || []; } catch (e) { if (e && (e.down || e.status === 401)) throw e; }
+    const hit = (Array.isArray(all) ? all : []).find((x) => x && sameName(x.name, START_FIELD) && x.schema && x.schema.type === 'date');
+    startId = hit ? String(hit.id) : null;
+    try { const c = await call('GET', '/configuration'); timeOn = !!c && c.timeTrackingEnabled === true; } catch (e) { if (e && (e.down || e.status === 401)) throw e; timeOn = false; }
+    timingLooked = true;
   }
   async function lookLinkTypes() {
     if (linkTypes !== undefined) return;
@@ -310,6 +329,7 @@ function open(options?) {
     if (!key) throw new Error('No Jira project keeps the tickets of channel ' + project + '. Set RELAY_JIRA_PROJECT.');
     if (!me) me = (await call('GET', '/myself')).accountId;
     await lookAgent();
+    await lookTiming();
     await lookLinkTypes();
     if (!checked.has(key)) {
       const found = await call('GET', '/project/' + key + '/statuses');
@@ -566,7 +586,18 @@ function open(options?) {
       const want = workerOf(ticket), have = (f && typeof f[agentId] === 'string' && f[agentId]) || null;
       if (have !== want) fields[agentId] = want;
     }
+    if (ticket.startedAt && !Number.isFinite(Date.parse(ticket.startedAt))) delete ticket.startedAt;
+    if (ticket.status === 'started' && !ticket.startedAt) ticket.startedAt = new Date(clock()).toISOString();
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
+    if (startId && ticket.status === 'started' && !(f && f[startId])) await tolerate('the start date of ' + key, () => call('PUT', '/issue/' + key, { fields: { [startId as string]: String(ticket.startedAt).slice(0, 10) } }));
+    if (timeOn && ticket.status === 'done' && ticket.startedAt && !ticket.workLogged) {
+      const spent = Math.max(60, Math.round((clock() - Date.parse(ticket.startedAt)) / 60000) * 60);
+      const logged = await tolerate('the work logged on ' + key, async () => {
+        const there = await call('GET', '/issue/' + key + '/worklog');
+        if (!((there && there.worklogs) || []).some((w) => w && w.comment && fromAdf(w.comment).startsWith(WORKLOG))) await call('POST', '/issue/' + key + '/worklog', { timeSpentSeconds: spent, started: jiraTime(Date.parse(ticket.startedAt)), comment: toAdf(WORKLOG) });
+      });
+      if (logged) ticket.workLogged = true;
+    }
     if (!priorities || !priorities.length) priorities = await namesAt('/priority');
     const named = priorities.find((n) => sameName(n, priorityOf(ticket.priority)));
     if (named && !(f && f.labels.includes(LABEL + 'priority-' + ticket.priority))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
@@ -643,6 +674,18 @@ function open(options?) {
       if (!(await readOne(key, [404]))) return null;
       await remoteLink(key, link, 'pull request', 'b58-pr=');
       await putFacts(project, key, link);
+      return { ok: true };
+    },
+    async putAttachment(project, id, file) {
+      const key = idOf(project, id);
+      if (!key) return null;
+      await check(project);
+      if (!(await readOne(key, [404]))) return null;
+      const name = oneLine(file && file.name, 120).replace(/[\\/]/g, '_');
+      if (!name || !file || typeof file.data !== 'string') throw Object.assign(new Error('The attachment has no name or no data.'), { status: 400 });
+      const form = new FormData();
+      form.append('file', new Blob([Buffer.from(file.data, 'base64')]), name);
+      await call('POST', '/issue/' + key + '/attachments', undefined, undefined, form);
       return { ok: true };
     },
     async update(project, id, changes, options?) {

@@ -4,6 +4,7 @@
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+// When it turned itself off for a start the start check refused (c.off.cause, start_check), each look asks the start check again (reviveOff); once it passes Autopilot is on, the autopilot-off item is gone and the chat says so. Another cause stays for the person.
 // With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
@@ -277,7 +278,7 @@ const git = (cwd, args) => new Promise((resolve, reject) => execFile('git', args
 
 const verdictAsk = () => ' Mark each finding blocking, fix now or follow-up. Blocking: a bug, or something that does not do what the PR says. ' +
   'Fix now: small and safe to fix in this PR, such as a wording fix, a missing test case, a named const or a doc line. Follow-up: real work outside this PR. ' +
-  'Before you post, run bun ' + JSON.stringify(tickets.CLI) + ' verdict merge only if no finding is blocking or fix now, or verdict fix if one is, so the Dev fixes it in this PR. Then post. ' +
+  'Before you post, run bun ' + JSON.stringify(tickets.CLI) + ' verdict merge only if no finding is blocking or fix now, or verdict fix if one is, so the Dev fixes it in this PR. Run it as a line of its own: your shell already starts in your checkout, so no cd, no &&, no ; and no | on that line, and no gh call after it, because auto mode refuses a chained line. Then post. ' +
   'Post one comment that starts with the line ## Review of <the commit you read>, says what you checked, and has a line Verdict: merge or Verdict: fix that matches the command. ' +
   'Post it with gh pr comment <PR> --body-file - and the text in a quoted heredoc (<<\'EOF\'), never with --body -, which posts a dash. A comment with no verdict line or no words does not count as a review, and the room starts the review again.';
 hooks.autopilotView({ owed: (channel) => !!owedFirst.canStart(tasks.list(channel).filter((t) => open(channel, t))), follows: isOn, ask: () => verdictAsk(), verdictOf: (channel, pr) => verdictOf(channel, pr),
@@ -295,6 +296,7 @@ async function giveVerdict(channel, agent, kind) {
   if (!pr) return [409, { ok: false, error: 'no_pr', message: 'Only a reviewer of a PR gives a verdict.' }];
   if (!['merge', 'fix'].includes(kind)) return [400, { ok: false, error: 'bad_verdict', message: 'A verdict is merge or fix.' }];
   if (agent.posted) return [409, { ok: false, error: 'posted', message: 'Your review is posted, so its verdict is kept as it was.' }];
+  if (headToHead.isInfo(agent)) return [200, { ok: true, pr, kind, info: true, message: 'This review is information in a head-to-head, so its verdict is not kept and does not count. Post your review.' }];
   let commit;
   try { commit = await git(agent.cwd, ['rev-parse', 'HEAD']); } catch (e) { return [409, { ok: false, error: 'no_commit', message: 'Could not read the commit of this checkout: ' + e.message }]; }
   const rec = recOf(channel, pr);
@@ -423,8 +425,9 @@ async function judgePost(channel, t) {
   const body = await commentBody(url).catch(() => null);
   if (body !== null) for (const fn of hooks.reviewVerdict.fns) { try { fn(channel, pr, { url, kind: v.kind, commit: v.commit, body }); } catch (e) { console.error('A review verdict callback failed: ' + e.message); } }
 }
-hooks.reviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
+hooks.reviewPosted((channel, t) => { if (headToHead.isInfo(t)) return; checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
 hooks.reviewDone(async (channel, t) => {
+  if (headToHead.isInfo(t)) return;
   await checking.get(t.sessionId);
   const rec = chOf(channel).prs[t.reviewOf];
   if (rec && rec.verdicts.some((x) => x.sessionId === t.sessionId && x.posted)) return;
@@ -646,6 +649,7 @@ async function tick() {
     await findLatePosts();
     for (const channel of proposals.channels()) await tickets.sweepProposals(channel).catch((e) => { if (ctx) ctx.log('Could not sweep the proposals: ' + e.message); });
     for (const channel of Object.keys(store)) await tickets.startByAssignee(channel).catch((e) => { if (ctx) ctx.log('Could not start by assignee: ' + e.message); });
+    for (const channel of Object.keys(store)) await reviveOff(channel).catch((e) => { if (ctx) ctx.log('Could not check why Autopilot is off: ' + e.message); });
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
@@ -1435,12 +1439,21 @@ async function maybeStartOnce(channel, skip: Set<string>) {
     }
     if (refusal.act === 'off') {
       note(channel, 'Could not start ' + next.id + ': ' + out.message);
-      c.on = false; c.off = plan.offItem(next.id, out, Date.now()); save(); terminal.rebriefLead(channel);
+      c.on = false; c.off = plan.offItem(next.id, out, Date.now(), next.repo); save(); terminal.rebriefLead(channel);
       note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.');
       return;
     }
     note(channel, 'Started ' + next.id + ': ' + next.title);
   } finally { starting = false; }
+}
+
+async function reviveOff(channel) {
+  const c = chOf(channel), off = c.off, cause = !c.on && off && off.cause;
+  if (!cause) return;
+  const answer = await startCheck.gate(channel, cause.repo);
+  if (!answer.ok || c.on || c.off !== off) return;
+  c.on = true; c.off = null; c.idle = null; save(); terminal.rebriefLead(channel);
+  note(channel, 'Autopilot turned on again by itself: the start check that stopped it passes now.');
 }
 
 const STOP_WAIT = 5000;

@@ -49,6 +49,7 @@ import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as jiraComments from './jira-comments.ts';
 import * as jiraLinks from './jira-links.ts';
+import * as jiraAttachments from './jira-attachments.ts';
 import * as jiraBoard from './jira-board.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
@@ -189,6 +190,7 @@ const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 function commentOnJira(sink) {
   const links = jiraLinks.create({ sink });
+  const attachments = jiraAttachments.create({ sink });
   const comments = jiraComments.create({ store: sink, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
   const prOf = async (task) => {
@@ -199,7 +201,7 @@ function commentOnJira(sink) {
     const pr = await prOf(task);
     await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
   };
-  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); };
+  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) { await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); await attachments.observe(channel, task, { body: pr.body }); } };
   const merged = async (channel, task) => {
     const pr = await prOf(task);
     if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
@@ -225,7 +227,7 @@ store.update = async (project, id, changes, options?) => {
 
 const mirrorStore = secondStore ? (swapped ? firstStore : secondStore) : null;
 const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
-if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); }, putLink: async (channel, id, link) => { mirror.link(channel, id, link); } });
+if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); }, putLink: async (channel, id, link) => { mirror.link(channel, id, link); }, putAttachment: async (channel, id, file) => { mirror.attachment(channel, id, file); } });
 if (mirror) mirror.kick();
 cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
@@ -350,10 +352,11 @@ const needsYouOf = (channel) => needsYouModule.boardOf(channel, Date.now());
 async function view(channel, ticket, all, needs?) {
   const task = tasks.ofTicket(channel, ticket);
   const { assignee, history: steps } = history.view(channel, ticket, task);
+  const sideBySide = task && task.headToHead ? (await metricsModule.headToHeadOf(channel, ticket))[0] : undefined;
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -1027,13 +1030,14 @@ const taskBody = (channel, ticket, by) => ({ title: ticket.title, brief: notes.w
 const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
-  let pair = null;
+  let pair = null, trial = null;
   if (body.headToHead !== undefined) {
     if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person starts a head-to-head: it costs two Devs and two reviews for one ticket.' }];
     const p = headToHead.plan(body.headToHead);
     if (!p.ok) return [p.status, { ok: false, error: p.error, message: p.message }];
-    if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
-    pair = p;
+    if (p.role === 'reviewer') trial = headToHead.trialOf(p);
+    else if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
+    else pair = p;
   }
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
@@ -1060,7 +1064,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
     if (refused) return refused;
     const settledNote = blockers.startNote(ticket, all);
     const made = (extra) => tasks.create(channel, { ...taskBody(channel, ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
-    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
+    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : trial ? { reviewTrial: trial } : {});
     let second = null;
     if (pair && status < 400) {
       [status, second] = await made({ skillSet: pair.sets[1], headToHead: pairSide(pair, 1) });
@@ -1197,12 +1201,23 @@ const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
 const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
 const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
+const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
+function pmKindOff(channel, agent, now, kind) {
+  const no = (message) => [403, { ok: false, error: 'forbidden', message }];
+  if (!trust.may(trust.MERGE)) return no('The person has not let the PM set a kind. They raise PM trust to Close and merge in Settings. Until then, the person sets it.');
+  if (pmCheck.seat(channel) !== agent) return no('Another PM is running, and only the standing PM, or else the newest running PM, may set a kind.');
+  if (now.status !== 'triage') return no('The PM sets a kind only on a ticket in Triage. ' + now.id + ' is ' + now.status + '.');
+  if (now.kind) return no(now.id + ' already has kind ' + now.kind + '. Only the person changes it.');
+  if (!kind || kind === JAM) return no(kind ? 'The PM does not give kind jam: it changes the priority. The person does.' : 'The PM gives a kind and does not clear one.');
+  return null;
+}
 const clearsHold = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'mark' && (body.mark === null || body.mark === '');
 async function edit(channel, ticket, body, agent) {
   const asked = EDITABLE.filter((k) => body[k] !== undefined);
   if (!asked.length) return [400, { ok: false, error: 'bad_param', message: 'Give at least one of ' + EDITABLE.map((k) => '"' + k + '"').join(', ') + '.' }];
   const pmClears = clearsHold(body, agent);
-  const theirs = agent && !pmClears ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
+  const pmKind = setsKind(body, agent);
+  const theirs = agent && !pmClears && !pmKind ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
   const want: Record<string, any> = {};
@@ -1251,7 +1266,8 @@ async function edit(channel, ticket, body, agent) {
     if (body.container === true && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked a container. This one is ' + state + '.' }];
     if (want.mark && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked. This one is ' + state + '.' }];
     if (body.shapes !== undefined && !['triage', 'ready', 'started'].includes(now.status)) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage, Ready or Started can change what it shapes. This one is ' + now.status + '.' }];
-    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, null); if (r.error) return r.error; want.kind = r.kind; }
+    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, pmKind ? agent : null); if (r.error) return r.error; want.kind = r.kind; }
+    if (pmKind) { const off = pmKindOff(channel, agent, now, want.kind); if (off) return off; if (!oneLine(body.why, MAX_WHY)) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why this kind, in one line of up to ' + MAX_WHY + ' characters.' }]; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
     const settingHold = body.mark === 'hold' && now.mark !== 'hold';
@@ -1284,7 +1300,16 @@ async function edit(channel, ticket, body, agent) {
     const approvalTaken = !!agent && now.status === 'ready' && personApproved(now) && (what.includes('title') || what.includes('body'));
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;
+    if (pmKind && what.includes('kind')) changes.kindBy = 'PM';
     const edited = await store.update(channel, now.id, changes);
+    if (pmKind && what.includes('kind')) {
+      try {
+        await appendNote(channel, now.id, agent, 'PM trust is Close and merge, so the PM set the kind to ' + want.kind + '. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { kind: now.kind || null, kindBy: null });
+        throw e;
+      }
+    }
     if (pmClears && what.includes('mark')) {
       try {
         await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));

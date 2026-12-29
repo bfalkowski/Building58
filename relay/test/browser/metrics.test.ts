@@ -545,3 +545,47 @@ pageTest('the Merges today dial takes its cap from the Merges a day setting, and
   assert.strictEqual(await p.page.locator('#dial-merges .sub').innerText(), 'of 10 a day');
   assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '10');
 });
+
+const withLoad = async (p, change) => {
+  await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
+    const got = await route.fetch();
+    const body = await got.json();
+    const last = body.load.points[body.load.points.length - 1];
+    Object.assign(last, { programMb: 512, limitMb: 2048, memoryShare: 0.25, cpuShare: 0.5, memoryPressure: 0.012, cpuPressure: 0.034 });
+    body.load.baseline = change;
+    await route.fulfill({ response: got, json: body });
+  });
+};
+const keyOf = { id: 'h|4|2048|host', host: 'h', cpus: 4, memoryMb: 2048, container: false };
+
+pageTest('the Room memory card shows real use against the limit, the pressures and each normal range once learned', () => full, async (p) => {
+  const median = { memory: 0.2, cpu: 0.4, memoryPressure: 0.005, cpuPressure: 0.02 }, top = { memory: 0.3, cpu: 0.9, memoryPressure: 0.05, cpuPressure: 0.1 };
+  await withLoad(p, { current: { key: keyOf, baseline: { id: keyOf.id, state: 'ready', days: 4.2, needsDays: 3, samples: 900, median, top } }, others: [] });
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-memory .normal-range');
+  assert.strictEqual(await card.getAttribute('data-state'), 'ready');
+  assert.match(await card.locator('p').first().innerText(), /Real memory use: 512 MB of 2 GB \(25%\), without the file cache\./);
+  const rows = (await card.locator('tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1), [['Memory use', '25%', '20%', '30%'], ['CPU use', '50%', '40%', '90%'], ['Memory pressure', '1.2%', '0.5%', '5%'], ['CPU pressure', '3.4%', '2%', '10%']]);
+  assert.match(await card.locator('p').last().innerText(), /900 samples over 4.2 days/);
+  assert.ok(!(await card.innerText()).includes('still learning'));
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Room memory card says still learning with the days so far under 3 days, and gives no range', () => full, async (p) => {
+  await withLoad(p, { current: { key: keyOf, baseline: { id: keyOf.id, state: 'learning', days: 1.5, needsDays: 3, samples: 40, median: null, top: null } }, others: [] });
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const card = p.page.locator('#chart-memory .normal-range');
+  assert.strictEqual(await card.getAttribute('data-state'), 'learning');
+  const rows = (await card.locator('tr').allInnerTexts()).map((r) => r.split('\t'));
+  assert.deepStrictEqual(rows.slice(1).map((r) => r.slice(1)), [['25%', 'still learning', 'still learning'], ['50%', 'still learning', 'still learning'], ['1.2%', 'still learning', 'still learning'], ['3.4%', 'still learning', 'still learning']]);
+  assert.match(await card.locator('p').last().innerText(), /Still learning what is normal: 1.5 of 3 days so far/);
+  await p.page.unroute(/\/metrics\?(?!.*format=)/);
+  await withLoad(p, { current: null, others: [] });
+  await p.page.reload();
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  assert.match(await p.page.locator('#chart-memory .normal-range p').last().innerText(), /0 of 3 days so far/);
+  assert.deepStrictEqual(p.errors, []);
+});

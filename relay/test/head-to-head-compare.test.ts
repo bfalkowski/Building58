@@ -46,3 +46,29 @@ test('a finished run with no merge verdict has no rounds and no minutes, and the
   assert.strictEqual(answer.headToHead.length, 1);
   assert.strictEqual(metrics.build({ now: Date.parse('2026-12-01T12:00:00.000Z'), range: '7d' }).headToHead.length, 0);
 });
+
+const patch = [
+  'diff --git a/relay/a.ts b/relay/a.ts', '--- a/relay/a.ts', '+++ b/relay/a.ts', '@@ -1,2 +1,3 @@', '-old', '+new', '+test(\'not a test file\')',
+  'diff --git a/relay/test/a.test.ts b/relay/test/a.test.ts', '--- a/relay/test/a.test.ts', '+++ b/relay/test/a.test.ts', '@@ -0,0 +1,3 @@', "+test('one', () => {", "+  it.skip('two', () => {});", '+  const x = 1;'
+].join('\n');
+
+test('a diff is counted in files, lines and added tests, and only a test file adds tests', () => {
+  assert.deepStrictEqual(compare.diffOf(patch), { files: 2, added: 5, removed: 1, testFiles: 1, tests: 2 });
+  assert.strictEqual(compare.diffOf(null), null);
+  assert.deepStrictEqual(compare.diffOf(''), { files: 0, added: 0, removed: 0, testFiles: 0, tests: 0 });
+});
+
+test('each side lists its tokens by session, its diff and its skill calls, and says not recorded when there is no row', () => {
+  const full = Object.assign(finished('ours', 1), {
+    spend: { id: 's1', role: 'dev', turns: 7, tokens: { input: 10, cacheWrite: 20, cacheRead: 30, output: 40 } },
+    skills: { id: 's1', calls: 3, names: { 'mattpocock-skills:tdd': 2, 'mattpocock-skills:code-review': 1 } },
+    diff: compare.diffOf(patch)
+  });
+  const [one] = compare.build({ pairs: [{ id: 'y1', ticket: '984', sides: [full, finished('theirs', 1)] }] });
+  const [a, b] = one.sides;
+  assert.deepStrictEqual(a.tokens, { tokens: 100, turns: 7 });
+  assert.deepStrictEqual(a.diff, { files: 2, added: 5, removed: 1, testFiles: 1, tests: 2 });
+  assert.deepStrictEqual(a.skillCalls, { calls: 3, names: [{ name: 'mattpocock-skills:code-review', count: 1 }, { name: 'mattpocock-skills:tdd', count: 2 }] });
+  assert.deepStrictEqual([b.tokens, b.diff, b.skillCalls], [null, null, null]);
+  assert.strictEqual('score' in a || 'winner' in one, false);
+});

@@ -146,9 +146,10 @@ test('the start check says in one line what the project lacks of this', async ()
   assert.match(got.note, /resolution Won't Do/);
   assert.match(got.note, /component office, shared, docs, deploy/);
   assert.match(got.note, /field Tokens used/);
+  assert.match(got.note, /date field Start date, time tracking/);
   assert.doesNotMatch(got.note, /field Reviewer/);
   assert.doesNotMatch(got.note, /priority High/);
-  const full = await start({ project: 'B58', fields: FIELDS.slice(0, 1), resolutions: ['Done', "Won't Do"], components: ['relay', 'office', 'shared', 'docs', 'deploy'] });
+  const full = await start({ project: 'B58', timeTracking: true, fields: [...FIELDS.slice(0, 1), { id: 'customfield_9', name: 'Start date', custom: true, schema: { type: 'date' } }], resolutions: ['Done', "Won't Do"], components: ['relay', 'office', 'shared', 'docs', 'deploy'] });
   fakes.push(full);
   const ok: any = await check({ ...env, RELAY_JIRA_FIELD_TOKENS: '' }, ((u, init) => fetch(String(u).replace('https://x.atlassian.net', full.url), init)) as typeof fetch);
   assert.doesNotMatch(String(ok.note), /no priority|no .*component|no .*field/);
