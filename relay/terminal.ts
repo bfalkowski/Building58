@@ -508,7 +508,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (own && typeof own.rules === 'string' && own.rules) args.push('--append-system-prompt', own.rules);
     if (role) skills.notice(channel);
     const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
-    const walls = seatFolderModule.deny(role, cwd);
+    const walls = seatFolderModule.deny(role || (body.role === 'acceptance' ? 'acceptance' : null), cwd);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     if (role === 'dev') settings.hooks = prGate.merge(settings.hooks);

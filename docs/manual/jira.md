@@ -128,6 +128,54 @@ Only the name and the state go to Jira, never a word a session said.
 
 To group the board by who works on a ticket, open the board's **Group by** and choose **Labels**, or **Agent** if the project has the field, or search with `labels = b58-dev-<name>`. To see the room state of a ticket the project has no column for, group by the label `b58-started`, `b58-ready` and the rest.
 
+## Setup page: columns, fields, filters and a dashboard
+
+One page to set a Jira project up for the room, in the order to do it. It works the same when Jira is the store and when it is the mirror. The room reads what the project has first; a thing you skip is left out and today's behavior stays (see the sections above). The start check lists what the project lacks in one line, and never stops the start for the eight column statuses, the fields or the filters; a status that `RELAY_JIRA_STATUS_MAP` names and the project lacks does stop it (see **The start check**). Nothing here needs admin rights on the room's account: a person with project admin rights does the steps in Jira once.
+
+### 1. Columns
+
+Add the eight statuses and one column for each, in the order given under **Columns of the board**: `Triage`, `Ready`, `Building`, `In review`, `Needs you`, `Done`, `Rejected`, `Parked`. Without the statuses `In review` and `Needs you`, a started ticket stays in `In Progress` and the filters below that name them find nothing. If you skip the columns, read those two states on the room's Board instead.
+
+### 2. Fields
+
+Add these fields to the project, put each on the issue screen, and name each in a setting (see **Priority, resolution, components and the room's own fields**):
+
+| Field | Type | Setting |
+| --- | --- | --- |
+| Agent | text | `RELAY_JIRA_AGENT_FIELD` |
+| Reviewer | text | `RELAY_JIRA_FIELD_REVIEWER` |
+| PR link | text | `RELAY_JIRA_FIELD_PR_LINK` |
+| Review rounds | number | `RELAY_JIRA_FIELD_REVIEW_ROUNDS` |
+| Findings fixed | number | `RELAY_JIRA_FIELD_FINDINGS_FIXED` |
+| Tokens used | number | `RELAY_JIRA_FIELD_TOKENS` |
+| Merge commit | text | `RELAY_JIRA_FIELD_MERGE_COMMIT` |
+| Start date | date | `RELAY_JIRA_START_FIELD` (Jira's own `Start date` by default) |
+
+The room does not yet send Reviewer, Review rounds, Findings fixed and Tokens used (ticket 2358), so add them only when you want them ready. Also turn on time tracking if you want the worklog. A field with no setting, or one the project lacks, is skipped. A write that Jira refuses is logged and does not stop the queue of writes. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+
+### 3. Saved filters
+
+In Jira, open **Filters**, then **Advanced issue search**, switch to JQL, paste a line, and choose **Save as**. Replace `ABC` with your project key. The names of statuses are the ones from step 1, and the type `Jam` is the one `RELAY_JIRA_JAM_TYPE` names (set it, and add that type to the project); a filter that names a status the project lacks gives a Jira error, not a wrong list.
+
+| Filter name | JQL |
+| --- | --- |
+| B58 Needs you | `project = ABC AND status = "Needs you" ORDER BY updated DESC` |
+| B58 In review now | `project = ABC AND status = "In review" ORDER BY updated DESC` |
+| B58 Merged today | `project = ABC AND status = Done AND resolution = Done AND resolutiondate >= startOfDay() ORDER BY resolutiondate DESC` |
+| B58 Jams this week | `project = ABC AND issuetype = Jam AND created >= startOfWeek() ORDER BY created DESC` |
+
+Notes:
+
+- `Merged today` leaves out a ticket rejected as a duplicate or as won't do, since the room gives those another resolution (see above).
+- `Jams this week` reads the issue type named by `RELAY_JIRA_JAM_TYPE`. When that setting holds a label instead of a type, use `project = ABC AND labels = jam AND created >= startOfWeek() ORDER BY created DESC`, with the label you set. With no setting, a jam is a plain ticket of the default type, and this filter finds none.
+- To keep the room's own test tickets out of any list, add `AND labels != "b58-test"` before `ORDER BY`. Test tickets carry the title prefix `[B58-TEST]` and the label `b58-test`.
+
+### 4. Dashboard
+
+Open **Dashboards**, then **Create dashboard**, named `Building58`. Add one **Filter results** gadget for each saved filter above, in this order: Needs you, In review now, Merged today, Jams this week. Set each to 10 rows with the columns Key, Summary, Assignee, Updated. Add a **Created vs Resolved chart** on the project for the trend, and a **Filter results statistics** gadget on `B58 In review now`, with the statistic type **Labels**, if you want to see who holds what (see **Who works on a ticket**).
+
+The filters are plain JQL and need no setting. The Jira site address and the account email stay in settings, never in a ticket, a PR or these docs.
+
 ## The start check
 
 Start the room with `RELAY_TICKET_STORE=jira`. Before anything else loads, the relay checks, in this order, and stops with one line for the first thing wrong. If Jira only does not answer (no reply, a timeout or a 5xx), it logs the line and starts anyway, so queued writes are not stranded:
