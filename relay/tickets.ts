@@ -75,6 +75,7 @@ import * as metrics from './metrics.ts';
 import * as trust from './pm-trust.ts';
 import * as pmApproveModule from './pm-approve.ts';
 import * as autoApprove from './auto-approve.ts';
+import * as blockers from './blockers.ts';
 import * as jiraAssign from './jira-assign.ts';
 import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
@@ -915,8 +916,8 @@ async function writeRanks(channel, all, writes, markId, mark) {
   }
 }
 
+const unsettled = blockers.unsettled;
 const personApproved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
-const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || (b.status !== 'done' && !b.codeOnMain); });
 const leadStarting = new Set();
 const running = (channel, task) => { const w = terminal.find(channel, task.owner && task.owner.terminal); return !!(w && !w.exited); };
 const unbriefedLeadTask = (channel) => tasks.list(channel).find((x) => x.by === 'Lead' && !x.briefed && running(channel, x)) || null;
@@ -931,7 +932,7 @@ function leadMayStart(channel, ticket, all, agent) {
   const held = heldBack(ticket, all);
   if (held) return [409, { ok: false, error: 'held_back', message: ticket.id + ': ' + held + ' Only the person starts it.' }];
   const doubtful = unsettled(ticket, all);
-  if (doubtful.length) return [409, { ok: false, error: 'blocker_not_done', message: doubtful.join(', ') + ' was rejected or is not on the Board, so a person decides whether ' + ticket.id + ' still goes ahead.' }];
+  if (doubtful.length) return [409, { ok: false, error: 'blocker_not_done', message: doubtful.join(', ') + ' is not on the Board, so a person decides whether ' + ticket.id + ' still goes ahead.' }];
   const unbriefed = unbriefedLeadTask(channel);
   if (unbriefed) return [409, { ok: false, error: 'one_at_a_time', message: 'The worker on ' + (unbriefed.ticket || 'task ' + unbriefed.id) + ' has not picked up its brief yet. Start the next one after it has.' }];
   const over = tasks.leadRefusal(channel, agent);
@@ -989,6 +990,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       return [list, now, null];
     });
     if (refused) return refused;
+    const settledNote = blockers.startNote(ticket, all);
     const made = (extra) => tasks.create(channel, { ...taskBody(ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
     let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
     let second = null;
@@ -1005,6 +1007,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
       return [status, baseGone ? { ...out, message: out.message + ' Change this ticket\'s base on the Board, then press Start again.' } : out];
     }
+    if (settledNote) await addNote(channel, ticket, { text: settledNote }, RELAYER);
     return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task, ...(second ? { tasks: [out.task, second.task] } : {}) }];
   } finally { starting.delete(key); }
 }
@@ -1254,14 +1257,20 @@ async function approveByItself(channel, only = null) {
   const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
   for (const first of autoApprove.eligible((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts)) {
     await inTurn(channel, async () => {
-      const now = (await listAll(channel)).find((t) => t.id === first.id);
-      if (!now || autoApprove.refusal(now, opts) || starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now)) return;
+      const fresh = await listAll(channel);
+      const now = fresh.find((t) => t.id === first.id);
+      if (!now || autoApprove.refusal(now, { ...opts, all: fresh }) || starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now)) return;
       await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'auto', autoApprovedAt: new Date().toISOString() }, { person: true });
       history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
       done.push(now.id);
     });
   }
   return done;
+}
+
+async function leftOutByItself(channel, only = null) {
+  const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
+  return autoApprove.leftOut((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts);
 }
 
 async function renewApproval(channel, id) {
@@ -1526,5 +1535,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
