@@ -1,4 +1,4 @@
-// Every 5 minutes Autopilot looks again at each task in waiting_on_you (handBackWhenClear in relay/autopilot.ts) and handedStillHolds says if its reason still holds (2116). red CI clears when a newer head is green or in CI; stalled clears on a push, a review, or when the stall waited on a red main and main is green; work-left-out clears when the checkout has no change to a tracked file (an untracked scratch file is no work) and holds nothing unpushed. Each task goes back to where it was with a note that says what changed. BACK_REASONS and ALSO_CHECKED have a check, PERSON_REASONS need the person, UNCHECKED_REASONS still have none (ticket P34 on the board).
+// Every 5 minutes Autopilot looks again at each task in waiting_on_you (handBackWhenClear in relay/autopilot.ts) and handedStillHolds says if its reason still holds (2116). red CI clears when a newer head is green or in CI; stalled clears on a push, a review, or when the stall waited on a red main and main is green; work-left-out clears when the checkout has no change to a tracked file (an untracked scratch file is no work) and holds nothing unpushed; update-stuck and update-failed clear when GitHub no longer says the PR is behind main; update-workflow clears when a person pushed and it is no longer behind. Each task goes back to where it was with a note that says what changed. BACK_REASONS and ALSO_CHECKED have a check, PERSON_REASONS need the person, UNCHECKED_REASONS still have none (ticket P34 on the board).
 // A wait for a PR whose Dev is not running, with review news the Dev was never told, becomes a bring-back for the news (newsBack): a Dev stopped to free a desk
 // is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
@@ -194,10 +194,11 @@ function leftOutStep({ hold, workflow = undefined, seen = undefined, now, graceM
   return { act: 'wait', seen: first, why: 'Its Dev stopped, but ' + hold.why.replace(/^Its Dev (?:stopped|has ended), but /, '').replace(/, so the PR does not hold all its work\.$/, '') + ' yet, so Autopilot gives it ' + left + ' more minute' + (left === 1 ? '' : 's') + ' to push before it hands the task over.' };
 }
 
-const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone', 'work-left-out'];
+const BACK_REASONS = ['stalled', 'ci-red', 'conflict-dropped', 'dev-gone', 'work-left-out', 'update-stuck', 'update-failed', 'update-workflow'];
 const ALSO_CHECKED = ['no-self-review', 'dev-says-bug'];
 const PERSON_REASONS = ['protected-file', 'pr-closed', 'rounds', 'question', 'silent', 'reviewer-not-started'];
-const UNCHECKED_REASONS = ['exhibit', 'no-ci', 'main-kept-moving', 'update-stuck', 'update-failed', 'update-workflow', 'queue-removed-twice', 'merge-failed', 'review-unlisted'];
+const UNCHECKED_REASONS = ['exhibit', 'no-ci', 'main-kept-moving', 'queue-removed-twice', 'merge-failed', 'review-unlisted'];
+const updateDone = (pr) => !!pr.mergeStateStatus && !['BEHIND', 'UNKNOWN'].includes(pr.mergeStateStatus);
 function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main = null, checkout = null }: { reason: string, head: string | null, pr: any, devRunning: boolean, review?: string | null, why?: string, main?: string | null, checkout?: string | null }) {
   if (!BACK_REASONS.includes(reason) || !pr || pr.state !== 'OPEN') return null;
   const now = String(pr.headRefOid || ''), at = now.slice(0, 7), pushed = !!head && now !== head;
@@ -206,6 +207,8 @@ function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main
   if (reason === 'stalled') return waitsOnRedMain(String(why).replace(/^.*?\((?=Waiting: main is red)/, '')) && main === 'green' ? 'main is green again' : null;
   if (reason === 'ci-red') return pushed && ciOf(pr.statusCheckRollup) !== 'red' ? 'CI is ' + (ciOf(pr.statusCheckRollup) === 'green' ? 'green' : 'running') + ' on ' + at + ', a newer commit than the one that failed' : null;
   if (reason === 'work-left-out') return checkout === 'clean' ? 'its Dev\'s checkout has no uncommitted change to a tracked file now' : null;
+  if (reason === 'update-stuck' || reason === 'update-failed') return updateDone(pr) ? 'PR ' + String(pr.url || '').split('/').pop() + ' is no longer behind main' : null;
+  if (reason === 'update-workflow') return pushed && updateDone(pr) ? 'a person updated PR ' + String(pr.url || '').split('/').pop() + ' with main (head ' + at + ') and it is no longer behind' : null;
   if (reason === 'conflict-dropped') return pr.mergeStateStatus && !['DIRTY', 'UNKNOWN'].includes(pr.mergeStateStatus) ? 'PR ' + String(pr.url || '').split('/').pop() + ' no longer conflicts with main' : null;
   return devRunning ? 'its Dev is running again' : null;
 }
