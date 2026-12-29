@@ -7,12 +7,13 @@
 //                          A line with no date (written before the proxy stamped dates) is not counted.
 //   view(env, now, days)   health.egress: { mode, days, hosts }. mode is EGRESS_MODE (enforce when unset), days the window (7), hosts as parse gives them.
 //                          With no EGRESS_LOG, or a file that cannot be read, hosts is empty.
-//   bun relay/egress-refused.ts [file] [days]   prints the hosts of that log (default EGRESS_LOG, 7 days) not yet on relay/egress-hosts.json, as JSON lines.
+//   bun relay/egress-refused.ts [file] [days]   prints the hosts of that log (default EGRESS_LOG, 7 days) not yet on relay/egress-hosts.json, as JSON lines: only port 443 and only a refusal with no reason, since a host that adding cannot fix is not listed.
+//                          A file is read again only when its size or time changes.
 import fs from 'fs';
 import path from 'path';
 
 const DAYS = 7;
-const LINE = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d) Egress: (?:refused|would refuse) ([a-z0-9.:[\]-]+?)(?: \((.*)\))?$/i;
+const LINE = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d) Egress: (?:refused|would refuse) (\S+?)(?: \((.*)\))?$/i;
 
 function parse(text, since) {
   const found = new Map<string, any>();
@@ -30,7 +31,16 @@ function parse(text, since) {
   return [...found.values()].sort((a, b) => b.count - a.count || (a.host < b.host ? -1 : 1));
 }
 
-const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const kept = new Map<string, any>();
+function read(f) {
+  try {
+    const st = fs.statSync(f), key = st.size + ':' + st.mtimeMs, hit = kept.get(f);
+    if (hit && hit.key === key) return hit.text;
+    const text = fs.readFileSync(f, 'utf8');
+    kept.set(f, { key, text });
+    return text;
+  } catch { kept.delete(f); return ''; }
+}
 
 function hostsOf(file, now, days) {
   if (!file) return [];
@@ -44,7 +54,7 @@ function view(env, now, days = DAYS) {
 if (import.meta.main) {
   const file = process.argv[2] || process.env.EGRESS_LOG;
   const listed = new Set(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'egress-hosts.json'), 'utf8')));
-  for (const r of hostsOf(file, Date.now(), Number(process.argv[3]) || DAYS)) if (!listed.has(r.host.replace(/:443$/, ''))) console.log(JSON.stringify(r));
+  for (const r of hostsOf(file, Date.now(), Number(process.argv[3]) || DAYS)) if (r.host.endsWith(':443') && !r.reasons.length && !listed.has(r.host.slice(0, -4))) console.log(JSON.stringify(r));
 }
 
 export { parse, view, hostsOf };

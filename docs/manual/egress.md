@@ -11,6 +11,7 @@ The room's HTTPS goes through the egress proxy (`relay/egress-proxy.ts`), which 
 ## What it does not stop
 
 - A listed host can still carry data out: GitHub and npm are on the list. The limit lowers the risk and does not remove it.
+- It does not make every tool show the line: a client may keep only "403" and drop the body. The refusal is always in Health and the log.
 - It does not tell sessions apart: all of them share the container, so the line goes to whoever asked and Health counts the host, not the session.
 - It does not fence files (part 3 of ticket 2284) or limit CPU and memory (part 1, `docs/manual/session-cgroups.md`).
 
