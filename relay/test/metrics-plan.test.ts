@@ -496,6 +496,7 @@ test('the Ready count is kept once a day for each channel and read back in order
   assert.strictEqual(plan.noteReady(store, 't', 7, day(2)), true, 'a sample out of order is kept');
   assert.strictEqual(plan.noteReady(store, 't', -1, NOW), false);
   assert.strictEqual(plan.noteReady(store, 't', 1.5, NOW), false);
+  assert.strictEqual(plan.noteReady(store, 't', null, NOW), false, 'a store that is not ready gives no sample, so no false 0 is kept for the day');
   assert.strictEqual(plan.noteReady(store, 't', 1, NaN), false);
   assert.strictEqual(plan.noteReady(store, '', 1, NOW), false);
   const built = plan.build({ ...INPUT, ready: store.ready, channel: 't', range: '7d' });

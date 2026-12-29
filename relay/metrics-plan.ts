@@ -9,7 +9,7 @@
 // A room sample row is [at, cpu, memory, limit, delayMs, anon, file, oomKill, max, memoryPressure, cpuPressure, cpus,
 // memoryShare, cpuShare] (989): the last five come from relay/room-pressure.ts, pressure is the share of time work waited,
 // and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
-// Ready (1154 part 2): noteReady keeps one { at, channel, count } a day for each channel, the tickets in Ready, the first time it is asked on a UTC day; readyOf gives the days of the range, count null where no sample was kept, beside each day's merges (answer ready, CSV ready_tickets).
+// Ready (1154 part 2): noteReady (a count that is not a whole number, as when the ticket store is not ready yet, is no sample and is asked again at the next tick) keeps one { at, channel, count } a day for each channel, the tickets in Ready, the first time it is asked on a UTC day; readyOf gives the days of the range, count null where no sample was kept, beside each day's merges (answer ready, CSV ready_tickets).
 // New tickets (1781): newTickets.byRole counts what a Dev, a reviewer, the PM and the manager filed, once each; a Lead's, the person's own and the relay's tickets are not counted (relay/tickets.ts calls noteFiled).
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';

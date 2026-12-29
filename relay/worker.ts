@@ -487,7 +487,7 @@ server.listen(PORT, HOST, async () => {
     sessions.startLead(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.pmSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.managerSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
-    office.metrics.useReady(office.tickets.readyCountOf);
+    office.metrics.useReady(office.tickets.readySampleOf);
     office.metrics.start(LEAD_CHANNEL);
     office.spendCap.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
