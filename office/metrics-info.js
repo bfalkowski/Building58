@@ -268,7 +268,7 @@
     },
     'card:traces': {
       measures: 'How many Dev sessions made each known mistake, per day.',
-      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep and tickets refused for no priority. A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
+      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep, tickets refused for no priority and spinning (the last 10 tool calls repeat a pattern of 1 to 3 calls). A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
       good: 'Every row at 0% or falling. A fix should show as a drop.',
       bad: 'A row that stays up is a mistake the brief does not stop. Fix the brief, or file a ticket for a check in the relay that blocks it.'
     },
