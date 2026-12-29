@@ -102,8 +102,9 @@ test('the Lead starts tickets', async (t) => {
     const card = await ticket(first.id);
     assert.strictEqual(card.status, 'started');
     assert.strictEqual(card.task.by, 'Lead', 'the Board shows who started it');
-    assert.ok(Math.abs(Date.parse(card.task.startedAt) - Date.now()) < 60000, 'and when');
-    assert.strictEqual((await R.call('GET', '/tasks/' + firstTask.id)).body.task.history[0].by, 'Lead');
+    const made = (await R.call('GET', '/tasks/' + firstTask.id)).body.task;
+    assert.ok(Math.abs(Date.parse(card.task.startedAt) - Date.parse(made.history[0].at)) < 60000, 'and when, by the relay\'s own clock');
+    assert.strictEqual(made.history[0].by, 'Lead');
     assert.match(R.output(), new RegExp('The Lead started ' + first.id));
   });
   await t.test('the next waits until the last worker has picked up its brief', async () => {
