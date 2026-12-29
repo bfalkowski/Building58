@@ -19,7 +19,9 @@ test('every row names a counted jam kind, needs no PR, and is the relay or the p
     assert.ok(['relay', 'person'].includes(r.owner), r.id);
   }
   assert.strictEqual(jamOf('quiet-work'), 'other');
-  assert.strictEqual(jamOf('nothing'), 'other');
+  assert.strictEqual(jamOf('held-tickets'), 'other');
+  assert.strictEqual(jamOf('nothing-to-start'), null);
+  assert.strictEqual(jamOf('no-such-row'), 'other');
 });
 
 test('quiet-work: an open PR or an approved Ready ticket is a row after 30 minutes, not after 29', () => {
