@@ -76,6 +76,7 @@
 //   links      the Duplicate link ("duplicates") from a ticket rejected as replaced or merged to each ticket in closedFor, and its transition to Done carries the resolution Duplicate when the project has it (sent again without it if Jira refuses it).
 //              The Relates link ("relates to") from a follow-up to fromTicket, the ticket it came from, and a remote link of that relationship to fromPr, the PR. Each is made once: a link already there is not made again. A project with no such link type
 //              (GET /issueLinkType) makes none, and a project with no Blocks type keeps blockedBy in the room's property. A refusal of such a link by Jira (a 4xx) is logged and does not fail the write.
+//   attachments  putAttachment(project, id, { name, data }) posts one file (data is base64) to the issue's attachments (ticket 2258, part 7; relay/jira-attachments.ts decides what and how big).
 //   PR links   putLink(project, id, { url, title, status, branch, mergeCommit }) posts a remote link (ticket 2258): the GitHub icon, the title, the status of open,
 //              merged or closed, with the branch and merge commit in its summary. Its globalId is the PR address, so Jira updates the one link and never makes a second. A url that is not a GitHub PR is refused.
 //
@@ -260,11 +261,12 @@ function open(options?) {
   const keyOf = (project) => keys.get(project) || null;
   const idOf = (project, id) => { const k = keyOf(project); const m = ISSUE.exec(String(id)); return k && m && m[1] === k ? String(id) : null; };
 
-  async function call(method, path, body?, allow?) {
+  async function call(method, path, body?, allow?, form?: FormData) {
     for (let tries = 1; ; tries++) {
       let res;
       try {
-        res = await doFetch(url + '/rest/api/3' + path, { method, headers: { authorization: auth, accept: 'application/json', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
+        const headers: Record<string, string> = { authorization: auth, accept: 'application/json', ...(form ? { 'x-atlassian-token': 'no-check' } : { 'content-type': 'application/json' }) };
+        res = await doFetch(url + '/rest/api/3' + path, { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)), signal: AbortSignal.timeout(TIMEOUT) });
       } catch (e) {
         throw Object.assign(new Error('Jira did not answer ' + method + ' ' + path.split('?')[0] + ': ' + oneLine(e && e.message, 200)), { down: true });
       }
@@ -672,6 +674,18 @@ function open(options?) {
       if (!(await readOne(key, [404]))) return null;
       await remoteLink(key, link, 'pull request', 'b58-pr=');
       await putFacts(project, key, link);
+      return { ok: true };
+    },
+    async putAttachment(project, id, file) {
+      const key = idOf(project, id);
+      if (!key) return null;
+      await check(project);
+      if (!(await readOne(key, [404]))) return null;
+      const name = oneLine(file && file.name, 120).replace(/[\\/]/g, '_');
+      if (!name || !file || typeof file.data !== 'string') throw Object.assign(new Error('The attachment has no name or no data.'), { status: 400 });
+      const form = new FormData();
+      form.append('file', new Blob([Buffer.from(file.data, 'base64')]), name);
+      await call('POST', '/issue/' + key + '/attachments', undefined, undefined, form);
       return { ok: true };
     },
     async update(project, id, changes, options?) {

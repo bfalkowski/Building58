@@ -74,6 +74,9 @@ async function check(env, doFetch: typeof fetch = fetch) {
   const config = await get('/configuration');
   if (!('failed' in config) && config.ok) { try { const j = await config.json(); if (!j || j.timeTrackingEnabled !== true) lackingFacts.push('time tracking'); } catch { lackingFacts.push('time tracking'); } }
   else if (!('failed' in config)) lackingFacts.push('time tracking');
+  const perms = await get('/mypermissions?projectKey=' + s.project + '&permissions=CREATE_ATTACHMENTS');
+  const granted = !('failed' in perms) && perms.ok ? await perms.json().catch(() => null) : null;
+  if (granted && granted.permissions && granted.permissions.CREATE_ATTACHMENTS && granted.permissions.CREATE_ATTACHMENTS.havePermission === false) lackingFacts.push('permission to attach files');
   const note = [lackingLine(resolve(given, names).lacking), typesLine(lackingTypes(typeNames), String(e.RELAY_JIRA_ISSUE_TYPE || '').trim() || 'Task'), relationsLine(lackingRelations(linkTypes, typeNames)), factsLine(lackingFacts)].filter(Boolean).join(' ');
   return note ? { ok: true as const, note } : { ok: true as const };
 }

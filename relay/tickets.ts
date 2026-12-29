@@ -49,6 +49,7 @@ import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as jiraComments from './jira-comments.ts';
 import * as jiraLinks from './jira-links.ts';
+import * as jiraAttachments from './jira-attachments.ts';
 import * as jiraBoard from './jira-board.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
@@ -189,6 +190,7 @@ const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 function commentOnJira(sink) {
   const links = jiraLinks.create({ sink });
+  const attachments = jiraAttachments.create({ sink });
   const comments = jiraComments.create({ store: sink, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
   const prOf = async (task) => {
@@ -199,7 +201,7 @@ function commentOnJira(sink) {
     const pr = await prOf(task);
     await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
   };
-  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); };
+  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) { await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); await attachments.observe(channel, task, { body: pr.body }); } };
   const merged = async (channel, task) => {
     const pr = await prOf(task);
     if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
@@ -225,7 +227,7 @@ store.update = async (project, id, changes, options?) => {
 
 const mirrorStore = secondStore ? (swapped ? firstStore : secondStore) : null;
 const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
-if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); }, putLink: async (channel, id, link) => { mirror.link(channel, id, link); } });
+if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); }, putLink: async (channel, id, link) => { mirror.link(channel, id, link); }, putAttachment: async (channel, id, file) => { mirror.attachment(channel, id, file); } });
 if (mirror) mirror.kick();
 cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;

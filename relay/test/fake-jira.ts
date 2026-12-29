@@ -10,6 +10,7 @@
 // GET /issueLinkType answers options.linkTypes ({ name, inward, outward }; Blocks, Duplicate and Relates by default; a POST /issueLink of another type is a 400), GET /resolution options.resolutions (Done and Duplicate by default),
 // and a transition may carry fields.resolution (a name not in the list is a 400; issue.resolution keeps it). A POST or PUT of fields.parent needs an Epic as the parent, or the issue to be of a type named Sub-task; a Sub-task made with no parent is a 400. A PUT of fields.issuetype changes the type to one of the project's (a Sub-task cannot change). A search understands parent = KEY.
 // GET /priority answers options.priorities (Highest, High, Medium, Low and Lowest by default), GET /project/KEY/components and /versions options.components and options.versions (none by default); a PUT keeps fields.priority, components and fixVersions (names), and answers 400 for any PUT that holds a key of options.refuseFields.
+// POST /issue/KEY/attachments keeps { filename, content } in issue.attachments (a 400 when options.refuseAttachments; a call with no X-Atlassian-Token: no-check is a 400), and GET /mypermissions answers CREATE_ATTACHMENTS.
 // GET /configuration answers { timeTrackingEnabled: options.timeTracking === true } (403 when options.refuseConfiguration); GET and POST /issue/KEY/worklog keep { timeSpentSeconds, started, comment } in issue.worklogs (a POST is a 400 when time tracking is off or when options.refuseWorklog).
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
@@ -61,7 +62,7 @@ function start(options?) {
   const touch = (i) => { i.updated = stamp(); };
   const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
 
-  async function route(req, res, url, body) {
+  async function route(req, res, url, body, raw?: Buffer) {
     const q = url.searchParams, p = url.pathname.replace(/^\/rest\/api\/3/, '');
     let m;
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
@@ -71,6 +72,7 @@ function start(options?) {
     if (req.method === 'GET' && p === '/resolution') return send(res, 200, resolutions.map((name, n) => ({ id: String(n + 1), name })));
     if (req.method === 'GET' && p === '/priority') return send(res, 200, (o.priorities || ['Highest', 'High', 'Medium', 'Low', 'Lowest']).map((name, n) => ({ id: String(n + 1), name })));
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/(components|versions)$/.exec(p))) return send(res, 200, ((m[2] === 'components' ? o.components : o.versions) || []).map((name, n) => ({ id: String(n + 1), name })));
+    if (req.method === 'GET' && p === '/mypermissions') return send(res, 200, { permissions: { CREATE_ATTACHMENTS: { havePermission: o.refuseAttachments !== true } } });
     if (req.method === 'GET' && p === '/configuration') return o.refuseConfiguration ? send(res, 403, { errorMessages: ['You do not have permission.'] }) : send(res, 200, { timeTrackingEnabled: o.timeTracking === true });
     if (req.method === 'GET' && p === '/field') return send(res, 200, o.fields || []);
     if (req.method === 'POST' && p === '/issue') {
@@ -89,7 +91,7 @@ function start(options?) {
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
-    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|worklog|remotelink|properties\/([\w.-]+)))?$/.exec(p))) {
+    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|worklog|remotelink|attachments|properties\/([\w.-]+)))?$/.exec(p))) {
       const issue = issues.get(m[1]);
       if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'] });
       if (!m[2]) {
@@ -127,6 +129,16 @@ function start(options?) {
           if (resolution) issue.resolution = resolution;
           issue.status = to.name; touch(issue);
           return send(res, 204);
+        }
+      } else if (m[2] === 'attachments') {
+        if (req.method === 'POST') {
+          if (o.refuseAttachments) return send(res, 400, { errorMessages: ['The attachment was refused.'] });
+          const found = /filename="([^"]*)"\r\n(?:[^\r\n]*\r\n)*?\r\n([\s\S]*)\r\n--[^\r\n]*--\r\n?$/.exec(raw!.toString('latin1'));
+          if (!found || req.headers['x-atlassian-token'] !== 'no-check') return send(res, 400, { errorMessages: ['No file, or the X-Atlassian-Token header is missing.'] });
+          const file = { id: String((issue.attachments || []).length + 1), filename: found[1], content: Buffer.from(found[2], 'latin1') };
+          issue.attachments = (issue.attachments || []).concat([file]);
+          touch(issue);
+          return send(res, 200, [{ id: file.id, filename: file.filename, size: file.content.length }]);
         }
       } else if (m[2] === 'remotelink') {
         if (req.method === 'GET') return send(res, 200, issue.links);
@@ -202,12 +214,13 @@ function start(options?) {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const url = new URL(req.url!, 'http://localhost');
-      const text = Buffer.concat(chunks).toString('utf8');
-      const body = text ? JSON.parse(text) : null;
+      const raw = Buffer.concat(chunks), text = raw.toString('utf8');
+      const multipart = /^multipart\/form-data/.test(String(req.headers['content-type'] || ''));
+      const body = text && !multipart ? JSON.parse(text) : null;
       calls.push({ method: req.method, path: url.pathname.replace(/^\/rest\/api\/3/, ''), query: Object.fromEntries(url.searchParams), body });
       if (refused || req.headers.authorization !== 'Basic ' + Buffer.from(user + ':' + token).toString('base64')) return send(res, 401, { message: 'Client must be authenticated to access this resource.' });
       if (limited > 0) { limited--; return send(res, 429, { message: 'Rate limit exceeded' }, { 'retry-after': String(retryAfter) }); }
-      route(req, res, url, body).catch((e) => send(res, 500, { errorMessages: [e.message] }));
+      route(req, res, url, body, raw).catch((e) => send(res, 500, { errorMessages: [e.message] }));
     });
   });
   return new Promise<any>((resolve) => server.listen(0, '127.0.0.1', () => {
