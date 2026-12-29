@@ -42,6 +42,10 @@ test('only the runner holds the scenario: the brief has it, a Dev and a reviewer
   for (const words of [GOAL, SECRET_GATE, 'page-loads', PR, 'accept-report']) assert.ok(brief.includes(words), 'The brief says: ' + words);
   assert.ok(!brief.includes('0.8'), 'the bar is not in the brief, so the runner scores honestly');
   for (const role of ['dev', 'reviewer']) assert.ok(seat.deny(role).some((r) => /acceptance\/\*\*/.test(r) && r.startsWith('Read(')), role + ' may not read the acceptance folder');
+  const walls = seat.deny('acceptance');
+  assert.ok(walls.some((r) => r.startsWith('Edit(') && !/acceptance/.test(r)), 'it cannot edit the relay\'s folder');
+  for (const tool of ['Read', 'Edit', 'Write']) assert.ok(walls.some((r) => r.startsWith(tool + '(') && /acceptance\/\*\*/.test(r)), 'it cannot ' + tool + ' the folder of the other scenarios');
+  assert.deepStrictEqual(seat.deny('nobody'), [], 'an unknown role has no walls');
   const runner = { role: 'acceptance' };
   assert.ok(tokenReaches(runner, 'POST', '/acceptance/report'));
   for (const other of [{ role: 'reviewer' }, { task: 't1' }, { lead: true }, { role: 'security' }]) assert.ok(!tokenReaches(other, 'POST', '/acceptance/report'), JSON.stringify(other));

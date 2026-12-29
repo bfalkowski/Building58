@@ -6,6 +6,7 @@
 //   GET  /acceptance/run     the run that is going, or null. It holds no scenario text.
 //   POST /acceptance/report  the runner's own token: {gates, score, saw}. The relay works out the status, posts it on the PR, then
 //                            keeps status.json (relay/acceptance.ts). The scenario and the PR come from the run, not the report.
+// A relay restart ends the run: the run is kept on the session in memory, so the restored session cannot report, and the person starts it again.
 // The comment on the PR holds the status, score, bar and each gate's id with pass or fail, never the scenario text or what the
 // runner saw (relay/acceptance-plan.ts commentOf). When gh cannot post it, nothing is kept, the answer is 502 and the runner may
 // report again. A run reports once, even when status.json could not be written after the comment posted, and a second report while the first posts is refused too. The session leaves when its turn ends, as the security officer's does.

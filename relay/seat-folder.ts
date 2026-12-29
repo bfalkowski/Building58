@@ -22,6 +22,8 @@
 // checkout is not denied as a whole and only the other checkouts and the .env are.
 // Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
 // person's hidden scenarios are kept, so the session that builds a change cannot read what will check it.
+// The acceptance runner (relay/acceptance-run.ts) has the same wall as the manager and the security officer, and is denied the
+// acceptance folder too, so it holds its own scenario in its brief and cannot read the others.
 // Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
 // that means to get round them.
 import fs from 'fs';
@@ -103,8 +105,9 @@ const ASK = 'AskUserQuestion';
 function deny(role, cwd?) {
   if (role === 'reviewer') return ['Edit', 'Write', ASK, ...hidden()];
   if (role === 'dev') return [...(cwd ? devDeny(cwd) : []), ASK, ...hidden()];
-  if (!ROLES.includes(role)) return [];
-  return variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
+  if (!ROLES.includes(role) && role !== 'acceptance') return [];
+  const walls = variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
+  return role === 'acceptance' ? [...walls, ASK, ...hidden()] : walls;
 }
 
 function outside(role, cwd) {
