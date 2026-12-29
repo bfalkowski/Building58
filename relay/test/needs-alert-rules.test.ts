@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { ROWS, rowOf, jamOf } from '../needs-alert-rules.ts';
+import { severityOf } from '../needs-you-plan.ts';
 import { planOf } from '../needs-alert-plan.ts';
 import { JAM_KINDS } from '../metrics-plan.ts';
 
@@ -48,4 +49,9 @@ test('the plan sends the row of each push, twice at most', () => {
   const items = [item({ id: 'a', kind: 'main', severity: 'high' }), item({ id: 'b', kind: 'question', task: 't' }), item({ id: 'c' })];
   const p = planOf({ items, track: { a: { due: 0, sent: 1 }, b: { due: 0, sent: 2 }, c: { due: 0, sent: 0 } }, now: 5, waitMs: WAIT, leased: false });
   assert.deepStrictEqual(p.send.map((s: any) => [s.key, s.row]), [['a', 'main-red']]);
+});
+
+test('a folder left off main is pushed as a high item, and the plain behind-main item is not', () => {
+  assert.strictEqual(row({ kind: 'folder-off', severity: severityOf('folder-off') }), 'high');
+  assert.strictEqual(row({ kind: 'relay-behind', severity: severityOf('relay-behind') }), null);
 });

@@ -14,6 +14,8 @@
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
+// leftOff() is { dir, branch } while Update would refuse the folder with not_main, else null (relay/relay-behind.ts files it for Needs you at once).
+//
 // After a rollback the folder stays on main, which goes back to the last good commit (relay/rollback.ts), so the next Update
 // needs no person. It takes the new main forward, and it never goes to the commit that failed (relay/relay-behind.ts, and the
 // steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.ts).
@@ -157,6 +159,12 @@ async function movedPast(back) {
 }
 
 type Reply = any[];
+
+async function leftOff() {
+  const r = await refusal().catch(() => null);
+  if (!r || r[1].error !== 'not_main') return null;
+  return { dir: DIR, branch: await tasks.git(DIR, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '') };
+}
 
 async function refusal(): Promise<Reply | null> {
   const branch = await tasks.git(DIR, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
@@ -583,4 +591,4 @@ async function pullMoreSteps(ctx): Promise<Reply> {
 
 const loaded = () => LOADED;
 const ctxOf = () => HOME_CTX;
-export { handle, heldOf, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded, ctxOf };
+export { handle, heldOf, isRelayFile, run, updating, restarting, waiting, begin, DIR, BRANCH, rolledBack, fileRollbackTicket, loaded, ctxOf, leftOff };

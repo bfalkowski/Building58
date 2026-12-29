@@ -6,6 +6,8 @@
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
 // behindOf is what Needs you says: a relay more than BEHIND_MS behind main, or at once, with held and the files, when an
 // Update the relay started by itself held a change to the room's setup for the person (relay/update.ts heldOf).
+// offMainOf is { dir, branch } while the relay's folder is off main so Update refuses it (update.ts leftOff), looked at on each check, before
+// any target test, so a rolled back folder with no newer main is named at once; Needs you gives the command that puts it back.
 // lineOf is the same measure for the status (GET /about) and the Floor: { merges, since, says } with says "behind by N merges since T"
 // while the relay is behind main, else null. The manager's behind sign reads it too (relay/manager-watch.ts), so merges are counted once.
 import * as tasks from './tasks.ts';
@@ -14,7 +16,7 @@ import * as rollback from './rollback.ts';
 
 const BEHIND_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
-let seen = null, tried = null, measured = null;
+let seen = null, tried = null, measured = null, off = null;
 
 const dateOf = (sec) => new Date(sec * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
@@ -30,6 +32,7 @@ async function measure(running, target) {
 }
 
 async function check(target, now = Date.now()) {
+  off = update.updating() ? null : await update.leftOff();
   const running = update.loaded();
   if (!running || !target || running === target) { seen = null; measured = null; return null; }
   if (update.updating()) return null;
@@ -61,6 +64,7 @@ function lineOf() {
   const merges = measured.merges, at = new Date(measured.since).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   return { merges, since: measured.since, says: 'behind by ' + merges + (merges === 1 ? ' merge' : ' merges') + ' since ' + at };
 }
-const reset = () => { seen = null; tried = null; measured = null; };
+const offMainOf = () => off;
+const reset = () => { seen = null; tried = null; measured = null; off = null; };
 
-export { check, behindOf, lineOf, reset, BEHIND_MS };
+export { check, behindOf, offMainOf, lineOf, reset, BEHIND_MS };

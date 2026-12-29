@@ -93,6 +93,8 @@
 //   image-old    the running image is older than docker/image-needs.json says the code needs (relay/image-need.ts): one item, "Pull a new image", with the reason
 //   relay-behind the relay runs code more than an hour behind main, or at once when main changes the room's setup,
 //                which only the person's Update pulls (relay/relay-behind.ts, relay/setup-files.ts)
+//   folder-off   the relay's folder is off main (detached after a rollback, or on another branch), so Update refuses it: one high item at once with
+//                the command that puts it back, which relay/needs-alert-rules.ts pushes (input.off, relay/relay-behind.ts offMainOf)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
@@ -150,13 +152,13 @@ import { oneLine, keepLines } from './clean.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
-  high: ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room'],
+  high: ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room', 'folder-off'],
   low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -310,6 +312,7 @@ const WHY = {
   desks: 'Only you may stop a session that holds a desk.',
   'main-fix': 'Only you can decide how to fix a red main.',
   main: 'Only you can decide how to fix a red main.',
+  'folder-off': 'Only you can check out main in the relay\'s folder: Update will not move it.',
   'relay-behind': 'Only you can press Update: it changes the code the room runs.',
   oom: 'Only you can free memory on your computer.',
   claude: 'Only you can change the Claude Code version on your computer.',
@@ -408,6 +411,8 @@ function listOf(input) {
     const merges = Number(behind.merges) > 0 ? ', ' + Number(behind.merges) + (Number(behind.merges) === 1 ? ' merge' : ' merges') + ' behind main' : ', behind main';
     items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay runs ' + oneLine(behind.running, 40).slice(0, 7) + ' from ' + oneLine(behind.date, 40) + merges + '. Press Update in the room bar.', link: {} });
   }
+  const off = input && input.off;
+  if (off && off.dir) items.push({ kind: 'folder-off', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay\'s folder ' + oneLine(off.dir, 200) + ' is ' + (off.branch ? 'on ' + oneLine(off.branch, 80) : 'not on a branch') + ', so Update refuses it. Run: git -C ' + oneLine(off.dir, 200) + ' checkout main', link: {} });
   for (const x of (input && input.leadStuck) || []) {
     if (!x || !x.item) continue;
     items.push({ kind: 'lead-stuck', who: 'Lead', terminal: null, task: null, ticket: null, pr: /^https:/.test(x.item) ? x.item : null, line: 'The Lead cannot unstick ' + oneLine(x.item, 120) + ': ' + oneLine(x.why, 300).replace(/([^.!?])$/, '$1.') + ' It named it on ' + (Number(x.passes) || 3) + ' passes in a row and did not act.', link: /^https:/.test(x.item) ? { url: x.item } : {} });
