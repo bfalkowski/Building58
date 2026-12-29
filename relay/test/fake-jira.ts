@@ -7,7 +7,7 @@
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
 // options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
-// refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; calls holds { method, path, query, body } of each call that reached a route.
+// refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
 import http from 'http';
 
 const LINK = { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' };
@@ -27,14 +27,16 @@ function start(options?) {
   const iso = (ms) => new Date(ms).toISOString().replace('Z', '+0000');
   const stamp = () => iso(now += 1000);
   const send = (res, status, body?, headers?) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers || {})); res.end(body === undefined ? '' : JSON.stringify(body)); };
-  const shown = (i, props?) => ({
+  const shown = (i, props?, expand?) => ({
     id: String(i.n), key: i.key, self: 'x/' + i.key,
     fields: {
+      assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
       summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
       comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: 'Task' },
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
     },
-    properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {}
+    properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
+    ...(expand ? { changelog: { histories: i.histories } } : {})
   });
   const touch = (i) => { i.updated = stamp(); };
   const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
@@ -52,7 +54,7 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[] };
+      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], assignee: null as string | null, histories: [] as any[] };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
@@ -116,7 +118,7 @@ function start(options?) {
       const page = list.slice(start, start + size);
       const props = (q.get('properties') || '').split(',').filter(Boolean);
       const more = start + size < list.length;
-      return send(res, 200, Object.assign({ issues: page.map((i) => shown(i, props)), isLast: !more }, more ? { nextPageToken: String(start + size) } : {}));
+      return send(res, 200, Object.assign({ issues: page.map((i) => shown(i, props, (q.get('expand') || '').includes('changelog'))), isLast: !more }, more ? { nextPageToken: String(start + size) } : {}));
     }
     return send(res, 404, { errorMessages: ['Not found: ' + req.method + ' ' + p] });
   }
@@ -140,6 +142,7 @@ function start(options?) {
       url: 'http://127.0.0.1:' + port, user, token, issues, links, calls, statuses: statuses.map((s) => s.name),
       limit(n, seconds) { limited = n; retryAfter = seconds; },
       refuse() { refused = true; },
+      assign(key, accountId, by) { const i = issues.get(key); i.histories.push({ id: String(i.histories.length + 1), author: { accountId: by, displayName: 'Name of ' + by }, created: stamp(), items: [{ field: 'assignee', to: accountId }] }); i.assignee = accountId; touch(i); },
       age(key, minutes) { issues.get(key).updated = iso(now - minutes * 60000); },
       edit(key, changes) { const i = issues.get(key); Object.assign(i, changes); touch(i); },
       close: () => new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); })

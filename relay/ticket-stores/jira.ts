@@ -14,6 +14,9 @@
 //   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files (Task)
 //   RELAY_JIRA_CACHE_MS (10 seconds) and RELAY_JIRA_FULL_READ_MS (5 minutes), as for the GitHub store.
 //
+// changes(project, since) is the reader of what changed in Jira since the last look (relay/jira-changes.ts), and account(project)
+// the account id of the API token, for start by assignee (relay/jira-assign.ts).
+//
 // How a ticket is kept:
 //   title      the issue's summary
 //   body       the issue's description in Jira's document format (ADF). Written as ADF from the room's plain text and simple
@@ -57,6 +60,7 @@ import fs from 'fs';
 import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
 import * as state from '../state.ts';
+import { reader } from '../jira-changes.ts';
 
 const DEFAULT_MAP = { triage: 'To Do', ready: 'To Do', parked: 'To Do', started: 'In Progress', done: 'Done', rejected: 'Done' };
 const STATUSES = Object.keys(DEFAULT_MAP);
@@ -362,9 +366,16 @@ function open(options?) {
     return keep(project, ticketOf(await readOne(key)));
   }
 
+  const readers = new Map();
   return {
     name: 'jira',
     check,
+    async account(project) { await check(project); return me; },
+    async changes(project, since?) {
+      await check(project);
+      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock }));
+      return readers.get(project);
+    },
     async list(project) {
       if (!keyOf(project)) return [];
       const c = cacheOf(project);
