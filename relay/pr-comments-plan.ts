@@ -11,11 +11,12 @@
 //   reviewSettled(read) -> whether a comment or review no longer stands: gh answered 404 (read.notFound), or the review is DISMISSED.
 import { MARK as READY_MARK } from './ready-plan.ts';
 import { MARK as EXHIBIT_MARK } from './exhibit.ts';
+import { MARK as ACCEPTANCE_MARK } from './acceptance-plan.ts';
 
 const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 const WORKFLOWS = 'github-actions[bot]';
-const MARKS = [DEV_MARK, TOLD_MARK, READY_MARK, EXHIBIT_MARK];
+const MARKS = [DEV_MARK, TOLD_MARK, READY_MARK, EXHIBIT_MARK, ACCEPTANCE_MARK];
 
 const trustedItem = (i) => !!i.self || i.by === WORKFLOWS || TRUSTED.includes(i.association);
 

@@ -52,6 +52,8 @@ const SCHEMAS = {
     approvedBy: orNull(S()),
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, auto when Autopilot approved it under Approve Triage tickets by itself, or assignee when a person assigned the Jira ticket to the room user. The Board says approved by the PM, by itself or by assignment.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
+    wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'])),
+    wakeState: orNull(S({ enum: ['met', 'not-met', 'unknown', null], description: 'Only in Parked with a wake condition: met, not met, or unknown when the relay cannot find the PR, run or ticket it names. Unknown is never met.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
     mark: orNull(S({ enum: ['hold'] })),
@@ -82,6 +84,7 @@ const SCHEMAS = {
   TicketMove: obj({
     to: S({ enum: STATUSES }),
     reason: S({ description: 'The person only. With "to": "parked": why the ticket waits, cut to 300 characters. Required.' }),
+    wake: obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S({ description: 'A day (YYYY-MM-DD), a PR link, a workflow run link or number, or a ticket id.' }) }, ['kind', 'target'], { description: 'The person only. With "to": "parked": the condition that puts the ticket on Needs you, once. It never moves the ticket. A target the relay cannot find is unknown, and never met.' }),
     pr: S({ description: 'With "to": "done": the link of the PR that merged it.' }),
     replacedBy: S({ description: 'The person only. With "to": "rejected": the ticket that replaces it, so it is rejected as replaced.' }),
     moveBlockers: { type: 'boolean', description: 'With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead.' }
@@ -102,6 +105,7 @@ const SCHEMAS = {
     mark: orNull(S({ enum: ['hold', ''], description: 'The person only. null or an empty string clears it.' })),
     holdReason: S({ maxLength: 200, description: 'The person only, with mark hold or on a ticket on hold: one line.' }),
     holdUntil: S({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The person only: a day after today, YYYY-MM-DD. With mark hold and none given, it is 7 days on.' }),
+    wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'], { description: 'The person only. For a parked ticket: set, change or clear (null) its wake condition.' })),
     container: { type: ['boolean', 'null'], description: 'The person only. true marks an epic that holds other tickets and is never started.' },
     why: S({ description: 'Only the PM, with mark null alone: why the reason for the hold is gone.' }),
     shapes: list({ type: ['string', 'number'] }),
@@ -273,7 +277,7 @@ const SCHEMAS = {
     }, ['enough', 'minUpdates', 'recordSince', 'updatesKept', 'deployment', 'leadTime', 'changeFailure', 'restore']),
     improving: obj({ available: B, since: orNull(S()), daysKept: N(), weeks: { type: 'object' }, measures: list(obj({ key: S(), name: S(), better: S({ enum: ['up', 'down'] }), unit: S(), first: orNull(N()), last: orNull(N()), now: orNull(N()), arrow: S(), verdict: S({ enum: ['better', 'worse', 'same', 'unknown'] }), sinceFirst: S(), line: S(), raw: S(), firstRaw: orNull(S()), countNow: orNull(N()), note: S(), firstDays: N(), lastDays: N(), nowDays: N() }, ['key', 'name', 'first', 'last', 'now', 'arrow', 'verdict', 'line', 'raw', 'firstRaw', 'countNow', 'note', 'firstDays', 'lastDays', 'nowDays'])), labels: list({ type: 'object' }) }, ['available', 'measures', 'labels']),
     moves: orNull(list(obj({ ticket: S(), title: S(), status: S(), measure: S(), outcome: S({ enum: ['kept', 'no change', 'no number', 'not yet'] }), was: orNull(N()), now: orNull(N()), unit: S(), at: orNull(S()) }, ['ticket', 'title', 'measure', 'outcome']))),
-    pm: obj({ available: B, days: list({ type: 'object' }), checks: { type: 'object', description: 'Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; days, the same by day.' } }, ['available', 'days', 'checks']),
+    pm: obj({ available: B, days: list({ type: 'object' }), checks: { type: 'object', description: 'Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; unanswered, sent to the PM and not answered in time; days, the same by day.' } }, ['available', 'days', 'checks']),
     health: obj({
       memory: obj({ points: list(obj({ at: S(), usedMb: N(), currentMb: N(), limitMb: N() }, ['at', 'usedMb', 'currentMb', 'limitMb'])), peakMb: orNull(N()), events: list(obj({ at: S(), limitHits: N(), oomKills: N() }, ['at', 'limitHits', 'oomKills'])) }, ['points', 'peakMb', 'events']),
       processes: obj({ points: list(obj({ at: S(), claude: N(), chrome: N(), node: N(), nodeDone: N() }, ['at', 'claude', 'chrome', 'node', 'nodeDone'])) }, ['points']),
