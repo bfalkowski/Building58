@@ -10,6 +10,9 @@ import * as delivery from './delivery.ts';
 import { managerBrief } from './manager-brief.ts';
 import * as skillsModule from './skills.ts';
 import * as rulesModule from './rules.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 
 import * as seatFolder from './seat-folder.ts';
 const CLI = path.join(import.meta.dirname, 'ticket.ts');
@@ -40,7 +43,10 @@ function ensure(channel) {
     if (r.status < 400) {
       startedAt.set(channel, Date.now());
       ctxOf.log('Started the manager on ' + channel + '.');
-      delivery.promptOnce(channel, r.body.id, managerBrief({ cli: CLI, skills: skillsModule.brief('manager') + rulesModule.brief() }), (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); });
+      const sink: Piece[] = [], kept = keeper(sink);
+      const typed = managerBrief({ cli: CLI, skills: kept('skills', skillsModule.brief('manager')) + kept('rules', rulesModule.brief()), sink });
+      seatReceipt.record(r.body.sessionId, 'manager', sink);
+      delivery.promptOnce(channel, r.body.id, typed, seatReceipt.done(r.body.sessionId, (problem) => { if (problem) ctxOf.log('The manager was not briefed: ' + problem); }));
       return;
     }
     tries.set(channel, (tries.get(channel) || 0) + 1);
