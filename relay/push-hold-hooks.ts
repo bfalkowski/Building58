@@ -5,7 +5,11 @@
 // hooksPath). Each hook there runs the repo's own hook of the same name with the same arguments and
 // input, from the folder core.hooksPath named before, else the repo's hooks folder. pre-push first runs
 // push-hold.ts --pre-push, when the mark is there. A repo whose pre-push already runs push-hold.ts, as
-// Building58's does, is left alone.
+// Building58's does, still gets the folder, and its pre-push does not run the hold twice.
+// prepare-commit-msg adds the trailers Room-Role, Room-Ticket and Room-Session to a commit, from the
+// ROOM_ROLE, ROOM_TICKET and ROOM_SESSION a session starts with (relay/terminal.ts), so history says which
+// role, ticket and session made it. It skips a commit with no ROOM_ROLE, and a merge, squash, amend,
+// cherry-pick or rebase, which git tells it by its arguments, a state folder, or --amend on git's command line (git gives no argument for commit --amend -m).
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
@@ -19,16 +23,27 @@ const HOOKS = ['applypatch-msg', 'pre-applypatch', 'post-applypatch', 'pre-commi
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const quote = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
-function script(name, pushHold) {
+const TRAILERS = [
+  'trailers=; [ -n "$3" ] && trailers=no',
+  'case " $(ps -o args= -p "$PPID" 2>/dev/null) " in *" --amend "*) trailers=no ;; esac',
+  'case "$2" in ""|message|template) ;; *) trailers=no ;; esac',
+  'for state in rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD; do [ -e "$(git rev-parse --git-path "$state" 2>/dev/null)" ] && trailers=no; done',
+  'if [ -z "$trailers" ] && [ -n "$ROOM_ROLE" ]; then',
+  '  git interpret-trailers --in-place --if-exists doNothing --trailer "Room-Role=$ROOM_ROLE" ${ROOM_TICKET:+--trailer "Room-Ticket=$ROOM_TICKET"} ${ROOM_SESSION:+--trailer "Room-Session=$ROOM_SESSION"} "$1" || true',
+  'fi'
+].join('\n') + '\n';
+
+function script(name, pushHold, holds = true) {
   const run = 'orig="$(cat "$dir/' + ORIG + '")"\n';
   if (name !== 'pre-push') {
-    return '#!/bin/sh\ndir="$(cd "$(dirname "$0")" && pwd)"\n' + run + '[ -x "$orig/' + name + '" ] || exit 0\nexec "$orig/' + name + '" "$@"\n';
+    const first = name === 'prepare-commit-msg' ? TRAILERS : '';
+    return '#!/bin/sh\ndir="$(cd "$(dirname "$0")" && pwd)"\n' + run + first + '[ -x "$orig/' + name + '" ] || exit 0\nexec "$orig/' + name + '" "$@"\n';
   }
   return '#!/bin/sh\ndir="$(cd "$(dirname "$0")" && pwd)"\n' + run +
     'input="$(cat)"\n' +
-    'if [ -f "$dir/../office-push-hold.json" ]; then\n' +
+    (holds ? 'if [ -f "$dir/../office-push-hold.json" ]; then\n' +
     '  printf \'%s\\n\' "$input" | ' + quote(process.execPath) + ' ' + quote(pushHold) + ' --pre-push "$1" || exit 1\n' +
-    'fi\n' +
+    'fi\n' : '') +
     '[ -x "$orig/pre-push" ] || exit 0\n' +
     'printf \'%s\\n\' "$input" | "$orig/pre-push" "$@"\n';
 }
@@ -51,14 +66,14 @@ function ensure(worktree, dir) {
   try {
     const ours = path.join(dir, FOLDER);
     const pushHold = path.join(import.meta.dirname, 'push-hold.ts');
-    const wanted = script('pre-push', pushHold);
-    const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };
-    if (read(path.join(dir, 'config.worktree')).includes(ours) && read(path.join(ours, 'pre-push')) === wanted && read(path.join(ours, ORIG))) return false;
     const orig = originalOf(worktree, dir, ours);
-    if (runsHold(orig)) return false;
+    const holds = !runsHold(orig);
+    const wanted = script('pre-push', pushHold, holds);
+    const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { return ''; } };
+    if (read(path.join(dir, 'config.worktree')).includes(ours) && read(path.join(ours, 'pre-push')) === wanted && read(path.join(ours, 'prepare-commit-msg')) === script('prepare-commit-msg', pushHold) && read(path.join(ours, ORIG))) return false;
     fs.mkdirSync(ours, { recursive: true });
     fs.writeFileSync(path.join(ours, ORIG), orig + '\n');
-    for (const name of HOOKS) fs.writeFileSync(path.join(ours, name), script(name, pushHold), { mode: 0o755 });
+    for (const name of HOOKS) fs.writeFileSync(path.join(ours, name), script(name, pushHold, holds), { mode: 0o755 });
     git(worktree, ['config', 'extensions.worktreeConfig', 'true']);
     git(worktree, ['config', '--worktree', 'core.hooksPath', ours]);
     return true;
