@@ -11438,6 +11438,12 @@
             ],
             "additionalProperties": true
           },
+          "headToHead": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "zero": {
             "type": "object",
             "properties": {
