@@ -17,6 +17,7 @@ function neverText(ticket) {
   if (ticket.textEditedByAgent) return 'A session edited the text of ' + ticket.id + ' after it was filed, so the person approves it.';
   const named = NEVER_NAMES.exec(String(ticket.title || '') + '\n' + String(ticket.body || ''));
   if (named) return 'The ticket names ' + named[0] + ', so the person approves it.';
+  if (ticket.kindBy === 'PM') return 'The PM set the kind of ' + ticket.id + ', so the person approves it.';
   if (ticket.proposal) return 'A proposal waits on ' + ticket.id + ', so the person decides.';
   return null;
 }
