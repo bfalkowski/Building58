@@ -213,7 +213,7 @@ function serve(socket) {
     const sock = path.join(folder, 'h' + process.pid + '-' + (++counter) + '-' + Math.random().toString(36).slice(2, 8) + '.sock');
     let holder;
     const holderCmd = ['python3', HOLDER, sock, String(KEEP)].concat(run.cmd);
-    const launch = cg ? ['sh', '-c', 'echo $$ > "$0" && exec "$@"', cgroups.procsFile(cg, m.id)].concat(holderCmd) : holderCmd;
+    const launch = cg ? ['sh', '-c', 'echo $$ > "$0" || echo "Could not join the session\'s cgroup" >&2; exec "$@"', cgroups.procsFile(cg, m.id)].concat(holderCmd) : holderCmd;
     try { holder = spawn(launch[0], launch.slice(1), { cwd: m.cwd, env: run.env, stdio: ['ignore', 'pipe', 'inherit'] }); } catch (err) {
       if (cg) cgroups.stop(cg, m.id);
       send({ op: 'out', id: m.id, data: Buffer.from('\r\nCould not start the terminal: ' + err.message + '\r\n').toString('base64') });
@@ -362,7 +362,7 @@ function serve(socket) {
     const timer = setInterval(() => {
       if (left().length && Date.now() - started < ENDING) return;
       for (const s of left()) { signal(s, 'SIGKILL'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGKILL')); }
-      for (const s of sessions.values()) if (s.cg) cgroups.stop(s.cg, s.id);
+      for (const s of sessions.values()) if (s.cg) { cgroups.stop(s.cg, s.id); cgroups.sweep(s.cg); }
       clearInterval(timer);
       quiet(() => fs.rmSync(folder, { recursive: true, force: true }));
       process.exit(0);

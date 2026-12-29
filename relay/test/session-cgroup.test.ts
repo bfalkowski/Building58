@@ -143,3 +143,19 @@ test('on the real cgroup folder, a forked CPU loop ends with its session and sta
   await until(() => c.got.find((m) => m.op === 'exit' && m.id === 'eeeeeeeeeeee'), 'the exit');
   await until(() => spawnSync('kill', ['-0', String(pid)]).status !== 0, 'the loop to end');
 });
+
+test('a folder with no programs left is hidden from Health and removed by the next sweep', () => {
+  const root = fakeRoot();
+  cg.prepare(root, { cores: 8, reservedCores: 1 });
+  cg.create(root, 'gone', { memoryMax: 1048576, cpuWeight: 100 });
+  cg.create(root, 'live', { memoryMax: 1048576, cpuWeight: 100 });
+  fs.writeFileSync(path.join(cg.dirOf(root, 'gone'), 'cgroup.events'), 'populated 0\nfrozen 0\n');
+  fs.writeFileSync(path.join(cg.dirOf(root, 'live'), 'cgroup.events'), 'populated 1\nfrozen 0\n');
+  assert.deepStrictEqual(cg.view(root, true).sessions.map((s) => s.id), ['live']);
+  assert.strictEqual(cg.sweep(root, ['live']), 0, 'a kept session is never swept');
+  fs.rmSync(path.join(cg.dirOf(root, 'gone'), 'cgroup.events'));
+  fs.rmSync(path.join(cg.dirOf(root, 'gone'), 'cgroup.kill'), { force: true });
+  for (const f of fs.readdirSync(cg.dirOf(root, 'gone'))) fs.rmSync(path.join(cg.dirOf(root, 'gone'), f));
+  assert.strictEqual(cg.sweep(root, ['live']), 1);
+  assert.ok(!fs.existsSync(cg.dirOf(root, 'gone')));
+});

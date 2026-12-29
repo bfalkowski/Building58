@@ -17,7 +17,9 @@
 // create(root, id, limits) makes a session's folder. Its holder joins it first thing (procsFile(), written by
 // the shell that starts it), so every program it starts inherits it. stop(root, id) kills the whole folder
 // with cgroup.kill, reads how many programs the system ended for memory (memory.events oom_kill), and removes
-// the folder; one that still has programs is removed by the next sweep().
+// the folder. The kill is not instant, so a folder that still has programs is removed by the next sweep() (each
+// spawn and the host's end), and view() hides one whose cgroup.events say populated 0. A program that exits while
+// prepare() moves the relay's programs is skipped.
 // usage(root, id) and view(root, ...) read memory.current, memory.max, cpu.stat and memory.events for Health.
 // Every function returns a value and never throws.
 import fs from 'fs';
@@ -55,7 +57,7 @@ function prepare(root, o: { cores?: number, reservedCores: number }) {
   try {
     fs.mkdirSync(room, { recursive: true });
     step = 'move the relay\'s programs into ' + room;
-    for (const pid of (read(path.join(root, 'cgroup.procs')) || '').split(/\s+/).filter(Boolean)) { put(path.join(room, 'cgroup.procs'), pid); moved.push(pid); }
+    for (const pid of (read(path.join(root, 'cgroup.procs')) || '').split(/\s+/).filter(Boolean)) { try { put(path.join(room, 'cgroup.procs'), pid); moved.push(pid); } catch (e) { if (e.code !== 'ESRCH') throw e; } }
     step = 'enable cpu and memory in ' + root;
     put(path.join(root, 'cgroup.subtree_control'), '+cpu +memory');
     step = 'make ' + sessions;
@@ -110,11 +112,13 @@ function stop(root, id) {
   return { oomKills: u.oomKills, memoryMax: u.memoryMax, removed };
 }
 
+const dirs = (parent) => { try { return fs.readdirSync(parent, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch (e) { return []; } };
+
 function sweep(root, keep: string[] = []) {
   const parent = path.join(root, 'sessions'), kept = new Set(keep.map(idOf));
   let n = 0;
-  for (const name of (() => { try { return fs.readdirSync(parent); } catch (e) { return []; } })()) {
-    if (kept.has(name) || !fs.statSync(path.join(parent, name)).isDirectory()) continue;
+  for (const name of dirs(parent)) {
+    if (kept.has(name)) continue;
     if (quiet(() => { put(path.join(parent, name, 'cgroup.kill'), 1); fs.rmdirSync(path.join(parent, name)); })) n++;
   }
   return n;
@@ -123,7 +127,7 @@ function sweep(root, keep: string[] = []) {
 function view(root, enabled) {
   const parent = path.join(root, 'sessions');
   const ready = fs.existsSync(parent);
-  const rows = ready ? fs.readdirSync(parent, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => usage(root, e.name)).filter(Boolean) : [];
+  const rows = ready ? dirs(parent).map((name) => usage(root, name)).filter((u) => u && !/^populated 0$/m.test(read(path.join(dirOf(root, u.id), 'cgroup.events')) || '')) : [];
   const mb = (n) => (n === null ? null : Math.round(n / 1048576 * 10) / 10);
   return {
     enabled: !!enabled,
