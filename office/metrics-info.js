@@ -126,11 +126,11 @@
       good: 'Higher is better. There is no fixed limit.',
       bad: 'Open Waits on you and Stalls by kind to see where a person was needed.'
     },
-    'tile:Skill calls': {
+    'tile:Skills used': {
       measures: 'How many skills the sessions of each role used, and in how many sessions.',
-      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
-      good: 'Each Dev and reviewer session should use the skills its brief names, so calls near the number of skills asked, per session.',
-      bad: 'A role with far fewer calls than sessions is skipping its skills. Read Skill calls by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
+      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, skills used in sessions, for example dev 6 in 36 means 6 skills used across 36 sessions.',
+      good: 'Each Dev and reviewer session should use the skills its brief names, so skills used near the number of skills asked, per session.',
+      bad: 'A role with far fewer skills used than sessions is skipping its skills. Read Skills used by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
     },
     'tile:Skills typed in': {
       measures: 'In how many sessions of each role the relay typed in a skill as the first message.',
@@ -150,9 +150,9 @@
       good: 'Every step of a role shows a count above zero.',
       bad: 'A step with typed 0 and ran 0 is never done. Type it in, or fix the brief at that step.'
     },
-    'tile:Skill calls by name': {
+    'tile:Skills used by name': {
       measures: 'Which skills each role used, and how many times.',
-      counted: 'The same count as Skill calls, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
+      counted: 'The same count as Skills used, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
       good: 'The skills a role\'s brief names show up often under that role.',
       bad: 'A skill that the brief names and that never shows is not being run. Fix the brief or the role\'s skills in Settings.'
     },
