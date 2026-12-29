@@ -452,6 +452,18 @@
     ]);
   }
 
+  function drawRedWeeks(d) {
+    var w = d.redWeeks, c = card('red-weeks', 'Red runs on main', 'Red runs on main in each of the last 4 weeks, and how many were a timeout in a test the merged PR did not touch.', true);
+    var total = sum(w.map(function (x) { return x.reds; }));
+    if (!total) return empty(c, 'No red run on main in the last 4 weeks.');
+    var rows = w.map(function (x) { return [x.from.slice(0, 10) + ' to ' + x.to.slice(0, 10), x.reds, x.timeouts]; });
+    var box = document.createElement('div');
+    box.className = 'dora';
+    box.innerHTML = rows.map(function (r) { return '<div class="tile"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + '</div><div class="d">' + esc(r[2]) + ' of them a timeout in an untouched test</div></div>'; }).join('');
+    c.appendChild(box);
+    table(c, ['Week', 'Red runs', 'Timeouts in untouched tests'], rows);
+  }
+
   function drawMerged(d) {
     var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it.');
     var days = d.merged.days;
@@ -999,7 +1011,7 @@
   }
 
   var DRAW = {
-    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
@@ -1071,7 +1083,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

@@ -98,6 +98,12 @@ function noteMain(repo, branch, now) {
   store.reds = dora.noteMain(was, { repo, branch, state: now.state, run: now.run && { sha: now.run.sha, createdAt: now.run.at }, at: now.at });
   if (store.reds !== was) { prune(Date.now()); save(); }
 }
+function markRed(repo, branch, sha, timeout) {
+  const red = store.reds.find((r) => r.repo === repo && r.branch === branch && r.sha === sha && r.timeout === undefined);
+  if (!red) return;
+  red.timeout = !!timeout;
+  save();
+}
 function longRed(repo, branch, now) {
   return incidentPlanModule.longRed(store.reds, repo, branch, now);
 }
@@ -109,4 +115,4 @@ function prOf(sha) {
 const updatesList = () => store.updates.slice();
 const redsList = (repos) => store.reds.filter((r) => !repos || repos.includes(r.repo));
 
-export { note, noteMain, longRed, prOf, describe, updatesList, redsList, KEEP_DAYS, FILE };
+export { note, noteMain, markRed, longRed, prOf, describe, updatesList, redsList, KEEP_DAYS, FILE };

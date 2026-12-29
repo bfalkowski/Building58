@@ -70,3 +70,12 @@ test('main\'s red and green are kept, one failure for each red spell', () => {
   assert.deepStrictEqual(updates.redsList(['/r']), [{ repo: '/r', branch: 'main', sha: 's1', since: '2026-11-29T14:20:41.000Z', restoredAt: '2026-11-29T15:04:49.000Z' }]);
   assert.deepStrictEqual(updates.redsList(['/other']), []);
 });
+
+test('markRed marks the red of its commit once, and no other', () => {
+  updates.noteMain('/m', 'main', { state: 'red', run: { sha: 'm1', at: '2026-11-29T14:20:41Z' } });
+  updates.markRed('/m', 'main', 'other', true);
+  assert.strictEqual(updates.redsList(['/m'])[0].timeout, undefined);
+  updates.markRed('/m', 'main', 'm1', true);
+  updates.markRed('/m', 'main', 'm1', false);
+  assert.strictEqual(updates.redsList(['/m'])[0].timeout, true);
+});

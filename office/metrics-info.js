@@ -278,6 +278,12 @@
       good: 'The same ranges as the DORA dials: Updates over 3 a day, lead time under 8 hours, failures under 15%, restore under 15 minutes.',
       bad: 'Read the Slowest PRs and the failure kinds on the tiles. Fix the cause of a red main first, then the slow PRs.'
     },
+    'card:red-weeks': {
+      measures: 'How often main went red in each of the last 4 weeks, and how many of those reds were a timeout in a test the merged PR did not touch.',
+      counted: 'From the red record of main\'s CI (relay/updates.ts), the same reds the Improving card counts. A red counts in the week it started. When a red starts, the relay reads the failed log of that run: it is a timeout when the log says a test timed out and no failing test file is among the files the merged commit changed. A red not read yet counts as red, not as a timeout.',
+      good: 'Few reds, and no timeouts. Zero timeouts in untouched tests means no red came from a flaky or slow test.',
+      bad: 'Many timeouts in untouched tests point at a slow or flaky test, not at the PR. File a flaky ticket for the test, and fix its cause. Reds that are not timeouts came from a PR; look at its review.'
+    },
     'card:findings': {
       measures: 'What reviewers found in PRs, by label, with the share to fix now and the false alarms.',
       counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each list line with a label in square brackets counts once, on the day of the review. Fix now is the share not marked follow-up. A finding is a false alarm or fixed when the next review does not repeat it, by the rule in the relay. The chart shows the top 5 labels and the rest, and the tables the files named most.',

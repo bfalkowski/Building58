@@ -17,7 +17,7 @@
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
-// last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
+// last answer (relay/gh.ts). When a red starts, it also reads that run's failed log and the files of the commit once, and marks the red record timeout true when a test timed out in a file the merge did not change (relay/red-weeks-plan.ts, the Red runs on main card). A run that is still going changes nothing, so main stays red until a run passes.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -31,6 +31,7 @@ import * as tasks from './tasks.ts';
 import { classifyWord } from './ci-conclusion.ts';
 import * as stuck from './stuck.ts';
 import * as updates from './updates.ts';
+import * as redWeeks from './red-weeks-plan.ts';
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
 const up = (x) => String(x || '').toUpperCase();
 
@@ -59,6 +60,27 @@ async function list(repo, branch) {
   if (r.err) return { state: 'unknown', error: door.said(r).slice(0, 160) };
   try { return stateOf(JSON.parse(r.stdout)); } catch (e) { return { state: 'unknown', error: 'gh sent something unreadable' }; }
 }
+async function readTimeout(repo, run) {
+  const m = /\/actions\/runs\/(\d+)/.exec(run.url || '');
+  if (!m) return;
+  const slug = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\//.exec(run.url);
+  if (!slug) return;
+  const cwd = { cwd: repo && fs.existsSync(repo) ? repo : os.homedir(), timeout: 60000 };
+  const log = await door.exec(['run', 'view', m[1], '--log-failed', '-R', slug[1]], cwd);
+  const commit = await door.exec(['api', 'repos/' + slug[1] + '/commits/' + run.sha], cwd);
+  if (log.err || commit.err) return;
+  const files = (JSON.parse(commit.stdout).files || []).map((f) => String(f.filename || ''));
+  return redWeeks.timeoutOf(String(log.stdout).slice(-200000), files);
+}
+const reading = new Set();
+function mark(repo, branch, run) {
+  const key = keyOf(repo, branch) + run.sha;
+  if (reading.has(key)) return;
+  reading.add(key);
+  readTimeout(repo, run).then((timeout) => { if (timeout !== undefined) updates.markRed(repo, branch, run.sha, timeout); })
+    .catch((e) => console.error('Main CI: could not read the failed log of ' + run.url + ': ' + e.message))
+    .finally(() => reading.delete(key));
+}
 const asking = new Map();
 function ask(repo, branch) {
   const key = keyOf(repo, branch);
@@ -73,6 +95,7 @@ function ask(repo, branch) {
       else if (now.state === 'green') stuck.clear(channel, 'main ' + repo + ' ' + branch);
     }
     updates.noteMain(repo, branch, now);
+    if (now.state === 'red') mark(repo, branch, now.run);
     const long = now.state === 'red' ? updates.longRed(repo, branch, Date.now()) : null;
     if (long) incidentsModule.reportAll({ kind: 'main-red-long', id: long.sha + ' ' + long.since, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
     seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
