@@ -52,8 +52,8 @@ async function report(body, agent) {
   const posted = await door.exec(['pr', 'comment', run.link, '--body-file', '-'], { input: commentOf(status) }).finally(() => { run.posting = false; });
   if (posted.err) return [502, { ok: false, error: 'gh', message: 'gh could not post the score, so nothing was kept: ' + (oneLine(posted.stderr, 200) || 'gh failed') + ' Report again.' }];
   run.done = true;
-  try { acceptance.keep(status); } catch (e) { return [500, { ok: false, error: 'not_kept', message: 'The score is on the PR, but status.json was not written: ' + oneLine(e.message, 200) }]; }
   agent.reportedAt = Date.now();
+  try { acceptance.keep(status); } catch (e) { return [500, { ok: false, error: 'not_kept', message: 'The score is on the PR, but status.json was not written: ' + oneLine(e.message, 200) }]; }
   return [201, { ok: true, status: status.status, score: status.score, comment: oneLine(posted.stdout, 300) }];
 }
 
