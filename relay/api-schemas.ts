@@ -283,6 +283,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause'])),
       store: obj({ store: S({ enum: ['files', 'postgres'] }), lastSaveAt: orNull(S()), queue: N(), backup: orNull(obj({ at: orNull(S()), ok: orNull(B), error: orNull(S()) }, ['at', 'ok', 'error'])) }, ['store', 'lastSaveAt', 'queue', 'backup']),
       mirror: orNull(obj({ tickets: N(), queue: N(), oldest: orNull(S()), stuck: B, compare: orNull(obj({ at: S(), count: N() }, ['at', 'count'])) }, ['tickets', 'queue', 'oldest', 'stuck', 'compare'])),
+      wip: obj({ tasks: list(obj({ id: S(), lastGoodAt: orNull(S()), error: orNull(S()) }, ['id', 'lastGoodAt', 'error'])) }, ['tasks']),
       ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])

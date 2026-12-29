@@ -13,6 +13,14 @@
 //   it has no changes: git stash create answers nothing;
 //   its files are those of the last snapshot (the same tree), so a still checkout makes no new commit.
 // A snapshot that fails is logged once, not at each timer.
+// In the container git runs as the user that owns the checkout (docker/git-as-session.sh), the session user, and
+// the relay runs as node. The temporary folder is made by node (mode 700), so handOver (relay/git-temp.ts) gives it
+// to the owner of the checkout when that is another user, and to no one else.
+// view() is the Health line: { tasks: [{ id, lastGoodAt, error }] }. lastGoodAt is the time of
+// the last run that worked (a snapshot made, or nothing to make), error the last failure of a task or null. A task
+// that is no longer open is dropped. A task that fails starts its own clock, and one run that works clears it. When a
+// clock is TROUBLE_MS (15 minutes) old, trouble(now) is one fault with the oldest cause (Needs you, kind
+// wip-snapshot), and needsOf(now) gives it as an item. All are in memory: a restart starts them again.
 // Clean up (relay/tasks.ts) takes a last snapshot, removes the checkout, and then keeps the ref for KEEP_DAYS
 // days (kept, in wip-kept.json): it says in its answer where the snapshot is and until when. The timer deletes
 // a ref once that time has passed. A ref of a task that was removed some other way is not deleted. Snapshots
@@ -26,6 +34,8 @@ import * as files from './store.ts';
 import { claim } from './lockfile.ts';
 import { git } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
+import { oneLine } from './clean.ts';
+import { handOver, useOwner } from './git-temp.ts';
 
 const EVERY_MS = 5 * 60 * 1000, KEEP_DAYS = 7, PREFIX = 'refs/office/wip/', ID = /^[\w.-]+$/;
 const FILE = state.file('wip-kept.json', 'RELAY_WIP_KEPT_FILE');
@@ -33,6 +43,9 @@ const ownsFile = claim(FILE);
 const kept = ownsFile ? files.load(FILE, {}, files.isRecord) : {};
 let logging = console.log, running = null;
 const failed = new Map();
+const TROUBLE_MS = 15 * 60 * 1000;
+const good = new Map<string, number>(), lastError = new Map<string, string>();
+const badSince = new Map<string, number>();
 
 function save() {
   if (!ownsFile) return;
@@ -48,6 +61,7 @@ async function snapshot(repo, folder, id) {
     if (fs.existsSync(path.join(gitDir, 'index.lock'))) return { made: false, why: 'locked' };
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'office-wip-'));
     try {
+      handOver(tmp, folder);
       const env = { ...process.env, GIT_INDEX_FILE: path.join(tmp, 'index') };
       await git(folder, ['read-tree', 'HEAD'], { env });
       await git(folder, ['add', '-A'], { env });
@@ -95,12 +109,16 @@ async function expire(now = Date.now()) {
 
 async function once(list, now = Date.now()) {
   const made = [];
-  for (const c of list()) {
+  const open = list();
+  for (const id of [...good.keys(), ...lastError.keys()]) if (!open.some((c) => c.id === id)) { good.delete(id); lastError.delete(id); badSince.delete(id); }
+  for (const c of open) {
     try {
       const r = await snapshot(c.repo, c.folder, c.id);
       failed.delete(c.id);
+      if (r.why !== 'locked' && r.why !== 'gone') { good.set(c.id, now); lastError.delete(c.id); badSince.delete(c.id); }
       if (r.made) { made.push(r.ref); logging('Saved a snapshot of the uncommitted work of task ' + c.id + ' as ' + r.ref + ' (' + r.commit.slice(0, 8) + ').'); }
     } catch (e) {
+      lastError.set(c.id, e.message); if (!badSince.has(c.id)) badSince.set(c.id, now);
       if (failed.get(c.id) !== e.message) logging('Could not snapshot the work of task ' + c.id + ': ' + e.message);
       failed.set(c.id, e.message);
     }
@@ -108,6 +126,21 @@ async function once(list, now = Date.now()) {
   await expire(now);
   return made;
 }
+function view() {
+  const ids = new Set([...good.keys(), ...lastError.keys()]);
+  const tasks = [...ids].map((id) => ({ id, lastGoodAt: good.has(id) ? new Date(good.get(id)).toISOString() : null, error: lastError.get(id) || null }));
+  return { tasks };
+}
+function trouble(now = Date.now()) {
+  const old = [...badSince].filter(([, at]) => now - at >= TROUBLE_MS).sort((a, b) => a[1] - b[1]);
+  if (!old.length) return null;
+  const [id, at] = old[0];
+  const more = old.length > 1 ? ' (' + old.length + ' tasks)' : '';
+  return { id: 'wip-snapshot', kind: 'wip-snapshot', line: 'No snapshot of the uncommitted work of task ' + id + more + ' has worked for ' + Math.floor((now - at) / 60000) + ' minutes, so the room keeps no copy of it. Cause: ' + oneLine(lastError.get(id), 300) };
+}
+const needsOf = (now = Date.now()) => { const t = trouble(now); return t ? [t] : []; };
+function reset() { failed.clear(); good.clear(); lastError.clear(); badSince.clear(); }
+
 function sweepNow(list) {
   if (!running) running = once(list).catch((e) => { logging('Could not look for work to snapshot: ' + e.message); return []; }).then((r) => { running = null; return r; });
   return running;
@@ -118,4 +151,4 @@ function begin({ log, list }) {
   setInterval(() => sweepNow(list), EVERY_MS).unref();
 }
 
-export { begin, sweepNow, once, snapshot, lastOf, keep, expire, refOf, EVERY_MS, KEEP_DAYS, PREFIX };
+export { begin, sweepNow, once, snapshot, view, trouble, needsOf, reset, useOwner, TROUBLE_MS, lastOf, keep, expire, refOf, EVERY_MS, KEEP_DAYS, PREFIX };

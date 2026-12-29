@@ -6,6 +6,7 @@
 //
 //   list()      many callbacks: hooks.sessionEnd(fn) adds one, hooks.sessionEnd.fns are all of them
 //   slot(def)   one callback: hooks.workOf(fn) sets it, hooks.workOf.fn is it (def until set)
+//   reviewVerdict(fn)  fn(channel, pr, { url, kind, commit, body }) runs once for each counted review verdict (relay/autopilot.ts judgePost)
 //   taskEvents  the events of relay/tasks.ts ('created', 'pr', 'state', 'found'), the same object as tasks.events
 //   deliveryDrop(test)  drops each held delivery whose key passes test, now and from the file relay/delivery.ts loads
 import { EventEmitter } from 'events';
@@ -28,6 +29,7 @@ const promptAnswered = list<OnPromptAnswered>();
 const reviewPosted = list<OnSession>();
 const reviewDone = list<OnReviewDone>();
 const reviewBack = list<OnSession>();
+const reviewVerdict = list<Fn>();
 const reviewTurnEnd = list<OnSession>();
 const workOf = slot<WorkOf | null>(null);
 const workAdds = list<WorkAdd>();
@@ -65,4 +67,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prNamed, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewVerdict, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prNamed, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };

@@ -98,3 +98,12 @@ test('2131 part 3: review-unlisted clears when a review was posted since, not wh
   assert.strictEqual(check('review-unlisted', pr({ headRefOid: NEW })), null, 'a push alone is no review');
   assert.strictEqual(check('review-unlisted', pr({ state: 'CLOSED' }), { review: 'merge' }), null);
 });
+
+test('no-ci clears when the head now has checks, in any state, and holds while it has none', () => {
+  assert.match(check('no-ci', pr()), /^CI has started on aaaaaaa \(green\)$/);
+  assert.match(check('no-ci', pr({ statusCheckRollup: red })), /^CI has started on aaaaaaa \(red\)$/);
+  assert.match(check('no-ci', pr({ headRefOid: NEW, statusCheckRollup: [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: null }] })), /^CI has started on bbbbbbb \(pending\)$/);
+  assert.strictEqual(check('no-ci', pr({ statusCheckRollup: [] })), null);
+  assert.strictEqual(check('no-ci', pr({ statusCheckRollup: [], headRefOid: NEW })), null);
+  assert.strictEqual(check('no-ci', pr({ state: 'CLOSED' })), null);
+});

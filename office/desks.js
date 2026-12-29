@@ -2,6 +2,8 @@
 // its PR with CI and review, the next step and who owns it, and Safe to stop. office/front-view.js draws
 // it on each seat and card, and how tired the Lead is (relay/lead-tired.ts). This file asks the relay and does the stops: a desk's Stop, and Stop all
 // safe in the header of the workers row. The relay checks each desk again before it stops it.
+// While the first read of the Floor fails, it sends office:floor-failed with the words to show in the workers row,
+// and tries again every 3 seconds.
 // When the Lead's session has ended, a line above the seats says so, with Bring back as the Lead, which office/terminal.js does.
 (function () {
   'use strict';
@@ -31,17 +33,18 @@
     allBtn.hidden = !safe;
     allBtn.textContent = 'Stop all safe · ' + safe;
   }
+  const failed = (why) => window.dispatchEvent(new CustomEvent('office:floor-failed', { detail: 'The workers could not be read: ' + String(why).replace(/\.$/, '') + '. Start the relay with bun run office if it is stopped. This row tries again every 3 seconds.' }));
   async function poll() {
     try {
       const r = await fetch(at('/floor')).then((x) => x.json());
-      if (!r || !r.ok) return;
+      if (!r || !r.ok) { failed((r && r.message) || 'the relay did not answer'); return; }
       const next = {};
       for (const s of r.sessions) if (s.desk) next[s.terminal] = Object.assign({ name: s.name, lead: s.role === 'Lead', tired: s.tired || null }, s.desk);
       desks = next;
       window.dispatchEvent(new CustomEvent('office:floor', { detail: { sessions: r.sessions, pm: r.pm || null, manager: r.manager || null } }));
       drawGone(r.leadEnded || null);
       publish();
-    } catch (e) { return; }
+    } catch (e) { failed('the relay did not answer'); }
   }
   async function stop(body, what) {
     if (busy) return;

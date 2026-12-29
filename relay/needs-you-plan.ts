@@ -22,7 +22,7 @@
 // setupMerges is [{ id, pr, ticket, head, files: [{ file, diff }] }] from relay/autopilot.ts: a PR that Autopilot merged under the Let Autopilot merge a Dockerfile, compose or CI PR rung, kind setup-merged, low, with the diff of those files.
 // oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
 // image is [{ id, line }] from relay/image-need.ts: kind image-old, the running image is older than the code needs.
-// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours or never worked, and backup-tool (high), pg_dump is missing or older than the server (relay/backup-tools.ts), and ticket-store, Jira has not answered for 15 minutes, and ticket-mirror (high), the ticket mirror's oldest unsent write is older than 15 minutes.
+// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind wip-snapshot (relay/wip-snapshots.ts, no snapshot of a Dev's work worked for 15 minutes), store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours or never worked, and backup-tool (high), pg_dump is missing or older than the server (relay/backup-tools.ts), and ticket-store, Jira has not answered for 15 minutes, and ticket-mirror (high), the ticket mirror's oldest unsent write is older than 15 minutes.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),
@@ -153,7 +153,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -280,6 +280,7 @@ const WHY = {
   'quiet-room': 'Only you can decide what restarts a room that stopped with work left.',
   'setup-merged': 'Read the diff of a Dockerfile, compose or workflow change that Autopilot merged, and dismiss it.',
   'old-checkout': 'Only you can say whether work in a finished task\'s checkout is pushed or dropped.',
+  'wip-snapshot': 'Only you can fix why the room cannot keep a copy of a Dev\'s uncommitted work.',
   'image-old': 'Only you can pull a new image and start the room from it.',
   'store-queue': 'Only you can fix the database the room saves to.',
   'ticket-store': 'Only you can fix the Jira address, the login or the site that does not answer.',
@@ -454,7 +455,7 @@ function listOf(input) {
     if (n && n.id && n.line && ticket) items.push({ kind: 'hold-look', who: 'the PM', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.storeHealth) || []) {
-    if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup' || n.kind === 'ticket-store' || n.kind === 'backup-tool' || n.kind === 'ticket-mirror')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
+    if (n && n.id && n.line && (n.kind === 'store-queue' || n.kind === 'store-backup' || n.kind === 'ticket-store' || n.kind === 'backup-tool' || n.kind === 'ticket-mirror' || n.kind === 'wip-snapshot')) items.push({ kind: n.kind, who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.image) || []) {
     if (n && n.id && n.line) items.push({ kind: 'image-old', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 400), link: {}, id: oneLine(n.id, 200) });

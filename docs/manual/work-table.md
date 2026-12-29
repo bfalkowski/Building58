@@ -44,12 +44,13 @@ Every 5 minutes Autopilot looks again at each task in Waiting on you whose reaso
 | `work-left-out` | the checkout has no change to a tracked file and nothing unpushed |
 | `main-kept-moving` | the PR no longer conflicts with main |
 | `queue-removed-twice`, `merge-failed` | its Dev pushed a newer head, CI does not fail it and it does not conflict |
+| `no-ci` | the PR's head now has a check, whether it is running, green or red. The task goes back to review; a head with no check keeps the hand-over |
 | `review-unlisted` | a review was posted after the hand-over |
 | `exhibit` | Exhibit stores meets_policy for the PR's current head |
 | `update-stuck`, `update-failed` | GitHub no longer says the PR is behind main |
 | `update-workflow` | a person pushed main into the PR and it is no longer behind. This one still needs the person to push, since the App may not push a workflow file; the check only returns the card after that push. |
 
-Reasons that need the person (`protected-file`, `pr-closed`, `rounds`, `question`, `silent`, `reviewer-not-started`) have no check. `no-ci` is listed in `UNCHECKED_REASONS` until ticket 2188 adds its check. An Exhibit verdict of needs_person or error for the same head stays with the person. A `merge-failed` that comes from a rule only a person can pass stays handed over until the Dev pushes, since its check needs a new head. The tests are `relay/test/handover-clears.test.ts`, `relay/test/handover-reasons.test.ts` and the `handed-*` faults of `relay/test/fault-room.ts`.
+Reasons that need the person (`protected-file`, `pr-closed`, `rounds`, `question`, `silent`, `reviewer-not-started`) have no check. `UNCHECKED_REASONS` is empty. An Exhibit verdict of needs_person or error for the same head stays with the person. A `merge-failed` that comes from a rule only a person can pass stays handed over until the Dev pushes, since its check needs a new head. The tests are `relay/test/handover-clears.test.ts`, `relay/test/handover-reasons.test.ts` and the `handed-*` faults of `relay/test/fault-room.ts`.
 
 ## The loop, `GET /waits` and the room page list (ticket 1970)
 
