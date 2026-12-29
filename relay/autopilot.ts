@@ -396,15 +396,11 @@ async function bodyFault(url, kind, channel?, pr?, told?) {
     return null;
   }
 }
-function criteriaTurn(channel, t, event, unreadable = false) {
-  const c = chOf(channel), turns = c.criteriaTold || (c.criteriaTold = {}), key = t.id + ' ' + t.reviewOf;
-  const turn = plan.criteriaTurn(typeof turns[key] === 'object' ? turns[key] : null, event, unreadable);
-  turns[key] = turn.state; save();
-  return turn.act;
-}
 function tellCriteria(channel, t) {
-  if (criteriaTurn(channel, t, 'post', true) !== 'tell') return;
-  const key = t.id + ' ' + t.reviewOf;
+  const c = chOf(channel), told = c.criteriaTold || (c.criteriaTold = {}), key = t.id + ' ' + t.reviewOf;
+  if (!plan.criteriaTell(!!told[key], true)) return;
+  told[key] = Date.now(); save();
+  terminal.keepReviewer(t);
   delivery.save(channel, { key: 'autopilot-criteria-tell ' + key, terminal: t.id, sessionId: t.sessionId, text: plan.CRITERIA_TELL, expiresAt: Date.now() + STALL_MS() });
 }
 async function judgePost(channel, t) {
@@ -430,7 +426,6 @@ hooks.reviewDone(async (channel, t) => {
   if (!isOn(channel) || !t.reviewOf) return;
   const fault = faults.get(t.sessionId);
   faults.delete(t.sessionId);
-  if (criteriaTurn(channel, t, 'end') === 'hold') { note(channel, 'The review of PR ' + number(t.reviewOf) + ' has no Criteria list the relay can read. The reviewer was told, and the relay waits for a corrected comment.'); return; }
   const again = reviews.reviewEmpty(channel, t.reviewOf, fault);
   note(channel, plan.emptyNote(number(t.reviewOf), fault, again));
 });

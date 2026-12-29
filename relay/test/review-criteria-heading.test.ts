@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
-import { whyNotReview, criteriaListOf, criteriaUnreadable, criteriaTurn, CRITERIA_TELL } from '../autopilot-plan.ts';
+import { whyNotReview, criteriaListOf, criteriaUnreadable, criteriaTell, CRITERIA_TELL } from '../autopilot-plan.ts';
 import { pageScript } from '../page-script.ts';
 
 const { readBlock } = pageScript('reviews.js');
@@ -42,14 +42,8 @@ test('the reviewer brief gives the exact heading and an example', () => {
   assert.match(brief, /Example:/);
 });
 
-test('the reviewer is told once, the new review is held once, and then it is given up', () => {
-  let turn = criteriaTurn(null, 'post', true);
-  assert.strictEqual(turn.act, 'tell');
-  turn = criteriaTurn(turn.state, 'post', true);
-  assert.strictEqual(turn.act, 'none', 'a second unreadable post is not told again');
-  turn = criteriaTurn(turn.state, 'end');
-  assert.strictEqual(turn.act, 'hold', 'the first end after the tell waits for the corrected comment');
-  assert.strictEqual(criteriaTurn(turn.state, 'end').act, 'give', 'the second end goes on to the new review');
-  assert.strictEqual(criteriaTurn(null, 'post', false).act, 'none', 'a readable review is not told');
-  assert.strictEqual(criteriaTurn(null, 'end').act, 'give', 'a review that was never told is not held');
+test('the reviewer is told once', () => {
+  assert.strictEqual(criteriaTell(false, true), true);
+  assert.strictEqual(criteriaTell(true, true), false, 'a second unreadable post is not told again');
+  assert.strictEqual(criteriaTell(false, false), false, 'a readable review is not told');
 });
