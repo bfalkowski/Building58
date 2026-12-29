@@ -64,6 +64,7 @@ const TAGS = {
   terminals: ['Sessions', 'The Claude Code sessions the relay runs: start, list, watch, type into, resize and stop them, and which one is the Lead.'],
   proposals: ['Proposals', 'What sessions propose to file as tickets, and the PM\'s decision on each: file it, add it to a ticket, or drop it.'],
   tickets: ['Tickets', 'The Board: file, edit, move, order, approve and start tickets, and proposals and questions about them.'],
+  'ticket-mirror': ['Ticket mirror', 'The second ticket store the room writes to, and the compare of its tickets with the room.'],
   update: ['Update', 'Updating the relay\'s own folder, and rolling a bad update back.']
 };
 const SEGMENT_TAG = { merge: 'autopilot', rounds: 'games', play: 'games', resume: 'pause', rerun: 'failures', stuck: 'failures', lead: 'failures' };

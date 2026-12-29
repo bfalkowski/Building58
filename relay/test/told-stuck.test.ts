@@ -219,7 +219,8 @@ test('a second note waits until a turn began after the first one, and that turn 
   const first = tell(t, 'news w1', 'Review news for you.');
   await until(() => typedTo('w1').length === 1, 'the first note');
   const second = tell(t, 'ask w1', 'Merge main, please.');
-  await sleep(CHECK / 2);
+  t.shown = true;  // the first note still shows, so the check after TOLD_CHECK presses Enter and types nothing
+  await until(() => nudged.some((x) => x.id === 'w1'), 'the check of w1');
   assert.deepStrictEqual(typedTo('w1').map((x) => x.text), ['Review news for you.'], 'idle, but no turn began yet');
   assert.strictEqual(delivery.pending('test').find((d) => d.key === 'ask w1').blocked, 'told');
   assert.strictEqual(delivery.whyWaits('told'), 'the last message the relay typed into it has not started a turn yet');

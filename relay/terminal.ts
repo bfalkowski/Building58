@@ -46,6 +46,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as state from './state.ts';
+import * as restartMark from './restart-mark.ts';
 import * as files from './store.ts';
 import * as hook from './office-hook.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -1125,7 +1126,8 @@ async function connectHost(log) {
   const supervised = process.env.RELAY_SUPERVISED === '1';
   link.onLost(() => {
     log('The session host stopped, so every session ended with it. ' + (supervised ? 'The relay restarts and brings them back.' : 'The relay stops. Start it again and they come back.'));
-    closing = true; process.exit(supervised ? supervisorModule.RESTART : 1);
+    closing = true; if (supervised) restartMark.set();
+    process.exit(supervised ? supervisorModule.RESTART : 1);
   });
   await link.connect(log);
 }

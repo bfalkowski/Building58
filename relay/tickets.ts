@@ -39,6 +39,8 @@
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
+import * as ticketCompare from './ticket-compare.ts';
+import * as storeHealth from './store-health.ts';
 import * as kindLabel from './kind-label.ts';
 import { closeComment } from './close-comment.ts';
 import { createRequire } from 'node:module';
@@ -169,6 +171,9 @@ store.update = async (project, id, changes, options?) => {
 const mirrorStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
 const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
 if (mirror) mirror.kick();
+const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
+if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view);
+if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.begin();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
@@ -1177,7 +1182,14 @@ async function edit(channel, ticket, body, agent) {
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;
     const edited = await store.update(channel, now.id, changes);
-    if (pmClears && what.includes('mark')) await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
+    if (pmClears && what.includes('mark')) {
+      try {
+        await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { mark: 'hold', holdReason: now.holdReason, holdUntil: now.holdUntil });
+        throw e;
+      }
+    }
     if (what.includes('title') && chat.roomOf(channel, edited.id)) chat.openTicketRoom(channel, chatOf(edited));
     if (what.includes('kind')) filed(channel, edited, null, new Date().toISOString());
     if (what.some((k) => ['title', 'body', 'priority'].includes(k))) history.add(channel, now, { stage: 'edited', by: !agent ? 'you' : agent.lead ? 'Lead' : 'PM', what: what.filter((k) => ['title', 'body', 'priority'].includes(k)) }, agent || null);
@@ -1334,6 +1346,15 @@ async function handleProposals(req, res, channel, route, ctx) {
 }
 
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/ticket-mirror/compare') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person compares the ticket mirror.'); return true; }
+    if (!mirrorCompare) { ctx.problem(res, 404, 'no_mirror', 'The ticket mirror is off. Set RELAY_TICKET_MIRROR.'); return true; }
+    try { ctx.send(res, 200, { ok: true, ...(await mirrorCompare.run()) }); } catch (e) { ctx.problem(res, 502, 'compare_failed', 'The compare could not read a store: ' + oneLine(e.message)); }
+    return true;
+  }
   const proposalRoute = rest.match(/^\/proposals(?:\/([\w-]{1,64}))?$/);
   if (proposalRoute) return handleProposals(req, res, channel, proposalRoute, ctx);
   const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|ask|advice|pm-approve|send-change)|\/([\w-]{1,64}))?$/);
@@ -1447,5 +1468,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { mirror, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { mirror, mirrorCompare, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
