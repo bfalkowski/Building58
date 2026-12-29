@@ -12,4 +12,4 @@ The baseline counts only samples taken while at least one desk was working, so a
 
 Each sample carries a machine key: the host name, the CPU count, the memory limit in MB, and whether the room runs in a container. When any of these changes, the room starts a new baseline for the new key, says so once in #office, and keeps the old baseline apart, as it stood when the machine changed. A machine that goes back to an old key picks up its samples again.
 
-The baseline is kept in `load-baseline.json` in the state folder (the machine key's id in each room sample is in `metrics.json`). It starts from the samples taken after this change, so a room that was already running learns for 3 days from then. The Metrics page does not show it yet, and nothing acts on it yet.
+The baseline is kept in the state folder, with the machine key's id in each room sample. It starts from the samples taken after this change, so a room that was already running learns for 3 days from then. The Metrics page does not show it yet, and nothing acts on it yet.
