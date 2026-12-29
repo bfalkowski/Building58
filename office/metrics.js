@@ -726,7 +726,7 @@
     table(c, ['Kind', 'Requests'], keys.map(function (k) { return [g.sorts[k], g.counts[k]]; }));
   }
   function drawPm(d) {
-    var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
+    var c = card('pm', 'PM', 'Tickets the PM checked, and what it did with them.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
     var days = d.pm.days, names = ['Held', 'Closed', 'Merged', 'Moved'], keys = ['held', 'closed', 'merged', 'moved'];
     var ck = d.pm.checks;
@@ -736,8 +736,8 @@
     c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });
-    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }, { k: 'Saved', v: hoursText(days[i].hoursSaved) }]; } });
-    table(c, ['Day', 'Checked'].concat(names, ['Hours saved']), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; }), [x.hoursSaved]); }));
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }]; } });
+    table(c, ['Day', 'Checked'].concat(names), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; })); }));
   }
 
   function drawLead(d) {

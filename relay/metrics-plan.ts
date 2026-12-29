@@ -705,7 +705,7 @@ function build(input) {
   for (const x of items.filter((y) => y.hasPr)) rounds[Math.min(3, x.rounds)]++;
   const pmDays = perDay(from, now, (day) => {
     const mine = (input.pm || []).filter((x) => dayOf(x.at) === day), sum = (k) => mine.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-    return { day, checked: sum('checked'), held: sum('held'), closed: sum('closed'), merged: sum('merged'), moved: sum('moved'), hoursSaved: round1(sum('hoursSaved')) };
+    return { day, checked: sum('checked'), held: sum('held'), closed: sum('closed'), merged: sum('merged'), moved: sum('moved') };
   });
   const checkDays = perDay(from, now, (day) => {
     const mine = (input.pm || []).filter((x) => dayOf(x.at) === day), sum = (k) => mine.reduce((a, x) => a + (Number(x[k]) || 0), 0);
@@ -804,7 +804,7 @@ function csv(data) {
   for (const k of Object.keys(d4.changeFailure.kinds)) add('dora', '', 'failures', k, d4.changeFailure.kinds[k]);
   add('dora', '', 'time_to_restore', 'median_minutes', d4.enough ? d4.restore.medianMinutes : na);
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
-  for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved', 'hoursSaved']) add('pm', d.day, '', s, d[s]);
+  for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved']) add('pm', d.day, '', s, d[s]);
   for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
   if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);

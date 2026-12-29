@@ -194,9 +194,9 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
 
 test('PM verdicts show once they exist', () => {
   assert.strictEqual(plan.build(INPUT).pm.available, false);
-  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), checked: 3, held: 1, closed: 1, merged: 0, moved: 1, hoursSaved: 5 }] });
+  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), checked: 3, held: 1, closed: 1, merged: 0, moved: 1 }] });
   assert.strictEqual(d.pm.available, true);
-  assert.deepStrictEqual(d.pm.days[7], { day: iso(NOW).slice(0, 10), checked: 3, held: 1, closed: 1, merged: 0, moved: 1, hoursSaved: 5 });
+  assert.deepStrictEqual(d.pm.days[7], { day: iso(NOW).slice(0, 10), checked: 3, held: 1, closed: 1, merged: 0, moved: 1 });
 });
 
 test('an empty room answers zeros and no data, not an error', () => {
