@@ -171,7 +171,7 @@ test('an Agent call counts the one skill it is for, a bare Skill name counts as 
   assert.deepStrictEqual(ran([], '/mattpocock-skills:implement do it'), ['mattpocock-skills:implement'], 'a typed command given as /name text');
 });
 
-test('2190: one rule sorts a Dev PR into before the PR, after the relay asked, or never, for the tile and the hold', () => {
+test('2190: one rule sorts a Dev PR into before the PR, after the relay asked, or never, for the tile, and the hold counts a typed review as done', () => {
   const store = plan.blank(), now = Date.parse('2026-12-16T12:00:00Z'), ago = (h) => now - h * 3600 * 1000;
   const base = { asked: [], ran: [], pr: true, review: false, late: false };
   plan.noteSkills(store, 'b', 'dev', ago(2), 1, { ...base, review: true }, '1');
