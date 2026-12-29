@@ -70,7 +70,7 @@ test('a clean Dev transcript counts one npm ci and nothing else', (t) => {
 test('a messy Dev transcript counts each failure mode once for each time it happened', (t) => {
   assert.deepStrictEqual(counts(t, MESSY), {
     npmInstalls: 2, packageNotFound: 1, noActionPrompts: 2, joinedPrompts: 2,
-    blockedSleep: 1, monitorNoSchema: 1, wrongToolName: 1, ticketNoPriority: 1, ticketLongTitle: 1
+    blockedSleep: 1, monitorNoSchema: 1, wrongToolName: 1, ticketNoPriority: 1, ticketLongTitle: 1, spinning: 0
   });
 });
 
@@ -78,6 +78,28 @@ test('the brief never counts, and a no-action prompt a reply acted on does not e
   const got = counts(t, [user(REVIEW(1)), user(REVIEW(2)), tool('a', 'Read'), back('a', 'x')]);
   assert.strictEqual(got.noActionPrompts, 0, 'the first prompt is the brief, and the second one was followed by a tool call');
   assert.strictEqual(got.joinedPrompts, 0);
+});
+
+const call = (name, input, i) => say([{ type: 'tool_use', id: 'c' + i, name, input }]);
+const run = (calls) => calls.flatMap(([name, input], i) => [call(name, input, i), back('c' + i, 'ok')]);
+const A = ['Read', { file_path: '/a' }], B = ['Bash', { command: 'ls' }], C = ['Grep', { pattern: 'x' }], D = ['Read', { file_path: '/d' }];
+const repeat = (pattern, n) => Array.from({ length: n }, (_, i) => pattern[i % pattern.length]);
+
+test('a pattern of 1, 2 or 3 calls repeated over the last 10 counts as spinning, and varied calls do not', (t) => {
+  assert.strictEqual(counts(t, run(repeat([A], 10))).spinning, 1);
+  assert.strictEqual(counts(t, run(repeat([A, B], 10))).spinning, 1);
+  assert.strictEqual(counts(t, run(repeat([A, B, C], 10))).spinning, 1);
+  assert.strictEqual(counts(t, run(repeat([A, B, C, D], 10))).spinning, 0, 'a pattern of 4 is not one');
+  assert.strictEqual(counts(t, run(repeat([A, B], 9))).spinning, 0, 'nine calls are too few');
+  assert.strictEqual(counts(t, run([...repeat([A, B], 9), C])).spinning, 0, 'the last call breaks the pattern');
+  assert.strictEqual(counts(t, run([A, A, A, A, A, A, A, A, A, ['Read', { file_path: '/other' }]])).spinning, 0);
+});
+
+test('the same tool with another input is another call, and a long spin counts once', (t) => {
+  assert.strictEqual(counts(t, run(Array.from({ length: 12 }, (_, i) => ['Read', { file_path: '/f' + i }]))).spinning, 0);
+  assert.strictEqual(counts(t, run(repeat([A], 25))).spinning, 1);
+  assert.strictEqual(counts(t, run([...repeat([A], 12), C, ...repeat([B], 12)])).spinning, 2, 'two stretches with a break between');
+  assert.deepStrictEqual([traceModes.spins([]), traceModes.signature('Read', { a: 1 }) === traceModes.signature('Read', { a: 1 })], [false, true]);
 });
 
 test('a transcript is read once: without trace there is no count', (t) => {
