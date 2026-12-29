@@ -167,7 +167,7 @@ In Jira, open **Filters**, then **Advanced issue search**, switch to JQL, paste 
 Notes:
 
 - `Merged today` leaves out a ticket rejected as a duplicate or as won't do, since the room gives those another resolution (see above).
-- `Jams this week` reads the issue type named by `RELAY_JIRA_JAM_TYPE`. When that setting holds a label instead of a type, use `project = ABC AND labels = jam AND created >= startOfWeek() ORDER BY created DESC`, with the label you set. With no setting, a jam is a plain ticket and the room's own Jams view is the place to read them.
+- `Jams this week` reads the issue type named by `RELAY_JIRA_JAM_TYPE`. When that setting holds a label instead of a type, use `project = ABC AND labels = jam AND created >= startOfWeek() ORDER BY created DESC`, with the label you set. With no setting, a jam is a plain ticket of the default type, and this filter finds none.
 - To keep the room's own test tickets out of any list, add `AND labels != b58-test` before `ORDER BY`. Test tickets carry the title prefix `[B58-TEST]` and the label `b58-test`.
 
 ### 4. Dashboard
