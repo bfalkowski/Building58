@@ -48,7 +48,7 @@ test('the brief carries the desk\'s lines, and nothing else changes', () => {
   assert.strictEqual(docs.replace(/ Your desk is docs\. Change only docs and wording\. Run no browser test\./, ''), none, 'the lines are the only difference');
 });
 
-test('a desk holds no right: it is a name, kinds, lines, skills and a model, and no token route reads it', () => {
+test('a desk holds no right: it is a name, kinds and lines, and no token route reads it', () => {
   assert.deepStrictEqual(Object.keys(desks.pick(TEXT, 'docs')).sort(), ['kinds', 'lines', 'model', 'name', 'skills']);
   assert.strictEqual(tokenReaches({ role: 'dev' }, 'POST', '/merge'), false);
   assert.strictEqual(tokenReaches({ role: 'dev' }, 'POST', '/tickets/1/start'), false);
