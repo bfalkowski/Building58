@@ -82,6 +82,7 @@
 // marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
 // review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
+// A red pipeline's message to the Dev names each failing check with its link and log tail (relay/failing-checks.ts), and goes again when the set of failing checks changes.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -102,6 +103,7 @@ import * as floorModule from './floor.ts';
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = pageScript('reviews.js');
 import * as config from './config.ts';
 import * as pipeline from './pipeline.ts';
+import * as failing from './failing-checks.ts';
 import * as mainMerge from './main-merge.ts';
 import * as selfReview from './self-review.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -307,12 +309,12 @@ function passes(channel, pr, rec, held, lastHead) {
   if (g.gone) { gone(channel, pr, rec, g.why); return false; }
   if (g.go) {
     if (rec.conflictAt) { rec.conflictAt = null; delivery.drop(channel, 'conflict ' + pr); save(); }
-    if (rec.red) { rec.red = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
+    if (rec.red) { rec.red = null; rec.redSet = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
     if (g.why) say(channel, 'PR ' + number(pr) + ': ' + g.why);
     return !selfReviewHolds(channel, pr, rec, held, p.head);
   }
   if (g.conflict) { if (rec.conflictAt !== p.head) conflicted(channel, pr, rec, held, p.head); return false; }
-  if (g.red && rec.red !== p.head) failed(channel, pr, rec, held, p.head);
+  if (g.red && (rec.red !== p.head || failing.unseen(rec, 'redSet', p.head, p.failed))) failed(channel, pr, rec, held, p.head, p.failed);
   return false;
 }
 const ownCommits = new Map(), lookups = new Map(), transcripts = new Map();
@@ -376,13 +378,16 @@ function gone(channel, pr, rec, why) {
   save();
   say(channel, 'No review of PR ' + number(pr) + ': ' + why);
 }
-function failed(channel, pr, rec, held, head) {
-  rec.red = head; save();
+function failed(channel, pr, rec, held, head, checks: any[] = []) {
+  rec.red = head; failing.unseen(rec, 'redSet', head, checks); save();
   const dev = held.dev && terminal.find(channel, held.dev);
   const after = ' The review starts once a push turns it green.';
   if (!dev) { say(channel, 'The pipeline failed on PR ' + number(pr) + ', so no review started, and nobody could be told: its Dev\'s session has ended.' + after, 'off'); return; }
-  delivery.save(channel, { key: 'pipeline ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP,
-    text: 'The pipeline failed on ' + pr + ', so its review has not started. Run gh pr checks ' + pr + ' to see which check failed, fix it on your branch and push. The review starts once the checks pass.' });
+  const head0 = 'The pipeline failed on ' + pr + ', so its review has not started.';
+  const tail0 = 'Fix it on your branch and push. The review starts once the checks pass.';
+  const send = (text) => delivery.save(channel, { key: 'pipeline ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP, text });
+  if (checks.length) failing.textOf(checks, held.from || dev.cwd).then((lines) => send(head0 + ' The failing checks:\n' + lines + '\n' + tail0));
+  else send(head0 + ' Run gh pr checks ' + pr + ' to see which check failed. ' + tail0);
   say(channel, 'The pipeline failed on PR ' + number(pr) + ', so no review started. Its Dev was told.' + after, 'off', dev.id);
 }
 function conflicted(channel, pr, rec, held, head) {

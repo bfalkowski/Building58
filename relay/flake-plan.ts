@@ -108,6 +108,6 @@ const ownFailure = (tests, changed) => tests.files.some((f) => (changed || []).m
 
 const mergeOnly = (commit) => !!commit && Array.isArray(commit.parents) && commit.parents.length === 2;
 
-const redText = (pr, head) => 'A check failed on your PR ' + pr + ' at ' + String(head).slice(0, 7) + '. Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.';
+const redText = (pr, head, lines?) => 'A check failed on your PR ' + pr + ' at ' + String(head).slice(0, 7) + '.' + (lines ? ' The failing checks:\n' + lines + '\nFix it on your branch, and push.' : ' Run gh pr checks ' + pr + ' to see which, fix it on your branch, and push.');
 
 export { RERUN_WAIT_MS, told, after, redText, mergeOnly, testsOf, readable, knownBy, changesFlake, decide, ownFailure, flaky, says, OPEN };

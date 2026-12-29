@@ -56,6 +56,9 @@ test('a plain red head is told once at once, and a red merge commit is rerun fir
   answers(all([failed('unit', 1)]));
   await until(() => fs.existsSync(path.join(gh, 'rerun.log')), 'the rerun of the merge commit');
   await until(async () => (await told(2)) === 1, 'the tell of the plain red head');
+  const screen = (await R.screen(tasks[2].owner.terminal)).replace(/\s+/g, '');
+  assert.match(screen, /unit\(https:\/\/github\.com\/acme\/widgets\/actions\/runs\/2\/job\/1\)/, 'the tell names the check with its link');
+  assert.match(screen, /host-handoff\.test\.ts:40/, 'and holds the log tail');
   await swept(); await swept();
   assert.strictEqual(await told(1), 0, 'the merge commit is rerun first, so its Dev is not told yet');
   assert.strictEqual(await told(2), 1, 'once for the head');

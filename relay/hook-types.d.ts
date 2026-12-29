@@ -9,6 +9,7 @@ type Task = any;
 type Work = Record<string, any> | null;
 
 type OnSession = (channel: string, t: Session) => void;
+type OnSessionCgroup = (channel: string, id: string, event: { kind: 'oom' | 'none', memoryMb?: number | null, why?: string }) => void;
 type OnSessionEnd = (channel: string, t: Session, code: number | null, closing: boolean) => void;
 type OnSessionMoved = (channel: string, t: Session, from: string) => void;
 type RefreshHold = (t: Session) => boolean;
@@ -28,4 +29,4 @@ type OnReviewSeen = (channel: string, pr: string, commit: string, comment?: stri
 type KeyTest = (key: string) => boolean;
 type Dropper = (test: KeyTest) => void;
 
-export type { Fn, List, Slot, OnSession, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper };
+export type { Fn, List, Slot, OnSession, OnSessionCgroup, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper };

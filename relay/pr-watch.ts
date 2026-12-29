@@ -20,6 +20,7 @@
 // ahead of its base (relay/pr-open.ts, ticket 2017): auto mode can refuse a Dev's gh pr create, and the pushed work would wait for a person.
 // When the Dev's session was refused a gh pr create (its PermissionDenied command, relay/terminal.ts) and the relay then opens the PR, the rule-table
 // row pr-create-refused (relay/rule-table.ts, ticket 2018) logs a jam of kind pr-create-refused by 'the relay', worker mechanic, so Metrics counts it.
+// A red head's message names each failing check with its link and the last 20 lines of its log (relay/failing-checks.ts), and goes again when the set of failing checks changes.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
 // For a head whose failed checks the pipeline read names (relay/pipeline.ts), the tell of a red head is the flake sweep's (relay/flake.ts), which reruns a red merge commit first, so the watch does not tell it.
@@ -45,6 +46,7 @@ import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as stuck from './stuck.ts';
 import * as pipeline from './pipeline.ts';
+import * as failing from './failing-checks.ts';
 import { openFor } from './pr-open.ts';
 import { TRIES } from './pr-open-plan.ts';
 import * as table from './rule-table.ts';
@@ -160,9 +162,10 @@ async function lookAt(channel, task, now) {
   });
   const rec = chOf(channel).prs[task.pr] || (chOf(channel).prs[task.pr] = { done: {} });
   Object.assign(rec, plan.track(rec, move, head, now, config.get('prWatchSeconds') * 1000));
-  const key = plan.keyOf(move, head, unpushed);
+  const checks = move.cause === 'red' ? pipeline.failedOf(pr.statusCheckRollup) : [];
+  const key = plan.keyOf(move, head, unpushed) + (checks.length ? ' ' + failing.signatureOf('', checks) : '');
   if (move.act && !rec.done[key]) {
-    act(channel, task, move, { head, dev, unpushed, review: reviews.stateOf(channel, task.pr) });
+    await act(channel, task, move, { head, dev, unpushed, review: reviews.stateOf(channel, task.pr), checks });
     rec.done[key] = new Date(now).toISOString();
   }
   const late = plan.lateness(move, rec.since, now, LATE());
@@ -176,14 +179,15 @@ async function lookAt(channel, task, now) {
   rec.done = plan.kept(rec.done, head);
   save();
 }
-function act(channel, task, move, { head, dev, unpushed, review }) {
+async function act(channel, task, move, { head, dev, unpushed, review, checks }) {
   const pr = task.pr;
   if (move.act === 'review') {
     const what = reviews.owe(channel, pr, { from: (dev && dev.cwd) || task.worktree || task.repo, dev, head });
     log('PR ' + number(pr) + ' had no review of ' + head.slice(0, 7) + ': ' + what + '.');
   } else if (move.act === 'tell-dev') {
     if (move.cause === 'red' && ((review && review.red === head) || sweepTells(pr, head))) return;
-    const text = move.cause === 'push' ? TEXT.push(pr, unpushed.count) : TEXT[move.cause](pr, head);
+    let text = move.cause === 'push' ? TEXT.push(pr, unpushed.count) : TEXT[move.cause](pr, head);
+    if (move.cause === 'red' && checks.length) text += '\nThe failing checks:\n' + await failing.textOf(checks, task.repo);
     delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + KEEP, text });
     log('Told the Dev of PR ' + number(pr) + ': ' + move.why);
   } else if (move.act === 'tell-lead') {

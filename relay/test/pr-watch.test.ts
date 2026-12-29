@@ -36,7 +36,7 @@ async function office(t, env?, home?, byAutopilot = false) {
   o.terminals = async () => (await o.R.call('GET', '/terminals')).body.terminals;
   // What gh pr view prints for the PR, and the files GitHub lists for it.
   o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) },
-    api: { 'repos/acme/widgets/pulls/7/files': o.files.map((f) => ({ filename: f })) } }));
+    api: { 'repos/acme/widgets/pulls/7/files': o.files.map((f) => ({ filename: f })) }, logs: { 71: 'unit-log-line api_key=abcdefghijkl', 72: 'lint-log-line' } }));
   o.watch = async () => (await o.R.call('GET', '/pr-watch')).body;
   o.line = async () => (await o.watch()).prs.find((p) => p.pr === PR) || {};
   const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', body: 'Change a.txt.', repo: o.repo })).body.ticket;
@@ -124,6 +124,28 @@ test('a restart keeps what was done: the Dev is not told again', async (t) => {
   assert.doesNotMatch(o.R.output(), /PR watch: Told the Dev/, 'the same head and cause is not told twice, across a restart');
 });
 
+const named = (name, id, conclusion = 'FAILURE') => ({ __typename: 'CheckRun', name, status: 'COMPLETED', conclusion, detailsUrl: 'https://github.com/acme/widgets/actions/runs/' + id + '/job/1' });
+test('a red head with named failing checks tells the idle Dev each check with its link and log tail once, and once more when the set changes', async (t) => {
+  const o = await office(t);
+  const R = o.R;
+  assert.strictEqual((await R.call('POST', '/reviews', { auto: false })).body.auto, false);
+  const h = o.commit(true);
+  o.answer({ headRefOid: h, statusCheckRollup: [named('unit', 71), named('stopped', 73, 'CANCELLED')] });
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  await o.finish(o.dev);
+  await until(async () => (await R.screen(o.dev.id)).includes('unit-log-line'), 'the Dev to be told the log tail').catch(async (e) => { throw new Error(e.message + ' ' + (await R.screen(o.dev.id)).slice(-900)); });
+  const first = await R.screen(o.dev.id);
+  assert.match(first, /unit \(https:\/\/github\.com\/acme\/widgets\/actions\/runs\/71\/job\/1\)/);
+  assert.doesNotMatch(first, /abcdefghijkl|stopped/, 'keys taken out, and a cancelled check is not told');
+  await o.finish(o.dev);
+  await ticks(o, 2);
+  assert.strictEqual(await told(o, 'The failing checks'), 1, 'the same failure read again is one message');
+  o.answer({ headRefOid: h, statusCheckRollup: [named('unit', 71), named('lint', 72)] });
+  await until(async () => (await R.screen(o.dev.id)).includes('lint-log-line'), 'the Dev to be told the changed set');
+  assert.strictEqual(await told(o, 'The failing checks'), 2, 'a changed set is one more');
+});
 test('a failed then passed pipeline on a task PR is kept in its history, once for each head and result', async (t) => {
   const o = await office(t);
   const ci = async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.history.filter((x) => x.type === 'ci').map((x) => [x.head, x.result]);

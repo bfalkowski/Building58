@@ -8,4 +8,6 @@ The relay watches each channel where Autopilot is on and the room is not paused 
   - After `quietRoomMinutes` (30) it sends the push through `relay/alert.ts`, logs one jam, and pushes again every 6 hours.
 - **A task being built** keeps the room busy: neither the item nor the push comes. When work moves again the item goes.
 
+The cases are rows: see [the quiet-room rows](quiet-room-rows.md).
+
 Tests: `relay/test/quiet-room-plan.test.ts` and `relay/test/quiet-room.test.ts` (fake clock).

@@ -88,6 +88,7 @@ import { SEAT_DESKS } from './desks.ts';
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
+import * as sessionCgroup from './session-cgroup.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const desks = () => config.get('desks');
@@ -467,8 +468,9 @@ function start(channel, body, ctx, onExit?, own?): any {
     clearTimeout(t.menuLook);
     t.menuLook = setTimeout(() => lookAtMenu(t), SETTLED + 100);
   };
-  const ended = (code) => {
+  const ended = (code, oom?) => {
     t.exited = true; t.exitCode = t.stopped ? null : code;
+    if (oom) for (const fn of hooks.sessionCgroup.fns) fn(channel, id, Object.assign({ kind: 'oom' }, oom));
     clearTimeout(t.menuLook);
     reseat(channel);
     keepReviewer(t);
@@ -531,7 +533,8 @@ function start(channel, body, ctx, onExit?, own?): any {
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
-    t.io = link.spawn({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, { out: emitOut, exit: ended });
+    const cgroup = sessionCgroup.limitsOf(config.get);
+    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
   saveSessions();

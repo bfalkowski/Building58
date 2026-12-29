@@ -4,7 +4,7 @@
 // was in a turn and no PR merged. The plan holds the rule and its tests (relay/test/quiet-room-plan.test.ts).
 //   First pass of a quiet period: the relay runs the mechanic (relay/mechanic.ts), the fixes it already knows.
 //   Second pass, still quiet: Needs you shows one item (kind quiet-room) with the time, Autopilot's idle line and what waits,
-//   a jam is logged by 'the relay', kind other, "quiet-room: " and the reason, and one push goes through relay/alert.ts
+//   a jam is logged by 'the relay', kind from the row (relay/quiet-room-rules.ts, other), "quiet-room: " and the reason, and one push goes through relay/alert.ts
 //   (the one push channel, NTFY_TOPIC or RELAY_ALERT_URL; with none set nothing is sent), and one more every 6 hours.
 //   Held tickets count as work left too (Triage, or Ready but not startable, each with its cause from autopilotPlan.waitsWhy):
 //   with none startable and no task being built, the item comes after 15 minutes and the push and the jam after quietRoomMinutes.
@@ -26,6 +26,7 @@ import * as autopilotPlan from './autopilot-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { mergedAtOf } from './merged-at.ts';
 import { heldOf, planOf, sent, retry } from './quiet-room-plan.ts';
+import { jamOf } from './quiet-room-rules.ts';
 
 const EVERY_MS = Number(process.env.RELAY_QUIET_ROOM_TICK_MS) > 0 ? Number(process.env.RELAY_QUIET_ROOM_TICK_MS) : 60 * 1000;
 const BOOT = Date.now();
@@ -73,7 +74,7 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
       if (plan.item) shown[channel] = plan.item; else delete shown[channel];
       if (plan.period) metrics.noteQuiet(channel, plan.period.since, plan.period.from, now, plan.period.work);
       if (plan.tryFix) await fix();
-      if (plan.jam) jams.record(channel, { kind: 'other', by: BY, since: new Date(plan.jam.since).toISOString(), fix: plan.jam.fix });
+      if (plan.jam) jams.record(channel, { kind: jamOf(plan.row), by: BY, since: new Date(plan.jam.since).toISOString(), fix: plan.jam.fix });
       if (plan.push) {
         const ok = await push('Open the room: Autopilot has stopped with work left.', (plan.push.ticket ? plan.push.ticket + ' ' : '') + (plan.push.n > 1 ? 'room still quiet' : 'room is quiet'));
         kept[channel] = (ok ? sent : retry)(kept[channel], now);
