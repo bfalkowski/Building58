@@ -4,7 +4,7 @@
 // module, as RELAY_TICKET_STORE does. When the named store cannot be loaded the relay logs why and runs without the mirror.
 //
 // attach(store, mirror, options) replaces store.create and store.update, and store.addNote when the store has it (the GitHub store keeps notes
-// as comments; the write queued is the ticket's whole notes list as the store answered it). The room's own write runs first and its answer, or its
+// as comments). The room's own write runs first and its answer, or its
 // error, is the room's alone. Then the write is added to a queue and the call returns: a slow, down or failing mirror never slows
 // or fails it, and a failure to save the queue is only logged.
 //   queue   a list of writes in the order they were made, kept in ticket-mirror.json (RELAY_TICKET_MIRROR_FILE) with the map. One
@@ -17,6 +17,13 @@
 //           failed() lists them; retryFailed() puts them back in the queue, in order, and returns how many; attach() does it at each start, so a restart after the fix tries them again.
 //           drained() resolves when the queue is empty or holds only writes behind a failed one. length() counts the queue and
 //           failed, so the cutover refuses while either holds a write.
+//   notes   a note is its own write (kind note) and makes one comment in the mirror, with who wrote it, through mirror.addNote (a store with none
+//           gets the note appended to its notes list). Before ticket 2257 the write was the ticket's whole notes list sent as an update, and the Jira store drops
+//           notes from an update (a comment is made only by addNote), so the mirror never made a comment. A note changes the mirror once: the same note
+//           (time, writer, text) added again, or listed again in an update, is not queued twice (noted in the file). A note of a store with no addNote comes
+//           from the notes list of an update. Text goes through scrub (relay/scrub.ts) and keepLines.
+//   comment comment(channel, id, { by, text }) queues one comment with no check for a repeat: the progress comments of relay/jira-comments.ts use it,
+//           so they reach the mirror in order with the notes. It returns false for empty text.
 //   signing the Jira store signs a room property that has none when the issue is in this map (store.owns, set here): see relay/ticket-stores/jira.ts.
 //   trouble() { since, queue, ticket, error } or null: since is when the oldest unsent write was made, ticket its ticket, error the last failure of
 //           the oldest write that failed. relay/store-health-plan.ts makes the Needs you item (kind ticket-mirror) at 15 minutes and the push at 60.
@@ -28,19 +35,21 @@
 //   fill    fill(channel, { done }) queues a create for each open ticket (with done, each ticket) not in the map yet.
 //   views   channels(), ids(channel), queued(channel) and total() read the map and queue for the compare tool and Health; none changes them.
 //   drained drained() resolves when the queue is empty.
+//   kick    a write queued while a pass ends is sent by a new pass at once, never left until the next write (ticket 2257).
 //   idle    idle() resolves when a pass over the queue ends: the queue is empty, or its head failed and waits to be tried again.
 // An edit made in the mirror is never read back: the room does not change. The compare tool (relay/ticket-compare.ts, ticket 2159) lists such edits, and the
 // cutover (ticket 2160) refuses to run while the queue is not empty. See relay/test/ticket-mirror.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
-import { oneLine } from './clean.ts';
+import { oneLine, keepLines } from './clean.ts';
+import { scrub } from './scrub.ts';
 import { redactJira } from './jira-settings.ts';
 import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
-type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
-type Saved = { swapped?: boolean; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
+type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
+type Saved = { swapped?: boolean; noted: Record<string, string[]>; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
 const SET_ASIDE = 5, LOG_EVERY = 60 * 60000;
@@ -53,7 +62,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
   const base = options.retryMs || 1000, cap = options.maxRetryMs || 5 * 60000;
   const owns = claim(file);
   const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
-  const saved: Saved = { swapped: loaded.swapped === true, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
+  const saved: Saved = { swapped: loaded.swapped === true, noted: files.isRecord(loaded.noted) ? loaded.noted as Saved['noted'] : {}, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
   function restore(): number {
     const back: Write[] = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 }));
     saved.failed = [];
@@ -75,6 +84,19 @@ function attach(store: any, mirror: any, options: Options = {}) {
     save();
     kick();
   }
+  const noteKey = (n: any) => [n.at || '', n.by || '', n.text || ''].join('\u0000');
+  function pushNote(channel: string, id: string, note: any, once: boolean) {
+    const text = keepLines(scrub(note && note.text), 4000).trim();
+    if (!text) return false;
+    const fields = { by: oneLine(scrub(note.by || 'the room'), 60), text, ...(note.at ? { at: note.at } : {}), ...(note.role ? { role: note.role } : {}) };
+    if (once) {
+      const slot = channel + '/' + id, seen = saved.noted[slot] || (saved.noted[slot] = []), key = noteKey(fields);
+      if (seen.includes(key)) return false;
+      seen.push(key);
+    }
+    push(channel, id, 'note', fields);
+    return true;
+  }
   const toMirrorIds = (channel: string, fields: Record<string, any>) => {
     if (!Array.isArray(fields.blockedBy)) return fields;
     const map = mapOf(channel);
@@ -88,7 +110,23 @@ function attach(store: any, mirror: any, options: Options = {}) {
     save();
     return made.id;
   }
+  async function sendNote(w: Write) {
+    const map = mapOf(w.channel);
+    if (!map[w.id]) {
+      const now = await store.get(w.channel, w.id);
+      if (!now) return;
+      await make(w, now);
+    }
+    const put = async (id: string) => (typeof mirror.addNote === 'function' ? mirror.addNote(w.channel, id, w.fields) : mirror.update(w.channel, id, { notes: (((await mirror.get(w.channel, id)) || {}).notes || []).concat([w.fields]) }));
+    if ((await put(map[w.id])) !== null) return;
+    delete map[w.id];
+    const now = await store.get(w.channel, w.id);
+    if (!now) return;
+    await make(w, now);
+    await put(map[w.id]);
+  }
   async function send(w: Write) {
+    if (w.kind === 'note') return sendNote(w);
     const map = mapOf(w.channel);
     if (w.kind === 'create' || !map[w.id]) {
       if (w.kind === 'create') { await make(w, w.fields); return; }
@@ -145,6 +183,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
     if (timer) { clock.clear(timer); timer = null; }
     running = pass().catch((e) => console.error('The ticket mirror stopped a pass: ' + e.message)).then(() => {
       running = null;
+      if (!timer && saved.queue.some((w) => !saved.failed.some((f) => same(f, w)))) { kick(); return; }
       const waiters = idleWaiters;
       idleWaiters = [];
       for (const fn of waiters) fn();
@@ -162,7 +201,13 @@ function attach(store: any, mirror: any, options: Options = {}) {
   };
   store.update = async (project: string, id: string, changes: any, ...rest: any[]) => {
     const now = await update(project, id, changes, ...rest);
-    try { if (now && changes && Object.keys(without(changes)).length) push(project, id, 'update', changes); } catch (e) { console.error('The ticket mirror could not queue a write: ' + e.message); }
+    try {
+      if (now && changes && Array.isArray(changes.notes)) for (const n of changes.notes) pushNote(project, id, n, true);
+      if (now && changes) {
+        const { notes: _notes, ...others } = changes;
+        if (Object.keys(without(others)).length) push(project, id, 'update', others);
+      }
+    } catch (e) { console.error('The ticket mirror could not queue a write: ' + e.message); }
     return now;
   };
 
@@ -170,13 +215,14 @@ function attach(store: any, mirror: any, options: Options = {}) {
     const addNote = store.addNote.bind(store);
     store.addNote = async (project: string, id: string, note: any, ...rest: any[]) => {
       const noted = await addNote(project, id, note, ...rest);
-      try { if (noted && Array.isArray(noted.notes)) push(project, id, 'update', { notes: noted.notes }); } catch (e) { console.error('The ticket mirror could not queue a note: ' + e.message); }
+      try { if (noted) pushNote(project, id, note, true); } catch (e) { console.error('The ticket mirror could not queue a note: ' + e.message); }
       return noted;
     };
   }
 
   return {
     kick,
+    comment: (channel: string, id: string, note: { by?: string; text: string }): boolean => pushNote(channel, id, { ...note, at: new Date(clock.now()).toISOString() }, false),
     retry: () => kick(),
     idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),
     drained: (): Promise<void> => (saved.queue.length && saved.queue.some((w) => !saved.failed.some((f) => same(f, w))) ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),

@@ -18,10 +18,12 @@ function named(prefix: string) {
   const s: any = memory.open(), create = s.create.bind(s);
   let k = 1;
   s.create = async (p, f) => { const made = await create(p, f); return s.rename(p, made.id, prefix + k++); };
+  s.unpatched = { create: s.create, update: s.update };
   return s;
 }
 const files = () => { const i = n++; return { mirror: path.join(dir, 'm' + i + '.json'), compare: path.join(dir, 'c' + i + '.json'), cutover: path.join(dir, 'k' + i + '.json') }; };
 function start(first, second, f, clock) {
+  for (const s of [first, second]) Object.assign(s, s.unpatched);
   const cut = cutovers.open({ file: f.cutover });
   const swapped = cut.settle(f.mirror);
   const room = swapped ? second : first, other = swapped ? first : second;
