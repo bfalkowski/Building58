@@ -240,3 +240,21 @@ test('the retro still starts when git cannot be read, says so in its note, and f
   assert.match(note, /Rewritten soon: could not check \(the history of the repo starts after /);
   assert.doesNotMatch(note, /Rewritten soon: none/);
 });
+
+test('a merge whose title starts with a Jira key and then the ticket still maps to the ticket, and a plain title does too', async (t) => {
+  const r = repoWith();
+  t.after(() => fs.rmSync(r.dir, { recursive: true, force: true }));
+  r.git(10, 'switch', '-qc', 'one');
+  r.write('relay/feature.ts', lines(20, 'f').join('\n') + '\n');
+  r.git(10, 'add', '-A'); r.git(10, 'commit', '-qm', 'feature');
+  r.git(10, 'switch', '-q', 'main');
+  r.merge(10, 1, 'one', 'B58-7 2262: The feature');
+  r.git(9, 'switch', '-qc', 'two');
+  r.write('relay/feature.ts', lines(20, 'g').join('\n') + '\n');
+  r.git(9, 'add', '-A'); r.git(9, 'commit', '-qm', 'rework');
+  r.git(9, 'switch', '-q', 'main');
+  r.merge(9, 2, 'two', 'B58-8: The rework');
+  const out = await reader.read({ dir: r.dir, from: NOW - 14 * DAY, to: NOW });
+  assert.strictEqual(out.ok, true, out.why);
+  assert.deepStrictEqual(out.pairs.map((p) => p.tickets), [{ earlier: '2262', later: 'B58-8' }]);
+});

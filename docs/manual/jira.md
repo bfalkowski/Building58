@@ -134,3 +134,13 @@ With Jira as the ticket store, or as the mirror, each PR of a ticket is one remo
 - Title and branch go through the room's one-line clean-up and the key scrub.
 - While Jira does not answer, the link waits in the write queue (see above) and is sent in order. If Jira refuses a link, the relay logs one line, the queue goes on, and the next change of state tries again.
 - The account needs the project permission **Edit issues** (already listed above) to add a remote link. Nothing is added to the project and the start check has nothing more to list.
+
+## The Jira key in the branch and the PR title
+
+Once a ticket has a Jira key (for example `B58-123`), the room puts it in the name of the branch and at the start of the PR title, so the GitHub for Jira app, when it is installed on your Jira site, shows the branches, commits, PRs and builds on the issue. Without the app nothing breaks: the branch and the title are only named with the key. The room installs nothing in Jira.
+
+- With Jira as the ticket store, the ticket id is the key: the branch is `task/B58-123-<title>-<id>` and the PR title is `B58-123: <title>`.
+- With Jira as the mirror, the key is the one Jira gave the ticket when the room made it there: the branch is `task/B58-123-<title>-<id>` and the PR title is `B58-123 2262: <title>`, so the room's own number is still in the title.
+- A ticket with no key, or one the mirror has not made in Jira yet when its task starts, is named as before (`task/<title>-<id>`, `2262: <title>`). Nothing waits for Jira.
+- The Dev's brief names the title to use. If the Dev's PR is opened by the relay, it gets the same title.
+- The title goes through the room's one-line clean-up and the key scrub. Text that is not a Jira key (a lowercase or odd id) is never put in a branch name.

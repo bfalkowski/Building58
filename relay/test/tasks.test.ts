@@ -63,6 +63,16 @@ test('tasks', async (t) => {
     assert.strictEqual(execFileSync('git', ['-C', plain, 'config', '--get', 'merge.openapi.driver'], { encoding: 'utf8' }).trim(), 'true');
     await stopAndWait(made.worker.terminal);
   });
+  await t.test('a task with a Jira key gets a branch that starts with the key, and one with no key or a bad key does not (ticket 2258)', async () => {
+    const branches = () => execFileSync('git', ['-C', plain, 'branch', '--format=%(refname:short)'], { encoding: 'utf8' }).split('\n');
+    for (const [title, jiraKey, want] of [['Keyed work', 'B58-7', /^task\/B58-7-keyed-work-[0-9a-f]{6}$/], ['Bare work', undefined, /^task\/bare-work-[0-9a-f]{6}$/], ['Bad key work', '../x', /^task\/bad-key-work-[0-9a-f]{6}$/]] as const) {
+      const made = await call('POST', '/tasks', { title, repo: plain, jiraKey });
+      assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+      const list = branches();
+      assert.ok(list.some((b) => want.test(b)), title + ': ' + list.join(' '));
+      await stopAndWait(made.body.task.worker.terminal);
+    }
+  });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
     const other = (await call('POST', '/tasks', { title: 'No skill here', repo: plain })).body.task;
     const out = await until(async () => { const s = await screen(other.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the brief');
