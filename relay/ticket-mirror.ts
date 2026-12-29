@@ -24,6 +24,7 @@
 //           from the notes list of an update. Text goes through scrub (relay/scrub.ts) and keepLines.
 //   comment comment(channel, id, { by, text }) queues one comment with no check for a repeat: the progress comments of relay/jira-comments.ts use it,
 //           so they reach the mirror in order with the notes. It returns false for empty text.
+//   link    link(channel, id, link) queues one remote link (a PR) with no check for a repeat; the mirror's putLink makes it once or updates it by its globalId (ticket 2258, part 1). A store with no putLink skips it.
 //   signing the Jira store signs a room property that has none when the issue is in this map (store.owns, set here): see relay/ticket-stores/jira.ts.
 //   trouble() { since, queue, ticket, error } or null: since is when the oldest unsent write was made, ticket its ticket, error the last failure of
 //           the oldest write that failed. relay/store-health-plan.ts makes the Needs you item (kind ticket-mirror) at 15 minutes and the push at 60.
@@ -48,7 +49,7 @@ import { redactJira } from './jira-settings.ts';
 import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
-type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
+type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note' | 'link'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
 type Saved = { swapped?: boolean; noted: Record<string, string[]>; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
@@ -97,6 +98,11 @@ function attach(store: any, mirror: any, options: Options = {}) {
     push(channel, id, 'note', fields);
     return true;
   }
+  function pushLink(channel: string, id: string, link: any) {
+    if (!link || !link.url) return false;
+    push(channel, id, 'link', link);
+    return true;
+  }
   const toMirrorIds = (channel: string, fields: Record<string, any>) => {
     if (!Array.isArray(fields.blockedBy)) return fields;
     const map = mapOf(channel);
@@ -125,8 +131,24 @@ function attach(store: any, mirror: any, options: Options = {}) {
     await make(w, now);
     await put(map[w.id]);
   }
+  async function sendLink(w: Write) {
+    if (typeof mirror.putLink !== 'function') return;
+    const map = mapOf(w.channel);
+    if (!map[w.id]) {
+      const now = await store.get(w.channel, w.id);
+      if (!now) return;
+      await make(w, now);
+    }
+    if ((await mirror.putLink(w.channel, map[w.id], w.fields)) !== null) return;
+    delete map[w.id];
+    const now = await store.get(w.channel, w.id);
+    if (!now) return;
+    await make(w, now);
+    await mirror.putLink(w.channel, map[w.id], w.fields);
+  }
   async function send(w: Write) {
     if (w.kind === 'note') return sendNote(w);
+    if (w.kind === 'link') return sendLink(w);
     const map = mapOf(w.channel);
     if (w.kind === 'create' || !map[w.id]) {
       if (w.kind === 'create') { await make(w, w.fields); return; }
@@ -223,6 +245,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
   return {
     kick,
     comment: (channel: string, id: string, note: { by?: string; text: string }): boolean => pushNote(channel, id, { ...note, at: new Date(clock.now()).toISOString() }, false),
+    link: (channel: string, id: string, link: any): boolean => pushLink(channel, id, link),
     retry: () => kick(),
     idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),
     drained: (): Promise<void> => (saved.queue.length && saved.queue.some((w) => !saved.failed.some((f) => same(f, w))) ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),

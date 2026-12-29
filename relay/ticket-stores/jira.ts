@@ -54,6 +54,9 @@
 //              account this store signs in as. A comment by anyone else, or whose text was edited, is not a note, so what a
 //              person types in Jira never reaches a brief.
 //
+//   PR links   putLink(project, id, { url, title, status, branch, mergeCommit }) posts a remote link (ticket 2258): the GitHub icon, the title, the status of open,
+//              merged or closed, with the branch and merge commit in its summary. Its globalId is the PR address, so Jira updates the one link and never makes a second. A url that is not a GitHub PR is refused.
+//
 // A write checks its blockers and its transition before it changes anything, and a create that fails after the issue was made
 // deletes the issue, so a failure leaves no half-made ticket.
 // list() asks for everything the first time, then only for issues changed in the last minutes since the previous read
@@ -451,6 +454,22 @@ function open(options?) {
       const by = oneLine(note.by, 60), text = clean(note.text).trim().slice(0, MAX_NOTE);
       await call('POST', '/issue/' + key + '/comment', { body: toAdf('office-note by ' + by + '\nsig ' + noteSign(key, by, text) + '\n' + text) });
       return keep(project, ticketOf(await readOne(key)));
+    },
+    async putLink(project, id, link) {
+      const key = idOf(project, id);
+      if (!key) return null;
+      await check(project);
+      if (!(await readOne(key, [404]))) return null;
+      const url = String(link.url || '');
+      if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(url)) throw Object.assign(new Error('The remote link is not a GitHub PR address.'), { status: 400 });
+      const words = [link.status && 'PR ' + oneLine(link.status, 20), link.branch && 'branch ' + oneLine(link.branch, 200), link.mergeCommit && 'merge commit ' + oneLine(link.mergeCommit, 40)].filter(Boolean).join(', ');
+      await call('POST', '/issue/' + key + '/remotelink', {
+        globalId: 'b58-pr=' + url,
+        application: { type: 'com.github', name: 'GitHub' },
+        relationship: 'pull request',
+        object: { url, title: oneLine(link.title, 255) || url, summary: words, icon: { url16x16: 'https://github.com/favicon.ico', title: 'GitHub' }, status: { resolved: link.status === 'merged' || link.status === 'closed', icon: { title: oneLine(link.status, 20) } } }
+      });
+      return { ok: true };
     },
     async update(project, id, changes, options?) {
       const key = idOf(project, id);

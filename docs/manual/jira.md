@@ -123,3 +123,14 @@ With Jira as the ticket store, the room adds one short comment to the Jira ticke
 - The comment text goes through the room's one-line clean-up, so a session cannot put control characters or a long text in it.
 - While Jira does not answer, the comment waits in the write queue (see above) and is sent in order when Jira is back. The task is never held for it. If Jira refuses the comment on purpose, the relay logs one line, does not retry it by itself, and the next change of state is commented as usual.
 - The room's comments are in the ticket's notes on the Board too, as notes by "the relay".
+
+## The PR as a link on the ticket
+
+With Jira as the ticket store, or as the mirror, each PR of a ticket is one remote link (a web link) on its Jira issue, under **Web links**: the GitHub icon, the PR title, and a status of `open`, `merged` or `closed`. The summary of the link holds the branch name and, once merged, the merge commit.
+
+- The room makes the link when the task has a PR and updates it at each change of state of the task. Jira keeps one link for each PR address, so a second update changes the link and never adds one. The same link twice in a row is not sent again, also after a restart.
+- A PR that merged shows `merged` (resolved). A task that ends with no merged PR shows `closed`.
+- If GitHub does not answer, the link still goes with what the room knows: the title `PR <number>`, no branch, and the status from the task.
+- Title and branch go through the room's one-line clean-up and the key scrub.
+- While Jira does not answer, the link waits in the write queue (see above) and is sent in order. If Jira refuses a link, the relay logs one line, the queue goes on, and the next change of state tries again.
+- The account needs the project permission **Edit issues** (already listed above) to add a remote link. Nothing is added to the project and the start check has nothing more to list.
