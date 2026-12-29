@@ -28,6 +28,10 @@ services:
       # With this, Claude Code talks to Anthropic only, so the host list stays short.
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
       EGRESS_LOG: /home/node/egress/refused.log
+      # Where the relay asks the start helper (the sessions service below) for a container for a session, and the folder the
+      # session's pty holder listens in. Both do nothing while Run each Dev session in its own container is off.
+      ROOM_SESSION_HELPER_SOCKET: /run/session-helper/helper.sock
+      ROOM_SESSION_HOLDERS: /run/session-holders
     # The room has no route out but the egress service: the inside network is internal. Its port is published by the
     # front service below, since Docker publishes no port from an internal network.
     networks:
@@ -54,6 +58,35 @@ services:
       - state:/home/node/.office-world
       - claude:/home/node/.claude
       - repos:/home/node/repos
+      - shared:/home/node/shared
+      - helper:/run/session-helper
+      - holders:/run/session-holders
+
+  # The start helper (relay/session-helper.ts, docs/manual/session-containers.md): the only program that holds the container
+  # runtime's socket. It accepts start, stop and sweep for a session container from the relay and nothing else, and the image,
+  # mounts, user, capabilities and network of that container are fixed in its code, never by the request. It is in the sessions
+  # profile, so it runs only when the person starts it: docker compose --profile sessions up -d. The room runs without it, and
+  # with the setting Run each Dev session in its own container off nothing here is used. It has no env_file and no network, so it
+  # holds no token and reaches nothing but the runtime's socket and its two folders. It needs CHOWN to give its socket and a
+  # session's holder folder to the relay's user (uid 1000). To turn it off: docker compose --profile sessions stop sessions.
+  sessions:
+    image: ghcr.io/bfalkowski/building58:${BUILDING58_VERSION:-latest}
+    build: .
+    profiles: ["sessions"]
+    entrypoint: ["/usr/bin/tini", "--", "bun", "/opt/building58/relay/session-helper.ts"]
+    user: "0"
+    read_only: true
+    tmpfs: ["/tmp"]
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN"]
+    pids_limit: 128
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - helper:/run/session-helper
+      - holders:/run/session-holders
 
   # The egress proxy (relay/egress-proxy.ts): the only host the room's HTTPS requests may reach, from the list in
   # relay/egress-hosts.json. EGRESS_MODE=enforce (the default) refuses a host off the list. EGRESS_MODE=log lets it
@@ -152,3 +185,6 @@ volumes:
   postgres:
   claude:
   repos:
+  shared:
+  helper:
+  holders:
