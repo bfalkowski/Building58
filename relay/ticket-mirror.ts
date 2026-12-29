@@ -24,6 +24,7 @@
 //           from the notes list of an update. Text goes through scrub (relay/scrub.ts) and keepLines.
 //   comment comment(channel, id, { by, text }) queues one comment with no check for a repeat: the progress comments of relay/jira-comments.ts use it,
 //           so they reach the mirror in order with the notes. It returns false for empty text.
+//   attachment  attachment(channel, id, { name, data }) queues one file (data is base64, ticket 2258, part 7) for mirror.putAttachment, with no check for a repeat. A store with no putAttachment skips it.
 //   link    link(channel, id, link) queues one remote link (a PR) with no check for a repeat; the mirror's putLink makes it once or updates it by its globalId (ticket 2258, part 1). A store with no putLink skips it.
 //   signing the Jira store signs a room property that has none when the issue is in this map (store.owns, set here): see relay/ticket-stores/jira.ts.
 //   trouble() { since, queue, ticket, error } or null: since is when the oldest unsent write was made, ticket its ticket, error the last failure of
@@ -52,7 +53,7 @@ import { partOfTitle } from './jira-relations.ts';
 import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
-type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note' | 'link'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
+type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note' | 'link' | 'attachment'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
 type Saved = { swapped?: boolean; parented?: boolean; noted: Record<string, string[]>; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
@@ -106,6 +107,11 @@ function attach(store: any, mirror: any, options: Options = {}) {
     push(channel, id, 'link', link);
     return true;
   }
+  function pushAttachment(channel: string, id: string, file: any) {
+    if (!file || !file.name || typeof file.data !== 'string') return false;
+    push(channel, id, 'attachment', file);
+    return true;
+  }
   const toMirrorIds = (channel: string, fields: Record<string, any>) => {
     const map = mapOf(channel), out = { ...fields };
     const ids = (list: unknown) => (Array.isArray(list) ? list.map((b: string) => map[b] || b) : list);
@@ -154,7 +160,23 @@ function attach(store: any, mirror: any, options: Options = {}) {
     await make(w, now);
     await mirror.putLink(w.channel, map[w.id], w.fields);
   }
+  async function sendAttachment(w: Write) {
+    if (typeof mirror.putAttachment !== 'function') return;
+    const map = mapOf(w.channel);
+    if (!map[w.id]) {
+      const now = await store.get(w.channel, w.id);
+      if (!now) return;
+      await make(w, now);
+    }
+    if ((await mirror.putAttachment(w.channel, map[w.id], w.fields)) !== null) return;
+    delete map[w.id];
+    const now = await store.get(w.channel, w.id);
+    if (!now) return;
+    await make(w, now);
+    await mirror.putAttachment(w.channel, map[w.id], w.fields);
+  }
   async function send(w: Write) {
+    if (w.kind === 'attachment') return sendAttachment(w);
     if (w.kind === 'note') return sendNote(w);
     if (w.kind === 'link') return sendLink(w);
     const map = mapOf(w.channel);
@@ -272,6 +294,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
     backfillParts,
     comment: (channel: string, id: string, note: { by?: string; text: string }): boolean => pushNote(channel, id, { ...note, at: new Date(clock.now()).toISOString() }, false),
     link: (channel: string, id: string, link: any): boolean => pushLink(channel, id, link),
+    attachment: (channel: string, id: string, file: { name: string; data: string }): boolean => pushAttachment(channel, id, file),
     retry: () => kick(),
     idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),
     drained: (): Promise<void> => (saved.queue.length && saved.queue.some((w) => !saved.failed.some((f) => same(f, w))) ? new Promise<void>((resolve) => emptyWaiters.push(resolve)) : Promise.resolve()),

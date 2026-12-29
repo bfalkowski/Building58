@@ -32,7 +32,7 @@ const stateOf = (c: any) => String(c.conclusion || c.state || '').toUpperCase();
 const OK = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
 const cut = (text: string, limit: number) => keepLines(scrub(text), limit * 2).trim().slice(0, limit);
 
-function evidenceOf(body: string): string {
+export function evidenceOf(body: string): string {
   const lines = String(body || '').split(/\r?\n/);
   let from = -1, level = 0, fenced = false;
   const picked: string[] = [];
