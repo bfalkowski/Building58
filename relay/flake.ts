@@ -101,7 +101,7 @@ function attach(channel, task, sent) {
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
   if (dev) delivery.save(channel, { key: 'pr-watch ' + task.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: sent.expiresAt, text: plan.redText(task.pr, sent.head), on: ended('told ' + task.pr, sent.head) });
 }
-function tell(channel, task, p) {
+async function tell(channel, task, p) {
   const pr = task.pr, key = 'told ' + pr;
   const queued = delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr);
   if (!p || p.state !== 'red' || plan.told(recs[key], p.head, Date.now(), queued)) return;
@@ -109,9 +109,8 @@ function tell(channel, task, p) {
   if (!(seen && seen.red === p.head)) {
     if (!dev) return;
     const expiresAt = Date.now() + KEEP;
-    const send = (text) => delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt, text, on: ended(key, p.head) });
-    if (p.failed && p.failed.length) failing.textOf(p.failed, task.repo).then((lines) => send(plan.redText(pr, p.head).replace(/ Run gh pr checks.*$/, '') + ' The failing checks:\n' + lines));
-    else send(plan.redText(pr, p.head));
+    const lines = p.failed && p.failed.length ? await failing.textOf(p.failed, task.repo) : '';
+    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt, text: plan.redText(pr, p.head, lines), on: ended(key, p.head) });
     recs[key] = { head: p.head, at: new Date().toISOString(), expiresAt, delivered: false };
     save();
     return;
@@ -128,12 +127,12 @@ async function look(channel, task) {
   else if (sent && sent.delivered === false && delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr)) attach(channel, task, sent);
   if (call.act === 'forget') { delete recs[pr]; save(); return; }
   if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
-  if (call.act === 'second') { await second(channel, pr, p, rec); tell(channel, task, p); return; }
-  if (call.act === 'tell') { tell(channel, task, p); return; }
+  if (call.act === 'second') { await second(channel, pr, p, rec); await tell(channel, task, p); return; }
+  if (call.act === 'tell') { await tell(channel, task, p); return; }
   if (call.act !== 'check') return;
   const found = await knownTicket(channel, pr, p);
   if (found) await rerun(channel, pr, p, found);
-  else if (found === null) tell(channel, task, p);
+  else if (found === null) await tell(channel, task, p);
 }
 
 let sweeping = false;
