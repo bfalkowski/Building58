@@ -58,6 +58,7 @@
 // WHY is why only the person can do it, one phrase for each kind. relay/needs-you.ts puts it on each item as why, and the page shows it under the line.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
+// seenTwice is [{ id, lesson, line, draft }] from relay/seen-twice.ts, kind seen-twice, link { lesson }.
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
 // A task's waitingProposals is the ids of the proposals the PM has not decided that name the task's PR (relay/proposals.ts); a waiting or handed-over item of the task then says it waits on them.
 // lateProposals is [{ id, pr, line }], the proposals of a PR that the PM left undecided past the limit (relay/proposal-wait.ts).
@@ -107,6 +108,8 @@
 //                "this worker may be broken" (relay/worker-alive-plan.ts)
 //   proposal-late a Dev's proposal that names a PR waited past the limit with no decision of the PM (relay/proposal-wait.ts)
 //   came-back    a jam of a kind marked fixed (relay/jam-kinds.ts): the fix did not hold, for 3 days or until dismissed
+//   seen-twice   a lesson seen a second time with no check ticket and not marked cannot check (relay/seen-twice.ts): one item for each lesson, with
+//                the latest two sightings and a drafted ticket (draft: { title, text }), and the answers File the check, The relay cannot check this and Drop
 //   undone       a person undid an action of the relay, Autopilot or the Lead within 24 hours of it (a task it moved and the person moved back, a ticket
 //                it rejected or closed as a duplicate and the person brought back, a Dev it restarted and the person stopped): the action and who
 //                undid it, for 3 days or until dismissed (relay/undone-plan.ts)
@@ -150,7 +153,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -288,6 +291,7 @@ const WHY = {
   'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
   'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
   undone: 'Only you can say whether the undone change should come back.',
+  'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
   relay: 'Only you can stop another relay: it is a process on your computer.',
@@ -465,6 +469,9 @@ function listOf(input) {
   }
   for (const n of (input && input.undone) || []) {
     if (n && n.id && n.line) items.push({ kind: 'undone', who: oneLine(n.worker, 40) || 'the relay', terminal: null, task: n.task || null, ticket: n.ticket || null, pr: null, line: oneLine(n.line, 400), link: n.ticket ? { ticket: String(n.ticket) } : {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.seenTwice) || []) {
+    if (n && n.id && n.line && /^L-\d+$/.test(String(n.lesson)) && n.draft) items.push({ kind: 'seen-twice', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: { lesson: String(n.lesson) }, id: oneLine(n.id, 200), draft: { title: oneLine(n.draft.title, 120), text: keepLines(n.draft.text, 6000) } });
   }
   for (const f of (input && input.flakes) || []) {
     if (!f || !PR_LINK.test(String(f.pr))) continue;

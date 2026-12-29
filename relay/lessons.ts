@@ -23,7 +23,7 @@
 // answer 409 lessons_off and write nothing, GET still lists. Retiring a lesson whose check ticket is done does
 // not depend on the switch: the check merged either way. Text that looks like a key or a password, by the
 // secret check's own patterns (.githooks/check-secrets.js), is refused with 400. Putting lessons into briefs
-// is ticket 1350, and a ticket for a repeated mistake is ticket 1351.
+// is ticket 1350, and a ticket for a repeated mistake is ticket 1351: the second sighting puts one item on Needs you (relay/seen-twice.ts).
 //
 // Counting a mistake (ticket 1351). A session's report with a quote is kept only when the relay finds the quote,
 // compared without case and spacing, in the person's words or in the review of the PR it names with pr
@@ -332,4 +332,4 @@ async function handle(req, res, _channel, rest, ctx) {
 }
 
 load();
-export { reportAsk, handle, add, change, list, retireFor, load, briefBlock, HOUSE_RULES, FILE, MAX_TEXT };
+export { reportAsk, handle, add, change, list, retireFor, holdsSecret, load, briefBlock, HOUSE_RULES, FILE, MAX_TEXT };

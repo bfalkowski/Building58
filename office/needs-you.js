@@ -118,6 +118,26 @@
       decide('resume', 'Raise the cap to $' + link.raiseTo + ' and resume', 'Resumed', { capUsd: link.raiseTo });
       decide('keep', 'Keep it stopped', 'Kept stopped', {});
     }
+    if (typeof link.lesson === 'string' && link.lesson && item.draft) {
+      const title = document.createElement('input');
+      title.type = 'text'; title.maxLength = 120; title.className = 'needs-why'; title.value = item.draft.title; title.title = 'Title of the ticket for the relay check';
+      const text = document.createElement('textarea');
+      text.rows = 8; text.maxLength = 6000; text.className = 'needs-why'; text.value = item.draft.text; text.title = 'Body of the ticket for the relay check';
+      const pick = (options, title2) => { const s = document.createElement('select'); s.className = 'needs-why'; s.title = title2; for (const o of options) { const e = document.createElement('option'); e.value = o; e.textContent = o; s.append(e); } return s; };
+      const priority = pick(['high', 'normal', 'low'], 'Priority of the ticket'), kind = pick(['feature', 'jam'], 'Kind of the ticket');
+      li.append(title, text, priority, kind);
+      for (const [answer, label, done] of [['file', 'File the check', 'Filed'], ['cannot', 'The relay cannot check this', 'Marked'], ['drop', 'Drop', 'Dropped']]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'needs-stop'; b.textContent = label;
+        b.addEventListener('click', () => {
+          b.disabled = true; b.textContent = 'Sending';
+          fetch(base + '/needs-you/seen-twice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lesson: link.lesson, answer, title: title.value, text: text.value, priority: priority.value, kind: kind.value }) })
+            .then((r) => r.json()).catch(() => null)
+            .then((r) => { b.textContent = r && r.ok ? done : 'Not sent'; b.title = (r && r.message) || b.title; drawn = ''; read().then(draw); });
+        });
+        li.append(b);
+      }
+    }
     if (typeof link.pause === 'string' && link.pause) {
       const why = document.createElement('input');
       why.type = 'text'; why.maxLength = 200; why.placeholder = 'Why (optional)'; why.className = 'needs-why';
