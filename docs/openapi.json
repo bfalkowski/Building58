@@ -5951,7 +5951,7 @@
           "Tickets"
         ],
         "summary": "Edit ticket",
-        "description": "Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
+        "description": "With wake (the person only), a parked ticket gets its wake condition set, changed, or cleared with null; 409 not_parked for any other ticket. Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
         "operationId": "editTicket",
         "x-tokens": [
           "a PM",
@@ -7506,6 +7506,32 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "The person only: a day after today, YYYY-MM-DD. With mark hold and none given, it is 7 days on."
+          },
+          "wake": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "date",
+                  "pr",
+                  "run",
+                  "ticket"
+                ]
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ],
+            "additionalProperties": true,
+            "description": "The person only. For a parked ticket: set, change or clear (null) its wake condition."
           },
           "container": {
             "type": [

@@ -105,6 +105,7 @@ const SCHEMAS = {
     mark: orNull(S({ enum: ['hold', ''], description: 'The person only. null or an empty string clears it.' })),
     holdReason: S({ maxLength: 200, description: 'The person only, with mark hold or on a ticket on hold: one line.' }),
     holdUntil: S({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The person only: a day after today, YYYY-MM-DD. With mark hold and none given, it is 7 days on.' }),
+    wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'], { description: 'The person only. For a parked ticket: set, change or clear (null) its wake condition.' })),
     container: { type: ['boolean', 'null'], description: 'The person only. true marks an epic that holds other tickets and is never started.' },
     why: S({ description: 'Only the PM, with mark null alone: why the reason for the hold is gone.' }),
     shapes: list({ type: ['string', 'number'] }),

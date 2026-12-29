@@ -64,3 +64,24 @@ test('a ticket cannot wake on itself', async (t) => {
   assert.strictEqual(r.status, 400);
   assert.strictEqual((await R.call('POST', '/tickets/' + id + '/move', { to: 'parked', reason: 'x', wake: { kind: 'ticket', target: 'T-404' } })).status, 200, 'control: another id is taken');
 });
+
+test('the person sets, changes and clears the wake of a ticket that is already Parked', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const id = (await R.call('POST', '/tickets', { title: 'Later', repo, priority: 'normal' })).body.ticket.id;
+  const edit = (body) => R.call('POST', '/tickets/' + id + '/edit', body);
+  const get = async () => (await R.call('GET', '/tickets/' + id)).body.ticket;
+  assert.strictEqual((await edit({ wake: { kind: 'date', target: '2020-01-01' } })).status, 409, 'refuse: not parked');
+  assert.strictEqual((await R.call('POST', '/tickets/' + id + '/move', { to: 'parked', reason: 'no condition yet' })).status, 200);
+  assert.strictEqual((await edit({ wake: { kind: 'date', target: 'soon' } })).status, 400);
+  assert.strictEqual((await edit({ wake: { kind: 'ticket', target: id } })).status, 400);
+  assert.strictEqual((await edit({ wake: { kind: 'date', target: '2999-01-01' } })).status, 200);
+  assert.deepStrictEqual([(await get()).status, (await get()).wakeState], ['parked', 'not-met']);
+  assert.strictEqual((await edit({ wake: { kind: 'date', target: '2020-01-01' } })).status, 200, 'changed');
+  const items = (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'wake');
+  assert.deepStrictEqual(items.map((i) => i.ticket), [id]);
+  assert.strictEqual((await edit({ wake: null })).status, 200, 'cleared');
+  assert.strictEqual((await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'wake').length, 0);
+  assert.strictEqual((await get()).status, 'parked');
+});

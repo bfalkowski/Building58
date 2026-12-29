@@ -1213,8 +1213,8 @@ const onFiled = hooks.ticketFiled;
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
-const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
+const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
 const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
 function pmKindOff(channel, agent, now, kind) {
   const no = (message) => [403, { ok: false, error: 'forbidden', message }];
@@ -1284,6 +1284,13 @@ async function edit(channel, ticket, body, agent) {
     if (pmKind) { const off = pmKindOff(channel, agent, now, want.kind); if (off) return off; if (!oneLine(body.why, MAX_WHY)) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why this kind, in one line of up to ' + MAX_WHY + ' characters.' }]; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
+    if (body.wake !== undefined) {
+      if (now.status !== 'parked') return [409, { ok: false, error: 'not_parked', message: 'A wake condition goes with Parked. This ticket is ' + state + '.' }];
+      const w = wakeFrom(body);
+      if (w.error) return [400, { ok: false, error: w.error.code, message: w.error.message }];
+      if (w.wake && w.wake.kind === 'ticket' && w.wake.target === now.id) return [400, { ok: false, error: 'bad_wake', message: 'A ticket cannot wait for itself.' }];
+      want.wake = w.wake;
+    }
     const settingHold = body.mark === 'hold' && now.mark !== 'hold';
     if (settingHold || (now.mark === 'hold' && want.mark !== null && (body.holdReason !== undefined || body.holdUntil !== undefined))) {
       const h = holdFrom({ holdReason: body.holdReason !== undefined ? body.holdReason : now.holdReason, holdUntil: body.holdUntil }, Date.now());
