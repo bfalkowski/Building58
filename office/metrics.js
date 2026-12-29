@@ -624,7 +624,32 @@
       legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
       memoryChart(mem, xs, pts, mmax, gb, mainOf);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
+      normalRange(mem, pts[pts.length - 1], d.load.baseline, gb);
     }
+  }
+  function normalRange(c, last, baseline, gb) {
+    var pct = function (v) { return v === null || v === undefined ? 'n/a' : (Math.round(v * 1000) / 10) + '%'; };
+    var base = baseline && baseline.current ? baseline.current.baseline : null, ready = !!base && base.state === 'ready';
+    var names = [['memory', 'memoryShare', 'Memory use'], ['cpu', 'cpuShare', 'CPU use'], ['memoryPressure', 'memoryPressure', 'Memory pressure'], ['cpuPressure', 'cpuPressure', 'CPU pressure']];
+    var section = document.createElement('div');
+    section.className = 'normal-range';
+    section.dataset.state = ready ? 'ready' : 'learning';
+    var head = 'Real memory use: ' + (last.programMb === null ? 'n/a' : gb(last.programMb) + ' of ' + gb(last.limitMb) + ' (' + pct(last.memoryShare) + ')') + ', without the file cache.';
+    var t = document.createElement('table');
+    t.className = 'data normal';
+    t.innerHTML = '<tr><th>Value</th><th>Now</th><th>Normal</th><th>High</th></tr>' + names.map(function (n) {
+      return '<tr data-value="' + n[0] + '"><td>' + esc(n[2]) + '</td><td>' + esc(pct(last[n[1]])) + '</td><td>' + esc(ready ? pct(base.median[n[0]]) : 'still learning') + '</td><td>' + esc(ready ? pct(base.top[n[0]]) : 'still learning') + '</td></tr>';
+    }).join('');
+    var said = ready ? 'Normal is the usual level on this machine, from ' + base.samples + ' samples over ' + base.days + ' days. High is the level only the busiest tenth of samples pass.'
+      : 'Still learning what is normal: ' + (base ? base.days : 0) + ' of ' + (base ? base.needsDays : 3) + ' days so far, counted over samples taken while a desk was working.';
+    var p1 = document.createElement('p'), p2 = document.createElement('p');
+    p1.className = p2.className = 'tokens-note';
+    p1.textContent = head;
+    p2.textContent = said;
+    section.appendChild(p1);
+    section.appendChild(t);
+    section.appendChild(p2);
+    c.appendChild(section);
   }
   function drawHealthMemory(d) {
     var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
