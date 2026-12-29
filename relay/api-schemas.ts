@@ -288,6 +288,7 @@ const SCHEMAS = {
       restarts: list(obj({ at: S(), cause: S({ enum: ['oom', 'restart', 'unknown'] }) }, ['at', 'cause'])),
       store: obj({ store: S({ enum: ['files', 'postgres'] }), lastSaveAt: orNull(S()), queue: N(), backup: orNull(obj({ at: orNull(S()), ok: orNull(B), error: orNull(S()) }, ['at', 'ok', 'error'])) }, ['store', 'lastSaveAt', 'queue', 'backup']),
       mirror: orNull(obj({ tickets: N(), queue: N(), oldest: orNull(S()), stuck: B, compare: orNull(obj({ at: S(), count: N() }, ['at', 'count'])) }, ['tickets', 'queue', 'oldest', 'stuck', 'compare'])),
+      egress: obj({ mode: S({ enum: ['enforce', 'log'] }), days: N(), hosts: list(obj({ host: S(), count: N(), last: S(), reasons: list(S()) }, ['host', 'count', 'last', 'reasons'])) }, ['mode', 'days', 'hosts']),
       wip: obj({ tasks: list(obj({ id: S(), lastGoodAt: orNull(S()), error: orNull(S()) }, ['id', 'lastGoodAt', 'error'])) }, ['tasks']),
       ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
