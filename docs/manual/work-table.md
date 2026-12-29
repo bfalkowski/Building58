@@ -31,7 +31,7 @@ A task in building or done does not wait, so it has no row. A task found at star
 work no longer waits is dropped. The tests are `relay/test/waits.test.ts`, `relay/test/waits-states.test.ts` and
 `relay/test/waits-states-relay.test.ts`; the walk in the second fails when a task state or a hand-over reason can wait with no row or no look again time.
 
-## Hand-over reasons that are looked at again (tickets 2116, 2131)
+## Hand-over reasons that are looked at again (tickets 2116, 2131, 2204)
 
 Every 5 minutes Autopilot looks again at each task in Waiting on you whose reason has a check (`handedStillHolds` in `relay/autopilot-plan.ts`). When the reason no longer holds, the task goes back to where it was, with a note that says what changed. The reasons with a check:
 
@@ -42,10 +42,12 @@ Every 5 minutes Autopilot looks again at each task in Waiting on you whose reaso
 | `conflict-dropped` | the PR no longer conflicts with main |
 | `dev-gone` | its Dev is running again |
 | `work-left-out` | the checkout has no change to a tracked file and nothing unpushed |
+| `main-kept-moving` | the PR no longer conflicts with main |
+| `queue-removed-twice`, `merge-failed` | its Dev pushed a newer head, CI does not fail it and it does not conflict |
 | `update-stuck`, `update-failed` | GitHub no longer says the PR is behind main |
 | `update-workflow` | a person pushed main into the PR and it is no longer behind. This one still needs the person to push, since the App may not push a workflow file; the check only returns the card after that push. |
 
-Reasons that need the person (`protected-file`, `pr-closed`, `rounds`, `question`, `silent`, `reviewer-not-started`) have no check. The rest are listed in `UNCHECKED_REASONS` until tickets 2204 and 2205 add theirs. The tests are `relay/test/handover-clears.test.ts`, `relay/test/handover-reasons.test.ts` and the `handed-*` faults of `relay/test/fault-room.ts`.
+Reasons that need the person (`protected-file`, `pr-closed`, `rounds`, `question`, `silent`, `reviewer-not-started`) have no check. `exhibit`, `no-ci` and `review-unlisted` are listed in `UNCHECKED_REASONS` until ticket 2131 part 3 adds theirs. A `merge-failed` that comes from a rule only a person can pass stays handed over until the Dev pushes, since its check needs a new head. The tests are `relay/test/handover-clears.test.ts`, `relay/test/handover-reasons.test.ts` and the `handed-*` faults of `relay/test/fault-room.ts`.
 
 ## The loop, `GET /waits` and the room page list (ticket 1970)
 

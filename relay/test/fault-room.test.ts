@@ -213,7 +213,7 @@ test('2102: a task waits on a red main whose fix PR waits for the person: the pu
   assert.ok(r.pushes.some((p) => p.key === 'task:103' && /CLAUDE\.md/.test(p.line)));
 });
 
-const HANDED = ['handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow'];
+const HANDED = ['handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed'];
 test('2116: a task handed over for a reason that then ends is back in review within one pass, on every seed', () => {
   for (const kind of HANDED) {
     assert.ok(FAULTS.includes(kind), kind);
