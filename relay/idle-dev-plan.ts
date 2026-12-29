@@ -4,7 +4,8 @@
 //   moveOf({ task: { state, pr, told }, watch, dev: { live, since, turnAt, denied }, unpushed, now, waitMs }) -> null or { act: 'tell', key, cause, text }
 //
 //   push    the Dev is idle with commits its checkout has and the remote lacks (unpushed, a count): told to push, and to open the PR if none.
-//   review  the task is at changes requested with a PR, the Dev is idle and has nothing unpushed: no push followed the review, so it is told to fix the findings.
+//   review  the task is at changes requested with a PR, the Dev has been idle for waitMs and has nothing unpushed: no push followed the review, so it is told
+//           to fix the findings. The wait leaves the review's own message (relay/pr-comments.ts) to arrive first, so the Dev is not told twice at once.
 //   nopr    the task is building with no PR and nothing unpushed, and the Dev has been idle for waitMs (15 minutes): told to push and open the PR,
 //           or to say what stops it. Idle for less than that is not a fault.
 // The key holds the task, the cause and the Dev's last turn (turnAt). A key already kept in task.told is not told again, so a second look says
@@ -24,7 +25,7 @@ function moveOf(f) {
   if (unpushed > 0) {
     cause = 'push';
     text = 'Your checkout has ' + plural(unpushed) + ' that are not pushed. Run git push now' + (hasPr ? '.' : ', then open the pull request.') + ' Then stop.';
-  } else if (task.state === 'changes_requested' && hasPr) {
+  } else if (task.state === 'changes_requested' && hasPr && dev.since != null && f.now - dev.since >= f.waitMs) {
     cause = 'review';
     text = 'The review of your PR asked for changes and nothing was pushed since. Fix each blocking and fix-now finding, push, and stop.';
   } else if (task.state === 'building' && !hasPr && dev.since != null && f.now - dev.since >= f.waitMs) {

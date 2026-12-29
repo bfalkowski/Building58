@@ -28,6 +28,7 @@ test('an idle Dev at changes requested with a PR and nothing pushed is told to f
   const move = moveOf(facts({ task: at }));
   assert.strictEqual(move.cause, 'review');
   assert.strictEqual(moveOf(facts({ task: { ...at, told: move.key } })), null);
+  assert.strictEqual(moveOf(facts({ task: at, now: 2 * MIN })), null, 'just idle: the review message comes first');
   assert.strictEqual(moveOf(facts({ task: { ...at, state: 'in_review' } })), null, 'it pushed and the review restarted');
 });
 
@@ -48,4 +49,17 @@ test('a building task with no PR and a Dev idle 16 minutes is told, idle 5 minut
 test('a refused Dev is left to relay/refused.ts', () => {
   assert.strictEqual(moveOf(facts({ dev: { denied: { at: 1 } } })), null);
   assert.strictEqual(moveOf(facts({ task: { refused: { at: 1 } } })), null);
+});
+
+test('each tell says what to do, and the idle time is a boundary of exactly the wait', () => {
+  assert.match(moveOf(facts({ unpushed: 1 })).text, /1 commit that|1 commit /);
+  assert.doesNotMatch(moveOf(facts({ unpushed: 1 })).text, /commits/);
+  assert.match(moveOf(facts({ unpushed: 1 })).text, /then open the pull request/);
+  assert.doesNotMatch(moveOf(facts({ unpushed: 1, task: { pr: 'https://github.com/a/b/pull/1' } })).text, /open the pull request/);
+  assert.match(moveOf(facts({ task: { state: 'changes_requested', pr: 'https://github.com/a/b/pull/1' } })).text, /Fix each blocking/);
+  assert.match(moveOf(facts()).text, /open the pull request/);
+  assert.ok(moveOf(facts({ now: 15 * MIN })), 'idle exactly the wait');
+  assert.strictEqual(moveOf(facts({ now: 15 * MIN - 1 })), null);
+  assert.strictEqual(moveOf(facts({ dev: { since: null } })), null);
+  assert.strictEqual(moveOf(facts({ task: { state: 'changes_requested', pr: 'https://github.com/a/b/pull/1' }, now: 15 * MIN - 1 })), null);
 });
