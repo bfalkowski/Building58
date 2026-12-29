@@ -28,6 +28,7 @@ import * as redPlan from './main-red-plan.ts';
 import * as plan from './main-revert-plan.ts';
 import * as ticketsModule from './tickets.ts';
 import { oneLine } from './clean.ts';
+import { handOver } from './git-temp.ts';
 import { git } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
 
@@ -93,6 +94,7 @@ async function openFixes(channel, main, red) {
 async function openRevert(top, repo, base, got, red, passed, checks) {
   const c = got.culprit, branch = plan.branchOf(c.pr || c.sha.slice(0, 8), redPlan.runOf(red.url).id);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'main-revert-'));
+  handOver(folder, top);
   const gone = () => fs.rmSync(folder, { recursive: true, force: true });
   try {
     await serial(top, async () => {

@@ -21,6 +21,7 @@
 import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
+import { handOver } from './git-temp.ts';
 import path from 'path';
 import * as tasks from './tasks.ts';
 import * as ticketsModule from './tickets.ts';
@@ -64,6 +65,7 @@ async function withIndexCopy(cwd, read) {
   const real = path.resolve(cwd, (await git(cwd, ['rev-parse', '--git-path', 'index'])).trim());
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'overlap-index-'));
   try {
+    handOver(folder, cwd);
     if (fs.existsSync(real)) fs.copyFileSync(real, path.join(folder, 'index'));
     return await read({ GIT_INDEX_FILE: path.join(folder, 'index') });
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }

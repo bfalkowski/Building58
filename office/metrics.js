@@ -665,6 +665,8 @@
       if (ts) rows = rows.concat([['Ticket store', ts.store], ['Last good read from it', ts.lastGoodReadAt ? whenText(ts.lastGoodReadAt) : 'none yet'], ['Last error from it', ts.lastError || 'none', !!ts.since], ['Writes waiting for it', ts.queue, ts.queue > 0]]);
       if (b) rows.push(['Last backup', b.at === null ? 'none yet' : whenText(b.at) + (b.ok === false ? ', and the last try failed' : ''), b.ok === false]);
     }
+    var wp = d.health.wip;
+    if (wp) rows = rows.concat(wp.tasks.map(function (t) { return ['Last good snapshot, task ' + t.id, t.lastGoodAt ? whenText(t.lastGoodAt) + (t.error ? ', and the last try failed: ' + t.error : '') : 'none yet' + (t.error ? ': ' + t.error : ''), !!t.error]; }));
     facts(c, rows);
     table(c, ['Measure', 'Value'], rows);
     var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
