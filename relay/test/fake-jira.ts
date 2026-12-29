@@ -8,7 +8,7 @@
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
 // options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
 // GET /issueLinkType answers options.linkTypes ({ name, inward, outward }; Blocks, Duplicate and Relates by default; a POST /issueLink of another type is a 400), GET /resolution options.resolutions (Done and Duplicate by default),
-// and a transition may carry fields.resolution (a name not in the list is a 400; issue.resolution keeps it). A POST or PUT of fields.parent needs an Epic as the parent, or the issue to be of a type named Sub-task; a Sub-task made with no parent is a 400.
+// and a transition may carry fields.resolution (a name not in the list is a 400; issue.resolution keeps it). A POST or PUT of fields.parent needs an Epic as the parent, or the issue to be of a type named Sub-task; a Sub-task made with no parent is a 400. A PUT of fields.issuetype changes the type to one of the project's (a Sub-task cannot change). A search understands parent = KEY.
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
@@ -95,6 +95,10 @@ function start(options?) {
           if ('summary' in f) issue.summary = f.summary;
           if ('description' in f) issue.description = f.description;
           if ('labels' in f) issue.labels = f.labels.slice();
+          if (f.issuetype) {
+            if (!types.includes(f.issuetype.name) || /^sub-?task$/i.test(issue.type)) return send(res, 400, { errors: { issuetype: 'The issue type is not valid.' } });
+            issue.type = f.issuetype.name;
+          }
           if (f.parent) {
             const wrong = badParent(issue.type, f.parent.key);
             if (wrong) return send(res, 400, { errors: { parent: wrong } });
@@ -162,8 +166,9 @@ function start(options?) {
     if (req.method === 'GET' && p === '/search/jql') {
       const jql = q.get('jql') || '';
       const project = /project\s*=\s*"?([A-Z][A-Z0-9_]*)"?/.exec(jql);
+      const under = /parent\s*=\s*"?([A-Z][A-Z0-9_]*-\d+)"?/.exec(jql);
       const since = /updated\s*>=\s*-(\d+)m/.exec(jql);
-      let list = [...issues.values()].filter((i) => (!project || KEY.exec(i.key)![1] === project[1]) && (!since || Date.parse(i.updated) >= now - Number(since[1]) * 60000));
+      let list = [...issues.values()].filter((i) => (!project || KEY.exec(i.key)![1] === project[1]) && (!under || i.parent === under[1]) && (!since || Date.parse(i.updated) >= now - Number(since[1]) * 60000));
       list = list.sort((a, b) => a.n - b.n || a.key.localeCompare(b.key));
       const start = q.get('nextPageToken') ? Number(q.get('nextPageToken')) : 0;
       const size = Math.min(Number(q.get('maxResults')) || pageSize, pageSize);

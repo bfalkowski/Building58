@@ -54,7 +54,9 @@ The room reads the link types and issue types of the project, then writes these 
 
 A project that lacks a link type, the resolution `Duplicate`, or both `Epic` and `Sub-task`, gets today's behavior for that relation: nothing is linked, a part keeps its prefix, and a blocker stays in the room's own property. The start check adds one line to its note naming what is missing. A link or parent that Jira refuses (a 4xx) is logged and does not fail the write, so the queue goes on. Text from a session or GitHub goes through the same clean-up as every other field.
 
-Not built here: the ticket cut into parts as an `Epic` of its own when it was closed as cut, closing that Epic when its last part is done, and renaming the parts already in Jira once. They have their own ticket.
+The ticket that was cut into parts is an `Epic` in Jira. When a part is filed under a ticket of another type (a `Task`, the default type, also one the PM closed as cut; a `Bug` or `Story` is not changed) and the project has an `Epic` type, the room changes that ticket's type to `Epic`, so the part is its child and keeps its own type. A project with no `Epic` type, or a change Jira refuses, keeps the `Sub-task` behavior above. When the last part is done and every child of a ticket closed as cut is `Done`, that ticket is moved to `Done` too (only when its status map sends set-aside tickets somewhere else, as with the default map it is `Done` already).
+
+The parts that are already in Jira get their parent once. The first time the ticket mirror starts with this version, each part whose parent is in the mirror's map is queued as a write of its title, which sends the parent and takes the prefix `<number> part N: ` out of its summary. The mirror's file records that it was done (`parented`), so a later start does not do it again.
 
 ## The status map
 
