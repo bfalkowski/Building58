@@ -70,6 +70,7 @@ import { githubOf } from './github-repo.ts';
 import * as seatFolderModule from './seat-folder.ts';
 import * as prGate from './pr-gate.ts';
 import * as sessionSettings from './session-settings.ts';
+import * as sessionSandbox from './session-sandbox.ts';
 import * as receipt from './receipt.ts';
 import * as seatReceipt from './seat-receipt.ts';
 import { keeper } from './brief-parts.ts';
@@ -512,6 +513,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     if (role === 'dev') settings.hooks = prGate.merge(settings.hooks);
+    if (!(own && own.round)) { const fence = sessionSandbox.apply(settings, config.get, { cwd, stateDir: stateModule.dir(), relayDir: import.meta.dirname, env: process.env }); if (fence.why) ctx.log('This session runs with no sandbox: ' + fence.why); }
     args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
     receipt.begin(sessionId, { role: role || null, model: deskModel ? deskModel[1] : resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
     claudeVersion.once().then((v) => { if (v) receipt.version(sessionId, v.version); }, () => {});
