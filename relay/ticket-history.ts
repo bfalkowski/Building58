@@ -132,7 +132,7 @@ function entryView(channel, e) {
   out.session = e.sessionId ? sessionView(channel, e.sessionId, e.cwd) : null;
   return out;
 }
-const CHANGES = ['moved', 'edited'];
+const CHANGES = ['moved', 'edited', 'renewed'];
 function advice(channel, ticket) {
   const list = entriesOf(channel, ticket.id, ticket.createdAt);
   const last = list.map((e, i) => [e, i]).filter(([e]) => e.stage === 'pm-advice').pop();

@@ -66,4 +66,7 @@ test('a low Ready ticket with an old approval starts again after a fresh yes (T-
   const r = await R.call('POST', '/tickets/approve-ready', {});
   assert.deepStrictEqual(r.body.approved, ['T-1'], 'the fresh ticket is left alone');
   assert.strictEqual((await byId('T-1')).heldBack, null, 'a fresh approval lets it start');
+  const steps = (await byId('T-1')).history.map((h) => h.stage);
+  assert.ok(steps.includes('renewed'), 'the renewal is its own step, so an older PM answer is not reused: ' + steps);
+  assert.ok(!(await byId('T-2')).history.some((h) => h.stage === 'renewed'), 'control: a fresh approval has none');
 });

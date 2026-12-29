@@ -147,6 +147,9 @@ import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
+import * as pmTrust from './pm-trust.ts';
+import * as history from './ticket-history.ts';
+import { boardOrder } from './ticket-order.ts';
 import * as devGone from './dev-gone-plan.ts';
 import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
@@ -654,7 +657,27 @@ async function look(channel) {
   stalled(channel);
   if (config.get('autopilotApproveTriage')) for (const id of await tickets.approveByItself(channel, c.only).catch((e) => { note(channel, 'Could not approve Triage tickets by itself: ' + e.message); return []; })) note(channel, 'Approved ' + id + ' by itself (the setting Approve Triage tickets is on).');
   await Promise.all(ends);
+  if (config.get('autopilotApproveTriage')) await renewOld(channel).catch((e) => note(channel, 'Could not renew an old approval: ' + e.message));
   await maybeStart(channel);
+}
+async function renewOld(channel) {
+  const c = chOf(channel);
+  const all = await tickets.listAll(channel);
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  if (plan.nextTicket(all, hasTask, c.only)) return;
+  const stale = boardOrder(all.filter((t) => plan.approvalOld(t) && plan.allowed(t, c.only) && !hasTask(t)))[0];
+  if (!stale || pmTrust.level() < pmTrust.ADVISE) return;
+  const check = pmCheck.consult(channel, stale, all);
+  if (check.hold) {
+    const held = await tickets.holdByRelay(channel, stale, check.hold);
+    if (!held.ok) { pmCheck.holdFailed(channel, stale.id); return; }
+    pmCheck.heldByCode(channel, stale.id);
+    note(channel, stale.id + ' is held and keeps its old approval: ' + check.hold.why);
+    return;
+  }
+  if (check.wait || check.first) { if (check.first) pmCheck.clearPrefer(channel); return; }
+  const verdict = plan.renewal({ ticket: stale, advice: history.advice(channel, stale), on: !!config.get('autopilotApproveTriage') });
+  if (verdict.renew && await tickets.renewApproval(channel, stale.id)) note(channel, 'Renewed the approval of ' + stale.id + ' by itself: the PM says it is still needed.');
 }
 async function readPr(task, rec) {
   let pr = null, files = null;
