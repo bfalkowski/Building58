@@ -28,6 +28,9 @@
 // no hook and whose transcript did not grow for the subagent silence time (subagentSilentMinutes, 30 by
 // default) no longer counts, so a lost SubagentStop cannot keep a session busy for ever.
 //
+// A session that repeats one failing call is busy, so this says working. That is the stuck kind spinning, which relay/spin-watch.ts
+// raises (relay/stuck.ts): the same call failed 3 times in a row, or got the same result 4 times in a row. Liveness does not change for it.
+//
 // Only a hook is progress. Claude Code's spinner and its timer keep printing while it thinks, and while a
 // long command runs, so output says only that the process is alive and drawing. Output never makes a
 // session working: it only keeps a session whose hooks went silent from being called stuck. That session
