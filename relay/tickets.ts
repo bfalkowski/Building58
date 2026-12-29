@@ -32,6 +32,7 @@
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
 // With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
+// With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts).
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
@@ -43,6 +44,7 @@ import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
+import * as jiraComments from './jira-comments.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
 import * as storeHealth from './store-health.ts';
@@ -99,6 +101,10 @@ import * as failuresModule from './failures.ts';
 import * as jamsModule from './jams.ts';
 import * as skillsModule from './skills.ts';
 import * as rulesModule from './rules.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import * as receipt from './receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
@@ -174,6 +180,13 @@ const chosen = swapped ? secondStore : firstStore;
 const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
 const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
+if (outbox) {
+  const comments = jiraComments.create({ store });
+  const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
+  hooks.taskEvents.on('created', comment('created'));
+  hooks.taskEvents.on('pr', comment('pr'));
+  hooks.taskEvents.on('state', comment('state'));
+}
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
@@ -188,7 +201,7 @@ const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
 if (mirror) mirror.kick();
 cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
-if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view);
+if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view, mirror.trouble);
 if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.begin();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
@@ -791,6 +804,7 @@ async function carryOut(channel, ticket) {
   const note = await addNote(channel, ticket, { text: 'Let the Lead unstick the board is on, and both tickets are linked to one failure channel, so the relay merged this one into ' + (decided[1].ticket.closedFor || []).join(', ') + '. To bring it back, move it to Triage.' }, RELAYER);
   return [200, Object.assign({ ok: true, message: 'Merged ' + ticket.id + ' into ' + (decided[1].ticket.closedFor || []).join(', ') + '.' }, note[1].ok ? { ticket: note[1].ticket } : { ticket: decided[1].ticket })];
 }
+const OPEN_STATUS = ['triage', 'ready', 'started'];
 const RELAYER = { role: 'relay', who: 'the relay', sessionId: 'relay' };
 async function closeForFailure(channel, ids, pr, others, key) {
   const n = (link) => '#' + String(link).split('/').pop();
@@ -1044,19 +1058,24 @@ async function askPm(channel, body, ctx) {
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
   const pmSkills = skillsModule, first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + rulesModule.brief() };
+  const sink: Piece[] = [], kept = keeper(sink);
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: kept('skills', pmSkills.brief('pm', { started: first })) + kept('rules', rulesModule.brief()), sink };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
     const key = 'idea ' + seat.id + ' ' + ideaSeq;
     const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); chatModule.announce(channel, said); };
     owedIdeas.set(key, { channel, terminal: seat.id, lost });
-    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: pmSkills.startWith(first, ideaForSeat({ ...args, repo })), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
+    const text = pmSkills.startWith(first, ideaForSeat({ ...args, repo }));
+    seatReceipt.record(seat.sessionId, 'pm', sink);
+    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text, on: (what, why) => { receipt.delivered(seat.sessionId, what === 'delivered', why); if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
   }
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, pmSkills.startWith(first, pmBrief(args)), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  const typed = pmSkills.startWith(first, pmBrief(args));
+  seatReceipt.record(started.sessionId, 'pm', sink, { repo: started.cwd });
+  delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
 }
 
@@ -1072,14 +1091,20 @@ async function seatPm(channel, from, ctx) {
     notes = pmNotes.brief(ground.repo);
   }
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, pmStanding(notes), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  const sink: Piece[] = [];
+  const typed = pmStanding(notes, sink);
+  seatReceipt.record(started.sessionId, 'pm', sink);
+  delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
 }
-const pmStanding = (notes) => standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: skillsModule.brief('pm') + rulesModule.brief() });
+const pmStanding = (notes, sink?: Piece[]) => { const kept = keeper(sink); return standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: kept('skills', skillsModule.brief('pm')) + kept('rules', rulesModule.brief()), sink }); };
 async function briefPmAgain(channel, t) {
   const [bad, ground] = await pmGround(t.from || t.cwd);
   if (bad) console.error('The PM is briefed again without its notes file, since its repo could not be read: ' + ground.message);
-  delivery.promptOnce(channel, t.id, pmStanding(bad ? '' : pmNotes.brief(ground.repo)), (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); });
+  const sink: Piece[] = [];
+  const typed = pmStanding(bad ? '' : pmNotes.brief(ground.repo), sink);
+  seatReceipt.record(t.sessionId, 'pm', sink);
+  delivery.promptOnce(channel, t.id, typed, seatReceipt.done(t.sessionId, (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); }));
 }
 hooks.sessionMoved((channel, t, was) => {
   if (t.role !== 'pm' || !t.standing || !t.refresh || t.sessionId === was) return;
@@ -1515,6 +1540,17 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
+async function raiseByRelay(channel, id) {
+  return inTurn(channel, async () => {
+    const all = await listAll(channel);
+    const now = all.find((t) => t.id === id);
+    if (!now || !OPEN_STATUS.includes(now.status) || (now.priority || 'normal') === 'high') return false;
+    if (now.orderedBy === 'you' && now.orderedWhat === 'priority') return false;
+    await store.update(channel, now.id, { priority: 'high', rank: lastRank(all.filter((t) => t.id !== now.id), 'high', Date.now()) });
+    history.add(channel, now, { stage: 'edited', by: 'relay', what: ['priority'] });
+    return true;
+  });
+}
 const storeName = store.name;
 async function startByAssignee(channel) {
   const room = String(process.env.RELAY_JIRA_ROOM_USER || '').trim();
@@ -1523,5 +1559,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

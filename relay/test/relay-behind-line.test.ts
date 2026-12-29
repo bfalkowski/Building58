@@ -35,7 +35,7 @@ test('the line is not shown for merges that change nothing the relay runs', asyn
 });
 
 test('the behind sign shows after the limit and not before', () => {
-  const limits = { buildingMs: 60 * MIN, checkFails: 3, briefMs: 10 * MIN, slotMs: 10 * MIN, handoffs: 3, skipMs: 30 * MIN, waitingMs: 60 * MIN, behindMs: 30 * MIN };
+  const limits = { buildingMs: 60 * MIN, checkFails: 3, briefMs: 10 * MIN, slotMs: 10 * MIN, handoffs: 3, waitingMs: 60 * MIN, behindMs: 30 * MIN };
   const at = (min, behind?) => findings({ now: NOW, limits, tasks: [], seats: [], runs: [], ready: [], behind: behind === undefined ? { merges: 2, since: NOW - min * MIN, says: 'behind by 2 merges since 2026-12-26 01:30 UTC' } : behind });
   const [f] = at(31);
   assert.strictEqual(f.kind, 'behind');

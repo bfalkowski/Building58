@@ -30,7 +30,7 @@ const WAITS = [
   { id: 'manager-sign', on: 'manager', why: 'the manager acts on a sign it raised', limit: (l) => l.managerMs, ask: true, fallback: null },
 ];
 
-const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 30 * MIN, managerMs: 60 * MIN, redIdleMs: Number(process.env.RELAY_RED_IDLE_LIMIT_MS) > 0 ? Number(process.env.RELAY_RED_IDLE_LIMIT_MS) : 30 * MIN };
+const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 10 * MIN, managerMs: 60 * MIN, redIdleMs: Number(process.env.RELAY_RED_IDLE_LIMIT_MS) > 0 ? Number(process.env.RELAY_RED_IDLE_LIMIT_MS) : 30 * MIN };
 const rowOf = (id) => WAITS.find((w) => w.id === id) || null;
 
 function stepOf(wait, f, limits: Partial<typeof LIMITS> = LIMITS) {

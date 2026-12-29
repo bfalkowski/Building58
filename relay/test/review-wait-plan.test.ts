@@ -1,7 +1,7 @@
 // The review-start limit (relay/review-wait-plan.ts): time is a number the test hands in, so nothing sleeps. Each case has a PR that must still hold the start next to one that must not.
 import test from 'node:test';
 import assert from 'node:assert';
-import { stepOf, jamOf, itemOf, fresh } from '../review-wait-plan.ts';
+import { stepOf, holdsOf, jamOf, itemOf, fresh } from '../review-wait-plan.ts';
 import { LIMITS } from '../wait-ladder.ts';
 
 const A = 'https://github.com/o/r/pull/1', B = 'https://github.com/o/r/pull/2';
@@ -46,4 +46,23 @@ test('the limit can be set, and the jam and the item name the PR', () => {
   assert.strictEqual(item.kind, 'review-stuck');
   assert.strictEqual(item.pr, A);
   assert.match(item.line, /pull\/1/);
+});
+
+test('a review that waits on a busy Dev holds no start, and one that can start now does', () => {
+  const busy = holdsOf(fresh(), [{ pr: A, canStart: false }, { pr: B, canStart: true }], T0);
+  assert.deepStrictEqual(busy.holds, [B]);
+  assert.deepStrictEqual(Object.keys(busy.state.since), [B], 'the busy one has no clock');
+  const later = holdsOf(busy.state, [{ pr: A, canStart: false }, { pr: B, canStart: true }], T0 + 5 * 60000);
+  assert.deepStrictEqual(later.holds, [B]);
+  const free = holdsOf(later.state, [{ pr: A, canStart: true }], T0 + 6 * 60000);
+  assert.deepStrictEqual(free.holds, [A], 'its clock starts when it can start');
+});
+
+test('the idle line stops naming the same PR after 10 minutes', () => {
+  assert.strictEqual(LIMITS.reviewMs, 10 * 60000);
+  let r = holdsOf(fresh(), [{ pr: A, canStart: true }], T0);
+  r = holdsOf(r.state, [{ pr: A, canStart: true }], T0 + 10 * 60000 - 1);
+  assert.deepStrictEqual(r.holds, [A], 'inside 10 minutes it still goes first');
+  r = holdsOf(r.state, [{ pr: A, canStart: true }], T0 + 10 * 60000);
+  assert.deepStrictEqual(r.holds, [], 'at 10 minutes it holds no start');
 });

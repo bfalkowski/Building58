@@ -17,8 +17,8 @@
 
   const INFO = {
     'dial:merges': {
-      measures: 'How many PRs were merged today (UTC), by Autopilot or by a person, against the Merges a day setting.',
-      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR merged today counts once. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes, while this dial also counts the ones a person made.',
+      measures: 'How many PRs Autopilot merged today (UTC), against the Merges a day setting. Merges by a person are not counted.',
+      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR Autopilot merged today counts once. A merge by a person does not count. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes.',
       good: 'Under 75% of the cap is green, from 75% is amber, from 92% is red. The scale runs from 0 to the cap. A day with 0 is fine when nothing was ready.',
       bad: 'Near the cap, Autopilot stops for the day and ready PRs wait for you or for tomorrow. Merge them yourself, or raise Merges a day in Settings if the room is healthy.'
     },
@@ -126,11 +126,11 @@
       good: 'Higher is better. There is no fixed limit.',
       bad: 'Open Waits on you and Stalls by kind to see where a person was needed.'
     },
-    'tile:Skill calls': {
+    'tile:Skills used': {
       measures: 'How many skills the sessions of each role used, and in how many sessions.',
-      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
-      good: 'Each Dev and reviewer session should use the skills its brief names, so calls near the number of skills asked, per session.',
-      bad: 'A role with far fewer calls than sessions is skipping its skills. Read Skill calls by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
+      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, skills used in sessions, for example dev 6 in 36 means 6 skills used across 36 sessions.',
+      good: 'Each Dev and reviewer session should use the skills its brief names, so skills used near the number of skills asked, per session.',
+      bad: 'A role with far fewer skills used than sessions is skipping its skills. Read Skills used by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
     },
     'tile:Skills typed in': {
       measures: 'In how many sessions of each role the relay typed in a skill as the first message.',
@@ -150,9 +150,9 @@
       good: 'Every step of a role shows a count above zero.',
       bad: 'A step with typed 0 and ran 0 is never done. Type it in, or fix the brief at that step.'
     },
-    'tile:Skill calls by name': {
+    'tile:Skills used by name': {
       measures: 'Which skills each role used, and how many times.',
-      counted: 'The same count as Skill calls, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
+      counted: 'The same count as Skills used, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
       good: 'The skills a role\'s brief names show up often under that role.',
       bad: 'A skill that the brief names and that never shows is not being run. Fix the brief or the role\'s skills in Settings.'
     },
@@ -250,7 +250,7 @@
 
     'card:improving': {
       measures: 'Whether the room is getting better: ten numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red, minutes building, minutes in review, PRs with no self-review), this week against the week before and the first week recorded.',
-      counted: 'From a row kept for each UTC day, never pruned. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs with 1 review round. PRs with no self-review is the share of Dev PRs opened with no code-review run first. Jams and red runs are for each 10 merges. A rate needs 5 or more the week before, else not enough to compare. The count beside it is never judged. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
+      counted: 'From a row kept for each UTC day, never pruned. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs with 1 review round. PRs with no self-review is the share of Dev sessions that opened a PR with no code-review run first. Jams and red runs are for each 10 merges. A rate needs 5 or more the week before, else not enough to compare. The count beside it is never judged. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
       good: 'Each tile reads better. Three have a target and a Moves line to copy: review rounds per PR at 1.3 or fewer (it was 2.1), merged on the first try over 60% (it was about 34%), and minutes in review at or under minutes building.',
       bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
     },
@@ -278,9 +278,15 @@
       good: 'The same ranges as the DORA dials: Updates over 3 a day, lead time under 8 hours, failures under 15%, restore under 15 minutes.',
       bad: 'Read the Slowest PRs and the failure kinds on the tiles. Fix the cause of a red main first, then the slow PRs.'
     },
+    'card:red-weeks': {
+      measures: 'How often main went red in each of the last 4 weeks, and how many of those reds were a timeout in a test the merged PR did not touch.',
+      counted: 'From the red record of main\'s CI (relay/updates.ts), the same reds the Improving card counts. A red counts in the week it started. When a red starts, the relay reads the failed log of that run: it is a timeout when the log says a test timed out and no failing test file is among the files the merged commit changed. A red not read yet counts as red, not as a timeout.',
+      good: 'Few reds, and no timeouts. Zero timeouts in untouched tests means no red came from a flaky or slow test.',
+      bad: 'Many timeouts in untouched tests point at a slow or flaky test, not at the PR. File a flaky ticket for the test, and fix its cause. Reds that are not timeouts came from a PR; look at its review.'
+    },
     'card:findings': {
       measures: 'What reviewers found in PRs, by label, with the share to fix now and the false alarms.',
-      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each list line with a label in square brackets counts once, on the day of the review. Fix now is the share not marked follow-up. A finding is a false alarm or fixed when the next review does not repeat it, by the rule in the relay. The chart shows the top 5 labels and the rest, and the tables the files named most.',
+      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each labelled list line counts once, on the day of the review. Fix now is the share not marked follow-up. A finding the next review drops is fixed when new commits changed lines within 3 of the one it names, a false alarm when the Dev answered and they did not, and unmeasured when the relay cannot tell. Unmeasured is left out of the false alarm share.',
       good: 'Few findings per PR, a falling fix-now share, and few false alarms.',
       bad: 'Take the top label and fix its cause in the Dev brief or with a check in the lint rules. Many false alarms mean the reviewer brief is too strict.'
     },

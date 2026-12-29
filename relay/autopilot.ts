@@ -63,7 +63,7 @@
 //      order, each on its own checks as always. A person's own merge is not held.
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
-//   1f. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 30 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
+//   1f. A review that cannot start now (its Dev is in a turn) holds no start. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 10 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
 //   1d2. Before that it reads the server (relay/host-load.ts, docs/manual/host-load.md): free memory under Least free memory, or the 5 minute load over Most load for each core times the cores, starts nothing and the idle line names memory or load.
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
@@ -100,7 +100,7 @@
 // while its merge switch is on, asks the relay to merge a task's PR. lastChecks is the one function that holds the checks after the
 // first test says merge (main not red, the API version turn, Merges a day, the comments read once more, no hand-over, no news for
 // the Dev, the PR read again with the same test), and Autopilot's own merge calls it too. mergeNow runs gh pr merge on the checked
-// head for both. A refusal is 409 with condition, the check that failed (each step of forReviewed has a cond, and a merge hold is
+// head for both. counted runs once per head (rec.mergedHead), so two merges of one PR at once count once, write one note, and the second route call is refused already-merged. A refusal is 409 with condition, the check that failed (each step of forReviewed has a cond, and a merge hold is
 // merge-hold). A PR that changes a protected file is 403 protected-file for the Lead, and only the person merges it, with the
 // same other checks. Any other session's token gets 403. A merge counts against Merges a day and leaves a note on the task.
 // It merges at most MAX_MERGES_A_DAY PRs a day, and never one that changes CLAUDE.md or the
@@ -609,7 +609,9 @@ async function handBackWhenClear(channel, task) {
   const dir = task.worktree || (dev && dev.cwd);
   const main = reason === 'stalled' && plan.waitsOnRedMain(String(rec.handedOver).replace(/^.*?\((?=Waiting: main is red)/, '')) ? await mainCi.check(channel, task.repo, task.base || 'main').catch(() => null) : null;
   const checkout = reason === 'work-left-out' && dir && fs.existsSync(dir) ? (unsavedWork(dir, pr.headRefOid) === null ? 'clean' : 'dirty') : null;
-  const why = plan.handedStillHolds({ reason, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
+  const ex = reason === 'exhibit' && config.get('autopilotExhibit') ? await exhibit.read(task.pr, task.repo, pr.headRefOid).catch(() => null) : null;
+  if (!rec.handedOver || task.state !== 'waiting_on_you') return;
+  const why = plan.handedStillHolds({ reason, exhibit: ex, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
   if (!why) return;
   giveBack(channel, task, rec, why);
 }
@@ -917,7 +919,7 @@ async function lookAt(channel, task) {
     const r = await lastChecks(channel, task, rec, pr, files, false);
     if (!r || !r.why || r.quiet) rec.why = workflowPush.reasonFor(channel, task.id, d.why);
     if (r) {
-      if (r.askMain) askApiMain(channel, task, rec, pr);
+      if (r.askMain) await askApiMain(channel, task, rec, pr);
       if (r.why && !r.quiet) rec.why = r.why;
       if (r.act) rec.act = r.act;
       return;
@@ -925,7 +927,7 @@ async function lookAt(channel, task) {
     const done = await mergeNow(channel, task, rec, pr.headRefOid, BY);
     if (done.state === 'failed') { handOver(channel, task, rec, done.why, 'merge-failed', pr.headRefOid); return; }
     if (done.state === 'moved') { rec.why = done.why; return; }
-    if (done.state === 'merged' && !done.said) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
+    if (done.state === 'merged' && !done.said && !done.again) note(channel, 'Merged PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + '): ' + d.why);
   } else if (d.cond === 'body-empty') tellEmptyBody(channel, task, rec, pr);
   else if (d.act === 'update') await updateWithMain(channel, task, rec, pr, dev);
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
@@ -1004,13 +1006,12 @@ async function updateWithMain(channel, task, rec, pr, dev) {
 async function mergeNow(channel, task, rec, head, by) {
   try { await gh(['pr', 'merge', task.pr, '--merge', '--match-head-commit', head], task.repo); } catch (e) {
     const now = await ghDoor.pr(task.pr, task.repo, { fresh: true, reserve: true }).catch(() => null);
-    if (now && now.state === 'MERGED') { counted(channel, task, rec, head, by); note(channel, 'Merged PR ' + number(task.pr) + ', though gh said: ' + e.message); return { state: 'merged', said: e.message }; }
+    if (now && now.state === 'MERGED') { const first = counted(channel, task, rec, head, by); if (first) note(channel, 'Merged PR ' + number(task.pr) + ', though gh said: ' + e.message); return { state: 'merged', said: e.message, again: !first }; }
     if (now && now.headRefOid !== head) return { state: 'moved', why: 'New commits arrived as it was about to merge, so they get a review first.' };
     return { state: 'failed', why: 'gh pr merge failed: ' + e.message };
   }
   if (await mergeQueue.inQueue(task.pr, task.repo) !== false) { enqueued(channel, task, rec, head); return { state: 'queued' }; }
-  counted(channel, task, rec, head, by);
-  return { state: 'merged' };
+  return { state: 'merged', again: !counted(channel, task, rec, head, by) };
 }
 const trackApi = (channel, rec, files) => { if (files) { rec.apiFiles = plan.touchesApi(files); if (rec.apiSeq === undefined) rec.apiSeq = chOf(channel).apiSeq || 0; } };
 const MERGE_NOT_YOURS = 'Only the person, and the Lead while Let the Lead merge is on, merge through the relay. Every merge passes the same checks as Autopilot\'s.';
@@ -1038,7 +1039,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   if (first.act !== 'merge') return refuse(first.cond || 'not-ready', first.act === 'bring-back' && first.cond === 'merge-hold' ? 'There is review news its Dev was never told, and its session has ended. Bring the Dev back to tell it, then ask again.' : first.why);
   const checked = await lastChecks(channel, task, rec, pr, files, byPerson);
   if (checked) {
-    if (checked.askMain) askApiMain(channel, task, rec, pr);
+    if (checked.askMain) await askApiMain(channel, task, rec, pr);
     return refuse(checked.condition, checked.condition === 'merges-a-day' ? MAX_MERGES_A_DAY() + ' PRs merged today through the relay, its limit (Merges a day). Merge it on GitHub, or wait for tomorrow.' : checked.why);
   }
   if (task.state === 'queued' || rec.mergedHead === pr.headRefOid) return refuse('already-merged', 'PR ' + name + ' is merged or in the merge queue already.');
@@ -1046,6 +1047,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   const done = await mergeNow(channel, task, rec, pr.headRefOid, by);
   if (done.state === 'moved') return refuse('head-moved', done.why);
   if (done.state === 'failed') return refuse('merge-failed', done.why, 502);
+  if (done.again) return refuse('already-merged', 'PR ' + name + ' was merged by another call at the same time.');
   const text = 'PR ' + name + ' ' + (done.state === 'queued' ? 'went into the merge queue' : 'merged') + ' at the request of ' + who + ': ' + why;
   note(channel, text + ' (' + (task.ticket || task.title) + ').');
   tasks.record(task, { type: 'note', note: text + '.' }); tasks.save();
@@ -1056,7 +1058,7 @@ const setupMode = (task, pr, files) => setupRung.modeFor(task.pr, pr.headRefOid,
 const lockedFor = (task, pr, files) => plan.lockedOf(files, ownRepo(task), setupMode(task, pr, files));
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
-const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
+const mergeBase = (task, short = false) => ' ' + conflictText.STEPS(plan.baseOf(task), short) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
@@ -1097,15 +1099,18 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   else if (!step.first) note(channel, plan.conflictWords(!!rec.conflictExpired, base, number(task.pr), at).again);
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with ' + base + ', so its Dev was asked to merge ' + base + '.');
   rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
+  await failuresModule.askedMain(channel, task, pr.headRefOid);
   await conflictAsk(channel, task, rec, pr, dev);
   return false;
 }
 const APIMAIN_KEY = (task) => 'autopilot-api-main ' + task.pr;
-function askApiMain(channel, task, rec, pr) {
+async function askApiMain(channel, task, rec, pr) {
   const c = chOf(channel);
+  const short = await conflictText.isShortRun(task.worktree, plan.baseOf(task));
+  await failuresModule.askedMain(channel, task, pr.headRefOid);
   c.apiTurn = task.pr; rec.apiAsked = { seq: c.apiSeq || 0, head: pr.headRefOid }; save();
   delivery.save(channel, { key: APIMAIN_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task) });
+    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task, short) });
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
 }
 const EMPTY_BODY_TEXT = 'Your PR\'s description is empty. Write it again with the evidence, and run gh pr edit from your checkout.';
@@ -1191,6 +1196,7 @@ async function bringBack(channel, task, rec, d, commit, pr) {
   giveUp(channel, task, rec, 'Its Dev is not running, and Autopilot could not bring it back for ' + what + ': ' + out.message + step, 'dev-gone', commit);
 }
 function counted(channel, task, rec, head, by = BY) {
+  if (rec.mergedHead === head) return false;
   const c = chOf(channel), run = runOf(channel, task);
   rec.mergedHead = head; c.merged++;
   if (c.apiTurn === task.pr) c.apiTurn = null;
@@ -1200,6 +1206,7 @@ function counted(channel, task, rec, head, by = BY) {
   c.setupMerges = setupRung.record(c.setupMerges, task.pr, task.ticket, head, by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
   save();
+  return true;
 }
 const QUEUE_KEY = (task) => 'autopilot-queue-out ' + task.pr;
 function enqueued(channel, task, rec, head) {
@@ -1289,9 +1296,9 @@ async function redFixOf(channel, only) {
 }
 const REVIEW_LIMIT = () => Number(process.env.RELAY_REVIEW_START_LIMIT_MS) > 0 ? Number(process.env.RELAY_REVIEW_START_LIMIT_MS) : undefined;
 function waitingReviews(channel) {
-  const c = chOf(channel), queued = [...new Set(reviews.waiting(channel).concat(reviews.startingOf(channel)))];
+  const c = chOf(channel), starting = reviews.startingOf(channel), queued = [...new Set(reviews.waiting(channel).concat(starting))];
   const limits = REVIEW_LIMIT() ? { reviewMs: REVIEW_LIMIT() } : undefined;
-  const r = reviewWait.stepOf(c.reviewWait, queued, Date.now(), limits);
+  const r = reviewWait.holdsOf(c.reviewWait, queued.map((pr) => ({ pr, canStart: starting.includes(pr) || reviews.canStartNow(channel, pr) })), Date.now(), limits);
   const changed = JSON.stringify(r.state) !== JSON.stringify(c.reviewWait);
   c.reviewWait = r.state;
   const minutes = reviewWait.minutesOf(limits ? limits.reviewMs : waitLadder.LIMITS.reviewMs);
@@ -1301,7 +1308,7 @@ function waitingReviews(channel) {
     note(channel, 'The review of ' + pr + ' did not start in ' + minutes + ' minutes, so Autopilot starts the next ticket without waiting for it.');
   }
   if (changed) save();
-  return queued.filter((pr) => !r.stuck.includes(pr));
+  return r.holds;
 }
 const reviewStuckItems = (channel) => {
   const w = store[channel] && store[channel].reviewWait;

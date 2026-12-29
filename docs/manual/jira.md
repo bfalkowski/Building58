@@ -59,10 +59,38 @@ The Health floor of the Metrics page, and `GET /health` with the key (as `ticket
 
 Set `RELAY_JIRA_ROOM_USER` to the Jira account id of the user that stands for the room (empty by default, which turns this off). Find it in the profile address of the user, `.../people/<account id>`. Use a user apart from the API token's account if you can.
 
-Each Autopilot tick the relay asks Jira, with one search, for the tickets of the project changed since its last look. It opens no port. The first look after a start sets the starting point and returns nothing, so a ticket assigned while the relay was down is not started: assign it again. The reader (`relay/jira-changes.ts`) only reads; what acts on a change is `relay/jira-assign.ts`, so a webhook can replace the search later with no other change.
+Each Autopilot tick the relay asks Jira, with one search, for the tickets of the project changed since its last look. It opens no port. The first look after a start sets the starting point and returns nothing, so a ticket assigned while the relay was down is not started: assign it again. The reader (`relay/jira-changes.ts`) only reads; what acts on a change is `relay/jira-assign.ts`, so a webhook can replace the search later with no other change (see `docs/jira-webhook-design.md`).
 
 The rule: a ticket in Triage that a person assigns to the room user counts as the person's approval. The room moves it to Ready and puts a note on it that says who assigned it and when. It does not start the ticket when:
 
 - the one who assigned it is the room's own account (the API token's account, or the room user itself);
 - its title or body names `docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys, or a session edited its text after it was filed. It stays in Triage with one note that says why, and the person approves it there;
 - it is no longer assigned to the room user, or is not in Triage.
+
+## Mentions of the room
+
+With `RELAY_JIRA_ROOM_USER` set, a comment on a ticket of the project that mentions the room user (a `@` mention in Jira) and is written by a person is added to the room's ticket as a note for the Dev. The same look as above reads it, so it comes within one Autopilot tick.
+
+- The note starts with `Jira comment <id> by <name> on <time> mentioned the room`, then the comment text. Each comment gives one note, also after a restart, since the id is in the note.
+- The text is cleaned: control characters go, line breaks stay, and it is cut to 1500 characters. The name goes through the one-line clean-up.
+- It is a note and nothing more: it never changes a status or a priority, and never starts a ticket. To start one, assign it to the room user.
+- A comment by the room's own account (the API token's account) or by the room user is ignored. So are the room's own notes.
+- A ticket that is done or rejected, or already holds the most notes a ticket may, gets no note. A mention made while the relay was down, before its first look, is not read: mention again.
+
+## Comments on the ticket
+
+With Jira as the ticket store, the room adds one short comment to the Jira ticket at each change of state of its task, from the account of the API token. The comment says the state and, once the task has one, the PR link:
+
+| When | The comment starts |
+| --- | --- |
+| The room starts the ticket | `Started` |
+| The task has a PR | `PR opened.` and the link |
+| The review is on | `In review.` |
+| The review asks for changes | `The review asked for changes.` |
+| The room hands it to the person | `Handed to the person` |
+| The PR merges | `Merged.` (`Done.` if the task ends without a merged PR) |
+
+- One comment for each change of state, not one for each line of the log. The same state twice in a row gives no second comment, also after a restart. A state that comes back after another (in review, changes, in review) is a change, and is commented.
+- The comment text goes through the room's one-line clean-up, so a session cannot put control characters or a long text in it.
+- While Jira does not answer, the comment waits in the write queue (see above) and is sent in order when Jira is back. The task is never held for it. If Jira refuses the comment on purpose, the relay logs one line, does not retry it by itself, and the next change of state is commented as usual.
+- The room's comments are in the ticket's notes on the Board too, as notes by "the relay".

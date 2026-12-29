@@ -12,6 +12,7 @@
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
 import * as dora from './dora.ts';
+import * as redWeeks from './red-weeks-plan.ts';
 import * as findings from './findings-plan.ts';
 import * as traceModes from './trace-modes.ts';
 import * as prices from './prices.ts';
@@ -191,8 +192,9 @@ function noteRounds(store, input) {
     if (!i) return;
     const before = input.rounds[i - 1], open = mine(before).filter((f) => f.state === 'open');
     if (!open.length) return;
-    const touched = input.touchedOf ? input.touchedOf(before.commit, round.commit) : null;
-    findings.resolve(open, read.findings, { answered: before.answers.length > 0, touched });
+    const changes = input.changesOf ? input.changesOf(before.commit, round.commit) : null;
+    const lengths = input.lengthsOf ? input.lengthsOf(before.commit) : null;
+    findings.resolve(open, read.findings, { answered: before.answers.length > 0, changes, lengths });
     if (open.some((f) => f.state !== 'open')) changed = true;
   });
   return changed;
@@ -743,6 +745,7 @@ function build(input) {
     zero: zeroOf(input, from, now),
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
+    redWeeks: redWeeks.weeks(input.reds, now),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved) || checkDays.some((d) => d.byCode || d.toPm), days: pmDays, checks: { byCode: checkDays.reduce((a, d) => a + d.byCode, 0), toPm: checkDays.reduce((a, d) => a + d.toPm, 0), days: checkDays } }
   };
@@ -781,6 +784,7 @@ function csv(data) {
   for (const w of data.undone.workers) for (const k of Object.keys(w.kinds)) add('undone_by_person', '', w.worker + ' ' + k, 'actions', w.kinds[k]);
   add('lead', '', '', 'failure_channels', lead.failures.channels);
   add('lead', '', '', 'failure_prs_blocked', lead.failures.prsBlocked);
+  for (const w of data.redWeeks) { add('red_weeks', w.from, '', 'red_runs', w.reds); add('red_weeks', w.from, '', 'timeouts_in_untouched_tests', w.timeouts); }
   const d4 = data.dora, na = d4.enough ? '' : 'not enough data';
   add('dora', '', '', 'updates_kept', d4.updatesKept);
   add('dora', '', 'deployment_frequency', 'updates', d4.enough ? d4.deployment.count : na);
@@ -798,7 +802,7 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved']) add('pm', d.day, '', s, d[s]);
   for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
-  for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
+  for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed', 'unmeasured']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) for (const k of ['sessions', 'turns', 'tokens', ...TOKEN_KINDS]) add('tokens_by_role', '', r, k, data.spend.roles[r][k]);
   for (const d of data.spend.days) {

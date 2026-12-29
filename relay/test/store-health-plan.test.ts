@@ -108,7 +108,7 @@ test('5 minutes exactly is stuck, and a second short of it is not', () => {
   assert.strictEqual(planOf(base({ now: T0 + QUEUE_MS - 1000, queue: 1, track: first.track })).items.length, 0);
   assert.strictEqual(planOf(base({ now: T0 + QUEUE_MS, queue: 1, track: first.track })).items.length, 1);
   const emptied = planOf(base({ now: T0 + 1, queue: 0, track: first.track }));
-  assert.deepStrictEqual(emptied.track, { queueSince: null, mark: null, queuePushed: false, backupPushed: false });
+  assert.deepStrictEqual(emptied.track, { queueSince: null, mark: null, queuePushed: false, backupPushed: false, mirrorPushed: false });
 });
 
 test('an unreadable backup folder says nothing about the backup, where an old one does', () => {
@@ -145,4 +145,21 @@ test('Jira that has not answered for 14 minutes 59 seconds gives no item, 15 min
   assert.strictEqual(one.pushes.length, 0);
   assert.strictEqual(at(since + 3 * TICKET_MS, trouble).items[0].id, one.items[0].id);
   assert.deepStrictEqual(at(since + 3 * TICKET_MS, null).items, []);
+});
+
+test('ticket mirror: the oldest unsent write older than 15 minutes is one Needs you item, 14 minutes is none, and the push comes at 60 minutes, once', () => {
+  const at = Date.UTC(2026, 11, 29, 0, 0, 0);
+  const trouble = { since: at, queue: 380, ticket: '1963', error: 'Issue B58-5 has a property this relay\'s key did not sign' };
+  const run = (minutes, track?) => planOf({ now: at + minutes * 60000, store: 'files', queue: 0, lastSaveAt: null, since: at, canPush: true, track, mirrorTrouble: trouble });
+  assert.deepStrictEqual(run(14).items, []);
+  assert.deepStrictEqual(run(14).pushes, []);
+  const sixteen = run(16);
+  assert.strictEqual(sixteen.items.length, 1);
+  assert.strictEqual(sixteen.items[0].kind, 'ticket-mirror');
+  assert.match(sixteen.items[0].line, /16 minutes: 380 writes wait.*ticket 1963.*did not sign/);
+  assert.deepStrictEqual(sixteen.pushes, []);
+  const hour = run(61);
+  assert.deepStrictEqual(hour.pushes.map((p) => p.kind), ['mirror']);
+  assert.deepStrictEqual(run(62, sent(hour.track, 'mirror')).pushes, [], 'one push for each time it starts to hold');
+  assert.deepStrictEqual(planOf({ now: at + 62 * 60000, store: 'files', queue: 0, lastSaveAt: null, since: at, canPush: true, track: sent(hour.track, 'mirror'), mirrorTrouble: null }).track.mirrorPushed, false);
 });

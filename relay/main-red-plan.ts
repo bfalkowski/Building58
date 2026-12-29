@@ -12,6 +12,9 @@
 //   approval(test, url)   the note a ticket gets when the red-main rule approves it
 //   rerunStale(rec, now)   whether a rerun run still shows red 15 minutes on, which counts as red again
 //   unbuiltLine(rec, ticket, now, wait)   the Needs you item when the fix ticket has had no task for 15 minutes (rec.idleSince), else null
+//   rerunsOf(ticket)   how many rerun notes of a red main the relay put on the ticket (a note that starts "Main went red on" and says "known flake")
+//   rerunNote(url, test, count)   the note for the rerun that is number count on that ticket: it says "Rerun count of main on this ticket"
+//   raiseTo(ticket, count)   'high' when count is RAISE_AT (3) or more and the ticket is not high and its priority was not set by the person (orderedBy you, orderedWhat priority), else null
 //   mergeGate(red, fixing, rollup)   the line a PR with a merge verdict waits under while its base is red, or null when it may merge
 //
 // red is { tests: { names, files }, url, workflow, at, repo, branch }. A ticket fixes the red when its title or body names a failing
@@ -28,6 +31,7 @@ import { RED_FILED } from './autopilot-plan.ts';
 
 const RUN = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/(\d+)/;
 const MAX_TESTS = 3;
+const RAISE_AT = 3;
 
 function runOf(url) {
   const m = String(url || '').match(RUN);
@@ -41,6 +45,10 @@ const names = (t, n) => flake.says(t, n) || noted(t, n);
 const fixes = (t, red) => flake.OPEN.includes(t.status) && ((red.url && names(t, red.url)) || ((flake.flaky(t) || NAMING_KINDS.includes(t.kind)) && namesOf(red).some((n) => names(t, n))));
 const startsFirst = (open, limit, fix) => !!fix || open < limit;
 const fixOf = (tickets, red, canStart?: Function) => (tickets || []).find((t) => fixes(t, red) && (!canStart || canStart(t))) || null;
+
+const rerunsOf = (t) => (t.notes || []).filter((n) => /^Main went red on /.test(String((n && n.text) || '')) && String(n.text).includes('known flake')).length;
+const rerunNote = (url, test, count) => 'Main went red on #' + String(url).split('/').pop() + ' only on this known flake: ' + test + '. The relay reran the failed jobs once: ' + url + '. A second failure of the same run is not rerun. Rerun ' + count + ' of main on this ticket.' + (count >= RAISE_AT ? ' It has been rerun ' + RAISE_AT + ' times, so its priority is raised to high.' : '');
+const raiseTo = (t, count) => (count >= RAISE_AT && (t.priority || 'normal') !== 'high' && !(t.orderedBy === 'you' && t.orderedWhat === 'priority') ? 'high' : null);
 
 const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);
 
@@ -94,4 +102,4 @@ const RERUN_STALE_MS = 15 * 60000;
 const rerunStale = (rec, now) => Number.isFinite(rec.rerunAt) && now - rec.rerunAt >= RERUN_STALE_MS;
 const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
 
-export { ownTicket, refusedLine, stuckLine, STUCK_MS, FILED_BY, startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval };
+export { ownTicket, refusedLine, stuckLine, STUCK_MS, FILED_BY, startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval, rerunsOf, rerunNote, raiseTo, RAISE_AT };

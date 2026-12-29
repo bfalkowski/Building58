@@ -39,7 +39,10 @@
 //              property, b58, signed with a key kept on this computer (RELAY_TICKET_KEY_FILE, jira-store.key in the state
 //              folder, or RELAY_TICKET_KEY, which wins), as the GitHub store signs its note. A property whose signature does not
 //              hold is not read: the ticket has no room fields and no approval, and a write that would change one is refused
-//              unless it is the person's (update with { person: true }), which signs a new property.
+//              unless it is the person's (update with { person: true }), which signs a new property. A property with no signature at all
+//              (made before signing existed) on an issue the ticket mirror made itself is not foreign: the mirror sets
+//              store.owns(project, key), and the first update of such an issue reads the property as the relay's, writes the change and
+//              signs it. A wrong signature is still refused, owns or not.
 //              approvedAt is stamped when approvedBy becomes you or Lead, and approvedText keeps a hash of the title and the body
 //              then. A read whose title or body no longer matches shows the ticket in Triage with no approval and with
 //              changedOnJira: { fields }, until it is approved again.
@@ -284,6 +287,7 @@ function open(options?) {
       notes: notesOf(f, issue.key), createdAt: new Date(f.created).toISOString(), updatedAt: new Date(f.updated).toISOString(), issueUrl: url + '/browse/' + issue.key
     }, changed.length ? { approvedBy: 'none', changedOnJira: { fields: changed } } : {});
   }
+  const unsigned = (issue) => { const prop = issue.properties && issue.properties[PROP]; return !!prop && typeof prop === 'object' && !Array.isArray(prop) && Object.keys(prop).length > 0 && !('_sig' in prop); };
   const foreignRoom = (issue) => { const prop = issue.properties && issue.properties[PROP]; return !!prop && Object.keys(prop).length > 0 && !trustedRoom(prop, issue.key); };
   const copy = (t) => JSON.parse(JSON.stringify(t));
   const roomOf = (ticket) => {
@@ -342,7 +346,7 @@ function open(options?) {
   }
   const keep = (project, t) => { cacheOf(project).tickets.set(t.id, t); return copy(t); };
 
-  async function write(project, key, ticket, issue, person?) {
+  async function write(project, key, ticket, issue, person?, repair?) {
     const f = issue ? issue.fields : null;
     const before = issue ? ticketOf(issue) : null;
     const now = f ? blockerKeys(f) : [];
@@ -362,18 +366,19 @@ function open(options?) {
     if (!f || JSON.stringify(labels.slice().sort()) !== JSON.stringify(f.labels.slice().sort())) fields.labels = labels;
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
     const room = roomOf(ticket);
-    if (!foreign && (!before || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
+    if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
   }
 
   const readers = new Map();
-  return {
+  const self: any = {
     name: 'jira',
+    owns: null,
     check,
     async account(project) { await check(project); return me; },
     async changes(project, since?, room?) {
       await check(project);
-      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock, room }));
+      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock, room, text: fromAdf }));
       return readers.get(project);
     },
     async list(project) {
@@ -423,8 +428,10 @@ function open(options?) {
       const key = idOf(project, id);
       if (!key) return null;
       await check(project);
-      const issue = await readOne(key, [404]);
+      let issue = await readOne(key, [404]);
       if (!issue) return null;
+      const repair = unsigned(issue) && !!self.owns && !!self.owns(project, key);
+      if (repair) issue = { ...issue, properties: { ...issue.properties, [PROP]: { ...issue.properties[PROP], _sig: roomSign(issue.properties[PROP], key) } } };
       const { id: _id, createdAt: _at, updatedAt: _up, notes: _notes, ...rest } = changes;
       const before = ticketOf(issue);
       const ticket = fresh(Object.assign({}, before, rest));
@@ -433,8 +440,9 @@ function open(options?) {
         ticket.approvedAt = approves(rest.approvedBy) ? new Date(clock()).toISOString() : null;
         if (approves(rest.approvedBy)) ticket.approvedText = textHashes(ticket); else delete ticket.approvedText;
       } else if (ticket.approvedText && ('title' in rest || 'body' in rest)) ticket.approvedText = textHashes(ticket);
-      return write(project, key, ticket, issue, !!(options && options.person));
+      return write(project, key, ticket, issue, !!(options && options.person), repair);
     }
   };
+  return self;
 }
 export { open, fromAdf, toAdf, DEFAULT_MAP };

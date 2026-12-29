@@ -187,7 +187,7 @@ async function firstReview(channel, pr, held) {
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text });
+  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
   const rec = c.prs[pr];
@@ -254,7 +254,7 @@ async function followUp(channel, pr, from) {
     prompt = base + await history(channel, pr, base.length);
     if (prompt.length > terminal.MAX_PROMPT) prompt = base;
   } finally { briefing.delete(key); }
-  const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
+  const out = await startReview(channel, { from, pr, prompt, lessons: lessons.ids, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
   if (out.ok && !out.unchanged) { startedNews(channel, out, 'a follow-up review of PR ' + number(pr)); return; }
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
@@ -447,6 +447,10 @@ function waiting(channel) {
   const at = (r) => ((r.first || r.pending).at || 0);
   return Object.entries(c.prs).filter(([pr, r]) => (r.first || r.pending) && !r.why && !r.failed && !r.waits && !starting.has(channel + ' ' + pr))
     .sort(([, a], [, b]) => at(a) - at(b)).map(([pr]) => pr);
+}
+function canStartNow(channel, pr) {
+  const r = recOf(channel, pr);
+  return !r || r.first || !r.pending ? true : followUpReady(channel, pr, r);
 }
 const startingOf = (channel) => [...starting].filter((k) => k.startsWith(channel + ' ')).map((k) => k.slice(channel.length + 1));
 const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted);
@@ -653,7 +657,7 @@ async function leadReview(channel, body, agent) {
   delete rec.first; rec.pending = null; rec.why = null;
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, by: 'Lead' });
+  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids, by: 'Lead' });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (!out.ok) {
     if (fresh && !rec.head && c.prs[pr] === rec) delete c.prs[pr];
@@ -849,4 +853,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

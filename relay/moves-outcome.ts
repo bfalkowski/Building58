@@ -6,6 +6,11 @@
 // The result is saved before the note is posted, so a post that fails still shows its outcome and is not repeated.
 // relay/moves-outcome-store.ts keeps the file and relay/moves-outcome-run.ts is the posting loop. This file joins the
 // loop to the real tickets, chat and metrics (live, tested against them in relay/test/moves-outcome-live.test.ts).
+// A "no change" outcome also files one ticket in Triage (never Ready), named for the merged ticket, with the tile, the
+// two numbers and what the merged ticket tried, with no priority set by the room (the person sets it in Triage). The
+// result keeps filed: the new ticket's id, so it is filed once; a filing that fails or takes over 15 seconds is tried
+// again on the next read, and the outcome post is not held by it. A full Triage (100 tickets) refuses the filing, so it waits, and
+// is tried on each read, until there is room. "kept" and "no number" file nothing.
 // listOf() gives the Metrics page its list. When the tickets cannot be read it throws, and relay/metrics.ts answers
 // moves: null. It takes { signal }: aborting it kills the gh read that list started.
 import * as tickets from './tickets.ts';
@@ -24,7 +29,12 @@ const live = {
   measures: (channel, at) => metricsModule.improvingOf(channel, at).measures,
   listAll: (channel) => tickets.listAll(channel),
   note: (channel, id, text) => tickets.noteAsRelay(channel, id, text),
-  announce: (channel, text, id) => chat.announce(channel, text, id)
+  announce: (channel, text, id) => chat.announce(channel, text, id),
+  file: async (channel, made) => {
+    const [status, out] = await tickets.fileAsRelay(channel, Object.assign({ priority: undefined, kind: undefined, triage: true }, made));
+    if (status >= 400 || !out || !out.ticket) throw new Error('could not file: ' + ((out && out.message) || status));
+    return out.ticket.id;
+  }
 };
 
 const tick = (channel, now, deps?) => run.tick(channel, now, deps || live);

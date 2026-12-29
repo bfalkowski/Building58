@@ -54,3 +54,19 @@ test('the files store reports its own writes and an empty queue', () => {
   assert.ok(Date.parse(v.lastSaveAt) > 0);
   assert.strictEqual(v.backup, null);
 });
+
+test('a stuck ticket mirror reaches Needs you through setMirror: the oldest write of 16 minutes gives a high item, 14 minutes none', async () => {
+  const at = Date.UTC(2026, 11, 29, 0, 0);
+  let trouble: any = { since: at, queue: 380, ticket: '1963', error: 'did not sign' };
+  watch.setMirror(() => null, () => trouble);
+  const push = async () => true;
+  await watch.sweep(at + 14 * MIN, push);
+  assert.deepStrictEqual(watch.needsOf(), []);
+  await watch.sweep(at + 16 * MIN, push);
+  const listed = needsPlan.listOf({ seats: [], tasks: [], storeHealth: watch.needsOf() });
+  assert.deepStrictEqual([listed.length, listed[0].kind, needsPlan.severityOf(listed[0].kind)], [1, 'ticket-mirror', 'high']);
+  trouble = null;
+  await watch.sweep(at + 17 * MIN, push);
+  assert.deepStrictEqual(watch.needsOf(), []);
+  watch.setMirror(() => null);
+});

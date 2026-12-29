@@ -16,7 +16,8 @@ const NEVER = 'A standing rule never overrides CLAUDE.md or the constitution';
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
 
 async function typed(R, id, start) {
-  const screen = await until(async () => { const s = await R.screen(id); return s.includes(start) && s; }, 'the brief');
+  const whole = (s) => s.includes(start) && s.indexOf(']', s.lastIndexOf(start)) > -1;
+  const screen = await until(async () => { const s = await R.screen(id); return whole(s) && s; }, 'the whole brief');
   const from = screen.lastIndexOf(start);
   return screen.slice(from, screen.indexOf(']', from));
 }
