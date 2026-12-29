@@ -7,6 +7,7 @@
 //                                           A PR link is its own state: a new link is a new comment.
 //   The comment goes through store.addNote, which is the queue of relay/jira-outbox.ts: while Jira is down the comment is kept there and sent later, and the task is
 //   never held, since observe never throws and nobody awaits it. A comment the store refuses (it throws) is logged, and the state is not marked, so the next change tries again.
+//   options.who(channel, task) names the session that has the task (relay/jira-board.ts); a comment other than Merged and Done ends with ` By: NAME.` when there is one. Only the name, never a session's words.
 //   Text goes through oneLine. A task with no ticket gives nothing.
 // Tests: relay/test/jira-comments.test.ts.
 import * as state from './state.ts';
@@ -23,12 +24,12 @@ const WORDS: Record<string, string> = {
   done: 'Done.'
 };
 
-function line(key: string, pr: string | null) {
+function line(key: string, pr: string | null, who?: string | null) {
   const text = key.startsWith('pr ') ? 'PR opened.' : WORDS[key];
-  return oneLine(text + (pr ? ' PR: ' + pr : ''), 400);
+  return oneLine(text + (pr ? ' PR: ' + pr : '') + (who && key !== 'merged' && key !== 'done' ? ' By: ' + who + '.' : ''), 400);
 }
 
-function create(options: { store: any; file?: string; log?: Function }) {
+function create(options: { store: any; file?: string; log?: Function; who?: Function }) {
   const file = options.file || state.file('jira-comments.json', 'RELAY_JIRA_COMMENTS_FILE');
   const log = options.log || ((text: string) => console.error(text));
   const owns = claim(file);
@@ -51,7 +52,7 @@ function create(options: { store: any; file?: string; log?: Function }) {
     const before = last.get(slot);
     last.set(slot, key);
     try {
-      await options.store.addNote(channel, task.ticket, { by: 'the relay', text: line(key, task.pr || null) });
+      await options.store.addNote(channel, task.ticket, { by: 'the relay', text: line(key, task.pr || null, options.who ? options.who(channel, task) : null) });
       save();
     } catch (e) {
       if (before === undefined) last.delete(slot); else last.set(slot, before);
