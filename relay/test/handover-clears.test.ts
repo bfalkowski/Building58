@@ -96,5 +96,5 @@ test('2131 part 3: exhibit clears on meets_policy for the current head, not on a
 test('2131 part 3: review-unlisted clears when a review was posted since, not while none was', () => {
   assert.match(check('review-unlisted', pr(), { review: 'merge' }), /^a review of PR 7 was posted with the verdict merge/);
   assert.strictEqual(check('review-unlisted', pr({ headRefOid: NEW })), null, 'a push alone is no review');
-  assert.strictEqual(check('review-unlisted', pr(), { review: 'merge' }) && check('review-unlisted', pr({ state: 'CLOSED' }), { review: 'merge' }), null);
+  assert.strictEqual(check('review-unlisted', pr({ state: 'CLOSED' }), { review: 'merge' }), null);
 });
