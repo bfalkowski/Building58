@@ -7,22 +7,36 @@
 // The cursor is the newest `updated` seen, not the clock, so a clock apart from Jira's loses nothing. The first look
 // with no `since` takes the time of that look as the cursor and returns nothing. An issue whose update is at the cursor
 // comes back once. The search asks for a few minutes more than the cursor, and the cursor decides what is returned.
+// The search bounds the changelog it shows (about 100 entries). When an issue is assigned to room and its history holds no entry that gave it to room, the reader pages /issue/KEY/changelog for the whole history.
 // fail(issue) keeps an issue the actor could not handle, so the next look returns it again.
 // Tests: relay/test/jira-changes.test.ts.
 
 const OVERLAP_MIN = 2;
 
-function reader({ call, project, since, now }: { call: Function; project: string; since?: number; now?: () => number }) {
+function reader({ call, project, since, now, room }: { call: Function; project: string; since?: number; now?: () => number; room?: string }) {
   const clock = now || Date.now;
   let cursor = Number.isFinite(since) ? since : null;
   let atCursor = new Set<string>();
+  const assignments = (histories) => {
+    const history = histories.flatMap((h) => (h.items || []).filter((i) => i.field === 'assignee').map((i) => ({ by: h.author && h.author.accountId || null, name: h.author && h.author.displayName || null, to: i.to || null, at: new Date(h.created).toISOString() })));
+    return history.sort((a, b) => a.at.localeCompare(b.at));
+  };
   const shape = (issue) => {
     const f = issue.fields || {};
-    const histories = (issue.changelog && issue.changelog.histories) || [];
-    const history = histories.flatMap((h) => (h.items || []).filter((i) => i.field === 'assignee').map((i) => ({ by: h.author && h.author.accountId || null, name: h.author && h.author.displayName || null, to: i.to || null, at: new Date(h.created).toISOString() })));
-    history.sort((a, b) => a.at.localeCompare(b.at));
+    const history = assignments((issue.changelog && issue.changelog.histories) || []);
     return { key: issue.key, updated: new Date(f.updated).toISOString(), status: f.status && f.status.name || null, assignee: f.assignee && f.assignee.accountId || null, history };
   };
+  async function fullHistory(key: string) {
+    const all: any[] = [];
+    for (let at = 0; ;) {
+      const page = await call('GET', '/issue/' + encodeURIComponent(key) + '/changelog?startAt=' + at + '&maxResults=100');
+      const values = (page && page.values) || [];
+      all.push(...values);
+      at += values.length;
+      if (!values.length || !page || page.isLast || (Number.isFinite(page.total) && at >= page.total)) break;
+    }
+    return assignments(all);
+  }
   const failed = new Map<string, any>();
   const fail = (issue) => { failed.set(issue.key, issue); };
   async function look() {
@@ -39,7 +53,9 @@ function reader({ call, project, since, now }: { call: Function; project: string
       if (!page || page.isLast || !page.nextPageToken) break;
       token = page.nextPageToken;
     }
-    const out = got.map(shape).filter((i) => {
+    const shaped = got.map(shape);
+    for (const i of shaped) if (room && i.assignee === room && !i.history.some((h) => h.to === room)) i.history = await fullHistory(i.key);
+    const out = shaped.filter((i) => {
       const at = Date.parse(i.updated);
       return at > (cursor as number) || (at === cursor && !atCursor.has(i.key));
     });
