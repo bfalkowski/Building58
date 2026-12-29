@@ -28,6 +28,7 @@
 //              writes the hash. GitHub has no conditional update for an issue, so the write is read back: if the
 //              title or body is not what was hashed, the hash is dropped and the ticket goes to Triage. An edit
 //              made between the check and the write is overwritten by the write and cannot be seen.
+//              After the read-back the store settles ticket-approval:kept:<n>, :undone:<n> or :failed:<n> (relay/settled.ts), so a test edits only after that.
 //              A ticket that has started, or closed, is not checked.
 //   builtFrom  when a ticket starts (update with builtFrom: { title, body }, the text the Dev is briefed with), the note
 //              keeps the time and a hash of that text: builtFrom: { at, title, body }. Read back while the ticket is
@@ -103,6 +104,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import * as state from '../state.ts';
+import { settled } from '../settled.ts';
 import * as store from '../store.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
@@ -468,8 +470,8 @@ function open(options) {
       const wrote = withNote(text, Object.assign({}, note, { approvedText: textHashes(read) }), issue.number);
       await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: wrote });
       const after = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
-      if (after.title !== now.title || after.body !== wrote) await unapprove(repo, after, note);
-    } catch (e) { console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
+      if (after.title !== now.title || after.body !== wrote) { await unapprove(repo, after, note); settled('ticket-approval:undone:' + issue.number); } else settled('ticket-approval:kept:' + issue.number);
+    } catch (e) { settled('ticket-approval:failed:' + issue.number); console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
   }
 
   async function unapprove(repo, issue, note) {

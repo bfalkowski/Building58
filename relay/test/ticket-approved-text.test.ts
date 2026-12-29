@@ -117,7 +117,8 @@ test('an approval with no hash yet takes the text as first read, and an edit aft
   const R = await relayOn(t, dir);
   const first = (await R.call('GET', '/tickets/1')).body.ticket;
   assert.strictEqual(first.approved, true, 'the first read takes the text as approved');
-  await H.until(() => /"approvedText"/.test(issueOf(dir, 1).body) || null, 'the hash is kept in the note');
+  await R.settled('ticket-approval:kept:1');
+  assert.match(issueOf(dir, 1).body, /"approvedText"/, 'the hash is kept in the note');
   bodyEdit(dir, 1, 'Do something else.');
   const second = (await R.call('GET', '/tickets/1')).body.ticket;
   assert.strictEqual(second.approved, false);
