@@ -44,7 +44,7 @@
   function reason(p) {
     const since = Date.parse(p.since), end = p.until ? Date.parse(p.until) : null;
     if (!Number.isFinite(since) || (p.until && !Number.isFinite(end))) return p.reason;
-    if (p.why === 'manager') return p.reason;
+    if (p.why === 'manager' && p.reason) return p.reason;
     return window.PauseReason.of({ why: p.why, since, until: end }, local);
   }
   const choice = $('pause-choice'), pcSaid = $('pc-said'), pcSet = $('pc-set'), pcUntil = $('pc-until'), pcDate = $('pc-date'), pcPause = $('pc-pause'), pcNow = $('pc-now'), pcResume = $('pc-resume');

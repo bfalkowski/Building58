@@ -63,3 +63,8 @@ test('a new minor version is not priced as the model it starts with, a date or a
   const p = prices.priceModels(one('claude-fable-5-2', { input: 1e6 }));
   assert.deepStrictEqual([p.guess, p.unpriced], [true, false]);
 });
+
+test('a minor version is priced by costOf at the family guess, and a model with no family still is not', () => {
+  near(prices.costOf('claude-fable-5-2', { input_tokens: 1e6 }), 10);
+  assert.strictEqual(prices.costOf('gpt-9', { input_tokens: 1e6 }), null);
+});

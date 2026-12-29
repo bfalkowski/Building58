@@ -33,5 +33,5 @@ the test (`relay/test/browser/big-red-button.test.ts`) checks.
 
 A model id matches a row of the price table by its name, with an optional date or `[1m]` tail. A new minor version
 such as `claude-fable-5-2` does not match `claude-fable-5`: it is priced at the dearest model of its family and
-marked as a guess until its row is added. In the cache hit rate and biggest sessions cards, a session's subagents
+marked as a guess until its row is added, in the Metrics figures, in a seat's cost and in the models a desk profile may name. In the cache hit rate and biggest sessions cards, a session's subagents
 count under that session.

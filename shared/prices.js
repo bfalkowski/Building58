@@ -91,7 +91,7 @@ function priceModels(models, table = TABLE) {
 }
 
 function costOf(model, u, table = TABLE) {
-  const p = priceOf(model, table);
+  const p = priceOf(model, table) || guessOf(model, table);
   if (!p) return null;
   const row = addUsage({}, model, u, table)[model];
   return dollars(p, row.std) + dollars(p.over || p, row.long);
