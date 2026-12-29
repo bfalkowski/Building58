@@ -703,28 +703,6 @@ test('a Notification that is not a question leaves a session in its turn working
   await until(async () => { try { return (await R.call('GET', '/update')).body.run !== r.body.run; } catch (e) { return false; } }, 'the relay to restart');
 });
 
-test('only the question kinds of Notification, or a question message with no kind, put a session at a question, and idle_prompt makes it idle', async (t) => {
-  const { R, repo } = await updatable({});
-  t.after(async () => { await R.kill().catch(() => {}); await R.remove(); });
-  const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
-  const sid = s.sessionId.slice(0, 12);
-  const state = async () => (await terminals(R)).find((x) => x.id === s.id).state;
-  const cases: any = [
-    [{ message: 'Claude needs your permission to use Bash', notification_type: 'permission_prompt' }, 'waiting'],
-    [{ message: 'Claude has a question for you', notification_type: 'elicitation_dialog' }, 'waiting'],
-    [{ message: 'Claude needs your permission to use Bash' }, 'waiting'],
-    [{ message: 'Signed in to Claude', notification_type: 'auth_success' }, 'working'],
-    [{ message: 'Claude is waiting for your input', notification_type: 'idle_prompt' }, 'idle'],
-    [{ message: 'Claude is waiting for your input' }, 'working'],
-  ];
-  for (const [ev, want] of cases) {
-    await talk(R, s.sessionId);
-    await R.hook({ hook_event_name: 'Notification', session_id: sid, ...ev });
-    await sleep(200);
-    assert.strictEqual(await state(), want, JSON.stringify(ev));
-  }
-});
-
 // RELAY_ROLLBACK=1 makes the supervisor run git itself, before and after each start of the relay.
 for (const [name, chosen] of [['a random key', ''], ['a chosen key', 'chosen-key-5f3a9c-chosen-key-5f3a9c']]) {
   test('the relay key reaches no git or gh the relay starts, with ' + name, async (t) => {

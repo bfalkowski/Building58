@@ -10,7 +10,7 @@
 //
 // The watch looks every 30 seconds (RELAY_NEEDS_ALERT_TICK_MS for a test). A push the webhook does not take, after the retries of alert.sendRetry, is not counted and is
 // tried again after a wait. What it sent is kept in RELAY_NEEDS_ALERT_FILE (needs-alert.json in the state folder), so a
-// restart does not send again. The push is a short title (the ticket or PR and the problem) and one sentence; the long line stays on Needs you. It is off by default (needsAlertMinutes 0).
+// restart does not send again. A row due at once (autopilot-off) with the wait at 0 and a push the webhook does not take is tried again after 5 minutes. The push is a short title (the ticket or PR and the problem) and one sentence; the long line stays on Needs you. It is off by default (needsAlertMinutes 0).
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import * as files from './store.ts';
@@ -23,6 +23,7 @@ import { planOf, sent, retry, titleOf } from './needs-alert-plan.ts';
 
 const FILE = state.file('needs-alert.json', 'RELAY_NEEDS_ALERT_FILE');
 const EVERY_MS = Number(process.env.RELAY_NEEDS_ALERT_TICK_MS) > 0 ? Number(process.env.RELAY_NEEDS_ALERT_TICK_MS) : 30 * 1000;
+const RETRY_NOW_MS = 5 * 60 * 1000;
 const ownsFile = claim(FILE);
 const store: Record<string, any> = ownsFile ? files.load(FILE, {}, files.isRecord) : {};
 
@@ -43,7 +44,7 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
     let track = plan.track;
     for (const s of plan.send) {
       const body = s.n > 1 ? 'Still waiting: open the room and look at Needs you.' : 'Open the room and look at Needs you.';
-      track = ((await push(body, titleOf(s))) ? sent : retry)(track, s.key, now, waitMs);
+      track = ((await push(body, titleOf(s))) ? sent : retry)(track, s.key, now, waitMs > 0 ? waitMs : RETRY_NOW_MS);
     }
     for (const k of Object.keys(store)) delete store[k];
     Object.assign(store, track);

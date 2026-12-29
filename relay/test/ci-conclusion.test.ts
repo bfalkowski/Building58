@@ -58,7 +58,7 @@ test('main CI skips a cancelled run and a failed one is red', () => {
 });
 
 test('no module reads a conclusion by itself', () => {
-  const files = ['pipeline', 'huddles', 'manager-watch', 'manager-rules', 'chat', 'main-ci', 'main-revert-plan', 'autopilot-plan'];
+  const files = ['pipeline', 'huddle-plan', 'manager-watch', 'manager-rules', 'chat', 'main-ci', 'main-revert-plan', 'autopilot-plan'];
   const word = /['"](SUCCESS|FAILURE|ERROR|TIMED_OUT|CANCELLED|SKIPPED|NEUTRAL|ACTION_REQUIRED|STARTUP_FAILURE|PENDING|EXPECTED|QUEUED|IN_PROGRESS|WAITING|REQUESTED|STALE)['"]/;
   const own = /\.conclusion\b|\bc(heck)?\.state\b/;
   const shown = /\boneLine\(/;

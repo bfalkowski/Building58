@@ -51,6 +51,10 @@
     "made": 39,
     "caught": 33
   },
+  "relay/huddle-plan.ts": {
+    "made": 160,
+    "caught": 159
+  },
   "relay/idle-dev-plan.ts": {
     "made": 67,
     "caught": 63
@@ -111,6 +115,10 @@
     "made": 70,
     "caught": 53
   },
+  "relay/notification-plan.ts": {
+    "made": 14,
+    "caught": 14
+  },
   "relay/old-relays-plan.ts": {
     "made": 94,
     "caught": 86
@@ -138,6 +146,14 @@
   "relay/pm-sort-plan.ts": {
     "made": 33,
     "caught": 33
+  },
+  "relay/pm-trust-plan.ts": {
+    "made": 16,
+    "caught": 15
+  },
+  "relay/pr-comments-plan.ts": {
+    "made": 49,
+    "caught": 49
   },
   "relay/pr-open-plan.ts": {
     "made": 50,
