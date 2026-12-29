@@ -382,7 +382,8 @@
       const steps = document.createElement('div');
       steps.className = 'set-steps'; steps.setAttribute('role', 'group'); steps.setAttribute('aria-label', x.label);
       settingInputs.set(x.name, { input: steps, from, reset, steps });
-      return [steps, from, reset];
+      label.append(x.label);
+      return [label, steps, from, reset];
     }
     settingInputs.set(x.name, { input, from, reset });
     if (x.kind !== 'skills') return [label, from, reset];
