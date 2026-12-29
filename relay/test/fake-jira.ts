@@ -7,13 +7,15 @@
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
 // options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
+// GET /issueLinkType answers options.linkTypes ({ name, inward, outward }; Blocks, Duplicate and Relates by default; a POST /issueLink of another type is a 400), GET /resolution options.resolutions (Done and Duplicate by default),
+// and a transition may carry fields.resolution (a name not in the list is a 400; issue.resolution keeps it). A POST or PUT of fields.parent needs an Epic as the parent, or the issue to be of a type named Sub-task; a Sub-task made with no parent is a 400.
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
 // refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
 import http from 'http';
 
-const LINK = { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' };
+const LINKS = [{ name: 'Blocks', inward: 'is blocked by', outward: 'blocks' }, { name: 'Duplicate', inward: 'is duplicated by', outward: 'duplicates' }, { name: 'Relates', inward: 'relates to', outward: 'relates to' }];
 const KEY = /^([A-Z][A-Z0-9_]*)-(\d+)$/;
 
 function start(options?) {
@@ -21,6 +23,8 @@ function start(options?) {
   const user = o.user || 'me@example.com', token = o.token || 'secret-token';
   const statuses = (o.statuses || ['To Do', 'In Progress', 'Done']).map((name, i) => ({ id: String(10 + i), name }));
   const types: string[] = o.issueTypes || ['Task'];
+  const linkTypes: any[] = o.linkTypes || LINKS;
+  const resolutions: string[] = o.resolutions || ['Done', 'Duplicate'];
   const pageSize = o.pageSize || 50;
   const searchLog = o.searchChangelog || 100;
   const logPage = o.changelogPage || 100;
@@ -39,11 +43,19 @@ function start(options?) {
       assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
       ...i.custom, summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
       comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: i.type },
-      issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
+      ...(i.parent ? { parent: { key: i.parent } } : {}), ...(i.resolution ? { resolution: { name: i.resolution } } : {}),
+      issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: l.type, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: l.type, outwardIssue: { key: l.inward } }] : []))
     },
     properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
     ...(expand ? { changelog: { histories: i.histories.slice(0, searchLog) } } : {})
   });
+  const badParent = (type: string, parent?: string) => {
+    if (/^sub-?task$/i.test(type) && !parent) return 'A sub-task needs a parent.';
+    if (!parent) return null;
+    const up = issues.get(parent);
+    if (!up) return 'The parent does not exist.';
+    return /^sub-?task$/i.test(type) || up.type === 'Epic' ? null : 'The parent must be an Epic.';
+  };
   const touch = (i) => { i.updated = stamp(); };
   const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
 
@@ -53,6 +65,8 @@ function start(options?) {
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, types.map((name, n) => ({ id: String(1 + n), name, statuses })));
+    if (req.method === 'GET' && p === '/issueLinkType') return send(res, 200, { issueLinkTypes: linkTypes.map((t, n) => ({ id: String(n + 1), ...t })) });
+    if (req.method === 'GET' && p === '/resolution') return send(res, 200, resolutions.map((name, n) => ({ id: String(n + 1), name })));
     if (req.method === 'GET' && p === '/field') return send(res, 200, o.fields || []);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};
@@ -61,10 +75,12 @@ function start(options?) {
       const type = f.issuetype && f.issuetype.name;
       if (o.refuseTypes && o.refuseTypes.includes(type)) return send(res, 400, { errors: { customfield_1: 'Epic Name is required.' } });
       if (!types.includes(type)) return send(res, 400, { errors: { issuetype: 'The issue type selected is invalid.' } });
+      const wrong = badParent(type, f.parent && f.parent.key);
+      if (wrong) return send(res, 400, { errors: { parent: wrong } });
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
+      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, parent: (f.parent && f.parent.key) as string | null, resolution: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
@@ -79,6 +95,11 @@ function start(options?) {
           if ('summary' in f) issue.summary = f.summary;
           if ('description' in f) issue.description = f.description;
           if ('labels' in f) issue.labels = f.labels.slice();
+          if (f.parent) {
+            const wrong = badParent(issue.type, f.parent.key);
+            if (wrong) return send(res, 400, { errors: { parent: wrong } });
+            issue.parent = f.parent.key;
+          }
           for (const k of Object.keys(f)) if (k.startsWith('customfield_')) { if (f[k] === null) delete issue.custom[k]; else issue.custom[k] = f[k]; }
           touch(issue);
           return send(res, 204);
@@ -88,6 +109,9 @@ function start(options?) {
         if (req.method === 'POST') {
           const to = statuses.find((s) => 'to-' + s.id === (body.transition && body.transition.id));
           if (!to) return send(res, 400, { errorMessages: ['Transition is not valid.'] });
+          const resolution = body.fields && body.fields.resolution && body.fields.resolution.name;
+          if (resolution && !resolutions.includes(resolution)) return send(res, 400, { errors: { resolution: 'The resolution is not valid.' } });
+          if (resolution) issue.resolution = resolution;
           issue.status = to.name; touch(issue);
           return send(res, 204);
         }
@@ -117,7 +141,9 @@ function start(options?) {
     if (req.method === 'POST' && p === '/issueLink') {
       const inward = body.inwardIssue && body.inwardIssue.key, outward = body.outwardIssue && body.outwardIssue.key;
       if (!issues.has(inward) || !issues.has(outward)) return send(res, 404, { errorMessages: ['Issue does not exist.'] });
-      const link = { id: String(nextLink++), inward, outward };
+      const type = linkTypes.find((t) => body.type && t.name === body.type.name);
+      if (!type) return send(res, 400, { errorMessages: ['No issue link type with name \'' + (body.type && body.type.name) + '\' found.'] });
+      const link = { id: String(nextLink++), inward, outward, type };
       links.set(link.id, link); attach(link);
       return send(res, 201);
     }

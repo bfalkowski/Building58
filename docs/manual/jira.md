@@ -41,6 +41,21 @@ The room reads the issue types of the project, then files each ticket with the t
 
 The default type is `RELAY_JIRA_ISSUE_TYPE`, else `Task`. A project that lacks a type gets the default for that kind, so nothing needs adding in Jira. Types match without case. The start check adds one line to its note naming `Bug`, `Story` and `Epic` when the project lacks them. A write that Jira refuses (for instance a type the project does not allow) does not stop the queue of writes.
 
+## Parents and links
+
+The room reads the link types and issue types of the project, then writes these relations, both when Jira is the store and when it is the mirror. Each is made once, and a second write of the same ticket makes no second link.
+
+| Room ticket | In Jira |
+| --- | --- |
+| a part, titled `2258 part 4: Fix it`, of a ticket that is in Jira | The ticket named in the title is its parent. Under an `Epic` the part keeps its type; under any other type it is a `Sub-task` when the project has that type. Once it has its parent, its summary is `Fix it`, with no prefix, and the room keeps the prefix and the part number, so the room's own title does not change. |
+| a ticket blocked by another | the link `Blocks`: it "is blocked by" the other |
+| a ticket rejected as replaced or merged | the link `Duplicate`: it "duplicates" each ticket it was closed for, and it is moved to Done with the resolution `Duplicate`. A ticket closed with no other ticket gets neither. |
+| a follow-up, filed from a PR | the link `Relates` ("relates to") to the ticket whose task made that PR, and a remote link of the same relationship to the PR |
+
+A project that lacks a link type, the resolution `Duplicate`, or both `Epic` and `Sub-task`, gets today's behavior for that relation: nothing is linked, a part keeps its prefix, and a blocker stays in the room's own property. The start check adds one line to its note naming what is missing. A link or parent that Jira refuses (a 4xx) is logged and does not fail the write, so the queue goes on. Text from a session or GitHub goes through the same clean-up as every other field.
+
+Not built here: the ticket cut into parts as an `Epic` of its own when it was closed as cut, closing that Epic when its last part is done, and renaming the parts already in Jira once. They have their own ticket.
+
 ## The status map
 
 `RELAY_JIRA_STATUS_MAP` is JSON that says which Jira status each room status (`triage`, `ready`, `parked`, `started`, `done`, `rejected`) is. It may also name the three stages of a started ticket: `building`, `in_review` and `needs_you`. It is laid over the default: `triage`, `ready` and `parked` are `To Do`, `started` is `In Progress`, `done` and `rejected` are `Done`. The default works in a project with only those three statuses.
