@@ -7,7 +7,7 @@
 //     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
-//   the PM's verdicts, once something writes them (notePm)
+//   the PM's verdicts, kept by relay/pm-check.ts when the PM answers a check (notePm)
 //   (the Health floor's 30 second samples of memory and processes are in relay/room-health.ts, in health.json)
 //   each session's Skill calls and its role, counted from Claude Code's transcript of the session
 //   each Dev session's failure modes, counted from its transcript in the same read (relay/trace-modes.ts), with its
