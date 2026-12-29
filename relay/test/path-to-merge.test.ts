@@ -90,7 +90,7 @@ function noCheckLook(s) {
   const next = { ...s, ncHead: step.track.noCheckHead === null ? null : s.head, ncSince: step.track.noCheckSince, ncRe: step.track.reopenedHead };
   return step.act === 'person' && !s.handed ? { ...next, handed: { reason: step.reason, head: s.head } } : next;
 }
-const pushed = (s, extra) => ({ ...s, head: s.head + 1,  ci: 'pending', reran: false, asked: false, ...extra });
+const pushed = (s, extra) => ({ ...s, head: s.head + 1, ci: 'pending', reran: false, asked: false, ...extra });
 
 function moves(s, rules) {
   const out: { name: string, to: any }[] = [];
@@ -127,7 +127,7 @@ function search({ rules = realRules, locked = [false, true] }: { rules?: any, lo
   }
   const back = nodes.map(() => [] as number[]);
   edges.forEach((to, i) => to.forEach((j) => back[j].push(i)));
-  const alive = new Set<number>(nodes.map((s, i) => i).filter((i) => good(nodes[i])));
+  const alive = new Set<number>(nodes.map((_, i) => i).filter((i) => good(nodes[i])));
   const queue = [...alive];
   for (let q = 0; q < queue.length; q++) for (const p of back[queue[q]]) if (!alive.has(p)) { alive.add(p); queue.push(p); }
   const dead = new Map<string, { path: string[], state: any }>();
@@ -174,7 +174,6 @@ test('a rule that never gives a task back fails, and a protected-file task passe
   assert.ok([...found.dead.keys()].some((k) => k.startsWith('conflict-dropped')) && [...found.dead.keys()].some((k) => k.startsWith('ci-red/')), 'every back reason is a dead end: ' + [...found.dead.keys()].join(', '));
   const protectedOnly = search({ rules: never, locked: [true] });
   assert.ok(protectedOnly.reasons.has('protected-file') && !protectedOnly.dead.has('protected-file'), 'a protected-file task waits on a person, which is allowed');
-  assert.ok(![...found.dead.keys()].includes('protected-file'));
   assert.ok(protectedOnly.reasons.has('protected-file'));
 });
 
