@@ -42,6 +42,7 @@ test('only the runner holds the scenario: the brief has it, a Dev and a reviewer
   for (const words of [GOAL, SECRET_GATE, 'page-loads', PR, 'accept-report']) assert.ok(brief.includes(words), 'The brief says: ' + words);
   assert.ok(!brief.includes('0.8'), 'the bar is not in the brief, so the runner scores honestly');
   for (const role of ['dev', 'reviewer']) assert.ok(seat.deny(role).some((r) => /acceptance\/\*\*/.test(r) && r.startsWith('Read(')), role + ' may not read the acceptance folder');
+  for (const role of ['dev', 'reviewer']) for (const f of ['sessions.json', 'deliveries.json']) assert.ok(seat.deny(role).some((r) => r.startsWith('Read(') && r.endsWith(f + ')')), role + ' may not read ' + f + ', where the typed brief waits');
   const walls = seat.deny('acceptance');
   assert.ok(walls.some((r) => r.startsWith('Edit(') && !/acceptance/.test(r)), 'it cannot edit the relay\'s folder');
   for (const tool of ['Read', 'Edit', 'Write']) assert.ok(walls.some((r) => r.startsWith(tool + '(') && /acceptance\/\*\*/.test(r)), 'it cannot ' + tool + ' the folder of the other scenarios');

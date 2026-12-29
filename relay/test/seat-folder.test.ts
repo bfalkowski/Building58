@@ -29,7 +29,7 @@ async function seen(R, id) {
 }
 
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
-  assert.deepStrictEqual(seat.deny('dev').filter((r) => !r.includes('/acceptance/**')), ['AskUserQuestion']);
+  assert.deepStrictEqual(seat.deny('dev').filter((r) => !/\/acceptance\/\*\*|\/(sessions|deliveries)\.json\)$/.test(r)), ['AskUserQuestion']);
   assert.deepStrictEqual(seat.deny(null), []);
   for (const role of ['manager', 'security', 'lead']) {
     const rules = seat.deny(role);
@@ -135,7 +135,7 @@ test('a Dev whose checkout is inside the main one keeps it open and still loses 
     const mine = path.join(base, '.worktrees', 'mine');
     git(base, 'worktree', 'add', '-q', '-b', 'a', mine);
     const rules = seat.deny('dev', mine);
-    assert.deepStrictEqual(rules.filter((r) => !r.includes('/acceptance/**')), ['Read(/' + base + '/.env)', 'AskUserQuestion']);
+    assert.deepStrictEqual(rules.filter((r) => !/\/acceptance\/\*\*|\/(sessions|deliveries)\.json\)$/.test(r)), ['Read(/' + base + '/.env)', 'AskUserQuestion']);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
@@ -178,7 +178,7 @@ test('a Dev that starts where git cannot list the checkouts gets a log line nami
   const lines = [];
   t.mock.method(console, 'error', (m) => lines.push(String(m)));
   try {
-    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !r.includes('/acceptance/**')), ['AskUserQuestion']);
+    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !/\/acceptance\/\*\*|\/(sessions|deliveries)\.json\)$/.test(r)), ['AskUserQuestion']);
     assert.ok(lines.some((l) => l.includes(base) && l.includes('git worktree list')), lines.join('\n'));
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });

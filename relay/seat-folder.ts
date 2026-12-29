@@ -21,7 +21,7 @@
 // allow rule, so when a Dev's own checkout is inside the main one (a legacy .worktrees folder), the main
 // checkout is not denied as a whole and only the other checkouts and the .env are.
 // Both also deny Read, Edit and Write of the acceptance folder in the state folder (relay/acceptance.ts), where the
-// person's hidden scenarios are kept, so the session that builds a change cannot read what will check it.
+// person's hidden scenarios are kept, so the session that builds a change cannot read what will check it. The same rules cover sessions.json and deliveries.json (the delivery queue keeps the runner's typed brief there until its first turn ends).
 // The acceptance runner (relay/acceptance-run.ts) has the same wall as the manager and the security officer, and is denied the
 // acceptance folder too, so it holds its own scenario in its brief and cannot read the others.
 // Bash gets past all of these rules (cat > file, sed -i, git checkout), so they stop a mistake, not a session
@@ -100,7 +100,9 @@ function devDeny(cwd) {
   }
   return rules;
 }
-const hidden = () => acceptance.denied().flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d + '/**')));
+const QUEUED = [['sessions.json', 'RELAY_SESSIONS_FILE'], ['deliveries.json', 'RELAY_DELIVERIES_FILE']];
+const queued = () => [...new Set(QUEUED.flatMap(([name, variable]) => variants(state.file(name, variable))))];
+const hidden = () => [...acceptance.denied().map((d) => d + '/**'), ...queued()].flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d)));
 const ASK = 'AskUserQuestion';
 function deny(role, cwd?) {
   if (role === 'reviewer') return ['Edit', 'Write', ASK, ...hidden()];
