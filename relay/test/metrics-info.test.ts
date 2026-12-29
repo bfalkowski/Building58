@@ -38,7 +38,7 @@ test('every entry has all four parts, each a real sentence in plain words', () =
 });
 
 test('a dial key names a dial and a card key names a card of a floor or of Plain', () => {
-  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room', 'dial-guide']));
+  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room', 'dial-guide', 'lessons']));
   for (const key of Object.keys(I.INFO)) {
     const [kind, name] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
     if (kind === 'dial') assert.ok(D.ZONES[name], key + ' is a dial');
