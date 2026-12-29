@@ -3,8 +3,8 @@
 // For a task Autopilot moves, the watch still tells an idle Dev to push commits the
 // PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
 // A PR that changes a file only a person merges (lockedOf in relay/autopilot-plan.ts: with own, the room's setup in
-// With setup (the mode relay/setup-rung.ts modeFor gives), a cleared Dockerfile or compose PR is not locked, so it is not left to the person.
 // the relay's own repo too) waits on the person, never on the Lead.
+// With setup (the mode relay/setup-rung.ts modeFor gives), a cleared Dockerfile or compose PR is not locked, so it is not left to the person.
 // The bookkeeping is here too, each a pure function the tests run with a time they hand it:
 //   track(rec, move, head, now, everyMs)  the PR's line between looks: the same wait keeps its start; a new head, owner or cause, or a gap
 //                                         of more than three looks and a minute, starts it again with no late mark.
