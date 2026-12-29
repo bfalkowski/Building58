@@ -93,6 +93,7 @@ import * as pause from './pause.ts';
 import { livenessOf } from './liveness.ts';
 import { samePr } from './desk.ts';
 import * as tasks from './tasks.ts';
+import * as headToHead from './head-to-head.ts';
 import * as checkouts from './checkouts.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
@@ -151,7 +152,7 @@ function say(channel, text, state?, id?) {
   if (ctx) ctx.log(text);
 }
 
-const isReviewer = (t) => t.role === 'reviewer' || !!t.reviewOf;
+const isReviewer = (t) => !headToHead.isInfo(t) && (t.role === 'reviewer' || !!t.reviewOf);
 function sessionOf(channel, ev) {
   const sid = String(ev.session_id || '');
   return terminal.all(channel).find((t) => (ev.terminal && t.id === ev.terminal) || (sid && t.sessionId.startsWith(sid))) || null;
@@ -186,6 +187,12 @@ async function startReview(channel, body) {
   } finally { starting.delete(key); }
 }
 const startedNews = (channel, out, what) => say(channel, 'A reviewer is starting ' + what + '. Click them to watch.', 'wait', out.id);
+async function startTrial(channel, pr, held, lessons) {
+  const task = tasks.list(channel).find((t) => t.pr === pr);
+  if (!headToHead.isTrial(task)) return;
+  const out = await startReview(channel, headToHead.trialBody(task, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids }));
+  say(channel, out.ok ? 'A second reviewer, for information only, is reading PR ' + number(pr) + '. Its verdict does not count.' : 'The second reviewer of PR ' + number(pr) + ' did not start, so only the counted review runs: ' + (out.message || 'no reason given') + '.', out.ok ? 'wait' : 'off', out.id);
+}
 async function firstReview(channel, pr, held) {
   const c = chOf(channel);
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
@@ -193,7 +200,7 @@ async function firstReview(channel, pr, held) {
   const lessons = lessonsFor(channel, pr);
   const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
-  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
+  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); await startTrial(channel, pr, held, lessons); return; }
   const rec = c.prs[pr];
   if (!rec) return;
   rec.count = Math.max(0, rec.count - 1);

@@ -1026,13 +1026,14 @@ const taskBody = (channel, ticket, by) => ({ title: ticket.title, brief: notes.w
 const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
-  let pair = null;
+  let pair = null, trial = null;
   if (body.headToHead !== undefined) {
     if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person starts a head-to-head: it costs two Devs and two reviews for one ticket.' }];
     const p = headToHead.plan(body.headToHead);
     if (!p.ok) return [p.status, { ok: false, error: p.error, message: p.message }];
-    if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
-    pair = p;
+    if (p.role === 'reviewer') trial = headToHead.trialOf(p);
+    else if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
+    else pair = p;
   }
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
@@ -1059,7 +1060,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
     if (refused) return refused;
     const settledNote = blockers.startNote(ticket, all);
     const made = (extra) => tasks.create(channel, { ...taskBody(channel, ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
-    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
+    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : trial ? { reviewTrial: trial } : {});
     let second = null;
     if (pair && status < 400) {
       [status, second] = await made({ skillSet: pair.sets[1], headToHead: pairSide(pair, 1) });

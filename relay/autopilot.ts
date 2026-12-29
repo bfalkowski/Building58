@@ -295,6 +295,7 @@ async function giveVerdict(channel, agent, kind) {
   if (!pr) return [409, { ok: false, error: 'no_pr', message: 'Only a reviewer of a PR gives a verdict.' }];
   if (!['merge', 'fix'].includes(kind)) return [400, { ok: false, error: 'bad_verdict', message: 'A verdict is merge or fix.' }];
   if (agent.posted) return [409, { ok: false, error: 'posted', message: 'Your review is posted, so its verdict is kept as it was.' }];
+  if (headToHead.isInfo(agent)) return [200, { ok: true, pr, kind, info: true, message: 'This review is information in a head-to-head, so its verdict is not kept and does not count. Post your review.' }];
   let commit;
   try { commit = await git(agent.cwd, ['rev-parse', 'HEAD']); } catch (e) { return [409, { ok: false, error: 'no_commit', message: 'Could not read the commit of this checkout: ' + e.message }]; }
   const rec = recOf(channel, pr);
@@ -423,8 +424,9 @@ async function judgePost(channel, t) {
   const body = await commentBody(url).catch(() => null);
   if (body !== null) for (const fn of hooks.reviewVerdict.fns) { try { fn(channel, pr, { url, kind: v.kind, commit: v.commit, body }); } catch (e) { console.error('A review verdict callback failed: ' + e.message); } }
 }
-hooks.reviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
+hooks.reviewPosted((channel, t) => { if (headToHead.isInfo(t)) return; checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
 hooks.reviewDone(async (channel, t) => {
+  if (headToHead.isInfo(t)) return;
   await checking.get(t.sessionId);
   const rec = chOf(channel).prs[t.reviewOf];
   if (rec && rec.verdicts.some((x) => x.sessionId === t.sessionId && x.posted)) return;

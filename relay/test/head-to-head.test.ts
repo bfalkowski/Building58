@@ -53,7 +53,7 @@ test('a head-to-head start makes two tasks on one ticket, one skill set each', a
     const cases: [any, string][] = [
       [{ sets: ['ours', 'ours'] }, 'bad_head_to_head'],
       [{ sets: ['ours'] }, 'bad_head_to_head'],
-      [{ sets: ['ours', 'theirs'], role: 'reviewer' }, 'not_built'],
+      [{ sets: ['ours', 'theirs'], role: 'reviewer' }, 'bad_head_to_head'],
       [{ sets: ['ours', 'theirs'], role: 'pm' }, 'bad_head_to_head'],
       ['ours', 'bad_head_to_head']
     ];
@@ -188,4 +188,76 @@ test('the ticket follows the side that merged, and the other side is closed', as
   assert.deepStrictEqual(await states(), [[a.id, 'done'], [b.id, 'done']], 'the other side is closed');
   assert.strictEqual((await again.call('GET', '/tickets/' + ticket.id)).body.ticket.status, 'done', 'the ticket follows side b');
   assert.strictEqual((await again.call('GET', '/tickets/' + ticket.id)).body.ticket.status, 'done', 'and stays done on the next read');
+});
+
+test('a reviewer head-to-head: two reviews of one commit, one counted verdict', async (t) => {
+  const PRU = 'https://github.com/acme/widgets/pull/7';
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await relay({ RELAY_WIP_LIMIT: '8', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
+  t.after(async () => { try { await R.stop(); } finally { fs.rmSync(ghDir, { recursive: true, force: true }); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }).trim();
+  git(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.claude', 'skill-sets.json'), JSON.stringify(SETS));
+  git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'sets');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  git(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + git(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const file = async (title) => (await R.call('POST', '/tickets', { title, repo })).body.ticket;
+
+  const refused = await file('Refused');
+  for (const [h, error] of [[{ role: 'reviewer' }, 'bad_head_to_head'], [{ role: 'reviewer', set: 'nope' }, 'bad_skill_set']] as [any, string][]) {
+    assert.strictEqual((await R.call('POST', '/tickets/' + refused.id + '/start', { headToHead: h })).body.error, error, JSON.stringify(h));
+  }
+  assert.strictEqual((await R.call('GET', '/tasks')).body.tasks.length, 0, 'a refused start leaves no task');
+
+  const ticket = await file('Two reviewers');
+  const started = await R.call('POST', '/tickets/' + ticket.id + '/start', { headToHead: { role: 'reviewer', set: 'theirs' } });
+  assert.strictEqual(started.status, 200, JSON.stringify(started.body));
+  assert.strictEqual(started.body.tasks, undefined, 'one Dev, not two');
+  assert.strictEqual(started.body.task.headToHead, null);
+  assert.strictEqual(started.body.task.reviewTrial.set, 'theirs');
+  const wt = started.body.task.worktree;
+  const dev = (await terminals()).find((y) => y.id === started.body.task.worker.terminal);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
+  git(wt, 'commit', '-qam', 'change');
+  execFileSync('git', ['push', '-q', origin, 'HEAD:refs/pull/7/head'], { cwd: wt });
+  const head = git(wt, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(ghDir, 'answers.json'), JSON.stringify({ prs: { [PRU]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }] } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [] } }));
+  await say(dev, 'PostToolUse', { pr_url: PRU, cwd: wt });
+  const both = await until(async () => { const l = (await terminals()).filter((y) => y.role === 'reviewer' && y.pr === PRU); return l.length === 2 ? l : null; }, 'two reviewers');
+  assert.strictEqual(both.filter((x) => x.info).length, 1, 'one of them is information only');
+  const counted = both.find((x) => !x.info), info = both.find((x) => x.info);
+  const tokenOf = async (s) => ({ 'X-Office-Token': await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'its token') });
+  const asInfo = await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, await tokenOf(info));
+  assert.strictEqual(asInfo.status, 200, JSON.stringify(asInfo.body));
+  assert.strictEqual(asInfo.body.info, true);
+  const asCounted = await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, await tokenOf(counted));
+  assert.strictEqual(asCounted.status, 200, JSON.stringify(asCounted.body));
+  assert.strictEqual(asCounted.body.info, undefined);
+  const notes = (await R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  assert.ok(notes.some((n) => /PR #7 .*says fix/.test(n)), 'the counted verdict is kept: ' + notes.join(' | '));
+  assert.ok(!notes.some((n) => /says merge/.test(n)), 'the information verdict is not');
+});
+
+test('the reviewer plan wants a set, and the second brief is blind and names the set only in its own skills', async () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-h2h-plan-'));
+  process.env.RELAY_STATE_DIR = scratch;
+  const h2h = await import('../head-to-head.ts');
+  assert.strictEqual(h2h.plan({ role: 'reviewer' }).error, 'bad_head_to_head');
+  const ok = h2h.plan({ role: 'reviewer', set: 'theirs' });
+  assert.ok(ok.ok);
+  assert.deepStrictEqual(h2h.trialOf(ok).set, 'theirs');
+  const task = { reviewTrial: h2h.trialOf(ok) };
+  assert.ok(h2h.isTrial(task));
+  assert.ok(!h2h.isTrial({ headToHead: { id: 'x' } }));
+  const body = h2h.trialBody(task, { pr: 'p', prompt: 'Review it.' });
+  assert.strictEqual(body.info, true);
+  assert.strictEqual(body.set, 'theirs');
+  assert.ok(body.prompt.includes(h2h.BLIND) && body.prompt.includes(h2h.INFO_MARK) && body.prompt.endsWith('Review it.'));
+  assert.ok(h2h.isInfo({ info: true }) && !h2h.isInfo({}) && !h2h.isInfo(null));
+  fs.rmSync(scratch, { recursive: true, force: true });
 });

@@ -366,13 +366,14 @@ async function createTask(channel, body, ctx) {
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }
-  if (wantSet && wantSet !== skillsModule.BUILT_IN && !Object.hasOwn(skillsModule.repoSets(worktree).sets, wantSet)) {
+  const unknownSet = [wantSet, body.reviewTrial && body.reviewTrial.set].find((n) => n && n !== skillsModule.BUILT_IN && !Object.hasOwn(skillsModule.repoSets(worktree).sets, n));
+  if (unknownSet) {
     await dropCheckout(top, worktree, branch);
-    return [400, { ok: false, error: 'bad_skill_set', message: 'There is no skill set ' + wantSet + ' in ' + base + '\'s .claude/skill-sets.json, and plugins is the built-in set.' }];
+    return [400, { ok: false, error: 'bad_skill_set', message: 'There is no skill set ' + unknownSet + ' in ' + base + '\'s .claude/skill-sets.json, and plugins is the built-in set.' }];
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, jiraKey, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, jiraKey, skillSet: wantSet, headToHead: body.headToHead || null, reviewTrial: body.reviewTrial || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
@@ -718,7 +719,7 @@ async function handle(req, res, channel, rest, ctx) {
   let out;
   if (!id && req.method === 'GET') {
     out = [200, { ok: true, states: STATES, desks: [deskProfiles.GENERAL, ...deskProfiles.parse(config.get('deskProfiles')).desks.map((d) => d.name)], tasks: tasksOf(channel).map((t) => (ctx.agent ? { id: t.id, state: t.state, title: t.title, branch: t.branch, pr: t.pr } : view(channel, t))) }];
-  } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined, swarm: undefined }), ctx);
+  } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined, reviewTrial: undefined, swarm: undefined }), ctx);
   else if (id) {
     const task = tasksOf(channel).find((t) => t.id === id);
     if (!task) { ctx.problem(res, 404, 'no_task', 'No such task on this channel.'); return true; }
