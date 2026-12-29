@@ -20,6 +20,7 @@
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // holdLook is [{ id, ticket, line }] from relay/ticket-hold.ts: one item for each held ticket whose look again day has come, kind hold-look.
+// wake is [{ id, ticket, line }] from relay/wake.ts: one item for each parked ticket whose wake condition is met, kind wake. The ticket stays in Parked.
 // setupMerges is [{ id, pr, ticket, head, files: [{ file, diff }] }] from relay/autopilot.ts: a PR that Autopilot merged under the Let Autopilot merge a Dockerfile, compose or CI PR rung, kind setup-merged, low, with the diff of those files.
 // oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
 // image is [{ id, line }] from relay/image-need.ts: kind image-old, the running image is older than the code needs.
@@ -126,6 +127,7 @@
 //   review       an open PR whose automatic review could not start, with the reason, unless a review of it runs
 //   waiting      any other task in Waiting on you, unless a review of its PR runs, its pipeline waits, or its
 //                Dev is at work
+//   wake         a parked ticket's wake condition is met (relay/wake.ts): a date came, a PR merged, a run passed or another ticket closed. One item for each ticket, with its reason. The ticket stays in Parked until you move it
 //   triage-full  Triage holds 20 or more tickets: one line with the count, shown in place of the triage line, until fewer wait
 //   triage       tickets wait in Triage for the person: one line, naming the ticket when one waits and giving the count
 //                when several do, with the next step: approve, or ask the PM to change them
@@ -154,7 +156,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -296,6 +298,7 @@ const WHY = {
   undone: 'Only you can say whether the undone change should come back.',
   'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
+  wake: 'Only you move a ticket out of Parked.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
   relay: 'Only you can stop another relay: it is a process on your computer.',
   'sign-in': 'Only you can sign in to Claude: the token is yours.',
@@ -454,6 +457,10 @@ function listOf(input) {
   }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.wake) || []) {
+    const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;
+    if (n && n.id && n.line && ticket) items.push({ kind: 'wake', who: 'the relay', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.holdLook) || []) {
     const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;

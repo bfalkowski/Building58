@@ -52,6 +52,8 @@ const SCHEMAS = {
     approvedBy: orNull(S()),
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, auto when Autopilot approved it under Approve Triage tickets by itself, or assignee when a person assigned the Jira ticket to the room user. The Board says approved by the PM, by itself or by assignment.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
+    wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'])),
+    wakeState: orNull(S({ enum: ['met', 'not-met', 'unknown', null], description: 'Only in Parked with a wake condition: met, not met, or unknown when the relay cannot find the PR, run or ticket it names. Unknown is never met.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
     mark: orNull(S({ enum: ['hold'] })),
@@ -82,6 +84,7 @@ const SCHEMAS = {
   TicketMove: obj({
     to: S({ enum: STATUSES }),
     reason: S({ description: 'The person only. With "to": "parked": why the ticket waits, cut to 300 characters. Required.' }),
+    wake: obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S({ description: 'A day (YYYY-MM-DD), a PR link, a workflow run link or number, or a ticket id.' }) }, ['kind', 'target'], { description: 'The person only. With "to": "parked": the condition that puts the ticket on Needs you, once. It never moves the ticket. A target the relay cannot find is unknown, and never met.' }),
     pr: S({ description: 'With "to": "done": the link of the PR that merged it.' }),
     replacedBy: S({ description: 'The person only. With "to": "rejected": the ticket that replaces it, so it is rejected as replaced.' }),
     moveBlockers: { type: 'boolean', description: 'With replacedBy: make the Triage and Ready tickets that wait for it wait for replacedBy instead.' }
@@ -102,6 +105,7 @@ const SCHEMAS = {
     mark: orNull(S({ enum: ['hold', ''], description: 'The person only. null or an empty string clears it.' })),
     holdReason: S({ maxLength: 200, description: 'The person only, with mark hold or on a ticket on hold: one line.' }),
     holdUntil: S({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The person only: a day after today, YYYY-MM-DD. With mark hold and none given, it is 7 days on.' }),
+    wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'], { description: 'The person only. For a parked ticket: set, change or clear (null) its wake condition.' })),
     container: { type: ['boolean', 'null'], description: 'The person only. true marks an epic that holds other tickets and is never started.' },
     why: S({ description: 'Only the PM, with mark null alone: why the reason for the hold is gone.' }),
     shapes: list({ type: ['string', 'number'] }),
@@ -287,7 +291,8 @@ const SCHEMAS = {
       mirror: orNull(obj({ tickets: N(), queue: N(), oldest: orNull(S()), stuck: B, compare: orNull(obj({ at: S(), count: N() }, ['at', 'count'])) }, ['tickets', 'queue', 'oldest', 'stuck', 'compare'])),
       egress: obj({ mode: S({ enum: ['enforce', 'log'] }), days: N(), hosts: list(obj({ host: S(), count: N(), last: S(), reasons: list(S()) }, ['host', 'count', 'last', 'reasons'])) }, ['mode', 'days', 'hosts']),
       wip: obj({ tasks: list(obj({ id: S(), lastGoodAt: orNull(S()), error: orNull(S()) }, ['id', 'lastGoodAt', 'error'])) }, ['tasks']),
-      ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since']))
+      ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since'])),
+      records: orNull(obj({ at: orNull(S()), days: N(), checked: N(), complete: N(), share: orNull(N()), error: orNull(S()) }, ['at', 'days', 'checked', 'complete', 'share', 'error']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])
   }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves']),
