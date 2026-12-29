@@ -310,7 +310,7 @@ test('nothing is typed while a menu is on screen, though the hooks say idle', as
 });
 
 test('questions from a huddle do not outlive a restart', async (t) => {
-  const o = await office(t), { R, answers, add, finished, huddle } = o;
+  const o = await office(t, { RELAY_HUDDLE_ANSWER_SECONDS: '120' }), { R, answers, add, finished, huddle } = o;
   answers({ prs: {} });
   const a = await add();
   await finished(a);
