@@ -18,6 +18,7 @@
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
 //     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+// The size of each Dev brief is read from the tasks' briefed history entries (bytes), by briefsOf in relay/metrics-plan.ts: its count, median and largest are in the answer as briefs (docs/manual/dev-brief-size-tile.md).
 // The file is saved with files.saveAsync, so the fsync of its several megabytes runs off the event loop, not on it every 5 minutes.
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds

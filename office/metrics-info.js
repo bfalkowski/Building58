@@ -168,6 +168,12 @@
       good: 'Close to 0%, and 0% is the target.',
       bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },
+    'tile:Dev brief size': {
+      measures: 'How big the brief typed into a Dev session is: its rules plus its text, with the lessons and skills in it.',
+      counted: 'From the briefed entry in each task\'s history, which holds the brief\'s size in bytes when the brief was delivered. The big number is the median of the briefs delivered in the range, and the line under it gives the largest and its ticket. A brief that was not delivered has no size and is not counted.',
+      good: 'Steady from week to week. A brief that grows slowly is the room asking more of each Dev.',
+      bad: 'A median that keeps rising means rules, lessons or skills are piling into the brief. Open Settings, trim the lessons or the extra skills, or file a ticket for the largest brief.'
+    },
     'tile:Tokens per merged ticket': {
       measures: 'How many tokens the room used for each ticket it merged.',
       counted: 'From the transcripts of the sessions that worked on the tickets merged in the range: input, cache and output tokens added up, divided by the number of those merged tickets that have a session record. The subagents of a session count under it. Dollars are in the two Dollars per merged PR cards.',

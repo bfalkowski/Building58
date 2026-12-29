@@ -184,7 +184,7 @@ test('slash names a person-only skill on the role\'s list, and startWith puts it
   assert.ok(skills.brief('dev', { started: 'mattpocock-skills:implement' }).includes(counts), 'a Dev started with a command is told the command counts in the Skills run line');
   assert.ok(!skills.brief('dev').includes(counts), 'a Dev with no typed command is not');
   assert.ok(!skills.brief('reviewer', { started: 'mattpocock-skills:code-review' }).includes(counts), 'and neither is a reviewer');
-  assert.strictEqual(skills.slash('reviewer', skills.REVIEW), null, 'a callable skill is not typed unless asked for with any');
+  assert.strictEqual(skills.slash('reviewer', 'mattpocock-skills:code-review'), null, 'a callable skill is not typed unless asked for with any');
   const first = skills.slash('reviewer', skills.REVIEW, { any: true });
   assert.strictEqual(first, 'mattpocock-skills:code-review', 'a review types its first step, which a session could also call');
   assert.ok(skills.startWith(first, 'Review it.').startsWith('/mattpocock-skills:code-review Review it.'), 'the review begins with the slash command');

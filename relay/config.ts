@@ -206,7 +206,7 @@ const SETTINGS: Array<Record<string, any>> = [
     ['security', 'The security officer', 'pstack:principle-explain-the-number']].flatMap(([role, who, def]) => [
     { name: role + 'Model', group: 'Models and skills', tab: 'roles', label: who + ': model', kind: 'text', def: '', check: skills.modelOk, rule: 'is empty, or a model name such as opus, sonnet, haiku or a full model id: letters, digits, dots, dashes and brackets, up to 64.',
       what: 'The model a new session runs on, as with claude --model. Empty: your own default. A session brought back with its conversation keeps the model it had.' },
-    { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: skills.aboutOf(role), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
+    { name: role + 'ExtraSkills', group: 'Models and skills', tab: 'roles', label: who + ': extra skills', kind: 'skills', def, check: skills.skillsOk, about: (v) => skills.aboutOf(role, get(role + 'Steps'))(v), rule: 'is empty, or up to 12 skill names such as mattpocock-skills:tdd, split by commas or spaces.',
       what: 'Skills its brief names besides its steps, where they fit. Only the ones installed here go in. Empty: the brief names only the steps.' },
     { name: role + 'ExtraWhy', group: 'Models and skills', tab: 'roles', label: who + ': why for each extra skill', kind: 'whys', def: {}, check: skills.whysOk,
       rule: 'is an object of skill names, each with a why of one line, up to ' + skills.MAX_WHY + ' characters.',
