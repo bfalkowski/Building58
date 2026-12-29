@@ -18,7 +18,7 @@ test('rung 4 names the three closes, the note and the summary list', () => {
   assert.match(text, /duplicate.*advise ID duplicate --of KEEP-ID/);
   assert.match(text, /writes your --why on the ticket/);
   assert.match(text, /Give each new Triage ticket a priority/);
-  assert.match(text, /Do not set a kind/);
+  assert.match(text, /edit ID --kind KIND --why/);
   assert.match(text, /list every ticket you closed or merged/);
   assert.match(text, /move one back to Triage/);
 });
@@ -31,6 +31,6 @@ test('below rung 4 the sort adds no close step', () => {
   for (const rung of [trust.ADVISE, trust.HOLD, trust.ORDER]) {
     const text = sortBrief({ all: board, rung, cli: 'c' });
     assert.doesNotMatch(text, /already done on main/);
-    assert.doesNotMatch(text, /Do not set a kind/);
+    assert.doesNotMatch(text, /--kind KIND/);
   }
 });

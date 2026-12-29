@@ -4,8 +4,8 @@
 // At rung 4 (Close and merge) the sort brief also tells the PM to close a ticket already done on main (naming the
 // commit in --why), close a Manager alert ticket (marked "alert KEY" on the Board line) whose cause cleared, merge a
 // duplicate into the ticket to keep, and give each new Triage ticket a priority. It does this through advise, which the
-// relay carries out and notes on the ticket, so no new route is used. The PM cannot set a kind (only the person edits
-// it), so the brief says to leave kind alone. The summary the PM posts lists each ticket it closed or merged with the
+// relay carries out and notes on the ticket, so no new route is used. The PM may set a kind (a known one, not jam) on a Triage
+// ticket with none, with --why, so the brief says to. The summary the PM posts lists each ticket it closed or merged with the
 // reason, so the person can move one back to Triage. The check brief also carries the open and recently merged pull
 // requests when relay/pm-check-prs.ts has read them (prs), so the PM runs no gh pr list; with no list it tells the PM to run it.
 // The check brief carries the lessons block for the PM role (lessons, ticket 1485) that the caller builds from the ticket's repo,
@@ -66,7 +66,7 @@ function sortBrief({ all, rung, cli, mayApprove = [] }: { all: any; rung: any; c
       '(b) a Manager alert ticket (marked alert on its line) whose cause has cleared: check the cause now, not the alert\'s date, and run advise ID not-needed with what you found in --why. ' +
       '(c) a duplicate: keep the older or better ticket and run advise ID duplicate --of KEEP-ID. ' +
       'Close or merge only on evidence you checked in this sort, and leave a ticket you are unsure of. The relay writes your --why on the ticket, so make it the note: what you did and why. ' +
-      'Give each new Triage ticket a priority with ticket.ts priority. Do not set a kind: only the person does. ' +
+      'Give each new Triage ticket a priority with ticket.ts priority. Give each new Triage ticket with no kind one of the known kinds (docs, tests, bug, feature, jam: not jam, which the person gives) with bun ' + cli + ' edit ID --kind KIND --why \'what it is\'; the relay notes it on the ticket, refuses a kind already set, and the person approves a ticket whose kind you set. ' +
       'In the summary list every ticket you closed or merged, each with its id, what you did, the commit or ticket it went into, and why, and say the person can move one back to Triage. '
     : '';
   const approve = mayApprove.length

@@ -14,7 +14,9 @@
 // same function, so the line stays right), so the block is counted and the review is not refused for it.
 //
 // reviewPrompt builds that text from the prompt, the reviewer's checkout and the ask, and never from a task's skill set, so
-// the reviews of the two sides of a head-to-head (relay/head-to-head.ts) read the same brief and name no set.
+// the reviews of the two sides of a head-to-head (relay/head-to-head.ts) read the same brief and name no set. A body with
+// set and info: true is the second reviewer of a reviewer head-to-head: it reads the brief of that set, its terminal is
+// marked info, and it does not tell the room's review count which commit it read (reviewSeen).
 //
 // At start the sweep also prunes the checkouts of each known repo whose folder is gone (relay/prune-checkouts.ts).
 //
@@ -304,20 +306,20 @@ async function make(channel, body, ctx, ask?) {
   const cwd = prefix && fs.existsSync(path.join(c.path, prefix)) ? path.join(c.path, prefix) : c.path;
   const parent = listOf(channel).find((x) => x.path === top);
   const started = terminal.start(channel, Object.assign({ cwd, from: pr && parent ? parent.from : from, title: pr ? 'Review PR #' + pr.split('/').pop() : null, role: pr ? 'reviewer' : null, pr }, size), ctx,
-    (t) => settle(channel, c, t.spoke, ctx.log), { reviewOf: pr });
+    (t) => settle(channel, c, t.spoke, ctx.log), { reviewOf: pr, info: !!(pr && body.info) });
   if (started.status >= 400) {
     await remove(c).catch((e) => ctx.log('Could not clean up ' + c.path + ': ' + e.message));
     return [started.status, started.body];
   }
   listOf(channel).push(c);
   save();
-  if (pr && hooks.reviewSeen.fn) hooks.reviewSeen.fn(channel, pr, c.commit, started.body.id);
+  if (pr && !body.info && hooks.reviewSeen.fn) hooks.reviewSeen.fn(channel, pr, c.commit, started.body.id);
   if (pr) { const noLogin = reviewerLogin.check(channel); if (noLogin) ctx.log('The review of ' + pr + ' started, but ' + noLogin); }
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
-  const first = pr ? skills.start('reviewer', { repo: top, any: true }) : null;
+  const first = pr ? skills.start('reviewer', { repo: top, any: true, set: body.set }) : null;
   const sink: Piece[] = [];
-  const typed = prompt && pr ? await promptFor(channel, pr, c.commit, first, prompt, top, ask ? askOf(channel) : '', sink) : prompt;
+  const typed = prompt && pr ? await promptFor(channel, pr, c.commit, first, prompt, top, ask ? askOf(channel) : '', sink, body.set) : prompt;
   if (typed) {
     if (pr) seatReceipt.record(started.body.sessionId, 'reviewer', sink, { repo: top, lessons: lessonsOf(body.lessons) });
     delivery.promptOnce(channel, started.body.id, typed, seatReceipt.done(started.body.sessionId, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); }));
@@ -331,9 +333,9 @@ const PM_NOTES = {
   has_local_commits: (c, r) => 'it has commits that ' + r + ' does not.'
 };
 const lessonsOf = (ids) => (Array.isArray(ids) ? lessonsModule.list().filter((l) => ids.includes(l.id)) : []);
-function reviewPrompt(first, prompt, read, top, ask, sink?: Piece[]) {
+function reviewPrompt(first, prompt, read, top, ask, sink?: Piece[], set?: string) {
   const kept = keeper(sink);
-  return skillsModule.startWith(first, kept('prompt', prompt) + kept('read', read) + kept('skills', skillsModule.brief('reviewer', { repo: top, started: first }).trimEnd()) + kept('rules', rulesModule.brief().trimEnd()) + kept('ask', ask));
+  return skillsModule.startWith(first, kept('prompt', prompt) + kept('read', read) + kept('skills', skillsModule.brief('reviewer', { repo: top, started: first, set }).trimEnd()) + kept('rules', rulesModule.brief().trimEnd()) + kept('ask', ask));
 }
 async function forPm(channel, { top, base, title, cols = undefined, rows = undefined, standing = undefined }, ctx) {
   making++;
@@ -379,9 +381,9 @@ async function ticketOf(channel, pr) {
   return cleanTicket(t);
 }
 const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
-async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[]) {
+async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[], set?: string) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask, sink); });
+  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask, sink, set); });
 }
 function fitPrompt(ticket, build) {
   let limit = 3000, typed = build(limit);
