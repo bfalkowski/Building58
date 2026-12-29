@@ -5,6 +5,8 @@
 //   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment,
 //   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
+// options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
+// options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
 // refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
@@ -18,12 +20,14 @@ function start(options?) {
   const user = o.user || 'me@example.com', token = o.token || 'secret-token';
   const statuses = (o.statuses || ['To Do', 'In Progress', 'Done']).map((name, i) => ({ id: String(10 + i), name }));
   const pageSize = o.pageSize || 50;
+  const searchLog = o.searchChangelog || 100;
+  const logPage = o.changelogPage || 100;
   const issues = new Map<string, any>();
   const links = new Map<string, any>();
   const counts = new Map<string, number>();
   const calls: any[] = [];
   let limited = 0, retryAfter = 1, refused = false, nextLink = 1;
-  let now = Date.parse('2026-12-28T10:00:00Z');
+  let now = Number.isFinite(o.clock) ? o.clock : Date.parse('2026-12-28T10:00:00Z');
   const iso = (ms) => new Date(ms).toISOString().replace('Z', '+0000');
   const stamp = () => iso(now += 1000);
   const send = (res, status, body?, headers?) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers || {})); res.end(body === undefined ? '' : JSON.stringify(body)); };
@@ -36,7 +40,7 @@ function start(options?) {
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
     },
     properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
-    ...(expand ? { changelog: { histories: i.histories } } : {})
+    ...(expand ? { changelog: { histories: i.histories.slice(0, searchLog) } } : {})
   });
   const touch = (i) => { i.updated = stamp(); };
   const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
@@ -106,6 +110,12 @@ function start(options?) {
       if (!link) return send(res, 404, { errorMessages: ['No link.'] });
       links.delete(m[1]); attach(link);
       return send(res, 204);
+    }
+    if (req.method === 'GET' && (m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)\/changelog$/.exec(p))) {
+      const issue = issues.get(m[1]);
+      if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist.'] });
+      const at = Number(q.get('startAt')) || 0, size = Math.min(Number(q.get('maxResults')) || logPage, logPage);
+      return send(res, 200, { startAt: at, maxResults: size, total: issue.histories.length, isLast: at + size >= issue.histories.length, values: issue.histories.slice(at, at + size) });
     }
     if (req.method === 'GET' && p === '/search/jql') {
       const jql = q.get('jql') || '';

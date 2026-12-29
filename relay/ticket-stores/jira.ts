@@ -371,9 +371,9 @@ function open(options?) {
     name: 'jira',
     check,
     async account(project) { await check(project); return me; },
-    async changes(project, since?) {
+    async changes(project, since?, room?) {
       await check(project);
-      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock }));
+      if (!readers.has(project)) readers.set(project, reader({ call, project: keyOf(project) as string, since, now: clock, room }));
       return readers.get(project);
     },
     async list(project) {

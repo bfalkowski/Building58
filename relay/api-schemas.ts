@@ -50,7 +50,7 @@ const SCHEMAS = {
     codeOnMain: B,
     approved: B,
     approvedBy: orNull(S()),
-    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself.' })),
+    approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, auto when Autopilot approved it under Approve Triage tickets by itself, or assignee when a person assigned the Jira ticket to the room user. The Board says approved by the PM, by itself or by assignment.' })),
     parkedReason: orNull(S({ description: 'Only in Parked: why the ticket waits.' })),
     createdBy: orNull(S()),
     heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
