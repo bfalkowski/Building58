@@ -251,7 +251,7 @@ function briefing(task, sink?: Sink[]) {
   const first = fix || skills.start('dev', { repo: task.worktree, set: task.skillSet });
   const keep = kept('keep', fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '');
   const note = kept('base-note', task.baseNote ? ' ' + task.baseNote : '') + keep + kept('skills', skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.startOf('dev') : undefined })) + kept('rules', rulesModule.brief());
-  const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '');
+  const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + (task.jiraKey && task.jiraKey !== task.ticket ? task.jiraKey + ' (the Jira key) and then ' + task.ticket + ' and a colon' : task.ticket + ' and a colon') + ', as in "' + titleOf(task) + '".' : '');
   const link = kept('link', isTicketId(task.ticket) ? ' Put "Ticket: #' + task.ticket + '" on its own line in the PR body. Never write Closes or another closing keyword: the relay closes the ticket.' : '');
   const lint = kept('lint', lintLine(task.worktree) + (isLink(path.join(task.worktree, MODULES)) ? MODULES_LINE : ''));
   const browserTests = kept('browserTests', ' Run only the browser test files you changed; CI runs the rest.');
@@ -294,6 +294,7 @@ function baseProblem(base) {
 
 const creating = new Map();
 import * as prOpen from './pr-open-plan.ts';
+import { KEY, branchOf as jiraBranchOf, titleOf } from './jira-key.ts';
 import * as prWatchPlan from './pr-watch-plan.ts';
 import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
@@ -345,8 +346,8 @@ async function createTask(channel, body, ctx) {
   try { await git(top, ['rev-parse', '--verify', '--quiet', base + '^{commit}']); } catch (e) {
     return [400, { ok: false, error: 'no_base', message: 'There is no branch ' + base + ' with any commits.' }];
   }
-  const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id;
-  const worktree = path.join(worktrees.dirFor(top), name), branch = 'task/' + name;
+  const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id, jiraKey = typeof body.jiraKey === 'string' && KEY.test(body.jiraKey) ? body.jiraKey : null;
+  const worktree = path.join(worktrees.dirFor(top), name), branch = jiraBranchOf(jiraKey, name);
   let checked, modulesProblem = null;
   try {
     checked = await checkRemote(top, base);
@@ -367,7 +368,7 @@ async function createTask(channel, body, ctx) {
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, jiraKey, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });

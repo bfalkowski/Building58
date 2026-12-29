@@ -35,7 +35,7 @@ const PR_LINK = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/;
 async function openFor(task, devState, idleMs, stopped, tries = null) {
   if (!task.worktree || !task.branch || !fs.existsSync(task.worktree)) return {};
   const facts = await factsOf(task);
-  const plan = planOf({ pr: task.pr, stopped, dev: devState, idleMs, pushed: facts.pushed, ahead: facts.ahead, bodyFile: facts.bodyFile, commits: facts.commits, ticket: task.ticket, title: task.title, tried: !!tries && tries.head === facts.head && tries.n >= TRIES });
+  const plan = planOf({ pr: task.pr, stopped, dev: devState, idleMs, pushed: facts.pushed, ahead: facts.ahead, bodyFile: facts.bodyFile, commits: facts.commits, ticket: task.ticket, jiraKey: task.jiraKey, title: task.title, tried: !!tries && tries.head === facts.head && tries.n >= TRIES });
   if (plan.act !== 'open') return { why: plan.why, head: facts.head };
   try {
     const open = JSON.parse(await gh.run(['pr', 'list', '--head', task.branch, '--state', 'open', '--json', 'url,headRefName,isCrossRepository'], { cwd: task.worktree, timeout: 20000 }));
