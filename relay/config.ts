@@ -149,8 +149,6 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'A task that holds a building slot while no Dev is running for it, for this long.' },
   { name: 'managerHandoffs', group: 'The manager', tab: 'roles', label: 'Autopilot hands you tasks in a row after', unit: 'tasks', env: 'RELAY_MANAGER_HANDOFFS', def: 3, min: 2, max: 20,
     what: 'Autopilot has put this many tasks in a row into Waiting on you, with no merge between them.' },
-  { name: 'managerSkipMinutes', group: 'The manager', tab: 'roles', label: 'A Ready ticket is skipped for a rejected blocker after', unit: 'minutes', env: 'RELAY_MANAGER_SKIP_MS', scale: 1 / 60000, def: 30, min: 1, max: 1440,
-    what: 'Autopilot is on, and a ticket in Ready has had a rejected ticket among its blockers for this long, so Autopilot will never start it.' },
   { name: 'managerWaitingMinutes', group: 'The manager', tab: 'roles', label: 'A task waits on you too long after', unit: 'minutes', env: 'RELAY_MANAGER_WAITING_MS', scale: 1 / 60000, def: 60, min: 5, max: 10080,
     what: 'A task has been in Waiting on you this long, and either its hand-over reason is one the relay can check again (silent, stalled, review news untold, review rounds), or its last review says merge and CI is green. A task that waits on you by design (a protected file, or a PR you merged yourself) is not counted.' },
   { name: 'managerBehindMinutes', group: 'The manager', tab: 'roles', label: 'The relay runs behind main too long after', unit: 'minutes', env: 'RELAY_MANAGER_BEHIND_MS', scale: 1 / 60000, def: 30, min: 5, max: 10080,

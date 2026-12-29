@@ -11,7 +11,6 @@ Each look (every `managerWatchSeconds`, 60) reads a board and gives each row's c
 | `brief` | `managerBriefMinutes` | `other` | A Dev got no brief, or a reviewer no first prompt, for the limit after it started. |
 | `slot` | `managerSlotMinutes` | `dev-idle` | A task holds a building slot with no Dev for the limit. It hides the `quiet` finding of the same task. |
 | `handoffs` | `managerHandoffs` | `handed-over` | Autopilot handed that many tasks in a row to Waiting on you. A merge ends the run. |
-| `skip` | `managerSkipMinutes` | `other` | A Ready ticket is skipped for the limit because a ticket it waits on was rejected. |
 | `waiting-long` | `managerWaitingMinutes` | `handed-over` | A task waited on you past the limit for a reason the relay can check again, or with a merge review and green CI. A protected file or a merge by the person never counts. |
 | `behind` | `managerBehindMinutes` | `update-waits` | The relay runs code behind main past the limit. |
 
