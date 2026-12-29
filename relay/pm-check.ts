@@ -13,7 +13,11 @@
 // relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
 // the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
 // Each answer the PM gives is kept as a verdict for the PM card on Metrics (notePm in relay/metrics.ts): one checked, plus moved for "first", held for a proposal or a block, closed or merged when the relay carried it out. Hours saved has no source, so it is not kept.
-// A check the PM did not answer in time is counted as unanswered (Metrics shows them a day). After SILENT_AFTER of them in a row the PM is silent: the relay tests that the PM's terminal takes input (relay/terminal.ts notSafeToType), and stops a PM that does not, so relay/pm-seat.ts starts it fresh, and until the PM answers one check, a check still goes to it but Autopilot does not wait: the answer is go at once. Any answer, to any ticket, ends it.
+// A check the PM did not answer in time is counted as unanswered, and Metrics shows them a day.
+// After two in a row the PM is silent. The relay then tests that the PM's terminal takes input (notSafeToType in relay/terminal.ts).
+// It stops a PM that does not, and relay/pm-seat.ts starts it fresh. It does this once, when the second check goes unanswered.
+// While the PM is silent a new check is still saved for it, but the answer is go at once, with no wait.
+// Any answer from the PM ends the silence.
 // A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
 import * as lessonsModule from './lessons.ts';
@@ -90,7 +94,7 @@ function missed(channel, pm): string {
   tally.note('unanswered');
   if (!silent(channel) || !pm) return '';
   const problem = terminal.notSafeToType(pm);
-  if (!problem || !DEAD.includes(problem)) return ' Its terminal takes input.';
+  if (!problem || !DEAD.includes(problem)) return ' Its terminal is not dead (' + (problem || 'ready') + ').';
   terminal.stop(pm);
   return ' Its terminal did not take input (' + problem + '), so it is brought back fresh.';
 }
@@ -162,10 +166,14 @@ function consult(channel, ticket, all): Answer {
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
     give(channel, id);
-    const step = missed(channel, pm);
+    const step = silent(channel) ? '' : missed(channel, pm);
     return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.' + step);
   }
-  if (silent(channel)) return GO('The PM has not answered the last ' + misses.get(channel) + ' checks, so ' + id + ' does not wait for it.');
+  if (silent(channel)) {
+    asked.delete(key);
+    waits.release(channel, 'pm-check', id);
+    return GO('The PM has not answered the last ' + misses.get(channel) + ' checks, so ' + id + ' does not wait for it.');
+  }
   return { wait: 'Waiting for the PM to check ' + id + ' before it starts: it gives up in ' + Math.ceil(left / 60000) + ' min.' };
 }
 

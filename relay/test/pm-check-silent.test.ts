@@ -73,6 +73,7 @@ test('a PM whose terminal takes input is not stopped, and an answer ends the sil
   assert.strictEqual(pmCheck.silent(CH), true);
   assert.strictEqual(pmCheck.consult(CH, T[2], T).go, true);
   assert.ok(saved.includes('pm-check ' + T[2].id), 'the check still goes to the PM');
+  assert.strictEqual(pmCheck.waiting(CH), false, 'a started ticket leaves no ask behind');
   history.add(CH, T[2], { stage: 'pm-advice', by: 'PM', answer: 'start', why: 'Fine.', rung: 1 });
   pmCheck.answered(CH, T[2].id, { answer: 'start', why: 'Fine.' }, 'advised');
   assert.strictEqual(pmCheck.silent(CH), false);
