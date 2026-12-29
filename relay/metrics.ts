@@ -4,7 +4,8 @@
 //   a desk sample every 5 minutes: desks working, idle, waiting on the person, stuck and free, and whether
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
-//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts)
+//     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
+//     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key)
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
 //   the PM's verdicts, kept by relay/pm-check.ts when the PM answers a check (notePm)
@@ -34,6 +35,7 @@ import { claim } from './lockfile.ts';
 import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as roomPressure from './room-pressure.ts';
+import * as loadBaseline from './load-baseline.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -122,7 +124,9 @@ function roomNow(delay) {
   const cpus = roomPressure.readCpus(CGROUP);
   const real = parts ? parts.anon : memory;
   const share = roomPressure.shares({ used: real, limit, cpu, cpus });
+  const machine = loadBaseline.machineOf(cpus, limit);
   const out = {
+    machine,
     cpu: cpu === null ? null : Math.round(cpu * 10) / 10, memory: Math.round(memory), limit: Math.round(limit), delayMs: delay.p99,
     memoryPressure: wasP ? roomPressure.pressureShare(wasP.memory, nowP.memory, elapsed) : null,
     cpuPressure: wasP ? roomPressure.pressureShare(wasP.cpu, nowP.cpu, elapsed) : null,
@@ -153,7 +157,7 @@ function tick(now) {
   const delay = loopDelay(), room = roomNow(delay);
   if (plan.take(store, now, rows, room)) {
     if (delay.max !== null) console.log('Relay event loop delay over the last sample: 99th percentile ' + delay.p99 + ' ms, longest ' + delay.max + ' ms' + (delay.max >= LOG_LOOP_MS ? ' (slow)' : ''));
-    if (room) resetLoopDelay();
+    if (room) { resetLoopDelay(); loadBaseline.note(store.room, store.desks, room.machine, now); }
     save();
   }
 }

@@ -110,7 +110,8 @@ function roomRow(now, room) {
   const parts = room.parts ? [room.parts.anon, room.parts.file, room.parts.oomKill, room.parts.max] : [null, null, null, null];
   if (!Number.isFinite(room.cpus)) return room.parts ? [...base, ...parts] : base;
   const n = (v) => (Number.isFinite(v) ? v : null);
-  return [...base, ...parts, n(room.memoryPressure), n(room.cpuPressure), room.cpus, n(room.memoryShare), n(room.cpuShare)];
+  const own = [...base, ...parts, n(room.memoryPressure), n(room.cpuPressure), room.cpus, n(room.memoryShare), n(room.cpuShare)];
+  return room.machine && typeof room.machine.id === 'string' ? [...own, room.machine.id] : own;
 }
 function take(store, now, desks, room) {
   if (now - store.at < EVERY_MS) return false;
