@@ -25,7 +25,7 @@ import * as mechanic from './mechanic.ts';
 import * as autopilotPlan from './autopilot-plan.ts';
 import { livenessOf } from './liveness.ts';
 import { mergedAtOf } from './merged-at.ts';
-import { planOf, sent, retry } from './quiet-room-plan.ts';
+import { heldOf, planOf, sent, retry } from './quiet-room-plan.ts';
 
 const EVERY_MS = Number(process.env.RELAY_QUIET_ROOM_TICK_MS) > 0 ? Number(process.env.RELAY_QUIET_ROOM_TICK_MS) : 60 * 1000;
 const BOOT = Date.now();
@@ -49,9 +49,9 @@ async function factsOf(channel, now) {
   const prs = list.filter((t) => t.pr && t.state !== 'done' && !tasks.prMerged(channel, t)).map((t) => ({ ticket: t.ticket || null, pr: t.pr }));
   const looks = view.on && !pause.isPaused();
   const all = looks ? await tickets.listAll(channel) : [];
-  const hasTask = (t) => !!tasks.ofTicket(channel, t.id);
-  const next = looks ? autopilotPlan.nextTicket(all, (t) => hasTask(t), view.only) : null;
-  const held = all.filter((t) => ['triage', 'ready'].includes(t.status) && !hasTask(t) && autopilotPlan.allowed(t, view.only)).map((t) => ({ id: String(t.id), why: autopilotPlan.waitsWhy(t, all) })).filter((h) => h.why);
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  const next = looks ? autopilotPlan.nextTicket(all, hasTask, view.only) : null;
+  const held = heldOf(all, hasTask, view.only, autopilotPlan.waitsWhy, autopilotPlan.allowed);
   const building = tasks.building(channel) > 0;
   return {
     now, on: view.on, paused: pause.isPaused(), limitReached: view.maxMerges > 0 && view.mergedToday >= view.maxMerges,

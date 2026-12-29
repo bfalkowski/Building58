@@ -1,7 +1,7 @@
 // The quiet-room rule (relay/quiet-room-plan.ts): each case has one input it must act on and one it must refuse.
 import test from 'node:test';
 import assert from 'node:assert';
-import { planOf, sent, retry, PUSH_EVERY_MS } from '../quiet-room-plan.ts';
+import { heldOf, planOf, sent, retry, PUSH_EVERY_MS } from '../quiet-room-plan.ts';
 
 const MIN = 60000;
 const NOW = Date.UTC(2026, 11, 26, 8, 0);
@@ -157,4 +157,13 @@ test('the held line names five tickets and counts the rest', () => {
   const line = planOf(heldBase({ held })).item.line;
   assert.match(line, /H5 \(In Triage\) and 2 more\./);
   assert.doesNotMatch(line, /H6/);
+});
+
+test('heldOf gives the hasTask check the whole ticket, skips a ticket with a task and one outside the allowed list, and keeps the cause', () => {
+  const all = [{ id: '5', status: 'triage' }, { id: '6', status: 'ready' }, { id: '7', status: 'started' }, { id: '8', status: 'triage' }];
+  const why = (t) => (t.id === '6' ? null : 'In Triage');
+  const hasTask = (t) => t.id === '5';
+  const allowed = (t, only) => !only || only.includes(t.id);
+  assert.deepStrictEqual(heldOf(all, hasTask, null, why, allowed), [{ id: '8', why: 'In Triage' }]);
+  assert.deepStrictEqual(heldOf(all, () => false, ['5'], why, allowed), [{ id: '5', why: 'In Triage' }]);
 });

@@ -12,7 +12,7 @@
 //   canPush       a push channel is set (NTFY_TOPIC or RELAY_ALERT_URL, relay/alert.ts configured). Without one, nothing is sent and nothing is counted as sent.
 //
 // kind is 'off' (Autopilot is off or paused, the merge limit is reached, or the rule is off), 'busy' (something moved inside quietMs),
-// 'nothing' (quiet, and there is no approved work and no open PR: Autopilot has nothing it may start) or 'quiet'.
+// 'nothing' (quiet, and there is no approved work, no open PR and no held ticket: Autopilot has nothing it may start) or 'quiet'.
 // period is { since, from, work } for a quiet room (the metrics keep it, 'from' is its first quiet minute, work is false for 'nothing'), else null.
 // Held tickets are left work too. With no approved Ready ticket and no open PR, but held tickets and no task building, the room is
 // a fault: the one item (kind quiet-room, high) comes after HELD_ITEM_MS (15 minutes, or quietMs when that is shorter), lists each held ticket
@@ -47,6 +47,10 @@ function lineOf(since, idle, ready, prs) {
 function heldLine(since, held) {
   const parts = held.slice(0, 5).map((h) => h.id + ' (' + oneLine(h.why, 80) + ')');
   return oneLine('The room is quiet since ' + when(since) + ' with no ticket it may start. Held: ' + parts.join(', ') + (held.length > 5 ? ' and ' + (held.length - 5) + ' more' : '') + '.', 600);
+}
+
+function heldOf(all, hasTask, only, waitsWhy, allowed) {
+  return all.filter((t) => ['triage', 'ready'].includes(t.status) && !hasTask(t) && allowed(t, only)).map((t) => ({ id: String(t.id), why: waitsWhy(t, all) })).filter((h) => h.why);
 }
 
 function heldPlan(i, since) {
@@ -90,4 +94,4 @@ function planOf(i) {
 const sent = (track, now) => ({ ...track, pushes: track.pushes + 1, nextPushAt: now + PUSH_EVERY_MS });
 const retry = (track, now) => ({ ...track, nextPushAt: now + RETRY_MS });
 
-export { planOf, sent, retry, lineOf, PUSH_EVERY_MS, RETRY_MS, PASSES, HELD_ITEM_MS };
+export { heldOf, planOf, sent, retry, lineOf, PUSH_EVERY_MS, RETRY_MS, PASSES, HELD_ITEM_MS };
