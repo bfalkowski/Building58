@@ -81,6 +81,32 @@ Keep `To Do` and `In Progress` if you like: the room uses them for any state the
 
 ## Who works on a ticket
 
+## Priority, resolution, components and the room's own fields
+
+Works the same when Jira is the store and when it is the mirror. The room reads what the project has first. A thing the project lacks is left out and today's behavior stays; the start check names what is missing in one line of its note.
+
+| What | In Jira |
+| --- | --- |
+| priority | Jira's priority: high is `High`, normal `Medium`, low `Low`, set when the project has a priority of that name and set again when it changes. The label `b58-priority-*` stays the room's own record. |
+| resolution | set when the ticket ends: `Done` for done, `Duplicate` for a ticket rejected as replaced or merged, `Won't Do` for any other rejected ticket. A resolution the project lacks is not sent, and the ticket still moves. |
+| components | the PR's changed folders `relay`, `office`, `shared`, `docs` and `deploy`, each as the component of that name, set when the PR link is sent. A component the project lacks is left out. |
+| fix version | the project's version of the name the room gives (the image release that first holds the merge), when the project has it. |
+| the room's own facts | fields you add to the project and name in a setting, one for each. A fact with no setting, a field the project lacks, or an empty value is skipped. |
+
+The settings for the room's own fields, each the name of a field in the project:
+
+| Setting | Fact | Field type |
+| --- | --- | --- |
+| `RELAY_JIRA_AGENT_FIELD` | the Agent (see below) | text |
+| `RELAY_JIRA_FIELD_REVIEWER` | the reviewer | text |
+| `RELAY_JIRA_FIELD_PR_LINK` | the PR address | text |
+| `RELAY_JIRA_FIELD_REVIEW_ROUNDS` | review rounds | number |
+| `RELAY_JIRA_FIELD_FINDINGS_FIXED` | findings fixed | number |
+| `RELAY_JIRA_FIELD_TOKENS` | tokens used | number |
+| `RELAY_JIRA_FIELD_MERGE_COMMIT` | the merge commit | text |
+
+The room sends the PR address, the merge commit and the changed folders with every PR link today. The reviewer, the rounds, the findings fixed, the tokens and the fix version are accepted by the store but the room does not yet send them (filed as "2258 part 5b"). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+
 A started ticket shows the name of the session that has it: the Dev, and the reviewer while a review runs. A session is not a Jira user, so the room makes none. It writes:
 
 - a label `b58-dev-<name>` (lower case, letters, digits, `-` and `_`). It is replaced when another session takes the ticket, and removed when the ticket is done, handed back or no longer started. A ticket in Ready has none.

@@ -12,6 +12,8 @@
 //                       triage, ready and parked to To Do, started to In Progress, done and rejected to Done. The default
 //                       works in a project with only those three statuses and no change in Jira.
 //   RELAY_JIRA_AGENT_FIELD the name of a text field (such as Agent) to fill with the worker's name; empty by default, which writes none
+//   RELAY_JIRA_FIELD_REVIEWER, _PR_LINK, _REVIEW_ROUNDS, _FINDINGS_FIXED, _TOKENS and _MERGE_COMMIT: the name of a field of the project (text, or number for rounds, findings and tokens) for each of the room's own facts
+//                       (open()'s fieldNames takes the same by key). A fact with no setting, a field the project lacks, or an empty value is skipped. relay/jira-facts.ts.
 //   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files when its kind has no type of its own, or the project lacks that type (Task)
 //   RELAY_JIRA_JAM_TYPE    the issue type, or else the label, of a ticket of kind jam (none: a jam gets the default type)
 //   The type of each kind (bug Bug, feature Story, docs and tests Task, a container ticket Epic) is read from the project's types: relay/jira-types.ts.
@@ -37,8 +39,13 @@
 //   stage      building, in_review or needs_you: where a started ticket is in the room's flow (relay/jira-board.ts). With the status label b58-started the issue is moved to the project's status of that state (the map, else a status called Building, In review or Needs you, else the status of started); relay/jira-columns.ts.
 //   worker     the name of the session that has a started ticket. It is the label b58-dev-NAME, replaced when the worker changes and gone when the ticket is not started, and, when
 //              RELAY_JIRA_AGENT_FIELD (or open()'s agentField) names a text field of the project, that field's value. Only the name. No Jira user is made for it.
+//   priority   also Jira's own priority (High, Medium, Low for high, normal, low) when the project has a priority of that name, set in its own write so a screen that lacks it fails nothing
+//   resolution the transition to Done carries the resolution Done, a ticket rejected as replaced or merged Duplicate, any other rejected ticket Won't Do, each only when the project has it (else the transition goes with none)
+//   the room's facts, components and fix version come with putLink: link.facts { reviewer, reviewRounds, findingsFixed, tokens, fixVersion } and link.files (the paths the PR changed). PR link and merge commit are filled from the
+//              link itself. Each field that has a setting is written in its own PUT, so one Jira refuses (a 4xx) is logged and the others go on. The components are the project's own components named relay, office, shared, docs or deploy
+//              for a changed folder of that name; the fix version is the project's version of that name. A component or version the project lacks is left out.
 //   b58-test   the one label with the b58- prefix that is kept when a write sets the labels: the rehearsal (relay/jira-rehearsal.ts) marks its issues with it
-//   priority   the label b58-priority-high, -normal or -low
+//   priority   the label b58-priority-high, -normal or -low (the room reads this one back)
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
 //              room's property.
 //   the room's own fields (kind, repo, base, createdBy, fromPr, order, mark, hold, approvedBy and the rest) are one issue
@@ -87,6 +94,8 @@ import { partOfTitle, linkTypesOf, duplicateOf, parentFor, subtaskType, isSubtas
 import type { LinkTypes } from '../jira-relations.ts';
 import * as state from '../state.ts';
 import { reader } from '../jira-changes.ts';
+import { FACTS, namesOf, priorityOf, resolutionFor, componentsOf, factValue, sameName } from '../jira-facts.ts';
+import type { Fact } from '../jira-facts.ts';
 import { DEFAULT_MAP, STATUSES, STAGES, KEYS, resolve, missing, workerLabel } from '../jira-columns.ts';
 
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -96,7 +105,7 @@ const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
 const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
-const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
+const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent,priority';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
 const clean = (v) => noHidden(keepLines(v));
@@ -206,7 +215,7 @@ function open(options?) {
   }
   const explicit = Object.assign({}, given || {});
   for (const k of Object.keys(explicit)) if (!KEYS.includes(k) || typeof explicit[k] !== 'string' || !explicit[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name');
-  const AGENT = pick(o.agentField, 'RELAY_JIRA_AGENT_FIELD');
+  const NAMES = namesOf(process.env, Object.assign({}, o.fieldNames, o.agentField !== undefined ? { agent: o.agentField } : {}));
   const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task', JAM = pick(o.jamType, 'RELAY_JIRA_JAM_TYPE');
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
@@ -266,16 +275,22 @@ function open(options?) {
     }
   }
 
+  const factFields = new Map<Fact, { id: string; type: string }>();
   let me = null, agentId = null, agentLooked = false, linkTypes: LinkTypes | null | undefined, resolutions: string[] | null = null;
   const checked = new Map(), projectTypes = new Map<string, string[]>(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
   const fallback = resolve(explicit, []);
   const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
   const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '');
   async function lookAgent() {
-    if (!AGENT || agentLooked) return;
-    const all = await call('GET', '/field');
-    const hit = (Array.isArray(all) ? all : []).find((x) => x && x.custom && same(x.name, AGENT) && (!x.schema || x.schema.type === 'string'));
+    if (!Object.keys(NAMES).length || agentLooked) return;
+    const all = (await call('GET', '/field')) || [];
+    const find = (name, types) => (Array.isArray(all) ? all : []).find((x) => x && x.custom && sameName(x.name, name) && (!x.schema || types.includes(x.schema.type)));
+    const hit = NAMES.agent ? find(NAMES.agent, ['string']) : null;
     agentId = hit ? String(hit.id) : null;
+    for (const k of FACTS) {
+      const f = NAMES[k] && k !== 'agent' ? find(NAMES[k], ['string', 'number']) : null;
+      if (f) factFields.set(k, { id: String(f.id), type: f.schema ? f.schema.type : 'string' });
+    }
     agentLooked = true;
   }
   async function lookLinkTypes() {
@@ -365,12 +380,19 @@ function open(options?) {
   };
   const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS() + '&properties=' + PROP, undefined, allow);
 
+  const lists = new Map<string, string[]>();
+  async function listOf(path, pick) {
+    if (!lists.has(path)) {
+      try { const all = await call('GET', path); lists.set(path, (Array.isArray(all) ? all : []).map((r) => String(r && r[pick] || '')).filter(Boolean)); } catch (e) { if (e && (e.down || e.status === 401)) throw e; lists.set(path, []); }
+    }
+    return lists.get(path) as string[];
+  }
   async function resolutionOf(name) {
     if (!name) return null;
     if (!resolutions) {
       try { const all = await call('GET', '/resolution'); resolutions = (Array.isArray(all) ? all : []).map((r) => String(r && r.name || '')).filter(Boolean); } catch (e) { if (e && (e.down || e.status === 401)) throw e; resolutions = []; }
     }
-    return resolutions.find((r) => same(r, name)) || null;
+    return resolutions.find((r) => sameName(r, name)) || null;
   }
   async function transition(key, status, stage, current?, resolution?) {
     const cols = columnsOf(key);
@@ -426,7 +448,7 @@ function open(options?) {
     const kids = await call('GET', '/search/jql?jql=' + encodeURIComponent('parent = ' + parent) + '&fields=status&maxResults=100');
     const list = (kids && kids.issues) || [];
     if (!kids || kids.isLast === false || !list.length || !list.every((k) => k.fields && k.fields.status && same(k.fields.status.name, done))) return;
-    const move = await transition(parent, 'done', undefined, up.fields.status && up.fields.status.name);
+    const move = await transition(parent, 'done', undefined, up.fields.status && up.fields.status.name, 'Done');
     if (!move) return;
     await move();
     await call('PUT', '/issue/' + parent, { fields: { labels: up.fields.labels.filter((l) => l !== LABEL + 'rejected').concat(LABEL + 'done') } });
@@ -448,6 +470,29 @@ function open(options?) {
       relationship,
       object: { url, title: oneLine(link.title, 255) || url, summary: words, icon: { url16x16: 'https://github.com/favicon.ico', title: 'GitHub' }, ...(link.status ? { status: { resolved: link.status === 'merged' || link.status === 'closed', icon: { title: oneLine(link.status, 20) } } } : {}) }
     });
+  }
+  async function putFacts(project, key, link) {
+    const put = (what, fields) => tolerate(what + ' of ' + key, () => call('PUT', '/issue/' + key, { fields }));
+    const facts: Record<string, any> = Object.assign({}, link.facts && typeof link.facts === 'object' ? link.facts : {}, { prLink: link.url, mergeCommit: link.mergeCommit });
+    for (const [k, field] of factFields) {
+      const value = factValue(k, facts[k], field);
+      if (value !== undefined) await put('the field ' + k, { [field.id]: value });
+    }
+    const wanted = componentsOf(link.files);
+    if (wanted.length) {
+      const have = await listFor(project, 'components');
+      const names = wanted.map((w) => have.find((h) => same(h, w))).filter(Boolean);
+      if (names.length) await put('the components', { components: names.map((name) => ({ name })) });
+    }
+    const version = oneLine(scrub(String(facts.fixVersion || '')), 100);
+    if (version) {
+      const hit = (await listFor(project, 'versions')).find((v) => same(v, version));
+      if (hit) await put('the fix version', { fixVersions: [{ name: hit }] });
+    }
+  }
+  async function listFor(project, what) {
+    const k = keyOf(project);
+    return listOf('/project/' + k + '/' + what, 'name');
   }
   async function blockersCheck(project, ticket, now) {
     const want = canBlock() ? (ticket.blockedBy || []).map(String).filter((b) => ISSUE.test(b)) : [];
@@ -493,7 +538,7 @@ function open(options?) {
     const links = await blockersCheck(project, ticket, now);
     if (ticket.status === 'rejected' && f && f.issuetype && same(f.issuetype.name, 'Epic') && (f.labels || []).includes(LABEL + 'done') && same(f.status && f.status.name, columnsOf(key).base.done)) ticket.status = 'done';
     const dupOf = duplicateOf(ticket);
-    const move = await transition(key, ticket.status, ticket.stage, f && f.status.name, dupOf);
+    const move = await transition(key, ticket.status, ticket.stage, f && f.status.name, resolutionFor(ticket));
     if (move) await move();
     await linkBlockers(key, links);
     let parent = (f && f.parent && f.parent.key) || null;
@@ -527,6 +572,8 @@ function open(options?) {
       if (have !== want) fields[agentId] = want;
     }
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
+    const named = (await listOf('/priority', 'name')).find((n) => sameName(n, priorityOf(ticket.priority)));
+    if (named && !(f && f.priority && same(f.priority.name, named))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
     const room = roomOf(ticket);
     if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
@@ -599,6 +646,7 @@ function open(options?) {
       await check(project);
       if (!(await readOne(key, [404]))) return null;
       await remoteLink(key, link, 'pull request', 'b58-pr=');
+      await putFacts(project, key, link);
       return { ok: true };
     },
     async update(project, id, changes, options?) {
