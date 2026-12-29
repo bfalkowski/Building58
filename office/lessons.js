@@ -21,6 +21,8 @@
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
   const button = (text, label, go) => { const b = el('button', text, 'btn'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', go); return b; };
 
+  const seenText = (l) => 'seen ' + l.seen.length + (l.seen.length === 1 ? ' time' : ' times');
+
   async function change(l, body, done) {
     const out = await api('/' + encodeURIComponent(l.id), 'PATCH', body);
     if (out.ok) { tell(done); await load(); } else tell(out.message || 'The relay refused.', true);
@@ -40,7 +42,7 @@
   function openRow(l) {
     const row = el('div', undefined, 'set-row'), head = el('div', l.id + ' ' + l.text + ' '), what = el('p', undefined, 'set-what'), acts = el('div');
     row.dataset.lesson = l.id;
-    what.textContent = [l.tier, l.repo, l.roles.join(', '), 'seen ' + l.seen.length + (l.seen.length === 1 ? ' time' : ' times'), l.check ? 'check: ticket ' + l.check : l.cannotCheck ? 'cannot check' : 'no check yet'].join(' · ');
+    what.textContent = [l.tier, l.repo, l.roles.join(', '), seenText(l), l.check ? 'check: ticket ' + l.check : l.cannotCheck ? 'cannot check' : 'no check yet'].join(' · ');
     const other = l.tier === 'rule' ? 'finding' : 'rule';
     acts.append(
       button('Make a ' + other, 'Make ' + l.id + ' a ' + other, () => change(l, { tier: other }, l.id + ' is now a ' + other + '.')), ' ',
@@ -54,7 +56,7 @@
   function retiredRow(l) {
     const row = el('div', undefined, 'set-row'), head = el('div', l.id + ' ' + l.text), what = el('p', undefined, 'set-what');
     row.dataset.lesson = l.id;
-    what.textContent = 'Retired: ' + l.retired.reason + ' · ' + l.tier + ' · ' + l.repo + ' · seen ' + l.seen.length + (l.seen.length === 1 ? ' time' : ' times');
+    what.textContent = 'Retired: ' + l.retired.reason + ' · ' + l.tier + ' · ' + l.repo + ' · ' + seenText(l);
     row.append(head, what);
     return row;
   }

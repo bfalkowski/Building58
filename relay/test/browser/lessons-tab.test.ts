@@ -68,19 +68,34 @@ pageTest('the list shows open and retired lessons, and each button changes the s
   assert.deepStrictEqual(p.errors, []);
 });
 
-let off;
-test.before(async () => { off = await office({ env: { RELAY_LESSONS: '0' } }); });
-test.after(() => off && off.stop());
-
-pageTest('with Use lessons off the buttons show lessons_off and write nothing', () => off, async (p) => {
+pageTest('a refused button says why, and with Use lessons off every button shows lessons_off and writes nothing', get, async (p) => {
+  const R = o.R;
+  const id = (await R.call('POST', '/lessons', { text: 'Stay open.', tier: 'finding' })).body.lesson.id;
   await p.open();
   const page = p.page;
   await page.click('#cc-settings');
   await page.locator('#settings[open]').waitFor();
   await page.click('#set-tab-lessons');
+  const row = page.locator('#lessons-list [data-lesson="' + id + '"]');
+  await row.waitFor();
+  await row.getByRole('button', { name: 'Retire ' + id }).click();
+  await page.locator('input[aria-label="Reason for ' + id + '"] + button').click();
+  await page.locator('#lessons-said', { hasText: 'The reason is 1 to 100 characters' }).waitFor();
+  assert.strictEqual((await stored(id)).retired, null, 'an empty reason retires nothing');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { lessons: false } })).body.ok, true);
+  const before = JSON.stringify(await stored(id));
+  const said = page.locator('#lessons-said');
+  for (const [name, then] of [['Make ' + id + ' a rule', null], ['Mark ' + id + ' cannot check', null], ['Edit ' + id, 'text'], ['Retire ' + id, 'reason']] as const) {
+    await page.evaluate(() => { document.getElementById('lessons-said').textContent = ''; });
+    await row.getByRole('button', { name }).click();
+    if (then === 'text') await page.locator('input[aria-label="Text for ' + id + '"]').press('Enter');
+    if (then === 'reason') { await page.locator('input[aria-label="Reason for ' + id + '"]').fill('done'); await page.locator('input[aria-label="Reason for ' + id + '"] + button').click(); }
+    await said.filter({ hasText: 'Use lessons is off' }).waitFor();
+    assert.strictEqual(await said.getAttribute('data-state'), 'off', name);
+    assert.strictEqual(JSON.stringify(await stored(id)), before, name + ' wrote nothing');
+  }
   await page.fill('#lessons-text', 'Written while off.');
-  await page.click('#lessons-make-rule');
+  await page.click('#lessons-make-finding');
   await page.locator('#lessons-said', { hasText: 'Use lessons is off' }).waitFor();
-  assert.strictEqual(await page.locator('#lessons-said').getAttribute('data-state'), 'off');
-  assert.deepStrictEqual((await off.R.call('GET', '/lessons')).body.lessons, []);
+  assert.strictEqual((await R.call('GET', '/lessons')).body.lessons.some((l) => l.text === 'Written while off.'), false);
 });
