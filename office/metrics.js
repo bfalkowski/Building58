@@ -315,8 +315,10 @@
   }
 
   var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
-  var SKILLS = ['Skills used', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skills used by name', 'Verify when owed', 'PRs with no self-review'];
+  var SKILLS = ['Skills used', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skills used by name', 'Verify when owed', 'PRs with no self-review', 'Dev brief size'];
   function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev sessions that opened a PR never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
+  function briefBytes(n) { return n >= 1024 ? (Math.round(n / 102.4) / 10) + ' KB' : Math.round(n) + ' bytes'; }
+  function briefText(b) { return b.count ? 'median of ' + b.count + (b.count === 1 ? ' brief' : ' briefs') + ', largest ' + briefBytes(b.largestBytes) + (b.largestTicket ? ' (ticket ' + b.largestTicket + ')' : '') : 'no Dev brief delivered in the range'; }
   function tileList(d) {
     var n = d.numbers;
     return [
@@ -334,7 +336,8 @@
       ['Skills by step', String(sumOf(d.skills.starts, 'started') + sumOf(d.skills.starts, 'ran')), startSteps(d.skills.starts)],
       ['Skills used by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
-      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', selfReviewText(d.skills.selfReview)]
+      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', selfReviewText(d.skills.selfReview)],
+      ['Dev brief size', d.briefs.count ? briefBytes(d.briefs.medianBytes) : 'none yet', briefText(d.briefs)]
     ];
   }
   function tilesHtml(list) { return list.map(function (t) { return '<div class="tile" data-info-id="tile:' + esc(t[0]) + '">' + infoButton('tile:' + t[0], t[0]) + '<div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }

@@ -80,7 +80,7 @@
 // The copies are saved to github-cache.json beside the key (options.cacheFile) after each refresh that changed them, with a hash of the
 // signing key: a file saved under another key is not used. A restart then reads the comments and the blockers only of tickets whose
 // updated time or counts changed since. Only the first start, or one with no saved file, reads the comments and the blockers of
-// every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
+// every ticket that has any. A read that fails does not stop the others: each one's copy is kept and saved, so the next try reads only the ones that failed. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
 // a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
 // then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
@@ -391,7 +391,7 @@ function open(options) {
     const out = new Array(items.length);
     let next = 0, failed = null;
     const lane = async () => {
-      while (!failed && next < items.length) {
+      while (next < items.length) {
         const i = next++;
         try { out[i] = await fn(items[i]); } catch (e) { failed = failed || e; }
       }
