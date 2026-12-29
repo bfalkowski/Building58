@@ -532,7 +532,7 @@ function start(channel, body, ctx, onExit?, own?): any {
       // 127.0.0.1, not localhost: fetch can try only ::1 for localhost.
       OFFICE_HOOK_URL: 'http://127.0.0.1:' + ctx.port + '/channels/' + encodeURIComponent(channel) + '/commands',
       ...(own && own.round ? { OFFICE_SEAT: '1', OFFICE_PLAY: path.join(import.meta.dirname, 'play.ts') } : {})
-    });
+    }, !!config.get('sessionKeys'));
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
     const cgroup = sessionCgroup.limitsOf(config.get);

@@ -60,6 +60,7 @@ import { closeComment } from './close-comment.ts';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { keepLines, oneLine, noHidden } from './clean.ts';
+import { jiraSite } from './scrub.ts';
 import path from 'path';
 import fs from 'fs';
 import { execFile } from 'child_process';
@@ -337,7 +338,7 @@ function inTurn(channel, fn) {
   return run;
 }
 
-const clean = (v) => noHidden(keepLines(v)).trim();
+const clean = (v) => jiraSite(noHidden(keepLines(v))).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
 const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']).filter((id) => !all.find((x) => x.id === id).codeOnMain);

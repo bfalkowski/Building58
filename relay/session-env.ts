@@ -8,6 +8,11 @@
 //   the GitHub App's private key in a container, so a session gets only the App's one-hour token
 //   the variables of a Claude Code session that started the relay. A child session saves no
 //   conversation, so it could never be brought back.
+// With the setting Keep keys out of each session (relay/config.ts, RELAY_SESSION_KEYS, ticket 2302, epic 2284 part 4) on, build also takes out
+//   every RELAY_JIRA_ variable (the Jira token, user, address and room user), so a session reads no Jira key and calls the relay for what Jira holds, and
+//   GH_TOKEN and GITHUB_TOKEN when the room is a GitHub App, so a session has only its role's one-hour token in its own gh folder, which gh and git's credential helper read.
+//   The way back is one step: the setting off, and the next session starts with them as before. Where the room has no App, GH_TOKEN is the only GitHub login, so it stays.
+//   CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY stay: Claude Code itself needs them.
 // and the room's own variables added: for a Dev or a reviewer in a room that is a GitHub App, GH_CONFIG_DIR, the
 // folder of its own gh login, a token with fewer permissions than the App has (relay/gh-roles.ts), and its desk, channel, ticket token and where to send its hooks, and
 // for a seat in a round of a game, OFFICE_SEAT and OFFICE_PLAY (relay/games.ts).
@@ -43,9 +48,18 @@ const REMOVED = RELAY.concat(INHERITED);
 const ADDED = ['GH_CONFIG_DIR', 'NODE_OPTIONS', 'OFFICE_CHANNEL', 'OFFICE_HOOK_URL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_PLAY', 'OFFICE_SEAT', 'OFFICE_TERMINAL_ID', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL'];
 const LOGIN_LIKE = /TOKEN|SECRET|PASSW|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|_AUTH|AUTH_|SESSION_?KEY|_PAT$/i;
 
-function build(base, set) {
+const JIRA = /^RELAY_JIRA_/;
+const GITHUB_LOGIN = ['GH_TOKEN', 'GITHUB_TOKEN'];
+
+function keyNames(base, on) {
+  if (!on) return [];
+  const own = base && base.GITHUB_APP_ID ? GITHUB_LOGIN : [];
+  return Object.keys(base || {}).filter((n) => JIRA.test(n)).concat(own.filter((n) => base[n] !== undefined));
+}
+
+function build(base, set, keysOut = false) {
   const env = Object.assign({}, base);
-  for (const name of REMOVED) delete env[name];
+  for (const name of REMOVED.concat(keyNames(base, keysOut))) delete env[name];
   return Object.assign(env, set);
 }
 
@@ -79,11 +93,12 @@ function gitEnv(base: Record<string, string | undefined>): Record<string, string
   return env;
 }
 
-function names(base) {
+function names(base, keysOut = false) {
   const has = Object.keys(base || {});
-  const passedOn = has.filter((n) => !REMOVED.includes(n) && !ADDED.includes(n)).sort();
+  const gone = REMOVED.concat(keyNames(base, keysOut));
+  const passedOn = has.filter((n) => !gone.includes(n) && !ADDED.includes(n)).sort();
   return {
-    removed: has.filter((n) => REMOVED.includes(n)).sort(),
+    removed: has.filter((n) => gone.includes(n)).sort(),
     added: ADDED.slice(),
     passedOn,
     loginLike: passedOn.filter((n) => LOGIN_LIKE.test(n))

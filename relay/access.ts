@@ -78,7 +78,7 @@ function egress(env) {
 
 function measure(input) {
   const home = input.home, root = input.root, live = input.live || [];
-  const env = sessionEnv.names(input.env || {});
+  const env = sessionEnv.names(input.env || {}, !!input.keysOut);
   const all = logins(home, input.env);
   const found = all.filter((l) => l.found && !/^no /.test(l.detail || ''));
   const sessions = live.map((s) => ({ who: word(s.who || 'a session'), role: s.role || 'session', cwd: shown(home, s.cwd || ''), where: whereOf(s.cwd || '', root) }));
