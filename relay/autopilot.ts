@@ -1347,7 +1347,12 @@ async function maybeStart(channel) {
     const asked = pmCheck.prefer(channel);
     let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
-    if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
+    if (!next) {
+      const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.';
+      const left = config.get('autopilotApproveTriage') ? await tickets.leftOutByItself(channel, c.only).catch(() => []) : [];
+      c.idle = left.length ? none + ' Left in Triage, not approved by itself: ' + left.slice(0, 3).map(([id, why]) => why.startsWith(id + ' ') ? why : id + ': ' + why).join(' ') + (left.length > 3 ? ' And ' + (left.length - 3) + ' more.' : '') : none;
+      return;
+    }
     const strained = hostLoad.gate();
     if (!strained.ok) { c.idle = strained.idle; return; }
     const started = await startCheck.gate(channel, next.repo);

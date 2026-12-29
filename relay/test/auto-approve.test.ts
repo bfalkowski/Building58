@@ -5,6 +5,9 @@
 // cases (a stranger's issue stays, the owner's goes) are in the pure refusal() at the end.
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import * as H from './helpers.ts';
 import { refusal, eligible } from '../auto-approve.ts';
 
@@ -101,4 +104,32 @@ test('refusal(): a stranger\'s GitHub issue stays, the owner\'s and the App\'s g
   assert.match(refusal(t({ body: 'Edit CLAUDE.md' }), NOBODY), /CLAUDE\.md/);
   assert.match(refusal(t({ createdBy: 'Manager' }), NOBODY), /manager/);
   assert.deepStrictEqual(eligible([t({ id: 'a', priority: 'low' }), t({ id: 'b', priority: 'high' }), t({ id: 'c', mark: 'hold' })], NOBODY).map((x) => x.id), ['b', 'a']);
+});
+
+test('through a real relay: a follow-up part waits in Triage while its blocker is open, is approved once it is set aside, and the idle line names the rule for one a rule leaves out', async (t) => {
+  const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await H.relay({ RELAY_AUTOPILOT_TICK_MS: '200', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
+  t.after(() => H.removeDir(gh));
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const pm = (await R.call('POST', '/terminals', { cwd: repo, role: 'pm', title: 'PM: an idea' })).body;
+  const token = await H.until(() => { try { return { 'X-Office-Token': H.sessionToken(pm.sessionId) }; } catch (e) { return null; } }, 'the PM token');
+  const file = async (title, extra?) => { const r = await R.call('POST', '/tickets', { title, priority: 'normal', kind: 'bug', body: BODY, ...extra }, token); assert.ok(r.body.ok, JSON.stringify(r.body)); return r.body.ticket.id; };
+  const ticket = async (id) => (await R.call('GET', '/tickets/' + id)).body.ticket;
+  assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotApproveTriage: true } })).status, 200);
+  const open = await file('A blocker still open');
+  assert.strictEqual((await R.call('POST', '/tickets/' + open + '/edit', { mark: 'hold' })).status, 200);
+  const dropped = await file('A blocker to set aside');
+  assert.strictEqual((await R.call('POST', '/tickets/' + dropped + '/move', { to: 'rejected' })).status, 200);
+  const waits = await file('Job part 2: the rest', { blockedBy: [open] });
+  const named = await file('Other part 2: the settings', { blockedBy: [dropped], body: BODY + '\nChange the settings page.' });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await H.until(async () => /Left in Triage, not approved by itself: .*names settings/.test((await R.call('GET', '/autopilot')).body.idle || ''), 'the idle line');
+  assert.match((await R.call('GET', '/autopilot')).body.idle, new RegExp(named));
+  assert.strictEqual((await ticket(waits)).status, 'triage', 'its blocker is open');
+  assert.strictEqual((await ticket(named)).status, 'triage');
+  assert.strictEqual((await R.call('POST', '/tickets/' + open + '/move', { to: 'rejected' })).status, 200);
+  await H.until(async () => (await ticket(waits)).approvedVia === 'auto', 'the approval of the part whose blocker is set aside');
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200);
+  for (const task of (await R.call('GET', '/tasks')).body.tasks) await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
 });
