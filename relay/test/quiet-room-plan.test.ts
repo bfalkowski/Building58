@@ -113,3 +113,48 @@ test('the push counts up: the first is 1, the next after 2 hours is 2, the one a
   track = sent(planOf(base({ track, now: NOW + PUSH_EVERY_MS })).track, NOW + PUSH_EVERY_MS);
   assert.strictEqual(planOf(base({ track, now: NOW + 2 * PUSH_EVERY_MS })).push.n, 3);
 });
+
+const HELD = [{ id: '2186', why: 'In Triage' }, { id: '2190', why: 'Waiting for 2186' }];
+const heldBase = (o?) => base(Object.assign({ prs: [], ready: [], held: HELD, building: false, activeAt: NOW - 15 * MIN, idle: 'nothing' }, o));
+
+test('held tickets, none startable and nothing building: the item at 15 minutes with each cause, the push at 30, neither before', () => {
+  const early = planOf(heldBase({ activeAt: NOW - 15 * MIN + 1 }));
+  assert.strictEqual(early.kind, 'busy');
+  assert.strictEqual(early.item, null);
+  const at15 = planOf(heldBase());
+  assert.strictEqual(at15.item.kind, 'quiet-room');
+  assert.match(at15.item.line, /2186 \(In Triage\), 2190 \(Waiting for 2186\)/);
+  assert.strictEqual(at15.push, null);
+  assert.strictEqual(at15.jam, null);
+  const justBefore = planOf(heldBase({ activeAt: NOW - 30 * MIN + 1, now: NOW }));
+  assert.strictEqual(justBefore.push, null);
+  const at30 = planOf(heldBase({ activeAt: NOW - 30 * MIN }));
+  assert.strictEqual(at30.push.n, 1);
+  assert.strictEqual(at30.push.ticket, '2186');
+  assert.match(at30.jam.fix, /2 held tickets/);
+  assert.ok(at30.item);
+});
+
+test('a task being built gives neither the item nor the push, and a startable Ready ticket uses the old rule', () => {
+  for (const age of [15, 30, 120]) {
+    const p = planOf(heldBase({ building: true, activeAt: NOW - age * MIN }));
+    assert.strictEqual(p.item, null);
+    assert.strictEqual(p.push, null);
+  }
+  assert.strictEqual(planOf(heldBase({ ready: ['1900'] })).kind, 'busy', 'startable work waits the full 30 minutes');
+});
+
+test('the held push repeats only after 6 hours, and with no held ticket the room says nothing to start', () => {
+  const track = sent(planOf(heldBase({ activeAt: NOW - 30 * MIN })).track, NOW);
+  assert.strictEqual(planOf(heldBase({ activeAt: NOW - 30 * MIN, track, now: NOW + 60000 })).push, null);
+  assert.strictEqual(planOf(heldBase({ activeAt: NOW - 30 * MIN, track, now: NOW + PUSH_EVERY_MS })).push.n, 2);
+  assert.strictEqual(planOf(heldBase({ held: [] })).kind, 'busy');
+  assert.strictEqual(planOf(heldBase({ held: [], activeAt: NOW - 31 * MIN })).kind, 'nothing');
+});
+
+test('the held line names five tickets and counts the rest', () => {
+  const held = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: 'H' + n, why: 'In Triage' }));
+  const line = planOf(heldBase({ held })).item.line;
+  assert.match(line, /H5 \(In Triage\) and 2 more\./);
+  assert.doesNotMatch(line, /H6/);
+});

@@ -400,7 +400,7 @@ test('setup: a failed or timed out setup is one item that names the cause, and t
 });
 
 test('the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low', () => {
-  assert.deepStrictEqual(SEVERITY.high, ['relay', 'main-fix', 'main', 'oom', 'one-way-door']);
+  assert.deepStrictEqual(SEVERITY.high, ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'quiet-room']);
   for (const k of SEVERITY.high) assert.strictEqual(severityOf(k), 'high');
   for (const k of SEVERITY.low) assert.strictEqual(severityOf(k), 'low');
   for (const k of [...SEVERITY.high, ...SEVERITY.low]) assert.ok(KINDS.includes(k), k + ' is not a Needs you kind');
