@@ -28,6 +28,15 @@ async function seen(R, id) {
   return [...text.matchAll(/event: out\ndata: "([^"]+)"/g)].map((m) => Buffer.from(m[1], 'base64').toString()).join('');
 }
 
+test('a Dev and a reviewer may not touch the files where a typed brief waits, and the acceptance runner is walled like the manager (ticket 1588)', () => {
+  for (const role of ['dev', 'reviewer']) {
+    for (const file of ['sessions.json', 'deliveries.json']) for (const tool of ['Read', 'Edit', 'Write']) assert.ok(seat.deny(role).some((r) => r.startsWith(tool + '(') && r.endsWith('/' + file + ')')), role + ' ' + tool + ' ' + file);
+  }
+  assert.ok(seat.deny('acceptance').includes('Edit(/' + ROOT + '/**)'), 'the runner cannot edit the relay\'s folder');
+  assert.ok(seat.deny('acceptance').some((r) => r.startsWith('Read(') && r.includes('/acceptance/**')), 'nor read the other scenarios');
+  assert.deepStrictEqual(seat.deny('pm'), [], 'a role with no walls stays free');
+});
+
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
   assert.deepStrictEqual(seat.deny('dev').filter((r) => !/\/acceptance\/\*\*|\/(sessions|deliveries)\.json\)$/.test(r)), ['AskUserQuestion']);
   assert.deepStrictEqual(seat.deny(null), []);
