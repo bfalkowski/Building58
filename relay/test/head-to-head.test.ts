@@ -6,7 +6,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
-import { relay, makeRepo, until, sessionToken } from './helpers.ts';
+import { relay, makeRepo, until, sessionToken, removeDir } from './helpers.ts';
 
 const SETS = { sets: { ours: { dev: { implement: 'implement' } }, theirs: { dev: { implement: 'tdd' } } } };
 
@@ -121,7 +121,7 @@ test('a task made on the tasks route cannot name itself a side of a head-to-head
 
 test('the Lead and Autopilot never merge a side of a head-to-head, and the person can', async (t) => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-h2h-'));
-  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  t.after(() => removeDir(scratch));
   process.env.RELAY_STATE_DIR = scratch;
   process.env.RELAY_SETTINGS_FILE = path.join(scratch, 'settings.json');
   const h2h = await import('../head-to-head.ts');
@@ -145,7 +145,7 @@ test('the Lead and Autopilot never merge a side of a head-to-head, and the perso
 
 test('a reviewer\'s brief names no skill set', async (t) => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'office-h2h-brief-'));
-  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  t.after(() => removeDir(scratch));
   process.env.RELAY_STATE_DIR = scratch;
   process.env.RELAY_SETTINGS_FILE = path.join(scratch, 'settings.json');
   const top = path.join(scratch, 'repo');
@@ -163,7 +163,9 @@ test('a reviewer\'s brief names no skill set', async (t) => {
 
 test('the ticket follows the side that merged, and the other side is closed', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-h2h-')));
-  const env = { RELAY_WIP_LIMIT: '8' };
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  t.after(() => removeDir(ghDir));
+  const env = { RELAY_WIP_LIMIT: '8', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir };
   const first = await relay(env, home);
   const repo = makeRepo(home);
   fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
@@ -194,7 +196,7 @@ test('a reviewer head-to-head: two reviews of one commit, one counted verdict', 
   const PRU = 'https://github.com/acme/widgets/pull/7';
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_WIP_LIMIT: '8', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600' }, null, { autoReview: true });
-  t.after(async () => { try { await R.stop(); } finally { fs.rmSync(ghDir, { recursive: true, force: true }); } });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }).trim();
   git(R.home, 'init', '-q', '--bare', origin);
@@ -259,5 +261,5 @@ test('the reviewer plan wants a set, and the second brief is blind and names the
   assert.strictEqual(body.set, 'theirs');
   assert.ok(body.prompt.includes(h2h.BLIND) && body.prompt.includes(h2h.INFO_MARK) && body.prompt.endsWith('Review it.'));
   assert.ok(h2h.isInfo({ info: true }) && !h2h.isInfo({}) && !h2h.isInfo(null));
-  fs.rmSync(scratch, { recursive: true, force: true });
+  removeDir(scratch);
 });
