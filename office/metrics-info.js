@@ -200,10 +200,10 @@
       bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
     },
     'card:merged': {
-      measures: 'How many tickets were merged each day, and how many of those a person had to merge.',
-      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise.',
+      measures: 'How many tickets were merged each day, and how many of those a person had to merge. The Ready line under the bars is how many approved tickets waited in Ready that day.',
+      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise. The Ready line is one sample a day, the count of tickets in Ready the first time the relay looked on that UTC day (relay/metrics-plan.ts, noteReady). A day the relay did not run has no point. See docs/manual/ready-line.md.',
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
-      bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
+      bad: 'A Ready line that climbs while the bars stay flat means approved work grows faster than the room finishes it: check the Tickets at once and Merges a day settings. Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
     'card:new-tickets': {
       measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
