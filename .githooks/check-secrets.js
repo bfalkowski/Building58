@@ -6,7 +6,7 @@
 // edits not yet committed count. It skips binary files. A secret already on main, or one from before
 // the check existed, is found. CI's Secret scan job runs it.
 // With --history, it reads every line any commit on any branch ever added, so a key that was committed and
-// later removed is found. The weekly security scan runs it (the Security scan workflow).
+// later removed is found. The weekly security scan runs it (.github/workflows/security.yml).
 // It never prints the value it found, so the secret does not end up in a terminal or a log.
 // A false alarm: put "secret-check: allow" on that line. Skip it once: git commit --no-verify.
 import fs from 'fs';
@@ -143,7 +143,7 @@ function main() {
       console.error('Commits in this repo\'s history add what looks like a secret:\n');
       for (const f of found) console.error('  ' + f);
       console.error('\nReplace the key at its source: it stays in the history after a new commit takes it out.');
-      console.error('A false alarm? Add "secret-check: allow" to that line. (' + path.basename(import.meta.filename) + ' --history)');
+      console.error('A false alarm? A past commit cannot change, so add a line to .githooks/history-allowed.txt: the first 10 characters of the commit, a space, file:line.');
       process.exit(1);
     }
     console.log('Secret scan: no secrets in the history.');

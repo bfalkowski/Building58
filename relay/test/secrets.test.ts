@@ -145,6 +145,17 @@ test('--diff passes once a later commit takes the secret out, and says the key i
   } finally { b.done(); }
 });
 
+test('--history names history-allowed.txt and its line format for a false alarm, and does not say to edit the line', () => {
+  const b = branch([{ 'a.js': 'const k = "' + AWS + '";\n' }, { 'a.js': 'x\n' }]);
+  try {
+    const r = scan(b.repo, '--history');
+    assert.strictEqual(r.ok, false);
+    assert.match(r.err, /\.githooks\/history-allowed\.txt/);
+    assert.match(r.err, /first 10 characters of the commit, a space, file:line/);
+    assert.ok(!r.err.includes('secret-check: allow'));
+  } finally { b.done(); }
+});
+
 test('--diff fails when it cannot read the diff', () => {
   const b = branch([{ 'a.js': 'x\n' }]);
   try {
