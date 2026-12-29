@@ -14,7 +14,7 @@
 // What the search leaves out: time (no clock but the one no-check wait and the counts of looks), the fault room (relay/test/fault-room.ts) keeps the time limits, the
 // pushes and the restarts; tasks with no PR; more than one PR (no turn to update); Exhibit; a PR closed or merged by a person; a bring-back that runs out (dev-gone);
 // a GitHub update that is lost for good (a person updates it); the checkout of a Dev (work-left-out); and each reason in LEFT_OUT, with why. Counts are small:
-// 2 reviews, 3 commits, 2 moves of main, 2 merges of main in a row, 3 looks at an update.
+// 2 reviews, 2 moves of main, 1 merge of main in a row, 3 looks at an update. Commits are not counted: each is numbered by its age among those the state still names.
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
