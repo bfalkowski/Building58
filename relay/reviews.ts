@@ -833,6 +833,26 @@ function reviewEmpty(channel, pr, fault = null) {
   return true;
 }
 
+const refusedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return r ? { head: r.head || null, refused: r.refused || null } : null; };
+function reviewRefused(channel, pr, move) {
+  const rec = recOf(channel, pr);
+  if (!rec) return false;
+  rec.refused = move.refused;
+  const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
+  if (move.act === 'hand' || !from) {
+    rec.failed = oneLine(move.why || 'Auto mode refused its reviewer, and the relay has nothing to start a new review from.', 300);
+    rec.pending = null;
+    save();
+    say(channel, 'The reviewer of PR ' + number(pr) + ' was refused by auto mode twice on one commit. ' + rec.failed, 'off');
+    return false;
+  }
+  if (!rec.first && !rec.pending) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
+  rec.why = null;
+  save();
+  say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A new review of the same commit starts.', 'wait');
+  return true;
+}
+
 const failedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return (r && r.failed) || null; };
 
 function setSwitch(channel, k, on) {
@@ -853,4 +873,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

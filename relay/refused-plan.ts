@@ -11,6 +11,14 @@
 //   clear  the task was handed and the Dev has since begun a turn (turnAt after the refusal) and ended it with no refusal: the mark goes and
 //          the task goes back to the state it was handed from (refused.from).
 // A refusal already marked (refused.at equals denied.at) is not acted on twice. A Dev still in a turn, waiting, or gone is not idle.
+//
+// A reviewer refused by auto mode (ticket 2289): reviewerMoveOf({ rec: { head, refused }, reviewer: { live, denied, posted } }) -> null or { act, refused, why }.
+// The review record keeps refused { head, count, at, command, reason }, counted for the head the reviewer reads.
+//   restart  the first refusal on this head (or the first on a new head, which starts the count over): the reviewer is stopped and a fresh
+//            review of the same head is queued, without a new count.
+//   hand     the second refusal on the same head: the reviewer is stopped, the PR's automatic review is marked failed with the command and the
+//            reason, and Needs you shows one item. A third refusal on that head, and a refusal already marked (same at), do nothing.
+// A reviewer that has posted, or is not idle, is left alone.
 import { oneLine } from './clean.ts';
 const BUILDING = ['building', 'changes_requested'];
 
@@ -33,4 +41,18 @@ function moveOf(f) {
   return { act: 'hand', refused: { command, reason, at: d.at, handed: true, from: task.state }, why: 'Auto mode refused its Dev: ' + what + (reason ? ' (' + reason + ')' : '') + '. Open its session and run it yourself, allow it, or tell the Dev what to do.' };
 }
 
-export { moveOf, BUILDING };
+function reviewerMoveOf(f) {
+  const { rec, reviewer } = f;
+  if (!rec || !rec.head || !reviewer || reviewer.posted || reviewer.live !== 'idle' || !reviewer.denied) return null;
+  const d = reviewer.denied, mark = rec.refused;
+  if (mark && mark.at === d.at) return null;
+  const same = !!mark && mark.head === rec.head;
+  if (same && mark.count >= 2) return null;
+  const command = oneLine(d.command, 200), reason = oneLine(d.reason, 200);
+  const refused = { head: rec.head, count: same ? mark.count + 1 : 1, at: d.at, command, reason };
+  if (refused.count === 1) return { act: 'restart', refused };
+  const what = command || 'a ' + (oneLine(d.tool, 40) || 'tool') + ' call';
+  return { act: 'hand', refused, why: 'Auto mode refused its reviewer twice on this commit: ' + what + (reason ? ' (' + reason + ')' : '') + '. Run it yourself, allow it, or review the PR yourself with Get a review.' };
+}
+
+export { moveOf, reviewerMoveOf, BUILDING };
