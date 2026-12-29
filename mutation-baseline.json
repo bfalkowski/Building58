@@ -71,6 +71,10 @@
     "made": 34,
     "caught": 31
   },
+  "relay/load-baseline-plan.ts": {
+    "made": 113,
+    "caught": 85
+  },
   "relay/main-red-plan.ts": {
     "made": 75,
     "caught": 34
