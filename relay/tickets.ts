@@ -103,6 +103,8 @@ import * as failuresModule from './failures.ts';
 import * as jamsModule from './jams.ts';
 import * as skillsModule from './skills.ts';
 import * as rulesModule from './rules.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
 import * as seatReceipt from './seat-receipt.ts';
 import * as receipt from './receipt.ts';
 import { keeper } from './brief-parts.ts';
@@ -1100,7 +1102,10 @@ async function askPm(channel, body, ctx) {
   const { top, base, repo } = ground;
   const pmSkills = skillsModule, first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
   const sink: Piece[] = [], kept = keeper(sink);
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: kept('skills', pmSkills.brief('pm', { started: first })) + kept('rules', rulesModule.brief()), sink };
+  const lessonHolder: { lessonBriefs?: any[] } = {};
+  const lessons = lessonsModule.blockFor('pm', lessonHolder, { repo: githubOf(repo), text: idea }, sink);
+  const keep = (t) => { if (t && lessonHolder.lessonBriefs) t.lessonBriefs = (t.lessonBriefs || []).concat(lessonHolder.lessonBriefs).slice(-20); };
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: kept('skills', pmSkills.brief('pm', { started: first })) + kept('rules', rulesModule.brief()), lessons, sink };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
@@ -1108,6 +1113,7 @@ async function askPm(channel, body, ctx) {
     const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); chatModule.announce(channel, said); };
     owedIdeas.set(key, { channel, terminal: seat.id, lost });
     const text = pmSkills.startWith(first, ideaForSeat({ ...args, repo }));
+    keep(seat);
     seatReceipt.record(seat.sessionId, 'pm', sink);
     delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text, on: (what, why) => { receipt.delivered(seat.sessionId, what === 'delivered', why); if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
@@ -1115,6 +1121,7 @@ async function askPm(channel, body, ctx) {
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);
   if (status >= 400) return [status, started];
   const typed = pmSkills.startWith(first, pmBrief(args));
+  keep(terminal.all(channel).find((t) => t.id === started.id));
   seatReceipt.record(started.sessionId, 'pm', sink, { repo: started.cwd });
   delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
@@ -1133,17 +1140,17 @@ async function seatPm(channel, from, ctx) {
   }
   if (status >= 400) return [status, started];
   const sink: Piece[] = [];
-  const typed = pmStanding(notes, sink);
+  const typed = pmStanding(notes, sink, { holder: terminal.all(channel).find((t) => t.id === started.id), repo: githubOf(bad ? from : ground.repo) });
   seatReceipt.record(started.sessionId, 'pm', sink);
   delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
 }
-const pmStanding = (notes, sink?: Piece[]) => { const kept = keeper(sink); return standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: kept('skills', skillsModule.brief('pm')) + kept('rules', rulesModule.brief()), sink }); };
+const pmStanding = (notes, sink?: Piece[], seat?: { holder: any; repo: string | null }) => { const kept = keeper(sink); return standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: kept('skills', skillsModule.brief('pm')) + kept('rules', rulesModule.brief()), lessons: lessonsModule.blockFor('pm', seat ? seat.holder : null, { repo: seat ? seat.repo : null }, sink), sink }); };
 async function briefPmAgain(channel, t) {
   const [bad, ground] = await pmGround(t.from || t.cwd);
   if (bad) console.error('The PM is briefed again without its notes file, since its repo could not be read: ' + ground.message);
   const sink: Piece[] = [];
-  const typed = pmStanding(bad ? '' : pmNotes.brief(ground.repo), sink);
+  const typed = pmStanding(bad ? '' : pmNotes.brief(ground.repo), sink, { holder: t, repo: githubOf(bad ? (t.from || t.cwd) : ground.repo) });
   seatReceipt.record(t.sessionId, 'pm', sink);
   delivery.promptOnce(channel, t.id, typed, seatReceipt.done(t.sessionId, (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); }));
 }

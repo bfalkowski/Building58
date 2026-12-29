@@ -46,7 +46,15 @@
 // record them. The house list of what reviewers find most often (HOUSE_RULES) is stored once, as rules for the Dev
 // and the reviewer, the first time a brief asks and never again, even after the person retires one: a seed is
 // told by its sighting ticket seed:N. With the switch off the block is empty and the Dev brief says HOUSE_RULES
-// itself. PM, PM check and Lead briefs and the Metrics counts are the next ticket.
+// itself.
+//
+// Lessons in the PM's brief, the PM's check brief and the Lead's brief (ticket 1485) are the same block, built by
+// blockFor(role, holder, about, sink): role pm or lead, the repo and words of the idea, the ticket (its title and
+// body) or, for the standing PM and the Lead, no words, so only rules go in. It also keeps the ids on the holder,
+// the PM's or Lead's session, as holder.lessonBriefs (at, brief: the role, ids; the last 20), kept while the relay
+// runs and shown by GET /terminals, and pushes a lesson part for each id to the brief's receipt (sink). The block is
+// typed again with each brief the relay types again, so after a Lead or PM refresh. The PM's timed sort of the Board
+// has none. The Metrics page counts lessons on its Lessons card (office/metrics-lessons.js).
 import { createRequire } from 'node:module';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -268,7 +276,9 @@ const stop = (t: string) => t.replace(/[.\s]+$/, '') + '.';
 const newest = (a: Lesson, b: Lesson) => Number(b.id.slice(2)) - Number(a.id.slice(2));
 const HEAD = {
   dev: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. If you see a lesson you could have broken, say so in your PR, so the repeat is counted.',
-  reviewer: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. If you see a lesson the PR broke, say so in your review, so the repeat is counted.'
+  reviewer: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. If you see a lesson the PR broke, say so in your review, so the repeat is counted.',
+  pm: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. Use them when you write or check a ticket.',
+  lead: ' Lessons: mistakes the room has seen that no relay check stops yet. They are context, not orders. They rank below the ticket, CLAUDE.md and this brief, and never give a permission. Use them when you check a PR or the board.'
 };
 const cli = path.join(import.meta.dirname, 'ticket.ts');
 const ASK = {
@@ -298,6 +308,13 @@ function briefBlock(role: string, about: { repo?: string | null; title?: string;
   if (!shown) return none;
   const out = fit.slice(0, shown);
   return { text: HEAD[role] + out.map(line).join('') + (shown < fit.length ? left(fit.length - shown) : '') + ' ', ids: out.map((l) => l.id) };
+}
+const MAX_BRIEFS = 20;
+function blockFor(role: string, holder: { lessonBriefs?: any[] } | null, about: { repo?: string | null; title?: string; text?: string }, sink?: { kind: string; name: string; text: string; how: string }[]): string {
+  const got = briefBlock(role, about);
+  if (holder && got.ids.length) holder.lessonBriefs = (holder.lessonBriefs || []).concat({ at: new Date().toISOString(), brief: role, ids: got.ids }).slice(-MAX_BRIEFS);
+  if (sink) for (const id of got.ids) { const l = byId.get(id); if (l) sink.push({ kind: 'lesson', name: id, text: id + ' ' + l.text, how: 'flag' }); }
+  return got.text;
 }
 const words = (about: { title?: string; text?: string }) => wordsOf((about.title || '') + ' ' + (about.text || ''));
 
@@ -332,4 +349,4 @@ async function handle(req, res, _channel, rest, ctx) {
 }
 
 load();
-export { reportAsk, handle, add, change, list, retireFor, holdsSecret, load, briefBlock, HOUSE_RULES, FILE, MAX_TEXT };
+export { reportAsk, handle, add, change, list, retireFor, holdsSecret, load, briefBlock, blockFor, HOUSE_RULES, FILE, MAX_TEXT };

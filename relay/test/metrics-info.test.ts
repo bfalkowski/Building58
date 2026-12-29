@@ -38,7 +38,7 @@ test('every entry has all four parts, each a real sentence in plain words', () =
 });
 
 test('a dial key names a dial and a card key names a card of a floor or of Plain', () => {
-  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room', 'dial-guide']));
+  const cards = new Set(Object.values(D.LAYOUT).flat().concat(['merged', 'per-ticket', 'where', 'outcomes', 'rounds', 'stalls', 'waits', 'this-room', 'dial-guide', 'lessons']));
   for (const key of Object.keys(I.INFO)) {
     const [kind, name] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
     if (kind === 'dial') assert.ok(D.ZONES[name], key + ' is a dial');
@@ -95,4 +95,11 @@ test('the cards that were pending have a text, and a key with no text is refused
   const keys = ['card:health-memory', 'card:health-events', 'card:health-processes', 'card:health-uptime', 'card:health-restarts', 'card:health-pauses', 'card:usd-day', 'card:usd-roles', 'card:tokens-day', 'card:tokens-roles', 'card:tokens-writes', 'card:tokens-role-day', 'card:tokens-biggest', 'card:tokens-none', 'card:dial-guide', 'notice:stall', 'notice:waits'];
   for (const key of keys) assert.ok(I.filled(I.get(key)), key + ' has no text');
   assert.ok(!I.filled(I.get('card:not-written')), 'a card with no text is not filled');
+});
+
+test('the Lessons card has a text that says what its three counts are', () => {
+  assert.ok(I.filled(I.INFO['card:lessons']), 'card:lessons has all four parts');
+  assert.match(I.INFO['card:lessons'].counted, /check ticket/);
+  assert.match(I.INFO['card:lessons'].counted, /check merged in ticket/);
+  assert.ok(!I.filled(I.INFO['card:not-a-card']), 'a card with no text is not filled');
 });
