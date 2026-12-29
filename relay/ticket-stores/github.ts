@@ -89,6 +89,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import * as state from '../state.ts';
+import { settled } from '../settled.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
@@ -405,6 +406,7 @@ function open(options) {
       await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: wrote });
       const after = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
       if (after.title !== now.title || after.body !== wrote) await unapprove(repo, after, note);
+      settled('ticket-approval:kept');
     } catch (e) { console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
   }
 
