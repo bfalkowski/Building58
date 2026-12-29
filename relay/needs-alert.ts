@@ -10,7 +10,7 @@
 //
 // The watch looks every 30 seconds (RELAY_NEEDS_ALERT_TICK_MS for a test). A push the webhook does not take, after the retries of alert.sendRetry, is not counted and is
 // tried again after a wait. What it sent is kept in RELAY_NEEDS_ALERT_FILE (needs-alert.json in the state folder), so a
-// restart does not send again. The push is a short title (the ticket or PR and the problem) and one sentence; the long line stays on Needs you. It is off by default (needsAlertMinutes 0).
+// restart does not send again. A row due at once (autopilot-off) with the wait at 0 and a push the webhook does not take is tried again after 5 minutes. The push is a short title (the ticket or PR and the problem) and one sentence; the long line stays on Needs you. It is off by default (needsAlertMinutes 0).
 import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import * as files from './store.ts';
