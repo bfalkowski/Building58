@@ -25,7 +25,7 @@
   const START = -135, SWEEP = 270;
   const DEFAULT_CAP = 10;
   const ZONES = {
-    merges: { title: 'Merges today', reads: "PRs merged today (UTC), against the Merges a day setting. Green under 75% of the cap, amber from 75%, red from 92%, where Autopilot stops for the day.", style: 'speedometer', better: 'cap', amber: 0.75, red: 0.92, min: 0, max: DEFAULT_CAP },
+    merges: { title: 'Merges today', reads: "PRs Autopilot merged today (UTC), against the Merges a day setting. Merges by a person are not counted. Green under 75% of the cap, amber from 75%, red from 92%, where Autopilot stops for the day.", style: 'speedometer', better: 'cap', amber: 0.75, red: 0.92, min: 0, max: DEFAULT_CAP },
     deploys: { title: 'Deploys a day', reads: "Updates a day that brought new code into the room (DORA). Too few means changes pile up.", style: 'speedometer', better: 'high', red: 1, green: 3, min: 0, max: 6 },
     review: { title: 'Review pressure', reads: "The share of ticket time spent waiting for a review or in review, from Where the time went. Much time in review slows every ticket.", style: 'gauge', better: 'low', green: 40, red: 60, min: 0, max: 100 },
     failure: { title: 'Change failure', reads: "The share of Updates followed by a red main, a rollback or a revert PR (DORA).", style: 'gauge', better: 'low', green: 15, red: 22, min: 0, max: 40 },
@@ -120,7 +120,7 @@
     const lead = enough && dora.leadTime && dora.leadTime.count && has(dora.leadTime.medianMinutes) ? dora.leadTime.medianMinutes / 60 : null;
     const noHelp = d.numbers ? d.numbers.noHelpShare : null;
     return {
-      merges: { value: today ? today.autopilot + today.person : 0, text: String(today ? today.autopilot + today.person : 0), sub: 'of ' + cap + ' a day' },
+      merges: { value: today ? today.autopilot : 0, text: String(today ? today.autopilot : 0), sub: 'of ' + cap + ' a day' },
       deploys: { value: enough ? dora.deployment.perDay : null, text: enough ? String(round1(dora.deployment.perDay)) : 'no data', sub: 'Updates a day' },
       review: { value: all ? ((Number(minutes.in_review) || 0) + (Number(minutes.waiting_review) || 0)) / all * 100 : null, sub: 'of ticket time in review' },
       failure: { value: has(failure) ? failure : null, sub: 'of Updates fail' },

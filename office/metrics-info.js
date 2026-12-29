@@ -17,8 +17,8 @@
 
   const INFO = {
     'dial:merges': {
-      measures: 'How many PRs were merged today (UTC), by Autopilot or by a person, against the Merges a day setting.',
-      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR merged today counts once. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes, while this dial also counts the ones a person made.',
+      measures: 'How many PRs Autopilot merged today (UTC), against the Merges a day setting. Merges by a person are not counted.',
+      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR Autopilot merged today counts once. A merge by a person does not count. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes.',
       good: 'Under 75% of the cap is green, from 75% is amber, from 92% is red. The scale runs from 0 to the cap. A day with 0 is fine when nothing was ready.',
       bad: 'Near the cap, Autopilot stops for the day and ready PRs wait for you or for tomorrow. Merge them yourself, or raise Merges a day in Settings if the room is healthy.'
     },

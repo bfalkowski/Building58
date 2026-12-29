@@ -105,7 +105,7 @@ const SAMPLE = {
 test('the eight readings come from the numbers GET /metrics already gives', () => {
   const list = D.dials(SAMPLE, { cap: 10 }), by = Object.fromEntries(list.map((x) => [x.key, x]));
   assert.deepStrictEqual(list.map((x) => x.key), D.ORDER);
-  assert.deepStrictEqual([by.merges.text, by.merges.zone, by.merges.sub], ['10', 'red', 'of 10 a day']);
+  assert.deepStrictEqual([by.merges.text, by.merges.zone, by.merges.sub], ['8', 'amber', 'of 10 a day']);
   assert.deepStrictEqual([by.deploys.text, by.deploys.zone], ['2.5', 'amber']);
   assert.deepStrictEqual([by.review.text, by.review.zone], ['50%', 'amber']);
   assert.deepStrictEqual([by.failure.text, by.failure.zone], ['33.3%', 'red']);
@@ -114,6 +114,14 @@ test('the eight readings come from the numbers GET /metrics already gives', () =
   assert.deepStrictEqual([by.restore.text, by.restore.zone], ['1 h', 'red']);
   assert.deepStrictEqual([by.nohelp.text, by.nohelp.zone], ['75%', 'green']);
   for (const x of list) assert.ok(x.text.length && x.limits.green && x.limits.amber && x.limits.red && x.reads, x.key + ' says its number, its limits and what it reads');
+});
+
+test('merges today counts only Autopilot merges against the cap, not the ones a person made', () => {
+  const day = (autopilot, person) => ({ ...SAMPLE, merged: { days: [{ day: '2026-12-06', autopilot, person }] } });
+  const merges = (data) => D.dials(data, { cap: 10 }).find((x) => x.key === 'merges');
+  assert.deepStrictEqual([merges(day(6, 5)).text, merges(day(6, 5)).zone], ['6', 'green'], 'under the cap whatever a person merged');
+  assert.deepStrictEqual([merges(day(10, 0)).text, merges(day(10, 0)).zone], ['10', 'red'], 'at the cap is red');
+  assert.deepStrictEqual([merges(day(0, 12)).text, merges(day(0, 12)).zone], ['0', 'green'], 'person merges alone never turn it red');
 });
 
 test('with no data every dial says so and shows no zone, rather than a false zero', () => {
