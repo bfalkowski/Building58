@@ -1,6 +1,7 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
+// until(fn, what) waits for the event up to 30 seconds times TEST_LOAD, which relay/test/run.js sets to the files it runs per core, rounded up, so a loaded run waits longer (loadOf, waitTries; T-2303).
 // R.settled(what) waits for the relay's next finished step of that name (relay/settled.ts), so a test does not poll; see relay/test/settled.test.ts.
 // R.settled(what, { fresh: true }) ignores steps that finished before the call. R.settledUntil(what, check, label) checks, and after each finished step of that name checks again.
 import { createRequire } from 'node:module';
@@ -58,7 +59,6 @@ const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The
 const node = () => onPath('node') || (() => { throw new Error('No node on PATH. This test checks what the room does for a node --test run.'); })();
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
-// The run (relay/test/run.js) sets TEST_LOAD to the files it runs per core, rounded up, so the limit grows with the load that slows each wait (T-2303).
 const loadOf = (jobs: number, cores: number) => Math.max(1, Math.ceil(jobs / Math.max(1, cores)));
 const waitTries = (tries: number | undefined, load: string | undefined) => (tries || 300) * Math.max(1, Math.ceil(Number(load)) || 1);
 const until = async (fn, what, tries?) => { for (let i = 0; i < waitTries(tries, process.env.TEST_LOAD); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
