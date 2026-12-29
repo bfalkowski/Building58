@@ -11391,6 +11391,32 @@
             ],
             "additionalProperties": true
           },
+          "proposals": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "outcomes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "outcomes",
+              "sources"
+            ],
+            "additionalProperties": true
+          },
           "github": {
             "type": "object",
             "properties": {
@@ -12662,6 +12688,7 @@
           "wakes",
           "refused",
           "newTickets",
+          "proposals",
           "leftovers",
           "github",
           "zero",
