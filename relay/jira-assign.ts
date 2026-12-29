@@ -10,7 +10,7 @@
 // ticket, once (the note starts with the comment's id). plan for it is mentionsOf(issue, { room, me }). The note text goes through oneLine (the name) and
 // keepLines (the comment, cut to 1500 characters). It changes no status and no priority. A ticket that is done or rejected, or holds the most notes it may, gets none.
 // run({ store, project, changes, room, me, busy, approved }) reads the changes (relay/jira-changes.ts) and acts on each; it returns the ids
-// started. busy(ticket) true (a start is under way or a task holds it) skips the ticket; approved(ticket) runs after the move. Tests: relay/test/jira-changes.test.ts.
+// started. busy(ticket) true (a start is under way or a task holds it) skips the ticket; approved(ticket) runs after the move. Tests: relay/test/jira-changes.test.ts, relay/test/jira-mentions.test.ts.
 import { neverText, NEVER_KIND } from './pm-approve.ts';
 import { oneLine, keepLines } from './clean.ts';
 import { MAX_NOTES } from './ticket-notes.ts';
