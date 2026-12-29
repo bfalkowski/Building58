@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 const require = createRequire(import.meta.url);
 const assert = require('node:assert');
-const { planOf, sent, QUEUE_MS, BACKUP_MS } = require('../store-health-plan.ts');
+const { planOf, sent, QUEUE_MS, BACKUP_MS, TICKET_MS } = require('../store-health-plan.ts');
 
 const MIN = 60000, HOUR = 60 * MIN;
 const T0 = Date.UTC(2026, 11, 28, 8, 0);
@@ -130,4 +130,19 @@ test('a save that is written starts the count again and the push with it; a save
   assert.match(q.items[0].line, /the last written at no time known/);
   const emptied = planOf(base({ now: T0 + 9 * MIN, queue: 0, track: sent(p.track, 'queue') }));
   assert.strictEqual(emptied.track.queuePushed, false);
+});
+
+test('Jira that has not answered for 14 minutes 59 seconds gives no item, 15 minutes gives one with a stable id, and no trouble gives none', () => {
+  const plan = planOf;
+  const since = Date.UTC(2026, 11, 28, 8, 0);
+  const at = (now, trouble) => plan({ now, store: 'files', queue: 0, lastSaveAt: null, since, canPush: true, track: null, ticketTrouble: trouble });
+  const trouble = { since, queue: 2, error: 'Jira did not answer GET /myself' };
+  assert.deepStrictEqual(at(since + TICKET_MS - 1000, trouble).items, []);
+  const one = at(since + TICKET_MS, trouble);
+  assert.strictEqual(one.items.length, 1);
+  assert.deepStrictEqual([one.items[0].kind, one.items[0].id], ['ticket-store', 'ticket-store|' + since]);
+  assert.match(one.items[0].line, /2 writes wait/);
+  assert.strictEqual(one.pushes.length, 0);
+  assert.strictEqual(at(since + 3 * TICKET_MS, trouble).items[0].id, one.items[0].id);
+  assert.deepStrictEqual(at(since + 3 * TICKET_MS, null).items, []);
 });

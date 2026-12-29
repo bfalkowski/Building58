@@ -50,6 +50,8 @@
 // (updated >= -Nm, with two minutes to spare), and asks for everything again every RELAY_JIRA_FULL_READ_MS. It pages.
 // A 429 waits for the Retry-After seconds Jira gives (at most 5 minutes) and tries again, up to 5 times in all. A 401 is one clear
 // error, and is never tried again.
+// An error that means Jira did not answer (no reply or a timeout of RELAY_JIRA_TIMEOUT_MS, 30 seconds; a 5xx; a 429 after the last try; a 408) has down: true,
+// so relay/jira-outbox.ts can tell it from an error Jira gave on purpose.
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -179,6 +181,7 @@ function open(options?) {
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
   const clock = o.now || Date.now;
+  const TIMEOUT = msOf(o.timeoutMs, 'RELAY_JIRA_TIMEOUT_MS', 30000) || 30000;
   const doFetch = o.fetch || fetch;
   const sleep = o.sleep || ((ms) => new Promise((done) => setTimeout(done, ms)));
   const auth = 'Basic ' + Buffer.from(user + ':' + token).toString('base64');
@@ -213,7 +216,12 @@ function open(options?) {
 
   async function call(method, path, body?, allow?) {
     for (let tries = 1; ; tries++) {
-      const res = await doFetch(url + '/rest/api/3' + path, { method, headers: { authorization: auth, accept: 'application/json', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      let res;
+      try {
+        res = await doFetch(url + '/rest/api/3' + path, { method, headers: { authorization: auth, accept: 'application/json', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
+      } catch (e) {
+        throw Object.assign(new Error('Jira did not answer ' + method + ' ' + path.split('?')[0] + ': ' + oneLine(e && e.message, 200)), { down: true });
+      }
       if (res.status === 429 && tries < MAX_TRIES) {
         const after = Number(res.headers.get('retry-after'));
         await sleep(Math.min(MAX_WAIT_MS, Number.isFinite(after) && after >= 0 ? after * 1000 : 5000));
@@ -224,7 +232,7 @@ function open(options?) {
       if (res.status === 401) throw Object.assign(new Error('Jira refused the sign-in (401). Check RELAY_JIRA_USER and RELAY_JIRA_TOKEN. Nothing was tried again.'), { status: 401 });
       let said = '';
       try { const j = JSON.parse(await res.text()); said = [].concat(j.errorMessages || [], Object.values(j.errors || {}), j.message ? [j.message] : []).join('; '); } catch (e) { said = ''; }
-      throw Object.assign(new Error('Jira said ' + res.status + ' to ' + method + ' ' + path.split('?')[0] + (said ? ': ' + oneLine(said, 300) : '')), { status: res.status });
+      throw Object.assign(new Error('Jira said ' + res.status + ' to ' + method + ' ' + path.split('?')[0] + (said ? ': ' + oneLine(said, 300) : '')), { status: res.status, down: res.status >= 500 || res.status === 429 || res.status === 408 });
     }
   }
 

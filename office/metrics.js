@@ -652,6 +652,8 @@
       rows = rows.concat([['Store', st.store], ['Last save written', whenText(st.lastSaveAt)], ['Saves waiting', st.queue, st.queue > 0]]);
       var mi = d.health.mirror;
       if (mi) rows = rows.concat([['Mirror tickets', mi.tickets], ['Mirror writes waiting', mi.queue, mi.queue > 0], ['Oldest unsent mirror write', mi.oldest ? whenText(mi.oldest) : 'none'], ['Last mirror compare', mi.compare ? whenText(mi.compare.at) + ', ' + mi.compare.count + (mi.compare.count === 1 ? ' difference' : ' differences') : 'none yet', !!mi.compare && mi.compare.count > 0]]);
+      var ts = d.health.ticketStore;
+      if (ts) rows = rows.concat([['Ticket store', ts.store], ['Last good read from it', ts.lastGoodReadAt ? whenText(ts.lastGoodReadAt) : 'none yet'], ['Last error from it', ts.lastError || 'none', !!ts.since], ['Writes waiting for it', ts.queue, ts.queue > 0]]);
       if (b) rows.push(['Last backup', b.at === null ? 'none yet' : whenText(b.at) + (b.ok === false ? ', and the last try failed' : ''), b.ok === false]);
     }
     facts(c, rows);
