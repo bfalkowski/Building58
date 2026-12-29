@@ -6,6 +6,7 @@
 //            call returns the ticket as it will be (the last good ticket with the queued writes applied). create is never queued, since the id is
 //            Jira's: while Jira is down, or writes wait, it throws and files nothing. An error Jira gave on purpose (a 400, a 401, a missing
 //            blocker) is thrown to the caller, never queued.
+//   links    putLink(channel, id, link) sends one remote link (a PR, ticket 2258) the same way as a note, and the queued link does not change the ticket as read.
 //   queue    kept in jira-outbox.json (RELAY_JIRA_OUTBOX_FILE), oldest first, one write sent at a time, so Jira sees them in the order they were made. Writes
 //            are made one at a time too, so a write that waits is never passed by a later one. A write that fails because Jira does not answer, or
 //            refuses the login (401, 403), stays at the head and is tried again after a wait that doubles from 1 second to 5 minutes (retryMs,
@@ -24,7 +25,7 @@ import { oneLine } from './clean.ts';
 import { redactJira } from './jira-settings.ts';
 import type { Clock, Timer } from './clock.ts';
 
-type Pending = { seq: number; channel: string; id: string; kind: 'update' | 'note'; data: any; person: boolean; at: string; tries: number; error: string | null };
+type Pending = { seq: number; channel: string; id: string; kind: 'update' | 'note' | 'link'; data: any; person: boolean; at: string; tries: number; error: string | null };
 type Options = { file?: string; clock?: Clock; env?: Record<string, string | undefined>; retryMs?: number; maxRetryMs?: number };
 
 const PRIVATE = ['id', 'createdAt', 'updatedAt', 'notes'];
@@ -56,6 +57,7 @@ function wrap(inner: any, options: Options = {}) {
     const out = copy(t);
     for (const w of saved.queue) {
       if (w.channel !== channel || w.id !== t.id) continue;
+      if (w.kind === 'link') continue;
       if (w.kind === 'note') out.notes = (out.notes || []).concat([copy(w.data)]);
       else Object.assign(out, copy(w.data));
       out.updatedAt = w.at;
@@ -67,7 +69,7 @@ function wrap(inner: any, options: Options = {}) {
     while (saved.queue.length) {
       const head = saved.queue[0];
       try {
-        const sent = head.kind === 'note' ? await inner.addNote(head.channel, head.id, head.data) : await inner.update(head.channel, head.id, head.data, { person: head.person });
+        const sent = head.kind === 'link' ? await inner.putLink(head.channel, head.id, head.data) : head.kind === 'note' ? await inner.addNote(head.channel, head.id, head.data) : await inner.update(head.channel, head.id, head.data, { person: head.person });
         if (sent) remember(head.channel, copy(sent));
       } catch (e) {
         head.tries++;
@@ -188,6 +190,9 @@ function wrap(inner: any, options: Options = {}) {
     },
     async addNote(channel: string, id: string, note: any, ...rest: any[]) {
       return one(channel, id, 'note', { by: note.by, text: note.text, at: iso(clock.now()) }, false, () => inner.addNote(channel, id, note, ...rest));
+    },
+    async putLink(channel: string, id: string, link: any) {
+      return one(channel, id, 'link', link, false, () => inner.putLink(channel, id, link));
     },
     kick,
     idle: (): Promise<void> => (running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve()),

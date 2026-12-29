@@ -2,7 +2,7 @@
 // start(options) listens on a free port of this computer and returns { url, user, token, issues, calls, close, ... }.
 // It answers only the calls the store makes (REST API version 3, basic auth of user and token):
 //   GET /myself, GET /project/KEY (404 when options.project is set to another key), GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
-//   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment,
+//   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment, GET and POST /issue/KEY/remotelink (a POST with a globalId already there updates that link; issue.links holds them),
 //   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
@@ -60,11 +60,11 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
+      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
-    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|properties\/([\w.-]+)))?$/.exec(p))) {
+    if ((m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)(?:\/(transitions|comment|remotelink|properties\/([\w.-]+)))?$/.exec(p))) {
       const issue = issues.get(m[1]);
       if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'] });
       if (!m[2]) {
@@ -86,6 +86,15 @@ function start(options?) {
           if (!to) return send(res, 400, { errorMessages: ['Transition is not valid.'] });
           issue.status = to.name; touch(issue);
           return send(res, 204);
+        }
+      } else if (m[2] === 'remotelink') {
+        if (req.method === 'GET') return send(res, 200, issue.links);
+        if (req.method === 'POST') {
+          const at = issue.links.findIndex((l) => body.globalId && l.globalId === body.globalId);
+          const link = { id: at >= 0 ? issue.links[at].id : issue.links.length + 1, ...body };
+          if (at >= 0) issue.links[at] = link; else issue.links.push(link);
+          touch(issue);
+          return send(res, at >= 0 ? 200 : 201, { id: link.id, self: 'x' });
         }
       } else if (m[2] === 'comment') {
         if (req.method === 'GET') return send(res, 200, { comments: issue.comments, total: issue.comments.length });
