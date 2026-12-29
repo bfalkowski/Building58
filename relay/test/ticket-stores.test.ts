@@ -610,8 +610,10 @@ test('github: a read after the first asks only for issues changed since, and sti
 test('github: GitHub does not move updated_at for a blocker change, so the default full read comes within 5 minutes', async (t) => {
   const s = onGithub();
   await s.create('p', { title: 'A', body: 'B', status: 'ready', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] });
-  const clock = { now: Date.now() };
-  t.mock.method(Date, 'now', () => clock.now);
+  const { setSystemTime } = require('bun:test');
+  const clock = { at: Date.now(), get now() { return this.at; }, set now(v) { this.at = v; setSystemTime(new Date(v)); } };
+  clock.now = clock.at;
+  t.after(() => setSystemTime());
   const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 1000, keyFile: path.join(s.dir, 'key') });
   const lists = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter((l) => /issues\?state=all/.test(l));
   await fresh.list('p');
@@ -649,8 +651,10 @@ test('github: gets after a restart or a stale list share one list read and read 
   const f = { body: '', status: 'ready', priority: 'normal', blockedBy: [] };
   const ids = [];
   for (const title of ['A', 'B', 'C', 'D']) ids.push((await s.create('p', { ...f, title })).id);
-  const clock = { now: Date.now() };
-  t.mock.method(Date, 'now', () => clock.now);
+  const { setSystemTime } = require('bun:test');
+  const clock = { at: Date.now(), get now() { return this.at; }, set now(v) { this.at = v; setSystemTime(new Date(v)); } };
+  clock.now = clock.at;
+  t.after(() => setSystemTime());
   const fresh = github.open({ repo: 'p=o/r', gh: fakeGh, cacheMs: 1000, keyFile: path.join(s.dir, 'key') });
   const lines = () => fs.readFileSync(path.join(s.dir, 'calls.log'), 'utf8').split('\n').filter(Boolean);
   const singles = () => lines().filter((l) => /GET \S+\/issues\/\d+( |$)/.test(l)).length;
