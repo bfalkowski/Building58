@@ -213,17 +213,23 @@ test('the Lead starts only what a person approved, and only when every blocker i
     await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.briefed, 'the brief');
     assert.strictEqual((await startAs(theirs.id, leadToken)).status, 200);
   });
-  await t.test('a rejected blocker holds the Lead back, and you judge it', async () => {
-    for (const task of (await R.call('GET', '/tasks')).body.tasks) await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
+  await t.test('a rejected blocker is settled: the Lead starts the ticket and it gets a note, and an open blocker still holds it', async () => {
     const dropped = await file('Dropped');
     await move(dropped.id, 'rejected');
     const after = await file('After the dropped one', undefined, { blockedBy: [dropped.id] });
+    const open = await file('Still open');
+    const waits = await file('After the open one', undefined, { blockedBy: [open.id] });
+    assert.strictEqual((await startAs(waits.id, leadToken)).body.error, 'blocked');
+    const first = (await R.call('GET', '/tasks')).body.tasks.find((x) => x.ticket === theirs.id);
+    await until(async () => /GOT\[Your task is to build/.test(await R.screen(first.worker.terminal)), 'the brief typed');
+    await R.hook({ hook_event_name: 'UserPromptSubmit', session_id: first.owner.sessionId.slice(0, 12) });
+    await until(async () => (await R.call('GET', '/tasks/' + first.id)).body.task.briefed, 'the brief');
+    for (const task of (await R.call('GET', '/tasks')).body.tasks) await R.call('POST', '/tasks/' + task.id + '/move', { to: 'done' });
     const r = await startAs(after.id, leadToken);
-    assert.strictEqual(r.body.error, 'blocker_not_done');
-    assert.match(r.body.message, new RegExp(dropped.id + ' was rejected or is not on the Board'));
-    const plain = await file('Plain one');
-    assert.strictEqual((await startAs(plain.id, leadToken)).body.error, 'one_at_a_time', 'the blocked one is skipped in Board order, and the last start still holds the next');
-    assert.strictEqual((await startAs(after.id)).status, 200, 'you can still start it');
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    const notes = (await R.call('GET', '/tickets/' + after.id)).body.ticket.notes;
+    assert.ok(notes.some((n) => n.text.includes('Blocked by ' + dropped.id + ', which was rejected or set aside, so it counts as settled')), JSON.stringify(notes));
+    assert.deepStrictEqual((await R.call('GET', '/tickets/' + waits.id)).body.ticket.notes, []);
   });
 });
 
