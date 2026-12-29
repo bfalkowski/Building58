@@ -12,7 +12,7 @@
 // the file's whole group at once, so no Chromium outlives its file (T-1226). That also ends what a file
 // left behind in its group before the held-output check below can see it. Only a process in a group of
 // its own still fails that check.
-// Each file is told TEST_LOAD, the files run per core rounded up, and until (relay/test/helpers.ts) lengthens its limit by it, and so does the per-test timeout (T-2303).
+// Each file is told TEST_LOAD, the files run per core rounded up, and until (relay/test/helpers.ts) lengthens its limit by it, and so do the per-test timeout and the file's time limit (T-2303).
 // Browser files share the room's 4 browser slots (relay/test/browser/budget.js), which run.js tells each
 // file about as BROWSER_SLOTS. In the room a run of only browser files uses 3 files at a time, not 6,
 // unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
@@ -60,8 +60,8 @@ const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (f
 const everyBrowser = files.every((f) => path.dirname(f) === path.join(import.meta.dirname, 'browser'));
 const BROWSER_SLOTS = browserSlots.sizeOf(process.env);
 const JOBS = browserSlots.jobsOf(process.env, everyBrowser);
-const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600);
 const LOAD = loadOf(JOBS, os.availableParallelism());
+const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600 * LOAD);
 const HELD_SECONDS = 5;
 const RUN_ID = process.pid + '-' + crypto.randomBytes(4).toString('hex');
 const SLOTS = sizeOf(process.env.TEST_SLOTS);
