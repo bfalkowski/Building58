@@ -79,10 +79,6 @@
     "made": 236,
     "caught": 124
   },
-  "relay/manager-watch-plan.ts": {
-    "made": 209,
-    "caught": 169
-  },
   "relay/mechanic-plan.ts": {
     "made": 142,
     "caught": 116

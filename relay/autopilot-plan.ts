@@ -40,6 +40,7 @@ import { stateOf, failedOf } from './pipeline.ts';
 import { UNPUSHED } from './merge-hold.ts';
 import * as githubRepoModule from './github-repo.ts';
 import * as setupFiles from './setup-files.ts';
+import * as securityReview from './security-review.ts';
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
@@ -62,12 +63,12 @@ function lookOrder(list, tickets, owedAt) {
 
 const baseOf = (task) => (task && task.base) || 'main';
 type Step = { act: string; why?: string; for?: string; reason?: string; [more: string]: any };
-function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?): Step {
+function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?, setup?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', cond: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
-  const locked = lockedOf(files, own);
+  const locked = lockedOf(files, own, setup);
   if (locked.length) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: onlyAPerson(locked) };
   const step = forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
   return step.act === 'merge' && emptyBody(pr) ? { act: 'wait', cond: 'body-empty', why: EMPTY_BODY_WHY } : step;
@@ -84,7 +85,12 @@ const emptyBodyTell = (rec, pr) => {
 };
 const bodyBack = (rec, pr) => !!rec.emptyBodyTold && typeof pr.body === 'string' && !emptyBody(pr);
 const nothingMoved = (minutes, why) => 'Nothing moved it for ' + minutes + ' minutes' + (why ? ' (' + why + ')' : '') + '.';
-const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+const lockedOf = (files, own?, setup?) => {
+  const base = [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+  if (setup === 'cleared') return base.filter((f) => !securityReview.gated(files).includes(f));
+  if (setup === 'held') return [...new Set(base.concat(securityReview.gated(files)))];
+  return base;
+};
 const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges' +
   (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
