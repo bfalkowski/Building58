@@ -226,7 +226,7 @@ With Jira as the ticket store, or as the mirror, a test run's output or a browse
 - Allowed types: `txt`, `log`, `json`, `md`, `out`, `xml`, `png`, `jpg`, `jpeg`, `gif`, `webp`. A path that is missing, that leaves the worktree (also through a link), or that is of another type is left out and logged. Nothing else changes.
 - **Size limit.** `RELAY_JIRA_ATTACH_LIMIT` bytes, 1000000 by default. A file over the limit is not attached. The room adds one comment that names it, with its size and the limit, and says the rest of the evidence is in the PR.
 - **Key scrub.** A text file goes through the key scrub before it is sent, so Jira holds no key. A picture cannot be scrubbed, so one whose bytes hold a key shape is not attached, and the comment says so. File names go through the one-line clean-up and the scrub.
-- **Once.** A file is attached once for a ticket, name and content, also after a restart (`jira-attachments.json`). The comment about files left out is made once for the same list.
+- **Once.** A file is attached once for a ticket, name and content, also after a restart. The comment about files left out is made once for the same list.
 - The files wait in the write queue while Jira does not answer, and go in order. A file Jira refuses (a 4xx) is logged and the queue goes on.
 - The account needs the project permission **Create attachments**. The start check names a missing one in its one line (the same line as the fields above), and the room works without it.
 - The Jira site address and the account email stay in settings, never in a ticket, a PR or these docs.
