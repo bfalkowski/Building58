@@ -55,3 +55,18 @@ test('2116: a closed PR clears none of them', () => {
   assert.strictEqual(check('stalled', closed, { why: RED_MAIN, main: 'green' }), null);
   assert.strictEqual(check('work-left-out', closed, { why: 'x', checkout: 'clean' }), null);
 });
+
+test('update-stuck and update-failed clear when the PR is no longer behind main, not while it is behind or unknown', () => {
+  for (const reason of ['update-stuck', 'update-failed']) {
+    assert.match(check(reason, pr()), /^PR 7 is no longer behind main$/, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: 'BEHIND' })), null, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: 'UNKNOWN' })), null, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: '' })), null, reason);
+    assert.strictEqual(check(reason, { ...pr(), state: 'CLOSED' }), null, reason);
+  }
+});
+test('update-workflow clears only when a person pushed and the PR is no longer behind', () => {
+  assert.match(check('update-workflow', pr({ headRefOid: NEW })), /^a person updated PR 7 with main \(head bbbbbbb\) and it is no longer behind$/);
+  assert.strictEqual(check('update-workflow', pr()), null, 'not pushed');
+  assert.strictEqual(check('update-workflow', pr({ headRefOid: NEW, mergeStateStatus: 'BEHIND' })), null, 'pushed but still behind');
+});
