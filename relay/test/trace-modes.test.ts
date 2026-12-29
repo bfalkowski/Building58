@@ -102,6 +102,14 @@ test('the same tool with another input is another call, and a long spin counts o
   assert.deepStrictEqual([traceModes.spins([]), traceModes.signature('Read', { a: 1 }) === traceModes.signature('Read', { a: 1 })], [false, true]);
 });
 
+test('a spin read from a transcript reaches the Metrics totals, and a session that did not spin stays out of them', (t) => {
+  const store = plan.blank(), NOW = Date.parse('2026-12-04T12:00:00.000Z');
+  plan.noteTrace(store, 's1', 'T-1', 'a1b2c3', NOW, counts(t, run(repeat([A, B], 10))));
+  plan.noteTrace(store, 's2', 'T-2', 'a1b2c4', NOW, counts(t, run(repeat([A, B, C, D], 10))));
+  const x = plan.build({ now: NOW, range: '1d', traces: store.traces }).traces;
+  assert.deepStrictEqual(x.totals.spinning, { label: traceModes.KEYS.spinning, sessions: 1, count: 1, share: 50 });
+});
+
 test('a transcript is read once: without trace there is no count', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trace-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
