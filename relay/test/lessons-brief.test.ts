@@ -155,3 +155,15 @@ test('the house rules come in the order of their seed number, so a tight budget 
   assert.ok(mixed.indexOf('Person rule before') < mixed.indexOf(HOUSE[0]), 'the person\'s rule first');
   for (const l of lessons.list()) if (HOUSE.includes(l.text)) assert.strictEqual(l.source, 'session');
 });
+
+test('a house rule stored with source person is made a session rule by the next brief, and a person\'s own rule stays', () => {
+  const rows = fs.readFileSync(lessons.FILE, 'utf8').trim().split('\n').map((x) => JSON.parse(x));
+  for (const r of rows) if (r.seen[0].ticket && /^seed:/.test(r.seen[0].ticket)) r.source = 'person';
+  fs.writeFileSync(lessons.FILE, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  lessons.load();
+  assert.ok(lessons.list().some((l) => l.source === 'person' && HOUSE.includes(l.text)), 'the control: stored as person');
+  block();
+  for (const l of lessons.list()) assert.strictEqual(l.source, HOUSE.includes(l.text) ? 'session' : l.source);
+  assert.ok(lessons.list().every((l) => !HOUSE.includes(l.text) || l.source === 'session'));
+  assert.strictEqual(lessons.list().find((l) => l.text === 'Person rule before the house.').source, 'person');
+});

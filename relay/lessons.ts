@@ -299,7 +299,7 @@ function briefBlock(role: string, about: { repo?: string | null; title?: string;
   const seen = new Set<string>();
   const fit: Lesson[] = [];
   const pool = [...byId.values()].filter((l) => !l.retired && (l.roles.includes(role) || l.roles.includes('all')) && (l.repo === 'all' || (!!repo && l.repo.toLowerCase() === repo)));
-  const rules = pool.filter((l) => l.tier === 'rule').sort((a, b) => Number(b.source === 'person') - Number(a.source === 'person') || (seedNo(a) && seedNo(b) ? seedNo(a) - seedNo(b) : newest(a, b)));
+  const rules = pool.filter((l) => l.tier === 'rule').sort((a, b) => Number(b.source === 'person') - Number(a.source === 'person') || (seedNo(a) || seedNo(b) ? (seedNo(a) || Infinity) - (seedNo(b) || Infinity) || 0 : newest(a, b)));
   const findings = pool.filter((l) => l.tier !== 'rule' && [...wordsOf(l.text)].some((w) => mine.has(w))).sort(newest);
   for (const l of [...rules, ...findings]) { const k = sameText(l.text); if (!seen.has(k)) { seen.add(k); fit.push(copy(l)); } }
   const line = (l: Lesson) => ' ' + l.id + ' ' + stop(l.text);
