@@ -113,7 +113,7 @@ function pause(opts, channel) {
   saved.ignored = null;
   if (!was && why === 'manager') saved.managerAt = saved.managerAt.filter((x) => at - x < DAY).concat(at);
   keep(); arm();
-  if (!was) jam(saved.on.channel, saved.on.why === 'manager' ? 'manager: ' + saved.on.reason : saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.when(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.when(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
+  if (!was) jam(saved.on.channel, saved.on.why === 'manager' ? 'manager: ' + saved.on.reason : saved.on.why === 'sign-in' ? 'paused because Claude rejected the sign-in' : saved.on.why === 'usage-limit' ? 'paused for Claude\'s usage limit' + (until ? ' until ' + plan.whenUtc(until, at) : '') : 'paused by the person' + (until ? ' until ' + plan.whenUtc(until, at) : '') + (o.now ? ', sessions stopped at once' : ''));
   else if (o.now && !was.now) jam(saved.on.channel, 'stopped the working sessions at once');
   console.log(reasonOf(saved.on));
   if (!was) void alert.paused(saved.on);

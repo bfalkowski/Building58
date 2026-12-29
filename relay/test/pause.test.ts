@@ -59,7 +59,7 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
 
   const jams = (await R.call('GET', '/jams?range=1d')).body.jams.filter((j) => /^pause:/.test(j.fix));
   assert.deepStrictEqual(jams.map((j) => j.kind), ['other', 'other', 'other']);
-  assert.match(jams[0].fix, /^pause: paused by the person until/);
+  assert.match(jams[0].fix, /^pause: paused by the person until (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC$/);
   assert.match(jams[1].fix, /^pause: stopped the working sessions at once/);
   assert.match(jams[2].fix, /^pause: resumed by the person after/);
 });
