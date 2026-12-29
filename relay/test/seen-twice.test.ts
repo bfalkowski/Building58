@@ -45,7 +45,12 @@ test('no item after one sighting, one after two, one after a third, and each ans
   assert.strictEqual((await answer({ lesson: 'L-1', answer: 'file', priority: 'urgent' })).status, 400);
   assert.strictEqual((await answer({ lesson: 'L-1', answer: 'file', kind: 'docs' })).status, 400);
   assert.strictEqual((await answer({ lesson: 'L-1', answer: 'file', text: 'My key is ' + 'AKIA' + 'IOSFODNN7EXAMPLE' })).status, 400, 'a key in the draft is refused');
+  const repo = H.makeRepo(R.home);
+  const dev = (await R.call(POST, '/terminals', { cwd: repo })).body;
+  const token = { 'X-Office-Token': await H.until(() => { try { return H.sessionToken(dev.sessionId); } catch (e) { return null; } }, 'the token') };
+  for (const what of ['file', 'cannot', 'drop']) assert.ok([401, 403].includes((await answer({ lesson: 'L-1', answer: what }, token)).status), 'a session\'s token cannot answer: ' + what);
   assert.strictEqual((await items()).length, 3, 'refused answers change nothing');
+  assert.deepStrictEqual((await R.call(GET, '/lessons')).body.lessons.filter((l) => l.check || l.cannotCheck || l.retired), [], 'and the lessons are as they were');
 
   const filed = await answer({ lesson: 'L-1', answer: 'file', title: 'Check: no sleeps', text: 'The relay refuses a sleep in a test.', kind: 'jam' });
   assert.strictEqual(filed.status, 200);
