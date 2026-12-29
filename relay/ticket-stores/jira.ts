@@ -105,7 +105,7 @@ const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
 const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
-const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent,priority';
+const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
 const clean = (v) => noHidden(keepLines(v));
@@ -567,7 +567,7 @@ function open(options?) {
       if (have !== want) fields[agentId] = want;
     }
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
-    if (!priorities) priorities = await namesAt('/priority');
+    if (!priorities || !priorities.length) priorities = await namesAt('/priority');
     const named = priorities.find((n) => sameName(n, priorityOf(ticket.priority)));
     if (named && !(f && f.labels.includes(LABEL + 'priority-' + ticket.priority))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
     const room = roomOf(ticket);
