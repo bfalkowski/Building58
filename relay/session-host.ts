@@ -17,6 +17,9 @@
 // A session that cannot start, such as one whose command line is too long (E2BIG), gets its error as output
 // and an exit, and every other session keeps running.
 //
+// The connection that asks for a handoff is not the relay's, so the host sends it nothing but the handoff reply, and the supervisor
+// skips any other line a host from before this change sends it, so a busy session never turns a handoff into "undefined". The same goes for the adopt and commit steps, and the old host skips any other line a new host sends it.
+//
 // Update hands the host over without ending a session. A change to this file (or to jobs.ts, session-user.ts or
 // pty-holder.py) does not wait for a stop and start by hand: when the relay restarts for an Update, the
 // supervisor (relay/supervisor.ts) sends { op: 'handoff' } and this host does, in this order:
@@ -318,11 +321,12 @@ function serve(socket) {
       link = await phase(dial(newSocket, Date.now() + limit, () => exitedEarly));
       const reader = lines(link);
       link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code, cg: s.cg || null })) }) + '\n');
-      const ack = await phase(reader.next());
+      const answer = async () => { for (;;) { const m = await reader.next(); if (m.op === 'ack' || m.op === 'nak' || m.op === 'done') return m; } };
+      const ack = await phase(answer());
       if (ack.op !== 'ack') throw new Error(ack.op === 'nak' ? 'the new host refused: ' + ack.why : 'the new host answered ' + ack.op);
       committed = true;
       link.write(JSON.stringify({ op: 'commit' }) + '\n');
-      const done = await phase(reader.next());
+      const done = await phase(answer());
       if (done.op !== 'done') throw new Error(done.op === 'nak' ? 'the new host refused: ' + done.why : 'the new host answered ' + done.op);
       link.destroy();
       quiet(() => fs.rmSync(socket, { force: true }));
@@ -342,7 +346,7 @@ function serve(socket) {
         let m; try { m = JSON.parse(line); } catch (e) { continue; }
         if (!m || typeof m !== 'object') continue;
         if (m.op === 'watch') { watcher = conn; continue; }
-        if (client !== conn) { if (client) client.destroy(); client = conn; }
+        if (client !== conn && !['handoff', 'adopt', 'commit'].includes(m.op)) { if (client) client.destroy(); client = conn; }
         handle(m, conn);
       }
     });
@@ -407,8 +411,8 @@ function launch() {
       c = await dial(host.socket, Date.now() + 2000);
       const reader = lines(c);
       c.write(JSON.stringify({ op: 'handoff' }) + '\n');
-      const r = await withLimit(reader.next(), 2 * ackMs() + 2000, 'the host did not answer in ' + Math.round((2 * ackMs() + 2000) / 1000) + ' seconds, so it may be from before the handoff');
-      if (!r.ok) return { ok: false, why: r.why };
+      const r = await withLimit((async () => { for (;;) { const m = await reader.next(); if (m.op === 'handoff') return m; } })(), 2 * ackMs() + 2000, 'the host did not answer in ' + Math.round((2 * ackMs() + 2000) / 1000) + ' seconds, so it may be from before the handoff');
+      if (!r.ok) return { ok: false, why: String(r.why || 'the host refused without saying why') };
       handed = true;
       host.socket = r.socket; host.pid = r.pid;
       watch = await dial(r.socket, Date.now() + 2000).then((w) => { w.write(JSON.stringify({ op: 'watch' }) + '\n'); w.on('error', () => {}); return w; }, () => null);

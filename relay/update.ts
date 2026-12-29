@@ -14,9 +14,8 @@
 // While it waits, it holds saved messages only for RELAY_UPDATE_HOLD_MS. After Update waits at most, it restarts anyway.
 // and #update-hold.
 //
-// After a rollback the folder is on the last good commit, off main, and Update refuses to pull there until a person
-// checks out main. Once origin's main has moved past the commit that failed, it does not refuse: it takes the new main
-// forward and puts the folder back on main. It never goes to the commit that failed (relay/relay-behind.ts, and the
+// After a rollback the folder stays on main, which goes back to the last good commit (relay/rollback.ts), so the next Update
+// needs no person. It takes the new main forward, and it never goes to the commit that failed (relay/relay-behind.ts, and the
 // steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.ts).
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
@@ -90,7 +89,7 @@ const STEPPING = () => SUPERVISED && rollback.ON();
 const RUN = crypto.randomBytes(6).toString('hex');
 let LOADED = null;
 try { LOADED = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* not a git folder: Update says so when pressed */ }
-function rolledBack() { const r = rollback.read().rollback; return r && LOADED && (r.running === LOADED || r.running === rollback.head()) && !rollback.onBranch() ? r : null; }
+function rolledBack() { const r = rollback.read().rollback; return r && LOADED && (r.running === LOADED || r.running === rollback.head()) ? r : null; }
 const FORCED_FILE = state.file('update-forced.json');
 const TOOL_WAIT_MS = () => (Number(process.env.RELAY_UPDATE_TOOL_WAIT_MS) >= 1 ? Number(process.env.RELAY_UPDATE_TOOL_WAIT_MS) : 60000);
 const TOOL_STALE_MS = 10 * 60 * 1000;

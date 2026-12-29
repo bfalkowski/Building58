@@ -20,7 +20,7 @@ const waitFor = async (fn, what, ms?) => {
 };
 const BROKEN = 'console.error("room link ?key=" + process.env.RELAY_KEY + " and " + "sk-" + "a1B2".repeat(8));\nprocess.stderr.write("x".repeat(150000) + "\\n");\nprocess.stderr.write("the last printed line\\n", () => process.exit(1));\nsetInterval(() => {}, 1000);\n';
 
-test('a rollback files one ticket per failed commit, and main moving past it brings the folder back to main', async (t) => {
+test('a rollback files one ticket per failed commit, and the folder stays on main, so main moving past it brings an Update', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-')));
   const src = path.join(home, 'src'), origin = path.join(home, 'origin.git'), dir = path.join(home, 'relay-folder');
   sh(home, 'init', '-q', '-b', 'main', src);
@@ -84,13 +84,12 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
   await t.test('and the relay does not start an Update for the commit that failed', async () => {
     await settled();
     const r = await post({});
-    assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error, 'not_main');
+    assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error, 'pull_failed');
     assert.doesNotMatch(R.output(), /so the main poll starts an update/);
   });
 
   await t.test('a second rollback on the same commit adds a note and files no new ticket', async () => {
-    sh(dir, 'checkout', '-q', 'main');
-    assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), broken);
+    sh(dir, 'reset', '-q', '--hard', broken);
     assert.strictEqual((await post({})).status, 202);
     const second = await rolledBackFrom(broken, firstRollback.at);
     assert.notStrictEqual(second.at, firstRollback.at);
@@ -116,9 +115,9 @@ test('a rollback files one ticket per failed commit, and main moving past it bri
     assert.strictEqual(polled(), 1, 'the poll tried the main that moved past the failed commit, once');
   });
 
-  await t.test('a new commit on origin\'s main brings one Update, which passes and puts the folder back on main', async () => {
+  await t.test('a new commit on origin\'s main brings one Update, which passes', async () => {
     await settled();
-    assert.throws(() => sh(dir, 'symbolic-ref', '-q', 'HEAD'), 'the folder is off main after the rollback');
+    assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main', 'the folder stays on main after the rollback');
     fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replaceAll(BROKEN, ''));
     const fixed = commitAll(src, 'the fix'); sh(src, 'push', '-q', 'origin', 'main');
     await waitFor(() => good().commit === fixed && !good().rollback, 'the fix to pass its check');

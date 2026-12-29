@@ -200,3 +200,21 @@ test('a session that already ended, whose exit nobody has read, is handed over w
   assert.strictEqual(ended && ended.exited, true, 'its exit is told once the relay lists');
   assert.ok(alive(pids[A]));
 });
+
+for (const [name, extra, ok] of [['a failed one leaves host.sock reachable', { RELAY_HOST_HANDOFF_FILE: STUB, HANDOFF_STUB_MODE: 'nak' }, false], ['a good one hands over', {}, true]] as any[]) {
+  test('a session that prints during the handoff does not turn the answer into undefined: ' + name, async (t) => {
+    const { host, c } = await started({ ...Object.fromEntries(NO_USER.map((k) => [k, undefined])), ...extra }, t);
+    c.send(spawnMsg('cccccccccccc', 'while true; do echo tick; sleep 0.01; done'));
+    await until(() => /tick/.test(c.output('cccccccccccc')), 'the chatty session to print');
+    await c.close();
+    const old = host.socket;
+    const r: any = await host.handoff();
+    assert.strictEqual(r.ok, ok, String(r.why));
+    if (ok) { assert.strictEqual(r.count, 3); return; }
+    assert.match(r.why, /stub says no/, 'the real reason, never undefined');
+    assert.strictEqual(host.socket, old);
+    const still = await connect(old);
+    assert.strictEqual((await still.list()).length, 3, 'the old host answers on its own host.sock');
+    await still.close();
+  });
+}
