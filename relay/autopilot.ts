@@ -166,12 +166,12 @@ import * as pushHold from './push-hold.ts';
 import * as baseRefOf from './base-ref.ts';
 import * as pipeline from './pipeline.ts';
 import * as noCheckRun from './no-check.ts';
-import { oneLine, keepLines } from './clean.ts';
+import { oneLine } from './clean.ts';
 import { lastSaid } from './last-said.ts';
 import * as noPrHold from './no-pr-hold-plan.ts';
 import * as reviewWait from './review-wait-plan.ts';
 import * as dismissedItems from './needs-dismissed.ts';
-import { scrub } from './scrub.ts';
+import * as failing from './failing-checks.ts';
 import * as conflictText from './conflict-text.ts';
 import * as pmCheckModule from './pm-check.ts';
 import * as failuresModule from './failures.ts';
@@ -1125,7 +1125,15 @@ const REDBACK_KEY = (task) => 'autopilot-red-back ' + task.pr;
 const FIXBACK_KEY = (task) => 'autopilot-fix-back ' + task.pr;
 function tellAgain(channel, task, rec, d) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
-  if (d.for === 'red') { if (!waiting(REDBACK_KEY(task))) delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + ' Run gh pr checks ' + task.pr + ' to see which check failed. Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.' }); return; }
+  if (d.for === 'red') {
+    if (waiting(REDBACK_KEY(task))) return;
+    const p = pipeline.on() ? pipeline.of(task.pr) : null, checks = (p && p.failed) || [];
+    const after = ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.';
+    const send = (what) => delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + what + after });
+    if (checks.length) failing.textOf(checks, task.repo).then((lines) => send(' The failing checks:\n' + lines + '\n'));
+    else send(' Run gh pr checks ' + task.pr + ' to see which check failed.');
+    return;
+  }
   const v = latest(rec), url = v && postOf(channel, v);
   if (d.for !== 'fix' || !url || waiting(FIXBACK_KEY(task))) return;
   delivery.save(channel, { key: FIXBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
@@ -1214,15 +1222,13 @@ function enqueued(channel, task, rec, head) {
   tasks.setState(channel, task, 'queued', BY, 'Autopilot: PR ' + number(task.pr) + ' is in the merge queue.');
   note(channel, 'PR ' + number(task.pr) + ' (' + (task.ticket || task.title) + ') is in the merge queue.');
 }
-const LOG_LINES = 20;
 async function failedInGroup(task) {
   const n = task.pr.split('/').pop();
   try {
     const list = JSON.parse(await ghDoor.run(['run', 'list', '--event', 'merge_group', '--limit', '30', '--json', 'databaseId,workflowName,conclusion,url,headBranch'], { cwd: task.repo }));
     const run = list.find((r) => new RegExp('/pr-' + n + '-').test(r.headBranch || '') && ['failure', 'timed_out', 'startup_failure'].includes(String(r.conclusion || '').toLowerCase()));
     if (!run) return null;
-    let tail = '';
-    try { tail = keepLines(scrub(await ghDoor.run(['run', 'view', String(run.databaseId), '--log-failed'], { cwd: task.repo, timeout: 60000 })).trim().split('\n').slice(-LOG_LINES).join('\n'), 4000); } catch (e) { tail = ''; }
+    const tail = await failing.tailOf(task.repo, run.databaseId);
     let jobs = [];
     try { jobs = JSON.parse(await ghDoor.run(['run', 'view', String(run.databaseId), '--json', 'jobs'], { cwd: task.repo })).jobs.filter((j) => String(j.conclusion).toLowerCase() === 'failure').map((j) => j.name); } catch (e) { jobs = []; }
     return { line: oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '') + ' (' + run.url + ')'), check: oneLine(run.workflowName + (jobs.length ? ', ' + jobs.join(', ') : '')), tail };
