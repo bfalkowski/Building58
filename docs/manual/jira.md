@@ -66,3 +66,21 @@ The rule: a ticket in Triage that a person assigns to the room user counts as th
 - the one who assigned it is the room's own account (the API token's account, or the room user itself);
 - its title or body names `docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys, or a session edited its text after it was filed. It stays in Triage with one note that says why, and the person approves it there;
 - it is no longer assigned to the room user, or is not in Triage.
+
+## Comments on the ticket
+
+With Jira as the ticket store, the room adds one short comment to the Jira ticket at each change of state of its task, from the account of the API token. The comment says the state and, once the task has one, the PR link:
+
+| When | The comment starts |
+| --- | --- |
+| The room starts the ticket | `Started` |
+| The task has a PR | `PR opened.` and the link |
+| The review is on | `In review.` |
+| The review asks for changes | `The review asked for changes.` |
+| The room hands it to the person | `Handed to the person` |
+| The PR merges | `Merged.` (`Done.` if the task ends without a merged PR) |
+
+- One comment for each change of state, not one for each line of the log. The same state twice in a row gives no second comment, also after a restart. A state that comes back after another (in review, changes, in review) is a change, and is commented.
+- The comment text goes through the room's one-line clean-up, so a session cannot put control characters or a long text in it.
+- While Jira does not answer, the comment waits in the write queue (see above) and is sent in order when Jira is back. The task is never held for it. If Jira refuses the comment on purpose, the relay logs one line, does not retry it by itself, and the next change of state is commented as usual.
+- The room's comments are in the ticket's notes on the Board too, as notes by "the relay".
