@@ -314,7 +314,7 @@
   }
 
   var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
-  var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review'];
+  var SKILLS = ['Skills used', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skills used by name', 'Verify when owed', 'PRs with no self-review'];
   function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev sessions that opened a PR never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
   function tileList(d) {
     var n = d.numbers;
@@ -327,11 +327,11 @@
       ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log, target 0'],
       ['Clean first try', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'merged by Autopilot, no review sent it back, never blocked'],
       ['Merged with no person', n.noPersonShare === null ? 'none yet' : Math.round(n.noPersonShare) + '%', 'merged by Autopilot, no hand-over, no jam fixed by hand'],
-      ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['Skills used', String(d.skills.calls), skillRoles(d.skills)],
       ['Skills typed in', sumOf(d.skills.starts, 'started') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'started')],
       ['Skills a session ran itself', sumOf(d.skills.starts, 'ran') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'ran')],
       ['Skills by step', String(sumOf(d.skills.starts, 'started') + sumOf(d.skills.starts, 'ran')), startSteps(d.skills.starts)],
-      ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
+      ['Skills used by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
       ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', selfReviewText(d.skills.selfReview)]
     ];
@@ -450,6 +450,18 @@
       ['Ticket to merge, median minutes', x.leadTime.ticketToMerge.medianMinutes === null ? '' : x.leadTime.ticketToMerge.medianMinutes], ['Change failure rate, percent', x.enough && f.ratePercent !== null ? f.ratePercent : NO],
       ['Time to restore, median minutes', x.enough ? (x.restore.medianMinutes === null ? '' : x.restore.medianMinutes) : NO], ['Time to restore, longest minutes', x.enough ? (x.restore.longestMinutes === null ? '' : x.restore.longestMinutes) : NO]
     ]);
+  }
+
+  function drawRedWeeks(d) {
+    var w = d.redWeeks, c = card('red-weeks', 'Red runs on main', 'Red runs on main in each of the last 4 weeks, and how many were a timeout in a test the merged PR did not touch.', true);
+    var total = sum(w.map(function (x) { return x.reds; }));
+    if (!total) return empty(c, 'No red run on main in the last 4 weeks.');
+    var rows = w.map(function (x) { return [x.from.slice(0, 10) + ' to ' + x.to.slice(0, 10), x.reds, x.timeouts]; });
+    var box = document.createElement('div');
+    box.className = 'dora';
+    box.innerHTML = rows.map(function (r) { return '<div class="tile"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + '</div><div class="d">' + esc(r[2]) + ' of them a timeout in an untouched test</div></div>'; }).join('');
+    c.appendChild(box);
+    table(c, ['Week', 'Red runs', 'Timeouts in untouched tests'], rows);
   }
 
   function drawMerged(d) {
@@ -999,7 +1011,7 @@
   }
 
   var DRAW = {
-    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
@@ -1071,7 +1083,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

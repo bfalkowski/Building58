@@ -8,12 +8,14 @@
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
 // fix" with the run link (needsOf). A ticket that names the red but cannot start (held back by a proposal or a hold, blocked, in Triage, not approved: autopilot-plan canStart) is not the fix: the relay files its own, with a title that names the run, a first line "Filed by the red-main rule." that no hold or proposal applies to, and Autopilot starts it outside Tickets at once; watchFix does the same when the fix it named turns out not to start (ticket 2060). A rerun that gh refuses is a high Needs you item with the command to run (refusedLine), and so is a red with no fix named for 30 minutes (stuckLine). A relay restart counts the 30 minutes from the restart (rec.seen). When the fix ticket exists and no task builds it for 15 minutes (idleSince, plan.unbuiltLine), Needs you says so too. The records are kept in RELAY_MAIN_RED_FILE (main-red.json in the state folder), the newest
 // 50, so a restart does not rerun a run again. What it decides is rows of relay/main-red-rules.ts (ticket 1941 part 5): this file reads
-// the run, builds the facts, asks the rows and carries out the act. See
+// the run, builds the facts, asks the rows and carries out the act. For a red it sees for the first time it also marks the red record timeout when the failed log says a test timed out in a file the merge did not change (gh api compare of the first parent, relay/red-weeks-plan.ts, the Red runs on main card). See
 import * as state from './state.ts';
 import { oneLine } from './clean.ts';
 import * as flake from './flake-plan.ts';
 import * as networkPlan from './network-rerun-plan.ts';
 import * as plan from './main-red-plan.ts';
+import * as redWeeks from './red-weeks-plan.ts';
+import * as updates from './updates.ts';
 import * as rules from './main-red-rules.ts';
 import * as autopilotPlan from './autopilot-plan.ts';
 import * as files from './store.ts';
@@ -66,6 +68,14 @@ async function rerunNetwork(channel, rec) {
   chat.announce(channel, 'Main is red on ' + short(rec.url) + ' only because the runner could not reach GitHub. The relay reran the failed jobs once and filed no ticket. If they fail again, the fix ticket is filed.');
 }
 
+async function markTimeout(main, log) {
+  try {
+    const m = plan.runOf(main.run.url);
+    const compare = JSON.parse(await gh.run(['api', 'repos/' + m.repo + '/compare/' + main.run.sha + '~1...' + main.run.sha], { timeout: 30000 }));
+    updates.markRed(main.repo, main.branch, main.run.sha, redWeeks.timeoutOf(log, (compare.files || []).map((f) => String(f.filename || ''))));
+  } catch (e) { console.error('Main red: could not tell whether ' + main.run.url + ' was a timeout: ' + e.message); }
+}
+
 async function ensureFix(channel, rec, passed) {
   const all = await tickets().listAll(channel);
   const found = plan.fixOf(all, rec, (t) => !!tasks.ofTicket(channel, t) || t.status === 'started' || autopilotPlan.canStart(t, all));
@@ -90,6 +100,7 @@ async function observe(channel, main) {
     const names = flake.readable(flake.testsOf(log));
     rec = recs[key] = { channel, repo: main.repo, branch: main.branch, url: main.run.url, workflow: main.run.workflow, at: main.run.at, tests: names, reran: false, seenNotRed: false, second: false, filed: false, seen: Date.now() };
     save();
+    await markTimeout(main, log);
     const all = await tickets().listAll(channel);
     f.fresh = true;
     f.network = networkPlan.decide({ logs: [log], head: main.run.url, rec: null }).act === 'rerun';

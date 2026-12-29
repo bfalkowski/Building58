@@ -25,14 +25,14 @@
   const START = -135, SWEEP = 270;
   const DEFAULT_CAP = 10;
   const ZONES = {
-    merges: { title: 'Merges today', reads: "PRs merged today (UTC), against the Merges a day setting. Green under 75% of the cap, amber from 75%, red from 92%, where Autopilot stops for the day.", style: 'speedometer', better: 'cap', amber: 0.75, red: 0.92, min: 0, max: DEFAULT_CAP },
+    merges: { title: 'Merges today', reads: "PRs Autopilot merged today (UTC), against the Merges a day setting. Merges by a person are not counted. Green under 75% of the cap, amber from 75%, red from 92%, where Autopilot stops for the day.", style: 'speedometer', better: 'cap', amber: 0.75, red: 0.92, min: 0, max: DEFAULT_CAP },
     deploys: { title: 'Deploys a day', reads: "Updates a day that brought new code into the room (DORA). Too few means changes pile up.", style: 'speedometer', better: 'high', red: 1, green: 3, min: 0, max: 6 },
     review: { title: 'Review pressure', reads: "The share of ticket time spent waiting for a review or in review, from Where the time went. Much time in review slows every ticket.", style: 'gauge', better: 'low', green: 40, red: 60, min: 0, max: 100 },
     failure: { title: 'Change failure', reads: "The share of Updates followed by a red main, a rollback or a revert PR (DORA).", style: 'gauge', better: 'low', green: 15, red: 22, min: 0, max: 40 },
     desks: { title: 'Desks working', reads: "The average number of desks working at once, from the desk samples. Idle desks under it show the share of staffed desks that were idle.", style: 'speedometer', better: 'high', red: 2, green: 5, min: 0, max: 9 },
     lead: { title: 'Lead time', reads: "The median time from a PR's first commit to the Update that brought it in (DORA).", style: 'speedometer', better: 'low', green: 8, red: 16, min: 0, max: 24 },
     restore: { title: 'Restore', reads: "The median time until main is green again after a failure (DORA).", style: 'gauge', better: 'low', green: 15, red: 30, min: 0, max: 60 },
-    nohelp: { title: 'No help', reads: "The share of tickets Autopilot started that merged first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
+    nohelp: { title: 'No help', reads: "The share of merged tickets that Autopilot took first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
   };
   const CACHE_GOOD = 'most of what a turn reads comes from the cache: 85% or more for each role.';
   ZONES.cache = { title: 'Cache hit', reads: 'The share of the input a session read from the cache, not paid again: cache reads over input, cache writes and cache reads, for each role. Low means the context is written again and again.', style: 'gauge', better: 'high', red: 60, green: 85, min: 0, max: 100 };
@@ -45,7 +45,7 @@
     '3': ['desks', 'lead', 'undone', 'pm'],
     '4': ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'],
     h: ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses'],
-    b: ['cpu', 'delay', 'memory', 'dora']
+    b: ['cpu', 'delay', 'memory', 'dora', 'red-weeks']
   };
   const FLOORS = [
     { id: '1', name: 'Flow' },
@@ -120,7 +120,7 @@
     const lead = enough && dora.leadTime && dora.leadTime.count && has(dora.leadTime.medianMinutes) ? dora.leadTime.medianMinutes / 60 : null;
     const noHelp = d.numbers ? d.numbers.noHelpShare : null;
     return {
-      merges: { value: today ? today.autopilot + today.person : 0, text: String(today ? today.autopilot + today.person : 0), sub: 'of ' + cap + ' a day' },
+      merges: { value: today ? today.autopilot : 0, text: String(today ? today.autopilot : 0), sub: 'of ' + cap + ' a day' },
       deploys: { value: enough ? dora.deployment.perDay : null, text: enough ? String(round1(dora.deployment.perDay)) : 'no data', sub: 'Updates a day' },
       review: { value: all ? ((Number(minutes.in_review) || 0) + (Number(minutes.waiting_review) || 0)) / all * 100 : null, sub: 'of ticket time in review' },
       failure: { value: has(failure) ? failure : null, sub: 'of Updates fail' },

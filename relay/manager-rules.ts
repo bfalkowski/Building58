@@ -13,13 +13,12 @@
 //   findings(board, rows = ROWS) -> [{ key, kind, row, jam, ticket, task, terminal, repo, title, reason, say, about: { tasks, tickets, prs } }]
 //
 // board:
-//   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, skipMs, waitingMs, behindMs }
+//   now, limits { buildingMs, checkFails, briefMs, slotMs, handoffs, waitingMs, behindMs }
 //   tasks   [{ id, ticket, title, repo, pr, state, slot, terminal, dev: 'live' | 'waiting' | 'gone' | null, movedAt, since, checks: [{ name, heads }], ciGreen }]
 //           slot: the task counts toward the WIP limit. movedAt: the latest hook, push or PR change. since: when the task last changed.
 //           waiting: for a task in waiting_on_you, { reason, since, verdict: 'merge' | 'fix' | null }; the reason is the hand-over's, from autopilot
 //   seats   [{ terminal, role: 'Dev' | 'reviewer', task, ticket, repo, who, startedAt, briefed }]
 //   runs    [{ task, ticket, repo, outcome: 'handed' | 'merged' }], oldest first
-//   ready   [{ id, title, repo, rejected: [ids], since }]
 //   waiting-long: a task in waiting_on_you past limits.waitingMs, whose hand-over reason is in CHECKABLE (the relay's own belief, not
 //   the person's decision) or whose last review says merge with green CI. BY_DESIGN reasons (protected-file, merged-by-person) never count.
 //   behind: board.behind { merges, since, says } is set while the relay runs code behind main (relay/relay-behind.ts lineOf). It is a sign
@@ -80,13 +79,6 @@ function handoffs(board, wait) {
     tasks: streak.map((r) => r.task).filter(Boolean), tickets: streak.map((r) => r.ticket).filter(Boolean), prs: []
   })];
 }
-function skipped(board, wait) {
-  return board.ready.filter((r) => r.rejected.length && r.since && board.now - r.since >= wait).map((r) => {
-    const them = r.rejected.join(', ');
-    return finding('skip ' + r.id, 'skip', { ticket: r.id, repo: r.repo, title: r.title }, r.id + ' is in Ready, and Autopilot skips it because ' + them + ' ' + (r.rejected.length === 1 ? 'was' : 'were') + ' rejected.', r.id + ' waits on ' + them + ', which was rejected.');
-  });
-}
-
 const CHECKABLE = ['silent', 'stalled', 'news-untold', 'rounds'];
 const BY_DESIGN = ['protected-file', 'merged-by-person'];
 function waitingLong(board, wait) {
@@ -114,7 +106,6 @@ const ROWS = [
   { id: 'brief', jam: 'other', owner: 'manager', step: 3, next: 4, wait: 'briefMs', check: unbriefed },
   { id: 'slot', jam: 'dev-idle', owner: 'manager', step: 3, next: 4, wait: 'slotMs', check: slots },
   { id: 'handoffs', jam: 'handed-over', owner: 'manager', step: 3, next: 4, wait: 'handoffs', check: handoffs },
-  { id: 'skip', jam: 'other', owner: 'manager', step: 3, next: 4, wait: 'skipMs', check: skipped },
   { id: 'waiting-long', jam: 'handed-over', owner: 'manager', step: 3, next: 4, wait: 'waitingMs', check: waitingLong },
   { id: 'behind', jam: 'update-waits', owner: 'manager', step: 3, next: 4, wait: 'behindMs', check: behind }
 ];

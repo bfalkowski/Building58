@@ -13,6 +13,8 @@
 //   reruns a known-flaky failed job once, POST /rerun
 //   sets the priority and place of a linked ticket, and merges linked duplicates, only while no blocked Dev runs
 //   (ticketMay, used by relay/tickets.ts)
+// More than 3 asks in a row to merge main on one PR (relay/main-asks.ts) open a channel for that PR, #failure-merge-main-<number>, and tell the Lead
+// with the count (askedMain); it ends with its PR as a push hold's does.
 // Only the person and the Lead's token open or link. Every route answers only the room page and sessions here.
 import path from 'path';
 import * as config from './config.ts';
@@ -27,6 +29,8 @@ import * as mainCi from './main-ci.ts';
 import { oneLine } from './clean.ts';
 import * as plan from './failures-plan.ts';
 import { localOnly } from './local-only.ts';
+import * as conflictText from './conflict-text.ts';
+import * as mainAsks from './main-asks.ts';
 import * as ticketsModule from './tickets.ts';
 import * as jamsModule from './jams.ts';
 
@@ -103,7 +107,9 @@ async function fixed(channel, room, pr) {
   for (const other of others) {
     const t = taskOfPr(channel, other);
     if (!t || tasks.prMerged(channel, t)) continue;
-    tell(channel, devOf(channel, other), 'failure-fixed-' + f.key + '-' + other, 'Main now has the fix for the check "' + f.key + '" (' + nameOfPr(pr) + '). Merge main. If your own fix commit conflicts with it or repeats it, drop yours and keep main\'s. Then carry on.');
+    const seen = pipeline.of(other);
+    if (seen && seen.head) await askedMain(channel, t, seen.head);
+    tell(channel, devOf(channel, other), 'failure-fixed-' + f.key + '-' + other, 'Main now has the fix for the check "' + f.key + '" (' + nameOfPr(pr) + '). Merge main. If your own fix commit conflicts with it or repeats it, drop yours and keep main\'s.' + await conflictText.shortRunFor(t.worktree, t.base || 'main') + ' Then carry on.');
   }
   tell(channel, lead(channel), 'failure-fixed-' + f.key + '-lead', 'The fix for the check "' + f.key + '" merged (' + nameOfPr(pr) + '). The room told the other blocked Devs. Ask for the review of the next PR that waits, and check the channel closes.');
   if (f.tickets.length) await ticketsModule.closeForFailure(channel, f.tickets, pr, others, f.key);
@@ -138,9 +144,27 @@ function pushRefused(channel, pr, text) {
   return true;
 }
 
+const ownRoom = (f) => !!(f.pushHold || f.mainAsks);
+async function askedMain(channel, task, head) {
+  const key = channel + ' ' + task.pr;
+  const got = await mainAsks.record(key, head, task.worktree ? (args) => tasks.git(task.worktree, args) : null);
+  if (!got.over) return got;
+  const rkey = 'merge-main-' + (String(task.pr).match(PR_URL) || [])[1];
+  let room = roomFor(channel, rkey);
+  if (!room) {
+    const failure = { key: rkey, prs: [task.pr], tickets: [], fixedBy: null, fixedAt: null, openedAt: new Date().toISOString(), jammed: true, mainAsks: true };
+    room = chat.openFailureRoom(channel, plan.roomNameOf(rkey), failure, nameOfPr(task.pr) + ' was asked to merge main more than ' + mainAsks.LIMIT + ' times in a row. The Lead reads this channel.');
+    if (!room) return got;
+  }
+  const text = nameOfPr(task.pr) + ' was asked to merge main ' + got.n + ' times in a row, with no push of its own in between, and main moved again each time. Limit: ' + mainAsks.LIMIT + '.';
+  chat.sayIn(channel, room.name, text);
+  tell(channel, lead(channel), 'merge-main-' + rkey + '-' + got.n, text + ' ' + READ(room.name) + ' Decide whether another merge of main is worth asking for, or whether it should wait until main holds still.');
+  return got;
+}
+
 function endPushRooms(channel, prs) {
   for (const room of rooms(channel)) {
-    if (!room.failure.pushHold) continue;
+    if (!ownRoom(room.failure)) continue;
     const p = prs.find((x) => x.pr === room.failure.prs[0]);
     if (!p || p.merged || p.closed || !p.open) chat.archiveFailureRoom(channel, room.name, 'its PR is done');
   }
@@ -153,7 +177,7 @@ async function sweep(channel, input?) {
   try {
     const gathered = (input && input.prs) || gather(channel);
     endPushRooms(channel, gathered);
-    const open = rooms(channel).filter((r) => !r.failure.pushHold).map((r) => ({ key: r.failure.key, prs: r.failure.prs, fixedBy: r.failure.fixedBy, lastAt: Math.max(Date.parse(r.createdAt) || 0, r.lastAt ? Date.parse(r.lastAt) : 0) }));
+    const open = rooms(channel).filter((r) => !ownRoom(r.failure)).map((r) => ({ key: r.failure.key, prs: r.failure.prs, fixedBy: r.failure.fixedBy, lastAt: Math.max(Date.parse(r.createdAt) || 0, r.lastAt ? Date.parse(r.lastAt) : 0) }));
     const now = (input && input.now) || Date.now();
     const actions = plan.plan({ rooms: open, prs: gathered, now });
     for (const a of actions) { try { await apply(channel, a); } catch (e) { console.error('Failure channel ' + a.key + ': ' + e.message); } }
@@ -275,4 +299,4 @@ function begin() {
   config.every('chatPollSeconds', async () => { for (const channel of tasks.channels()) await sweep(channel); }, 1000);
 }
 
-export { pushRefused, begin, sweep, handle, ticketMay, linked, bothLinked, leadLines, openRoom, rooms, rerun, rerunFailed, shareFailure, nameOfPr, RELAY, NOT_ON };
+export { askedMain, pushRefused, begin, sweep, handle, ticketMay, linked, bothLinked, leadLines, openRoom, rooms, rerun, rerunFailed, shareFailure, nameOfPr, RELAY, NOT_ON };
