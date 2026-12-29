@@ -94,3 +94,25 @@ test('a feature ticket, or one that is busy, is not approved by assignment; a pl
   assert.deepStrictEqual([out, seen], [[plain.id], [plain.id]]);
   assert.deepStrictEqual((await Promise.all([feat, busy, plain].map((t) => s.get('p', t.id)))).map((t) => t.status), ['triage', 'triage', 'ready']);
 });
+
+test('an assignment cut off from the search changelog is found by paging the issue changelog; one in the search is not paged', async () => {
+  const f = await start({ searchChangelog: 2, changelogPage: 2 }); fakes.push(f);
+  const s = jira.open({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'k', cacheMs: 0, now: () => Date.parse('2026-12-28T10:00:30Z'), sleep: async () => {} });
+  const long = await file(s, 'Long'), plain = await file(s, 'Plain'), other = await file(s, 'Other');
+  const changes = await s.changes('p', BEFORE, 'acct-room');
+  await changes.look();
+  for (const who of ['a', 'b', 'c']) f.assign(long.id, 'acct-' + who, 'acct-' + who);
+  f.assign(long.id, 'acct-room', 'acct-boss');
+  f.assign(plain.id, 'acct-room', 'acct-boss');
+  f.assign(other.id, 'acct-a', 'acct-boss');
+  f.calls.length = 0;
+  const seen = await changes.look();
+  const of = (t) => seen.find((i) => i.key === t.id);
+  assert.deepStrictEqual(of(long).history.map((h) => h.to), ['acct-a', 'acct-b', 'acct-c', 'acct-room']);
+  assert.deepStrictEqual(of(plain).history.map((h) => h.to), ['acct-room']);
+  const paged = f.calls.filter((c) => c.path.endsWith('/changelog'));
+  assert.deepStrictEqual([...new Set(paged.map((c) => c.path))], ['/issue/' + long.id + '/changelog']);
+  assert.strictEqual(paged.length, 2);
+  const out = await run({ store: s, project: 'p', changes: { look: async () => seen, fail() {} }, room: 'acct-room', me: 'acct-me' });
+  assert.deepStrictEqual(out.sort(), [long.id, plain.id].sort());
+});
