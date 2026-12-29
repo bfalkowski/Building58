@@ -47,6 +47,7 @@ import * as roomHealth from './room-health.ts';
 import * as sessionCgroup from './session-cgroup.ts';
 import * as config from './config.ts';
 import * as storeHealth from './store-health.ts';
+import * as egressRefused from './egress-refused.ts';
 import * as wipSnapshots from './wip-snapshots.ts';
 import * as incidents from './incidents.ts';
 import { localOnly } from './local-only.ts';
@@ -309,7 +310,7 @@ async function handle(req, res, channel, rest, ctx) {
   const data: Record<string, any> = plan.build(input);
   data.load.baseline = loadBaseline.view(store.room, store.desks);
   data.improving = improvingOf(channel, now);
-  data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), wip: wipSnapshots.view() });
+  data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), wip: wipSnapshots.view(), egress: egressRefused.view(process.env, now) });
   data.pauses = incidents.pauseMonths(channel);
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
