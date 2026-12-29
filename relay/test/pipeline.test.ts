@@ -98,8 +98,8 @@ const QUIET = 3000;  // longer than the no-checks wait below, and the relay asks
 test('automatic reviews wait for a green pipeline', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
   t.after(() => removeDir(ghDir));
-  const prs = {};
-  const answer = (pr, head?, checks?, state?) => { prs[pr] = { state: state || 'OPEN', headRefOid: head, statusCheckRollup: checks }; writeAnswers(ghDir, JSON.stringify({ prs })); };
+  const prs = {}, logs = { 91: 'unit-log-a\nunit-log-b api_key=abcdefghijkl', 92: 'lint-log-line' };
+  const answer = (pr, head?, checks?, state?) => { prs[pr] = { state: state || 'OPEN', headRefOid: head, statusCheckRollup: checks }; writeAnswers(ghDir, JSON.stringify({ prs, logs })); };
   const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_PIPELINE_NO_CHECKS_MS: '2000' }, null, { autoReview: true });
   t.after(R.stop);
   const repo = makeRepo(R.home);
@@ -166,6 +166,24 @@ test('automatic reviews wait for a green pipeline', async (t) => {
     answer(pr, fixed, [PASSED]);
     assert.strictEqual(await commitOf(await reviewer(pr)), fixed, 'the review reads the commit that passed');
     await stop((await reviewersOf(pr))[0]);
+    await stop(d);
+  });
+
+  await t.test('red with named checks: the Dev gets each failing check with its link and log tail once, and one more message when the set changes', async () => {
+    const d = await dev(), pr = PR(8), head = commit(pr);
+    const check = (name, id, conclusion = 'FAILURE') => ({ __typename: 'CheckRun', name, status: 'COMPLETED', conclusion, detailsUrl: 'https://github.com/acme/widgets/actions/runs/' + id + '/job/1' });
+    answer(pr, head, [check('unit', 91), check('stopped', 93, 'CANCELLED')]);
+    await opens(d, pr);
+    await until(async () => (await R.screen(d.id)).includes('unit-log-b'), 'the Dev to be told the log tail');
+    const first = await R.screen(d.id);
+    assert.match(first, /unit \(https:\/\/github\.com\/acme\/widgets\/actions\/runs\/91\/job\/1\)/);
+    assert.doesNotMatch(first, /abcdefghijkl/, 'keys are taken out');
+    assert.doesNotMatch(first, /stopped/, 'a cancelled check is never told as a failure');
+    await sleep(QUIET);
+    assert.strictEqual((await news()).match(/pipeline failed on PR #8/g).length, 1, 'the same failure read again is one message');
+    answer(pr, head, [check('unit', 91), check('lint', 92), check('stopped', 93, 'CANCELLED')]);
+    await until(async () => (await R.screen(d.id)).includes('lint-log-line'), 'the Dev to be told the changed set');
+    assert.strictEqual((await news()).match(/pipeline failed on PR #8/g).length, 2, 'a changed set is one more');
     await stop(d);
   });
 

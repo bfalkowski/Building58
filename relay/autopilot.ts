@@ -1127,11 +1127,11 @@ function tellAgain(channel, task, rec, d) {
   const waiting = (key) => delivery.pending(channel).some((x) => x.key === key);
   if (d.for === 'red') {
     if (waiting(REDBACK_KEY(task))) return;
-    const p = pipeline.on() ? pipeline.of(task.pr) : null, checks = (p && p.failed) || [];
     const after = ' Start each reply you post with ' + prComments.DEV_MARK + ' so the room does not send it back to you.';
     const send = (what) => delivery.save(channel, { key: REDBACK_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000, text: pushHold.RED_CI_TEXT + ' PR: ' + task.pr + what + after });
-    if (checks.length) failing.textOf(checks, task.repo).then((lines) => send(' The failing checks:\n' + lines + '\n'));
-    else send(' Run gh pr checks ' + task.pr + ' to see which check failed.');
+    const nobody = ' Run gh pr checks ' + task.pr + ' to see which check failed.';
+    ghDoor.pr(task.pr, task.repo).then((p) => pipeline.failedOf(p.statusCheckRollup)).catch(() => [])
+      .then((checks) => (checks.length ? failing.textOf(checks, task.repo).then((lines) => send(' The failing checks:\n' + lines + '\n')) : send(nobody)));
     return;
   }
   const v = latest(rec), url = v && postOf(channel, v);
