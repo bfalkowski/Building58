@@ -4,7 +4,8 @@
 // (the office:tickets stream, or GET /tickets while it does not come) and the day's numbers (GET /metrics).
 // Clicking a seat or a desk picks that session for the Claude Code panel (office:pick). A card or seat that
 // waits on you, or is stuck, gets a steady light and a coloured edge, and pulses once when it first enters
-// the state, never twice and never with reduced motion.
+// the state, never twice and never with reduced motion. Until the Floor's first answer, the workers row shows Loading
+// (shared/loading.js). If the Floor's first answer fails (office:floor-failed), the row says so, with what to do.
 (function () {
   'use strict';
   const F = window.OfficeFront;
@@ -18,6 +19,7 @@
   let floor = { sessions: [], pm: null, manager: null }, needs = [], board = null, metrics = null, selected = null, pushed = false, ready = false;
   const seen = { floor: false, needs: false, board: false };
   const known = new Map();
+  window.Loading.show(cardsEl);
   const drawn = {};
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -254,7 +256,8 @@
     ready = seen.floor && seen.needs && seen.board;
   }
 
-  window.addEventListener('office:floor', (ev) => { floor = ev.detail || floor; seen.floor = true; draw(); });
+  window.addEventListener('office:floor', (ev) => { floor = ev.detail || floor; seen.floor = true; window.Loading.hide(cardsEl); draw(); });
+  window.addEventListener('office:floor-failed', (ev) => { if (ev instanceof CustomEvent && !seen.floor) window.Loading.fail(cardsEl, ev.detail); });
   window.addEventListener('office:needs', (ev) => { needs = (ev.detail && ev.detail.items) || []; seen.needs = true; draw(); });
   window.addEventListener('office:stream', (ev) => { pushed = !!(ev.detail && ev.detail.tickets); });
   window.addEventListener('office:tickets', (ev) => { if (ev.detail && ev.detail.ok) { pushed = true; board = ev.detail; seen.board = true; draw(); } });

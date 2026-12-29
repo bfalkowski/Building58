@@ -1,6 +1,7 @@
 // The Tasks panel: new tasks, and every task with its state, worker, branch and PR. The relay
 // keeps them (relay/tasks.ts). Click a task to see its worker. Each task also goes on the board
-// on the brick wall, through the "tasks" action.
+// on the brick wall, through the "tasks" action. Until the first list comes, the panel shows Loading (shared/loading.js). If
+// the first list fails, the panel says so with what to do, and the next good list clears the words.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -9,6 +10,8 @@
   const channel = params.get('channel');
   if (!section) return;
   if (!channel) { section.hidden = true; return; }
+  window.Loading.show(rows);
+  let answered = false;
 
   const LABEL = { building: 'Building', in_review: 'In review', queued: 'Queued', changes_requested: 'Changes requested', waiting_on_you: 'Waiting on you', done: 'Done' };
   const url = (p) => location.origin + '/channels/' + encodeURIComponent(channel) + '/tasks' + p;
@@ -121,7 +124,13 @@
   }
   async function refresh() {
     const r = await api('');
-    if (!r.ok) { if (r.error === 'terminal_off') section.hidden = true; return; }
+    if (!r.ok) {
+      if (r.error === 'terminal_off') { window.Loading.hide(rows); section.hidden = true; return; }
+      if (!answered) window.Loading.fail(rows, 'Tasks could not be read: ' + String(r.message || 'the relay did not answer').replace(/\.$/, '') + '. Start the relay with bun run office if it is stopped. This panel tries again every 2 seconds.');
+      return;
+    }
+    answered = true;
+    window.Loading.hide(rows);
     deskNames = Array.isArray(r.desks) ? r.desks : [];
     draw(r.tasks);
     if (window.run) window.run.do({ action: 'tasks', source: 'tasks', list: r.tasks.map((t) => ({ id: t.id, title: t.ticket ? t.ticket + ' · ' + t.title : t.title, state: t.state, pipeline: t.pipeline && t.pipeline.waits ? t.pipeline.state : null, who: (workerOf(t) || {}).id || null })) });
