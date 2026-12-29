@@ -16,7 +16,7 @@
 // In the container git runs as the user that owns the checkout (docker/git-as-session.sh), the session user, and
 // the relay runs as node. The temporary folder is made by node (mode 700), so handOver (relay/git-temp.ts) gives it
 // to the owner of the checkout when that is another user, and to no one else.
-// view(now) is the Health line: { tasks: [{ id, lastGoodAt, error }] }. lastGoodAt is the time of
+// view() is the Health line: { tasks: [{ id, lastGoodAt, error }] }. lastGoodAt is the time of
 // the last run that worked (a snapshot made, or nothing to make), error the last failure of a task or null. A task
 // that is no longer open is dropped. A task that fails starts its own clock, and one run that works clears it. When a
 // clock is TROUBLE_MS (15 minutes) old, trouble(now) is one fault with the oldest cause (Needs you, kind

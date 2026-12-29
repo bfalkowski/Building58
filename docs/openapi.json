@@ -12330,6 +12330,44 @@
                 ],
                 "additionalProperties": true
               },
+              "wip": {
+                "type": "object",
+                "properties": {
+                  "tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "lastGoodAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "lastGoodAt",
+                        "error"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "tasks"
+                ],
+                "additionalProperties": true
+              },
               "ticketStore": {
                 "type": [
                   "object",

@@ -1,3 +1,4 @@
+// The temporary index copy goes to the checkout's owner (relay/git-temp.ts), so git, which runs as that user in the container, can write it.
 // Warns when two open tasks change the same file, so two Devs learn it before the merge and not at it. The rules for a
 // pair and its note are in relay/overlap-plan.ts. This file reads each open task's checkout with git and adds the notes. It reads the tickets only for a ticket that is the later one of a pair, so a room with no shared file asks the ticket store for nothing.
 //

@@ -1,3 +1,4 @@
+// The temporary worktree folder goes to the repo's owner (relay/git-temp.ts), so git, which runs as that user in the container, can write it.
 // The revert of the merge that turned main red. While the person has turned on Revert the merge that turned main red (Settings,
 // off by default: it opens a change by itself, article 5), each pass looks at each red main that relay/main-ci.ts shows. It reads
 // the newest push runs of the failing workflow once for each red run (gh run list), and names the culprit: the oldest failing
