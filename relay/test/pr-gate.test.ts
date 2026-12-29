@@ -14,6 +14,7 @@ const at = (min) => new Date(T0 + min * 60000).toISOString();
 const call = (min) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'tool_use', id: 's' + min, name: 'Skill', input: { skill: SKILL } }] } });
 const create = (min, id) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'gh pr create --fill' } }] } });
 const answered = (min, id, content, is_error = false) => JSON.stringify({ type: 'user', timestamp: at(min), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
+const rev = (min) => [call(min), tool(min + 0.5, 'a' + min), tool(min + 1, 'b' + min, 'Bash'), tool(min + 1.5, 'c' + min), JSON.stringify({ type: 'assistant', timestamp: at(min + 2), message: { role: 'assistant', content: [{ type: 'text', text: 'No findings.' }] } })].join('\n');
 const LINK = 'https://github.com/acme/app/pull/7';
 
 function repo() {
@@ -42,17 +43,17 @@ test('the first gh pr create is refused with no review after the last commit, an
   const reason = refused(run(dir, ''));
   assert.ok(!reason.includes('\n'), 'one line');
   assert.ok(reason.includes('/' + SKILL) && reason.includes('gh pr create'), reason);
-  assert.strictEqual(run(dir, call(5)), '', 'a review after the commit lets it through');
+  assert.strictEqual(run(dir, rev(5)), '', 'a review after the commit lets it through');
   assert.strictEqual(run(dir, call(-5)).length > 0, true, 'a review before the commit does not count');
 });
 
 test('a later commit after the review makes the next first gh pr create wait again', () => {
   const { dir, commit } = repo();
   commit(0);
-  assert.strictEqual(run(dir, call(5)), '');
+  assert.strictEqual(run(dir, rev(5)), '');
   commit(10);
-  refused(run(dir, call(5)));
-  assert.strictEqual(run(dir, [call(5), call(12)].join('\n')), '');
+  refused(run(dir, rev(5)));
+  assert.strictEqual(run(dir, [rev(5), rev(12)].join('\n')), '');
 });
 
 test('a PR already open is not touched, and a refused create is not an open PR', () => {
@@ -89,4 +90,27 @@ test('a Dev\'s settings hold the gate beside a global hook, and the gate is a sy
   assert.ok(own.hooks[0].timeout <= 3);
   assert.ok(own.hooks[0].command.includes('pr-gate.ts'));
   assert.strictEqual(gate.merge(undefined).PreToolUse.length, 1);
+});
+
+const tool = (min, id, name = 'Read') => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input: {} }] } });
+const said = (min, text) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'text', text }] } });
+const at4s = (min, sec) => new Date(T0 + min * 60000 + sec * 1000).toISOString();
+const callAt = (iso) => JSON.stringify({ type: 'assistant', timestamp: iso, message: { role: 'assistant', content: [{ type: 'tool_use', id: 'sk', name: 'Skill', input: { skill: SKILL } }] } });
+const editAt = (iso) => JSON.stringify({ type: 'assistant', timestamp: iso, message: { role: 'assistant', content: [{ type: 'tool_use', id: 'ed', name: 'Bash', input: { command: 'sed -i s/none/code-review/ .pr-body.md && git push && gh pr create' } }] } });
+
+test('a skill call followed at once by an edit of the body is no review, and a call followed by review work is', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  const faked = [callAt(at4s(5, 0)), editAt(at4s(5, 4))].join('\n');
+  const reason = refused(run(dir, faked));
+  assert.ok(/no review work|did not review|review work/i.test(reason), reason);
+  assert.ok(reason.includes('Skills run'), 'it tells the Dev not to edit the Skills run line');
+  assert.ok(!reason.includes('\n'), 'one line');
+  const real = [call(5), tool(5.5, 'r1'), tool(6, 'r2', 'Bash'), tool(7, 'r3'), said(8, 'No findings. The diff reads clean.')].join('\n');
+  assert.strictEqual(run(dir, real), '', 'a call with reads, a command and a finding passes');
+  assert.strictEqual(run(dir, [call(5), tool(5.1, 'r1'), tool(5.2, 'r2'), said(5.4, 'No findings.')].join('\n')), '', 'a quick review of a small diff passes');
+  refused(run(dir, [call(5), tool(5.1, 'r1'), said(5.2, 'No findings.'), create(5.3, 'c9')].join('\n')));
+  refused(run(dir, [call(5), said(5.1, 'No findings.'), tool(5.2, 'r1'), tool(5.3, 'r2')].join('\n')));
+  refused(run(dir, [call(5), said(8, 'No findings.')].join('\n')));
+  refused(run(dir, [call(5), tool(5.5, 'r1'), tool(6, 'r2'), tool(7, 'r3')].join('\n')));
 });

@@ -6,6 +6,9 @@
 // The rule is the one of relay/self-review.ts (check): a call of the pre-PR review skill after the time of the newest commit of
 // the checkout that is not in origin/main. A call before that commit does not count, so a later commit makes the next first
 // gh pr create wait again.
+// A call alone is not a review (ticket 2276): after the call there must be MIN_TOOLS tool calls (a gh pr create is not one) and then one text step (the
+// findings or "no findings"). A call followed at once by gh pr create is refused with
+// NO_WORK, which tells the Dev not to edit the Skills run line to pass it.
 // Only the first gh pr create of the session waits (skill-steps classify finds the command). Once the transcript holds an
 // earlier one whose answer has a pull request link, a PR is open and nothing is held. A refused one has no link, so it is no PR.
 // A refusal is one line on stdout as a permissionDecision deny that names the command to run, and the hook exits 0 whatever
@@ -20,10 +23,33 @@ import * as skillSteps from './skill-steps.ts';
 const GIT_MS = 800;
 const LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+\s*$/m;
 const REASON = 'Run /' + skillSteps.SELF_REVIEW + ' on your diff, fix what it finds, then run gh pr create again.';
+const MIN_TOOLS = 2;
+const NO_WORK = 'The /' + skillSteps.SELF_REVIEW + ' call has no review work after it: read the diff, then write your findings or "no findings", then run gh pr create again. Do not edit the Skills run line to pass this hold.';
 
 function partsOf(e) {
   const c = e && e.message && e.message.content;
   return Array.isArray(c) ? c : [];
+}
+
+function workAfter(text, from) {
+  let tools = 0, said = false;
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim()) continue;
+    let e;
+    try { e = JSON.parse(line); } catch (err) { continue; }
+    const at = Date.parse(e && e.timestamp);
+    if (!e || e.type !== 'assistant' || !(at > from)) continue;
+    for (const p of partsOf(e)) {
+      if (!p) continue;
+      if (p.type === 'tool_use' && !(p.name === 'Bash' && skillSteps.classify('Bash', p.input, '').some((x) => x.k === 'pr'))) tools += 1;
+      else if (p.type === 'text' && String(p.text || '').trim() && tools >= MIN_TOOLS) said = true;
+    }
+  }
+  return { tools, said };
+}
+
+function reviewed(transcript, commitAt) {
+  return selfReview.callsOf(transcript).some((c) => c.at > commitAt && (() => { const w = workAfter(transcript, c.at); return w.tools >= MIN_TOOLS && w.said; })());
 }
 
 function prOpenIn(text) {
@@ -48,7 +74,8 @@ function decide({ command, transcript, commitAt }) {
   if (!skillSteps.classify('Bash', { command }, '').some((x) => x.k === 'pr')) return { ok: true };
   if (!commitAt || prOpenIn(transcript)) return { ok: true };
   const r = selfReview.check({ calls: selfReview.callsOf(transcript), commitAt, idle: true, record: null, head: null });
-  return r.ok ? { ok: true } : { ok: false, reason: REASON };
+  if (!r.ok) return { ok: false, reason: REASON };
+  return reviewed(transcript, commitAt) ? { ok: true } : { ok: false, reason: NO_WORK };
 }
 
 function ownCommitAt(cwd) {
@@ -89,4 +116,4 @@ if (import.meta.main) {
   process.stdin.on('error', () => process.exit(0));
 }
 
-export { decide, answer, prOpenIn, hookSettings, merge, REASON };
+export { NO_WORK, decide, answer, prOpenIn, hookSettings, merge, REASON };
