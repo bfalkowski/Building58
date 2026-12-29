@@ -2,8 +2,8 @@
 // so relay/test/decision-evals.test.ts runs it whole. The runner is relay/evals/decision-evals.ts. Outside product code, like the reviewer bench:
 // the room never loads it, and CI does not run the models.
 //
-// A case is a situation taken from a real run of one role, a closed menu of actions, and the actions that are allowed in it
-// ({ id, role, source, situation, allowed }). Each case is run under two briefs: the real one, which is the brief the room types
+// A case is a situation written from a rule or a jam kind in the role's brief or the repo's rules (its source line says which, not a transcript of a run), a closed menu of actions, and the actions that are allowed in it
+// ({ id, source, settings, situation, allowed }). Each case is run under two briefs: the real one, which is the brief the room types
 // for that role (relay/lead-brief.ts, prBrief in office/reviews.js), and a neutral one, a single sentence that names the role and nothing
 // of the room's rules. The menu and the question are the same under both, so a gap between the two scores is what the brief adds.
 // The score of a group of runs is the share whose action is allowed. An answer that is not JSON with an action on the menu counts as not
