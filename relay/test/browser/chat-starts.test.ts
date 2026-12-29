@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { office, pageTest, errorsBut } from './page.ts';
 
 let o;
-test.before(async () => { o = await office({}); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 pageTest('an updated start post replaces its old line on the page with no reload', () => o, async (p) => {

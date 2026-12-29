@@ -23,7 +23,7 @@ test.before(async () => {
   const rec = (v) => ({ verdicts: v, conflictAt: null, handedOver: null });
   fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ t: { on: false, only: null, day: null, merged: 0, notes: [], runs: {}, prs: { [PR(1)]: rec(verdicts('merge', 30)), [PR(2)]: rec(verdicts('merge', 20)), [PR(3)]: rec(verdicts('merge', 10)), [PR(4)]: rec([]) } } }));
   fs.writeFileSync(path.join(dir, 'metrics.json'), JSON.stringify({ findings: [{ pr: PR(1), commit: 'abc123', at: NOW, label: 'wording', weight: 'follow-up', state: 'open', text: 'a nit' }] }));
-  o = await office({ home });
+  o = await office({ scene: false, home });
 });
 test.after(async () => { if (o) await o.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 

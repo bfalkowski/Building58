@@ -12,7 +12,7 @@ import { makeRepo, until } from '../helpers.ts';
 import { office, pageTest, errorsBut } from './page.ts';
 
 let o;
-test.before(async () => { o = await office({ env: { RELAY_WIP_LIMIT: '5' } }); });
+test.before(async () => { o = await office({ scene: false, env: { RELAY_WIP_LIMIT: '5' } }); });
 test.after(() => o && o.stop());
 const get = () => o;
 

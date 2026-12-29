@@ -7,7 +7,7 @@ import { office, pageTest } from './page.ts';
 import { until } from '../helpers.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
