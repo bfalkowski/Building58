@@ -13,7 +13,7 @@
 // earlier one whose answer has a pull request link, a PR is open and nothing is held. A refused one has no link, so it is no PR.
 // A fix after a counted review is free once (ticket 2312, choice (a)): when the newest commit is after a counted review and no gh pr create
 // was answered since that review began, the first gh pr create is let through, so the Dev that obeys "fix what it finds" is not refused for the fix.
-// A create answered since (a refusal) makes the next commit ask for a new review, with AFTER_REVIEW, which names the commit and the review time.
+// A create answered since (a refusal) makes the next commit ask for a new review, with AFTER_FIRST, which names the commit and the review time.
 // refusalsOf counts the answered gh pr create calls this hook refused (a tool_result with is_error and one of the messages), for relay/refused.ts:
 // a second refusal with a counted review before it is handed over like a refusal by auto mode.
 // A refusal is one line on stdout as a permissionDecision deny that names the command to run, and the hook exits 0 whatever
