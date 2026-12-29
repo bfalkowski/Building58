@@ -130,7 +130,7 @@ To group the board by who works on a ticket, open the board's **Group by** and c
 
 ## Setup page: columns, fields, filters and a dashboard
 
-One page to set a Jira project up for the room, in the order to do it. It works the same when Jira is the store and when it is the mirror. The room reads what the project has first; a thing you skip is left out and today's behavior stays (see the sections above). The start check lists what the project lacks in one line, and never stops the start for it. Nothing here needs admin rights on the room's account: a person with project admin rights does the steps in Jira once.
+One page to set a Jira project up for the room, in the order to do it. It works the same when Jira is the store and when it is the mirror. The room reads what the project has first; a thing you skip is left out and today's behavior stays (see the sections above). The start check lists what the project lacks in one line, and never stops the start for the eight column statuses, the fields or the filters; a status that `RELAY_JIRA_STATUS_MAP` names and the project lacks does stop it (see **The start check**). Nothing here needs admin rights on the room's account: a person with project admin rights does the steps in Jira once.
 
 ### 1. Columns
 
@@ -151,11 +151,11 @@ Add these fields to the project, put each on the issue screen, and name each in 
 | Merge commit | text | `RELAY_JIRA_FIELD_MERGE_COMMIT` |
 | Start date | date | `RELAY_JIRA_START_FIELD` (Jira's own `Start date` by default) |
 
-Also turn on time tracking if you want the worklog. A field with no setting, or one the project lacks, is skipped. A write that Jira refuses is logged and does not stop the queue of writes. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+The room does not yet send Reviewer, Review rounds, Findings fixed and Tokens used (ticket 2358), so add them only when you want them ready. Also turn on time tracking if you want the worklog. A field with no setting, or one the project lacks, is skipped. A write that Jira refuses is logged and does not stop the queue of writes. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
 
 ### 3. Saved filters
 
-In Jira, open **Filters**, then **Advanced issue search**, switch to JQL, paste a line, and choose **Save as**. Replace `ABC` with your project key. The names of statuses and the type are the ones from step 1; a filter that names a status the project lacks gives a Jira error, not a wrong list.
+In Jira, open **Filters**, then **Advanced issue search**, switch to JQL, paste a line, and choose **Save as**. Replace `ABC` with your project key. The names of statuses are the ones from step 1, and the type `Jam` is the one `RELAY_JIRA_JAM_TYPE` names (set it, and add that type to the project); a filter that names a status the project lacks gives a Jira error, not a wrong list.
 
 | Filter name | JQL |
 | --- | --- |
