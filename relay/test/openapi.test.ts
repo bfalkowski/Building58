@@ -144,6 +144,7 @@ test('real answers fit their schemas: tickets, tasks, sessions, the Floor, event
   fit('GET /tasks', await R.call('GET', '/tasks'));
   fit('GET /tasks/{id}', await R.call('GET', '/tasks/' + task.id));
   fit('POST /tasks/{id}/move', await R.call('POST', '/tasks/' + task.id + '/move', { to: 'in_review' }));
+  fit('POST /tasks/{id}/desk', await R.call('POST', '/tasks/' + task.id + '/desk', { desk: 'general' }));
   fit('GET /terminals', await R.call('GET', '/terminals'));
   fit('POST /terminals/{id}/keys-ticket', await R.call('POST', '/terminals/' + task.owner.terminal + '/keys-ticket', {}));
   fit('GET /terminals/{id}/receipt', await R.call('GET', '/terminals/' + task.owner.terminal + '/receipt'));
@@ -186,7 +187,7 @@ test('the relay refuses each request that breaks its schema: a wrong type with b
     'POST /tickets/{id}/ask': ['/tickets/' + id + '/ask', { question: 'Fine' }],
     'POST /tickets/{id}/move': ['/tickets/' + moving + '/move', { to: 'rejected' }],
     'POST /tickets/{id}/proposal': ['/tickets/' + deciding + '/proposal', { decision: 'decline' }],
-    'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }],
+    'POST /tasks': ['/tasks', { title: 'Fine', repo }], 'POST /tasks/{id}/move': ['/tasks/' + task.id + '/move', { to: 'building' }], 'POST /tasks/{id}/desk': ['/tasks/' + task.id + '/desk', { desk: 'general' }],
     'POST /commands': ['/commands', { action: 'state', wait: false }], 'POST /autopilot/verdict': ['/autopilot/verdict', { kind: 'merge' }], 'POST /jams': ['/jams', { kind: 'other', fix: 'Fine' }], 'POST /jams/kinds': ['/jams/kinds', { kind: 'other', status: 'handled' }], 'POST /merge': ['/merge', { pr: '7', why: 'Fine' }],
     'POST /reviews/start': ['/reviews/start', { pr: 'https://github.com/o/r/pull/7' }], 'POST /shadow': ['/shadow', { rung: 5, on: false }],
     'POST /lessons': ['/lessons', { text: 'Fine' }], 'PATCH /lessons/{id}': ['/lessons/' + lessonId, { text: 'Fine' }] };

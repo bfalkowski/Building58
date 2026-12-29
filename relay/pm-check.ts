@@ -12,6 +12,7 @@
 // ticket done on main, and is it a duplicate. A clear answer comes back as { hold }, which Autopilot carries out through
 // relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
 // the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
+// Each answer the PM gives is kept as a verdict for the PM card on Metrics (notePm in relay/metrics.ts): one checked, plus moved for "first", held for a proposal or a block, closed or merged when the relay carried it out. Hours saved has no source, so it is not kept.
 // A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
 import * as waits from './waits.ts';
@@ -56,6 +57,15 @@ const sink = { note: (...args: any[]) => (metrics.noteCheck as any)(...args) };
 function onCheckSpend(fn) { sink.note = fn || ((...args: any[]) => (metrics.noteCheck as any)(...args)); }
 const tally = { note: (who: string) => (metrics.noteCheckBy as any)(who) };
 function onTally(fn) { tally.note = fn || ((who: string) => (metrics.noteCheckBy as any)(who)); }
+const verdicts = { note: (channel: string, v: any) => (metrics.notePm as any)(channel, v) };
+function onVerdict(fn?) { verdicts.note = fn ? (channel, v) => fn(v) : (channel, v) => (metrics.notePm as any)(channel, v); }
+const CARRIED = { 'not-needed': 'closed', duplicate: 'merged', 'part-of': 'merged' };
+function verdictOf(answer, did) {
+  const v = { checked: 1, held: 0, closed: 0, merged: 0, moved: answer.answer === 'first' ? 1 : 0 };
+  if (did === 'proposed' || did === 'blocked') v.held = 1;
+  if (did === 'carried out' && CARRIED[answer.answer]) v[CARRIED[answer.answer]] = 1;
+  return v;
+}
 function totals(pm) {
   const file = pm && pm.sessionId && seatSteps.fileOf(pm.cwd, pm.sessionId, process.env.CLAUDE_CONFIG_DIR);
   if (!file) return null;
@@ -160,6 +170,7 @@ function decide(channel, id, answer, rung, all): Answer {
 
 const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until the ticket named is done' };
 function answered(channel, id, answer, did) {
+  verdicts.note(channel, verdictOf(answer, did));
   const p = asked.get(keyOf(channel, id));
   if (p && p.base) { charge(id, p.base); p.base = null; }
   if (did === 'advised') {
@@ -185,4 +196,4 @@ const forget = () => { for (const k of asked.keys()) { const at = String(k).inde
 for (const r of waits.list()) if (r.item.kind === 'pm-check') waits.release(r.channel, 'pm-check', r.item.id);
 hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
-export { onCheckSpend, onTally, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+export { onCheckSpend, onTally, onVerdict, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };

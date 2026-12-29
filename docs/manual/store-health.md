@@ -24,3 +24,7 @@ One item and one push (through the push module, `relay/alert.ts`) for each of th
 - **store-backup**: with postgres, the newest good dump is more than 36 hours old (35 hours is fine). With no dump at all, the age counts from the relay's start.
 
 The item goes when the cause clears. A push that fails is offered again at the next minute. The rule is in `relay/store-health-plan.ts`, the watch in `relay/store-health.ts`.
+
+## The Jira ticket store
+
+With `RELAY_TICKET_STORE=jira`, Health also has the lines Ticket store, Last good read from it, Last error from it (marked while Jira does not answer) and Writes waiting for it, and `GET /health` has them in `ticketStore`. After 15 minutes without an answer there is one Needs you item, **ticket-store**, with no push. See `docs/manual/jira.md`. The rule is in `relay/store-health-plan.ts`, the queue in `relay/jira-outbox.ts`.

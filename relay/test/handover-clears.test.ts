@@ -35,7 +35,7 @@ test('dev-gone clears when the Dev runs again', () => {
 });
 test('rounds, protected-file and pr-closed stay with the person', () => {
   const fixed = pr({ headRefOid: NEW });
-  for (const reason of ['rounds', 'protected-file', 'pr-closed', 'merge-failed']) assert.strictEqual(check(reason, fixed, { devRunning: true }), null, reason);
+  for (const reason of ['rounds', 'protected-file', 'pr-closed']) assert.strictEqual(check(reason, fixed, { devRunning: true }), null, reason);
   assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, state: 'CLOSED' })), null);
 });
 
@@ -54,4 +54,35 @@ test('2116: a closed PR clears none of them', () => {
   const closed = pr({ state: 'CLOSED', headRefOid: NEW });
   assert.strictEqual(check('stalled', closed, { why: RED_MAIN, main: 'green' }), null);
   assert.strictEqual(check('work-left-out', closed, { why: 'x', checkout: 'clean' }), null);
+});
+
+test('update-stuck and update-failed clear when the PR is no longer behind main, not while it is behind or unknown', () => {
+  for (const reason of ['update-stuck', 'update-failed']) {
+    assert.match(check(reason, pr()), /^PR 7 is no longer behind main$/, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: 'BEHIND' })), null, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: 'UNKNOWN' })), null, reason);
+    assert.strictEqual(check(reason, pr({ mergeStateStatus: '' })), null, reason);
+    assert.strictEqual(check(reason, { ...pr(), state: 'CLOSED' }), null, reason);
+  }
+});
+test('update-workflow clears only when a person pushed and the PR is no longer behind', () => {
+  assert.match(check('update-workflow', pr({ headRefOid: NEW })), /^a person updated PR 7 with main \(head bbbbbbb\) and it is no longer behind$/);
+  assert.strictEqual(check('update-workflow', pr()), null, 'not pushed');
+  assert.strictEqual(check('update-workflow', pr({ headRefOid: NEW, mergeStateStatus: 'BEHIND' })), null, 'pushed but still behind');
+});
+
+test('main-kept-moving clears when the PR no longer conflicts, not while it is dirty or unknown', () => {
+  assert.match(check('main-kept-moving', pr()), /^PR 7 no longer conflicts with main$/);
+  assert.strictEqual(check('main-kept-moving', pr({ mergeStateStatus: 'DIRTY' })), null);
+  assert.strictEqual(check('main-kept-moving', pr({ mergeStateStatus: 'UNKNOWN' })), null);
+  assert.strictEqual(check('main-kept-moving', { ...pr(), state: 'CLOSED' }), null);
+});
+test('queue-removed-twice and merge-failed clear on a newer head that CI does not fail and that does not conflict', () => {
+  for (const reason of ['queue-removed-twice', 'merge-failed']) {
+    assert.match(check(reason, pr({ headRefOid: NEW })), /^its Dev pushed bbbbbbb, a newer commit than the one that .*, and CI is (green|running) on it$/, reason);
+    assert.strictEqual(check(reason, pr()), null, reason + ' not pushed');
+    assert.strictEqual(check(reason, pr({ headRefOid: NEW, statusCheckRollup: [{ name: 'p', status: 'COMPLETED', conclusion: 'FAILURE' }] })), null, reason + ' red');
+    assert.strictEqual(check(reason, pr({ headRefOid: NEW, mergeStateStatus: 'DIRTY' })), null, reason + ' conflicts');
+    assert.strictEqual(check(reason, { ...pr({ headRefOid: NEW }), state: 'CLOSED' }), null, reason + ' closed');
+  }
 });

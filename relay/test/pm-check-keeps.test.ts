@@ -18,6 +18,12 @@ const code = require('../pm-check-code.ts');
 const prsModule = require('../pm-check-prs.ts');
 
 const CH = 'room';
+const skew = (t) => {
+  const Real = globalThis.Date, base = Real.now.bind(Real), clock = { ms: 0 };
+  globalThis.Date = new Proxy(Real, { get: (target, key) => (key === 'now' ? () => base() + clock.ms : Reflect.get(target, key)) });
+  t.after(() => { globalThis.Date = Real; });
+  return clock;
+};
 const PM = { id: 'pm1', role: 'pm', startedAt: '2026-11-25T10:00:00Z', sessionId: 's1' };
 const seeded = (t) => { code.seed(t, { merged: [], log: [] }); return t; };
 const ticket = (id) => seeded({ id, createdAt: '2026-11-25T09:00:00Z', title: 'Ticket ' + id, status: 'ready', body: 'Do it.' });
@@ -66,19 +72,29 @@ test('advice from before an edit or a move is not used, so the PM is asked again
   assert.deepStrictEqual(saved, ['pm-check 300']);
 });
 
+test('advice from before a renewed approval is not used, so a second renewal asks the PM again', (t) => {
+  const { saved } = setup(t);
+  const E = ticket('310');
+  history.add(CH, E, { stage: 'pm-advice', by: 'PM', answer: 'start', why: 'Fine.', rung: 1 });
+  assert.strictEqual(history.advice(CH, E)?.answer, 'start', 'control: the advice stands before a renewal');
+  history.add(CH, E, { stage: 'renewed', by: 'Autopilot' });
+  assert.strictEqual(history.advice(CH, E), null);
+  assert.ok(pmCheck.consult(CH, E, all).wait);
+  assert.deepStrictEqual(saved, ['pm-check 310']);
+});
+
 test('an answered ticket never logs "did not answer", even after the time is up', (t) => {
   setup(t);
   const D = ticket('400');
-  const real = Date.now;
-  t.after(() => { Date.now = real; });
+  const clock = skew(t);
   pmCheck.consult(CH, D, all);
   advise(D, { answer: 'start', of: null, why: 'Fine.' });
-  Date.now = () => real() + 3600 * 1000;
+  clock.ms = 3600 * 1000;
   assert.strictEqual(pmCheck.consult(CH, D, all).said, null);
   const E = ticket('401');
-  Date.now = real;
+  clock.ms = 0;
   pmCheck.consult(CH, E, all);
-  Date.now = () => real() + 3600 * 1000;
+  clock.ms = 3600 * 1000;
   assert.match(pmCheck.consult(CH, E, all).said, /did not answer the check of 401/);
 });
 
@@ -135,11 +151,10 @@ test('a check still counts as a start in progress after the PM answers, until Au
   fake('autopilot.ts', { isOn: () => true });
   t.after(() => { fake('autopilot.ts', {}); });
   assert.strictEqual(pmCheck.waiting(CH), true, 'answered, and the ticket has not started yet');
-  const now = Date.now;
-  Date.now = () => now() + 61 * 1000;
-  t.after(() => { Date.now = now; });
+  const clock = skew(t);
+  clock.ms = 61 * 1000;
   assert.strictEqual(pmCheck.waiting(CH), false, 'an answer nobody took stops holding the sort after the check limit');
-  Date.now = now;
+  clock.ms = 0;
   assert.deepStrictEqual(pmCheck.consult(CH, D, all), { go: true, said: null });
   assert.strictEqual(pmCheck.waiting(CH), false, 'taken, so the start has begun');
 });

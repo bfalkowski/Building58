@@ -10,6 +10,8 @@
 //   canPush       a push channel is set (relay/alert.ts configured).
 //   track         what this returned the last time, kept by the caller: { queueSince, mark, queuePushed, backupPushed }.
 //
+//   ticketTrouble { since, queue, error } or null, from the Jira ticket store (relay/jira-outbox.ts trouble): since is when Jira first failed to answer. After TICKET_MS
+//                 (15 minutes) of it, one Needs you item (kind ticket-store, id ticket-store|since) for as long as it holds; 14 minutes 59 seconds is none. No push.
 // A queue is stuck when saves wait and the store has written none for QUEUE_MS (5 minutes). A save that is written, or an empty queue,
 // starts the count again, so a queue that drains never shows. A backup is old when its age is more than BACKUP_MS (36 hours): 36 hours exactly is not.
 // Each is one Needs you item (kind store-queue, store-backup) for as long as it holds, and one push for each time it starts to hold.
@@ -20,6 +22,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const QUEUE_MS = 5 * MINUTE;
 const BACKUP_MS = 36 * HOUR;
+const TICKET_MS = 15 * MINUTE;
 
 const when = (at) => new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const blank = () => ({ queueSince: null, mark: null, queuePushed: false, backupPushed: false });
@@ -40,6 +43,13 @@ function planOf(i) {
     if (i.canPush && !track.queuePushed) pushes.push({ kind: 'queue', title: 'saves are not written', line: 'The store holds ' + queue + ' unwritten ' + (queue === 1 ? 'save' : 'saves') + '. Check the database.' });
   }
 
+  const trouble = i.ticketTrouble;
+  if (trouble && Number.isFinite(trouble.since) && i.now - trouble.since >= TICKET_MS) {
+    const minutes = Math.floor((i.now - trouble.since) / MINUTE);
+    const line = oneLine('Jira has not answered for ' + minutes + ' minutes: ' + (trouble.queue ? trouble.queue + (trouble.queue === 1 ? ' write waits' : ' writes wait') + ' and is sent when it is back' : 'no write waits') + ', and the room works from the tickets it last read. The last error: ' + (trouble.error || 'none') + '. See Health on the Metrics page and docs/manual/jira.md.', 400);
+    items.push({ id: 'ticket-store|' + trouble.since, kind: 'ticket-store', line });
+  }
+
   const checked = i.store === 'postgres' && i.backupKnown !== false;
   const backupAge = checked ? i.now - (Number.isFinite(i.lastBackupAt) ? i.lastBackupAt : i.since) : 0;
   if (checked && backupAge > BACKUP_MS) {
@@ -54,4 +64,4 @@ function planOf(i) {
 
 const sent = (track, kind) => ({ ...track, ...(kind === 'queue' ? { queuePushed: true } : { backupPushed: true }) });
 
-export { planOf, sent, blank, QUEUE_MS, BACKUP_MS };
+export { planOf, sent, blank, QUEUE_MS, BACKUP_MS, TICKET_MS };

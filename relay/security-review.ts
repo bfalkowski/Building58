@@ -1,6 +1,6 @@
 // The security officer's second review of a PR that changes the Dockerfile, compose.yaml or a workflow file
 // (ticket 2119, part 1 of 2). It is a fixed list run on the PR's diff, so the same diff always gets the same answer.
-// It gives no new power: nothing calls it yet. Part 2 adds the rung that lets Autopilot merge on its verdict.
+// Autopilot calls it only while Let Autopilot merge a Dockerfile, compose or CI PR is on (relay/setup-rung.ts, part 2).
 //
 //   review(diff, { allowed }) -> { verdict: 'merge' | 'person', refusals: [{ rule, file, line, text }] }
 //   gated(files)              -> the files in the list that this review covers (Dockerfile, compose.yaml, .github/workflows)

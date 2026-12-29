@@ -23,6 +23,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      The rung Let Autopilot merge a Dockerfile, compose or CI PR (autopilotSetupFiles, off, relay/setup-rung.ts, ticket 2119): readPr reads the diff of such a PR in the
+//      relay's own repo once for each head and runs the security officer's list on it. A list that finds nothing stops the Dockerfile and compose.yaml from locking the PR,
+//      so the normal review, green CI and GitHub decide; a list that refuses, or a diff that cannot be read, holds those files and any workflow file for the person. CLAUDE.md, the
+//      constitution and the lint rules never clear. Each merge it makes adds a low setup-merged item to Needs you with the diff (setupMergeItems). Off, nothing changes.
 //      The slot (relay/person-slot-plan.ts, ticket 1937): such a PR with a merge verdict at its head and green CI takes the channel's one slot (c.slot, once
 //      for each PR: rec.slotUsed). Behind main, follow updates it (updateWithMain), and while the slot is open lastChecks refuses every merge of another PR
 //      (condition person-slot) and the person's merge of any PR is never asked. The slot ends when its PR is no longer open, or Slot for a merge by you
@@ -60,6 +64,7 @@
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
 //   1f. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 30 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
+//   1d2. Before that it reads the server (relay/host-load.ts, docs/manual/host-load.md): free memory under Least free memory, or the 5 minute load over Most load for each core times the cores, starts nothing and the idle line names memory or load.
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
 //      person approved, in Board order. With "only" set, just those tickets: ids the ticket store knows, kept as its text (1044, T-12, B58-123), and lowercase labels. POST /autopilot answers 400 bad_value for an id the store does not know, and changes nothing. While the latest CI run on the
@@ -115,6 +120,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
 import * as workflowPush from './workflow-push.ts';
+import * as setupRung from './setup-rung.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -124,10 +130,13 @@ import * as proposals from './proposals.ts';
 import * as mainCi from './main-ci.ts';
 import * as mainRed from './main-red.ts';
 import * as startCheck from './start-check.ts';
+import * as hostLoad from './host-load.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
 import * as reviews from './reviews.ts';
+import * as checkouts from './checkouts.ts';
+import { pageScript } from './page-script.ts';
 import * as selfReview from './self-review.ts';
 import * as mainMerge from './main-merge.ts';
 import * as owedFirst from './owed-first.ts';
@@ -138,6 +147,9 @@ import * as pause from './pause.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
 import * as plan from './autopilot-plan.ts';
+import * as pmTrust from './pm-trust.ts';
+import * as history from './ticket-history.ts';
+import { boardOrder } from './ticket-order.ts';
 import * as devGone from './dev-gone-plan.ts';
 import * as setupFiles from './setup-files.ts';
 import * as roundGate from './round-gate.ts';
@@ -358,23 +370,47 @@ const unposted = (rec, t) => rec && rec.verdicts.find((x) => x.sessionId === t.s
 const COMMENT_ID = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+#issuecomment-(\d+)$/;
 const checking = new Map();
 const faults = new Map();
-async function bodyFault(url, kind) {
+const commentBody = async (url) => {
   const m = String(url).match(COMMENT_ID);
-  if (!m) return null;
+  const comment = m && JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]]));
+  return comment && typeof comment.body === 'string' ? comment.body : null;
+};
+async function criteriaCtx(channel, pr) {
+  const ticket = await checkouts.ticketOf(channel, pr).catch(() => null);
+  const count = ticket ? pageScript('reviews.js').criteriaOf(ticket.body).length : 0;
+  if (!count) return null;
+  const earlier = [];
+  for (const v of postedOf(chOf(channel).prs[pr]).slice(-5).reverse()) earlier.push(plan.criteriaListOf(await commentBody(v.posted)));
+  return { count, earlier };
+}
+async function bodyFault(url, kind, channel?, pr?, told?) {
+  if (!COMMENT_ID.test(String(url))) return null;
   try {
-    const comment = JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]]));
-    return typeof comment.body !== 'string' ? null : plan.whyNotReview(comment.body, kind);
+    const body = await commentBody(url);
+    if (body === null) return null;
+    const ctx = channel ? await criteriaCtx(channel, pr) : null, fault = plan.whyNotReview(body, kind, ctx);
+    if (fault && told && plan.criteriaUnreadable(body, kind, ctx)) told.unreadable = true;
+    return fault;
   } catch (e) {
     console.error('Could not read the review at ' + url + ', so it counts as posted: ' + e.message);
     return null;
   }
 }
+function tellCriteria(channel, t) {
+  const c = chOf(channel), told = c.criteriaTold || (c.criteriaTold = {}), key = t.id + ' ' + t.reviewOf;
+  if (!plan.criteriaTell(!!told[key], true)) return;
+  told[key] = Date.now(); save();
+  terminal.keepReviewer(t);
+  delivery.save(channel, { key: 'autopilot-criteria-tell ' + key, terminal: t.id, sessionId: t.sessionId, text: plan.CRITERIA_TELL, expiresAt: Date.now() + STALL_MS() });
+}
 async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
   const url = t.posted.url, pr = t.reviewOf;
-  const fault = await bodyFault(url, v.kind);
+  const seen: Record<string, any> = {};
+  const fault = await bodyFault(url, v.kind, channel, pr, seen);
   faults.delete(t.sessionId);
+  if (fault && seen.unreadable) tellCriteria(channel, t);
   if (fault) { faults.set(t.sessionId, fault); console.log('The review of ' + pr + ' at ' + url + ' does not count: ' + fault + '.'); return; }
   if (v.posted) return;
   v.posted = url; save(); holdPushes(channel);
@@ -602,6 +638,7 @@ async function tick() {
     for (const channel of Object.keys(store)) settleGates(channel);
     await findLatePosts();
     for (const channel of proposals.channels()) await tickets.sweepProposals(channel).catch((e) => { if (ctx) ctx.log('Could not sweep the proposals: ' + e.message); });
+    for (const channel of Object.keys(store)) await tickets.startByAssignee(channel).catch((e) => { if (ctx) ctx.log('Could not start by assignee: ' + e.message); });
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
@@ -632,7 +669,27 @@ async function look(channel) {
   stalled(channel);
   if (config.get('autopilotApproveTriage')) for (const id of await tickets.approveByItself(channel, c.only).catch((e) => { note(channel, 'Could not approve Triage tickets by itself: ' + e.message); return []; })) note(channel, 'Approved ' + id + ' by itself (the setting Approve Triage tickets is on).');
   await Promise.all(ends);
+  if (config.get('autopilotApproveTriage')) await renewOld(channel).catch((e) => note(channel, 'Could not renew an old approval: ' + e.message));
   await maybeStart(channel);
+}
+async function renewOld(channel) {
+  const c = chOf(channel);
+  const all = await tickets.listAll(channel);
+  const hasTask = (t) => !!tasks.ofTicket(channel, t);
+  if (plan.nextTicket(all, hasTask, c.only)) return;
+  const stale = boardOrder(all.filter((t) => plan.approvalOld(t) && plan.allowed(t, c.only) && !hasTask(t)))[0];
+  if (!stale || pmTrust.level() < pmTrust.ADVISE) return;
+  const check = pmCheck.consult(channel, stale, all);
+  if (check.hold) {
+    const held = await tickets.holdByRelay(channel, stale, check.hold);
+    if (!held.ok) { pmCheck.holdFailed(channel, stale.id); return; }
+    pmCheck.heldByCode(channel, stale.id);
+    note(channel, stale.id + ' is held and keeps its old approval: ' + check.hold.why);
+    return;
+  }
+  if (check.wait || check.first) { if (check.first) pmCheck.clearPrefer(channel); return; }
+  const verdict = plan.renewal({ ticket: stale, advice: history.advice(channel, stale), on: !!config.get('autopilotApproveTriage') });
+  if (verdict.renew && await tickets.renewApproval(channel, stale.id)) note(channel, 'Renewed the approval of ' + stale.id + ' by itself: the PM says it is still needed.');
 }
 async function readPr(task, rec) {
   let pr = null, files = null;
@@ -640,6 +697,7 @@ async function readPr(task, rec) {
   if (pr.state === 'OPEN') {
     try { files = await ghDoor.files(task.pr, pr.headRefOid, task.repo); } catch (e) { rec.why = 'Could not list the PR\'s files: ' + e.message; return null; }
   }
+  if (pr.state === 'OPEN') await setupRung.look(task.pr, pr.headRefOid, files, ownRepo(task), () => ghDoor.diff(task.pr, task.repo));
   return { pr, files };
 }
 async function headMoved(task, seen) {
@@ -675,10 +733,10 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
   if (d.act === 'merge' && !hold) tellScratch(channel, task, dev);
   return hold ? { ...hold, cond: 'merge-hold' } : d;
 }
-function forPersonMerge(channel, task, rec, pr, locked) {
+function forPersonMerge(channel, task, rec, pr, locked, refusals: any[] = []) {
   const v = latest(rec);
   const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid);
-  return { ...plan.forPersonMerge(pr, locked, v, d), d };
+  return { ...plan.forPersonMerge(pr, locked, v, d, refusals), d };
 }
 async function follow(channel, task) {
   const rec = recOf(channel, task.pr), got = await readPr(task, rec);
@@ -686,10 +744,10 @@ async function follow(channel, task) {
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
   if (got.pr.state !== 'OPEN') { endStaleSlot(channel, task.pr); return; }
-  const locked = plan.lockedOf(got.files, ownRepo(task));
+  const locked = lockedFor(task, got.pr, got.files);
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   await settleUpdate(channel, task, rec, got.pr);
-  const f = forPersonMerge(channel, task, rec, got.pr, locked);
+  const f = forPersonMerge(channel, task, rec, got.pr, locked, setupRung.refusalsFor(task.pr, got.pr.headRefOid));
   if (plan.updateSettled({ from: rec.updateFrom, head: got.pr.headRefOid, status: got.pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
   releaseUpdateTurn(channel, task, f.d);
   if (f.why !== rec.handedOver) {
@@ -873,7 +931,7 @@ async function lookAt(channel, task) {
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
-    const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files, ownRepo(task)));
+    const f = forPersonMerge(channel, task, rec, pr, lockedFor(task, pr, files), setupRung.refusalsFor(task.pr, pr.headRefOid));
     handOver(channel, task, rec, f.why, d.reason, pr.headRefOid);
     readyNow(channel, task, rec, f);
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
@@ -906,7 +964,7 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
 }
 const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (!byPerson && headToHead.step(task)) || (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
-  : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
+  : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task), setupMode(task, pr, files)));
 const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
 function releaseUpdateTurn(channel, task, d) {
   const c = chOf(channel);
@@ -969,7 +1027,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   const { pr, files } = got;
   if (pr.state === 'MERGED') return refuse('already-merged', 'PR ' + name + ' is merged already.');
   if (pr.state !== 'OPEN') return refuse('pr-closed', 'PR ' + name + ' was closed without merging.');
-  const locked = plan.lockedOf(files, ownRepo(task));
+  const locked = lockedFor(task, pr, files);
   if (locked.length && !byPerson) return refuse('protected-file', 'It changes ' + locked.join(' and ') + ', which only a person merges.', 403);
   const c = chOf(channel);
   if (c.day !== today()) { c.day = today(); c.merged = 0; save(); }
@@ -994,6 +1052,8 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   return [200, { ok: true, merged: done.state === 'merged', queued: done.state === 'queued', pr: task.pr, head: pr.headRefOid, message: text + '.' }];
 }
 const ownRepo = (task) => setupFiles.ownRepo(task.repo);
+const setupMode = (task, pr, files) => setupRung.modeFor(task.pr, pr.headRefOid, files, ownRepo(task));
+const lockedFor = (task, pr, files) => plan.lockedOf(files, ownRepo(task), setupMode(task, pr, files));
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
@@ -1137,6 +1197,7 @@ function counted(channel, task, rec, head, by = BY) {
   if (c.updating === task.pr) c.updating = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
+  c.setupMerges = setupRung.record(c.setupMerges, task.pr, task.ticket, head, by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
   save();
 }
@@ -1287,6 +1348,8 @@ async function maybeStart(channel) {
     let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) { c.idle = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.'; return; }
+    const strained = hostLoad.gate();
+    if (!strained.ok) { c.idle = strained.idle; return; }
     const started = await startCheck.gate(channel, next.repo);
     if (!started.ok) { c.idle = started.idle; return; }
     if (redFix) c.idle = 'Main is red; starting ' + next.id + ', which fixes it';
@@ -1714,6 +1777,10 @@ function logRefusals() {
       if (got.list.length <= got.seen) continue;
       const logged = got.list.slice(got.seen).filter((x) => !x.allowed).every((r) => jams.record(channel, { kind: 'push-refused', ticket: task.ticket || undefined, pr: task.pr, since: r.at, fix: oneLine('Push refused: ' + r.why, 200), by: 'the relay', worker: 'autopilot' }));
       if (!logged) continue;
+      try {
+        const again = pushHold.repeated(got.list);
+        if (again && got.list.slice(got.seen).some((x) => !x.allowed)) failuresModule.pushRefused(channel, task.pr, oneLine('Refused twice: ' + again.why + ' Tip ' + String(again.tip).slice(0, 7) + '.', 300));
+      } catch (e) { if (ctx) ctx.log('Could not open the push channel of ' + task.worktree + ': ' + e.message); }
       try { pushHold.markSeen(task, got.list.length); } catch (e) { if (ctx) ctx.log('Could not note the refused pushes of ' + task.worktree + ': ' + e.message); }
     }
   }
@@ -1827,4 +1894,5 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
+export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

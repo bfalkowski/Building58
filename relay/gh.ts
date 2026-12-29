@@ -195,6 +195,10 @@ async function files(link, head, cwd?) {
   return list;
 }
 
+async function diff(link, cwd?) {
+  return run(['pr', 'diff', link], { cwd });
+}
+
 const ETAG_MAX = 300, ETAG_BYTES = 24 * 1024 * 1024, ETAG_KEEP_MS = 60 * 60 * 1000, MAX_PAGES = 100;
 const etags = new Map();
 let etagBytes = 0, notModified = 0;
@@ -262,4 +266,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
 
 const notModifiedCount = () => notModified;
 const madeCount = () => made;
-export { sortOf, SORTS, tap, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };
+export { sortOf, SORTS, tap, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, diff, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };

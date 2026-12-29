@@ -8,6 +8,9 @@
 //                   for postgres its at is the newest good dump (null when none), ok and error say whether the last try worked.
 //   mirror()        the ticket mirror line, null while the mirror is off: { tickets, queue, oldest, compare: { at, count } | null } (relay/ticket-compare.ts view,
 //                   set by relay/tickets.ts through setMirror). GET /health with the key has it as mirror, and Metrics as health.mirror.
+//   ticketStore()   the Jira ticket store line, null while the store is not Jira (relay/jira-outbox.ts health, set by relay/tickets.ts through setTicketStore):
+//                   { store, lastGoodReadAt, lastError, queue, oldest, since }. GET /health with the key has it as ticketStore, and Metrics as health.ticketStore.
+//                   The watch also reads its trouble(): when Jira has not answered for 15 minutes it is one Needs you item (kind ticket-store).
 //   sweep(now, push, look)  one pass, with the push and the facts handed in so a test runs it on a fake clock. needsOf() is the items.
 import * as store from './store.ts';
 import * as alert from './alert.ts';
@@ -30,7 +33,7 @@ function look() {
   if (name === 'postgres') {
     try { tried = backup.last(); good = backup.newestDump(); } catch (e) { known = false; console.error('Store watch: could not read the backup folder: ' + e.message); }
   }
-  return { store: name, queue: s.queue, lastSaveAt: s.lastSaveAt, lastBackupAt: good, backupKnown: known, tried };
+  return { store: name, queue: s.queue, lastSaveAt: s.lastSaveAt, lastBackupAt: good, backupKnown: known, tried, ticketTrouble: ticketOutbox ? ticketOutbox.trouble() : null };
 }
 
 function view() {
@@ -46,12 +49,16 @@ async function sweep(now = Date.now(), push = (body, title?) => alert.sendRetry(
   sweeping = true;
   try {
     const f = facts();
-    const plan = planOf({ now, store: f.store, queue: f.queue, lastSaveAt: f.lastSaveAt, lastBackupAt: f.lastBackupAt, backupKnown: f.backupKnown, since: BOOT, canPush: alert.configured(), track });
+    const plan = planOf({ now, store: f.store, queue: f.queue, lastSaveAt: f.lastSaveAt, lastBackupAt: f.lastBackupAt, backupKnown: f.backupKnown, ticketTrouble: f.ticketTrouble, since: BOOT, canPush: alert.configured(), track });
     track = plan.track;
     shown = plan.items;
     for (const p of plan.pushes) if (await push(p.line, p.title)) track = sent(track, p.kind);
   } catch (e) { console.error('Store watch: ' + e.message); } finally { sweeping = false; }
 }
+
+let ticketOutbox: { health: () => unknown; trouble: () => { since: number; queue: number; error: string | null } | null } | null = null;
+const setTicketStore = (outbox: typeof ticketOutbox) => { ticketOutbox = outbox; };
+const ticketStore = () => (ticketOutbox ? ticketOutbox.health() : null);
 
 let mirrorView: () => unknown = () => null;
 const setMirror = (fn: () => unknown) => { mirrorView = fn; };
@@ -60,4 +67,4 @@ const mirror = () => mirrorView();
 const needsOf = () => shown;
 function begin() { setInterval(() => sweep(), EVERY_MS).unref(); }
 
-export { begin, sweep, needsOf, view, mirror, setMirror, EVERY_MS };
+export { begin, sweep, needsOf, view, mirror, setMirror, ticketStore, setTicketStore, EVERY_MS };

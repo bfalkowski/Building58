@@ -1,6 +1,6 @@
 # Jira ticket store: settings
 
-Part 1 of the Jira store: the settings, the egress rule and the token's care. The start check, the Health line and the write queue come in the next part.
+The Jira store: the settings, the egress rule and the token's care (part 1), then the start check, the Health line and the queue for writes while Jira is down (part 2, below).
 
 ## Make the API token
 
@@ -26,4 +26,43 @@ In the project `RELAY_JIRA_PROJECT`, the account needs these project permissions
 
 ## The status map
 
-Which Jira status is which room status (Triage, Ready, In progress, In review, Done) is set in the next part, with the start check that reads the project's statuses and says in one line which is missing.
+`RELAY_JIRA_STATUS_MAP` is JSON that says which Jira status each room status (`triage`, `ready`, `parked`, `started`, `done`, `rejected`) is. It is laid over the default: `triage`, `ready` and `parked` are `To Do`, `started` is `In Progress`, `done` and `rejected` are `Done`. The default works in a project with only those three statuses.
+
+## The start check
+
+Start the room with `RELAY_TICKET_STORE=jira`. Before anything else loads, the relay checks, in this order, and stops with one line for the first thing wrong. If Jira only does not answer (no reply, a timeout or a 5xx), it logs the line and starts anyway, so queued writes are not stranded:
+
+1. The settings: the address, the project key, the user and the token are set and well formed.
+2. The address answers.
+3. The login is taken (`RELAY_JIRA_USER` and `RELAY_JIRA_TOKEN`).
+4. The project `RELAY_JIRA_PROJECT` is there and the account can see it.
+5. The project has each status the status map names. The line names the missing ones and lists the project's statuses.
+
+No line holds the token.
+
+## When Jira does not answer
+
+An address that does not answer, a timeout (`RELAY_JIRA_TIMEOUT_MS`, 30 seconds), a 5xx and a 429 after the last try mean Jira is down. Then:
+
+- The room keeps working on the tickets it last read. A list or a ticket is the last good one, with the queued writes applied.
+- A change to a ticket (an update, a note) is queued in the room's state and the call returns the ticket as it will be. The queue is sent when Jira answers, oldest first, one at a time, so Jira sees the writes in the order they were made. A write that fails waits and is tried again, after 1 second, then double, up to 5 minutes. A restart keeps the queue.
+- A new ticket is not queued, since its number is Jira's: it is refused until Jira is back, and nothing is filed. So is a change to a ticket the room has never read.
+- An error Jira gave on purpose (a missing blocker, a status with no transition) is not queued. The caller gets it. A queued write that Jira then refuses is logged and kept aside (the last 50), and the writes behind it go on. A refused login (401, 403) keeps the queue where it is.
+- A restart keeps the queue, but not the tickets last read: until Jira answers once, the Board cannot be read.
+- After 15 minutes without an answer, Needs you has one item (kind `ticket-store`). It goes when Jira answers.
+
+## Health
+
+The Health floor of the Metrics page, and `GET /health` with the key (as `ticketStore`), show with Jira as the ticket store: the ticket store, the time of the last good read from it, the last error as one line, and the writes waiting for it. Without Jira, `ticketStore` is `null`.
+
+## Give work to the room in Jira
+
+Set `RELAY_JIRA_ROOM_USER` to the Jira account id of the user that stands for the room (empty by default, which turns this off). Find it in the profile address of the user, `.../people/<account id>`. Use a user apart from the API token's account if you can.
+
+Each Autopilot tick the relay asks Jira, with one search, for the tickets of the project changed since its last look. It opens no port. The first look after a start sets the starting point and returns nothing, so a ticket assigned while the relay was down is not started: assign it again. The reader (`relay/jira-changes.ts`) only reads; what acts on a change is `relay/jira-assign.ts`, so a webhook can replace the search later with no other change.
+
+The rule: a ticket in Triage that a person assigns to the room user counts as the person's approval. The room moves it to Ready and puts a note on it that says who assigned it and when. It does not start the ticket when:
+
+- the one who assigned it is the room's own account (the API token's account, or the room user itself);
+- its title or body names `docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys, or a session edited its text after it was filed. It stays in Triage with one note that says why, and the person approves it there;
+- it is no longer assigned to the room user, or is not in Triage.

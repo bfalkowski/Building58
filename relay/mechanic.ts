@@ -37,6 +37,7 @@ import * as tasks from './tasks.ts';
 import * as reviews from './reviews.ts';
 import * as autopilot from './autopilot.ts';
 import * as setupFiles from './setup-files.ts';
+import * as setupRung from './setup-rung.ts';
 import * as pushHold from './push-hold.ts';
 import * as delivery from './delivery.ts';
 import * as jams from './jams.ts';
@@ -145,7 +146,7 @@ async function factsOf(channel, task, now) {
     pr, ci, verdict,
     review: { owesFirst: reviews.owesFirst(channel, task.pr), running: !!(reviews.stateOf(channel, task.pr) || {}).running },
     dev: dev ? { state: lv.state, cause: lv.cause, since: lv.since, toldAt: dev.toldAt || 0, turnAt: dev.turnAt || 0 } : null,
-    hold: pushHold.held(task), locked: changed ? lockedOf(changed, setupFiles.ownRepo(task.repo)) : [],
+    hold: pushHold.held(task), locked: changed ? lockedOf(changed, setupFiles.ownRepo(task.repo), setupRung.modeFor(task.pr, head, changed, setupFiles.ownRepo(task.repo))) : [],
     devWait: move && move.owner === 'Dev' && move.act === 'tell-dev' ? move.cause : null,
     done: recOf(channel, task.pr).done, now, wait: WAIT, redSince: null as number | null,
   };

@@ -47,6 +47,10 @@
     "made": 166,
     "caught": 113
   },
+  "relay/host-load-plan.ts": {
+    "made": 39,
+    "caught": 33
+  },
   "relay/improving-plan.ts": {
     "made": 260,
     "caught": 211
@@ -74,10 +78,6 @@
   "relay/manager-retro-plan.ts": {
     "made": 236,
     "caught": 124
-  },
-  "relay/manager-watch-plan.ts": {
-    "made": 209,
-    "caught": 169
   },
   "relay/mechanic-plan.ts": {
     "made": 142,

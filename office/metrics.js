@@ -315,6 +315,7 @@
 
   var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
   var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review'];
+  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev PRs never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
   function tileList(d) {
     var n = d.numbers;
     return [
@@ -332,7 +333,7 @@
       ['Skills by step', String(sumOf(d.skills.starts, 'started') + sumOf(d.skills.starts, 'ran')), startSteps(d.skills.starts)],
       ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
-      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create']
+      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', selfReviewText(d.skills.selfReview)]
     ];
   }
   function tilesHtml(list) { return list.map(function (t) { return '<div class="tile" data-info-id="tile:' + esc(t[0]) + '">' + infoButton('tile:' + t[0], t[0]) + '<div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }
@@ -391,7 +392,9 @@
     box.className = 'improving';
     box.innerHTML = x.measures.map(function (m) {
       var first = m.first === null ? 'no number' : m.first + m.unit;
-      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + targetHtml(m) + '<div class="how">First week recorded: ' + esc(first) + '.' + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
+      var firstLine = m.first === null && m.firstRaw ? 'First week recorded: not enough to compare (' + m.firstRaw + ').' : 'First week recorded: ' + first + '.';
+      var raw = m.raw ? '<div class="d">Count: ' + esc(m.raw) + '. Not judged.</div>' : '';
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + raw + targetHtml(m) + '<div class="how">' + esc(firstLine) + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
     }).join('');
     c.appendChild(box);
     if (x.labels.length) {
@@ -646,6 +649,8 @@
       rows = rows.concat([['Store', st.store], ['Last save written', whenText(st.lastSaveAt)], ['Saves waiting', st.queue, st.queue > 0]]);
       var mi = d.health.mirror;
       if (mi) rows = rows.concat([['Mirror tickets', mi.tickets], ['Mirror writes waiting', mi.queue, mi.queue > 0], ['Oldest unsent mirror write', mi.oldest ? whenText(mi.oldest) : 'none'], ['Last mirror compare', mi.compare ? whenText(mi.compare.at) + ', ' + mi.compare.count + (mi.compare.count === 1 ? ' difference' : ' differences') : 'none yet', !!mi.compare && mi.compare.count > 0]]);
+      var ts = d.health.ticketStore;
+      if (ts) rows = rows.concat([['Ticket store', ts.store], ['Last good read from it', ts.lastGoodReadAt ? whenText(ts.lastGoodReadAt) : 'none yet'], ['Last error from it', ts.lastError || 'none', !!ts.since], ['Writes waiting for it', ts.queue, ts.queue > 0]]);
       if (b) rows.push(['Last backup', b.at === null ? 'none yet' : whenText(b.at) + (b.ok === false ? ', and the last try failed' : ''), b.ok === false]);
     }
     facts(c, rows);
@@ -717,7 +722,7 @@
     table(c, ['Kind', 'Requests'], keys.map(function (k) { return [g.sorts[k], g.counts[k]]; }));
   }
   function drawPm(d) {
-    var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
+    var c = card('pm', 'PM', 'Tickets the PM checked, and what it did with them.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
     var days = d.pm.days, names = ['Held', 'Closed', 'Merged', 'Moved'], keys = ['held', 'closed', 'merged', 'moved'];
     var ck = d.pm.checks;
@@ -727,8 +732,8 @@
     c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });
-    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }, { k: 'Saved', v: hoursText(days[i].hoursSaved) }]; } });
-    table(c, ['Day', 'Checked'].concat(names, ['Hours saved']), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; }), [x.hoursSaved]); }));
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }]; } });
+    table(c, ['Day', 'Checked'].concat(names), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; })); }));
   }
 
   function drawLead(d) {

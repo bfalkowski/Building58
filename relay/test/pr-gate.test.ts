@@ -1,0 +1,92 @@
+// A Dev's first gh pr create waits for a code-review call after its last own commit (relay/pr-gate.ts), run as the real
+// PreToolUse command in a real git checkout, and the Dev's session settings hold it and a person's global hooks stay.
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFileSync, spawnSync } from 'child_process';
+import test from 'node:test';
+import assert from 'node:assert';
+import * as gate from '../pr-gate.ts';
+
+const SKILL = 'mattpocock-skills:code-review';
+const T0 = Date.parse('2026-12-07T10:00:00Z');
+const at = (min) => new Date(T0 + min * 60000).toISOString();
+const call = (min) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'tool_use', id: 's' + min, name: 'Skill', input: { skill: SKILL } }] } });
+const create = (min, id) => JSON.stringify({ type: 'assistant', timestamp: at(min), message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'gh pr create --fill' } }] } });
+const answered = (min, id, content, is_error = false) => JSON.stringify({ type: 'user', timestamp: at(min), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
+const LINK = 'https://github.com/acme/app/pull/7';
+
+function repo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-gate-'));
+  const git = (when, ...a) => execFileSync('git', a, { cwd: dir, env: Object.assign({}, process.env, { GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' }), stdio: 'pipe' });
+  git(at(-60), 'init', '-q', '-b', 'main');
+  git(at(-60), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  git(at(-60), 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const commit = (min) => git(at(min), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'work ' + min);
+  return { dir, commit };
+}
+
+function run(dir, transcript, command = 'gh pr create --fill --body-file .pr-body.md') {
+  const file = path.join(dir, 'transcript.jsonl');
+  fs.writeFileSync(file, transcript);
+  const input = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, transcript_path: file, cwd: dir });
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'pr-gate.ts')], { input, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, 'it always exits 0: ' + r.stderr);
+  return r.stdout;
+}
+const refused = (out) => { const o = JSON.parse(out).hookSpecificOutput; assert.strictEqual(o.permissionDecision, 'deny'); return o.permissionDecisionReason; };
+
+test('the first gh pr create is refused with no review after the last commit, and allowed with one', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  const reason = refused(run(dir, ''));
+  assert.ok(!reason.includes('\n'), 'one line');
+  assert.ok(reason.includes('/' + SKILL) && reason.includes('gh pr create'), reason);
+  assert.strictEqual(run(dir, call(5)), '', 'a review after the commit lets it through');
+  assert.strictEqual(run(dir, call(-5)).length > 0, true, 'a review before the commit does not count');
+});
+
+test('a later commit after the review makes the next first gh pr create wait again', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  assert.strictEqual(run(dir, call(5)), '');
+  commit(10);
+  refused(run(dir, call(5)));
+  assert.strictEqual(run(dir, [call(5), call(12)].join('\n')), '');
+});
+
+test('a PR already open is not touched, and a refused create is not an open PR', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  const opened = [create(1, 'c1'), answered(2, 'c1', 'Creating pull request\n' + LINK + '\n')].join('\n');
+  assert.strictEqual(run(dir, opened), '');
+  commit(10);
+  assert.strictEqual(run(dir, opened), '', 'a later commit does not hold a second gh pr create');
+  const denied = [create(1, 'c1'), answered(2, 'c1', 'Run /' + SKILL + ' first', true)].join('\n');
+  refused(run(dir, denied));
+});
+
+test('other commands, missing data and a checkout git cannot read let it through', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  assert.strictEqual(run(dir, '', 'git push && gh pr view'), '');
+  assert.strictEqual(run(dir, '', 'echo "gh pr create"'), '');
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, '..', 'pr-gate.ts')], { input: 'not json', encoding: 'utf8' });
+  assert.strictEqual(r.status, 0);
+  assert.strictEqual(r.stdout, '');
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-gate-bare-'));
+  assert.strictEqual(run(bare, ''), '');
+  assert.strictEqual(gate.answer(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'gh pr create' }, transcript_path: '/no/such/file', cwd: dir })), '');
+});
+
+test('a Dev\'s settings hold the gate beside a global hook, and the gate is a sync command', () => {
+  const merged = gate.merge({ PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: 'x', async: true }] }], Stop: [] });
+  assert.strictEqual(merged.PreToolUse.length, 2);
+  assert.deepStrictEqual(merged.Stop, []);
+  const own = merged.PreToolUse[1];
+  assert.strictEqual(own.matcher, 'Bash');
+  assert.strictEqual(own.hooks[0].async, undefined);
+  assert.ok(own.hooks[0].timeout <= 3);
+  assert.ok(own.hooks[0].command.includes('pr-gate.ts'));
+  assert.strictEqual(gate.merge(undefined).PreToolUse.length, 1);
+});

@@ -125,14 +125,37 @@ async function apply(channel, action) {
   }
 }
 
+function pushRefused(channel, pr, text) {
+  const key = 'push-hold-' + (String(pr).match(PR_URL) || [])[1];
+  let room = roomFor(channel, key);
+  if (!room) {
+    const failure = { key, prs: [pr], tickets: [], fixedBy: null, fixedAt: null, openedAt: new Date().toISOString(), jammed: true, pushHold: true };
+    room = chat.openFailureRoom(channel, plan.roomNameOf(key), failure, 'The push hold of ' + nameOfPr(pr) + ' refused the same push twice, so the relay does not wait for the person. The Lead reads this channel.');
+    if (!room) return false;
+  }
+  chat.sayIn(channel, room.name, text);
+  tell(channel, lead(channel), 'push-refused-' + key + '-' + Date.now(), nameOfPr(pr) + ': the push hold refused the same push twice. ' + text + ' ' + READ(room.name) + ' Decide whether the commit may be pushed, and tell its Dev.');
+  return true;
+}
+
+function endPushRooms(channel, prs) {
+  for (const room of rooms(channel)) {
+    if (!room.failure.pushHold) continue;
+    const p = prs.find((x) => x.pr === room.failure.prs[0]);
+    if (!p || p.merged || p.closed || !p.open) chat.archiveFailureRoom(channel, room.name, 'its PR is done');
+  }
+}
+
 const sweeping = new Set();
 async function sweep(channel, input?) {
   if (sweeping.has(channel)) return [];
   sweeping.add(channel);
   try {
-    const open = rooms(channel).map((r) => ({ key: r.failure.key, prs: r.failure.prs, fixedBy: r.failure.fixedBy, lastAt: Math.max(Date.parse(r.createdAt) || 0, r.lastAt ? Date.parse(r.lastAt) : 0) }));
+    const gathered = (input && input.prs) || gather(channel);
+    endPushRooms(channel, gathered);
+    const open = rooms(channel).filter((r) => !r.failure.pushHold).map((r) => ({ key: r.failure.key, prs: r.failure.prs, fixedBy: r.failure.fixedBy, lastAt: Math.max(Date.parse(r.createdAt) || 0, r.lastAt ? Date.parse(r.lastAt) : 0) }));
     const now = (input && input.now) || Date.now();
-    const actions = plan.plan({ rooms: open, prs: (input && input.prs) || gather(channel), now });
+    const actions = plan.plan({ rooms: open, prs: gathered, now });
     for (const a of actions) { try { await apply(channel, a); } catch (e) { console.error('Failure channel ' + a.key + ': ' + e.message); } }
     return actions;
   } finally { sweeping.delete(channel); }
@@ -252,4 +275,4 @@ function begin() {
   config.every('chatPollSeconds', async () => { for (const channel of tasks.channels()) await sweep(channel); }, 1000);
 }
 
-export { begin, sweep, handle, ticketMay, linked, bothLinked, leadLines, openRoom, rooms, rerun, rerunFailed, shareFailure, nameOfPr, RELAY, NOT_ON };
+export { pushRefused, begin, sweep, handle, ticketMay, linked, bothLinked, leadLines, openRoom, rooms, rerun, rerunFailed, shareFailure, nameOfPr, RELAY, NOT_ON };

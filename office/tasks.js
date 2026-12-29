@@ -26,14 +26,14 @@
     if (!task.worker || !window.run) return null;
     return window.run.state().workers.find((w) => w.session && w.session.terminal === task.worker.terminal) || null;
   }
-  let lastDrawn = '', lastTasks = [], selectFocusAt = 0;
+  let lastDrawn = '', lastTasks = [], selectFocusAt = 0, deskNames = [];
   const SELECT_HOLD = 15000;
   rows.addEventListener('focusin', (ev) => { if (ev.target instanceof HTMLSelectElement) selectFocusAt = Date.now(); });
   function draw(tasks) {
     const el = document.activeElement;
     if (el && el.tagName === 'SELECT' && el.closest('#task-rows') && Date.now() - selectFocusAt < SELECT_HOLD) return;
     lastTasks = tasks;
-    const text = JSON.stringify([tasks, cleaningAll]);
+    const text = JSON.stringify([tasks, cleaningAll, deskNames]);
     if (text === lastDrawn) return;
     lastDrawn = text;
     rows.textContent = '';
@@ -64,6 +64,13 @@
       Object.keys(LABEL).forEach((s) => { const o = document.createElement('option'); o.value = s; o.textContent = LABEL[s]; o.selected = s === task.state; sel.append(o); });
       sel.addEventListener('change', async () => { const r = await api('/' + task.id + '/move', { to: sel.value }); sel.blur(); if (!r.ok) { say(r.message, true); lastDrawn = ''; } refresh(); });
       li.append(sel);
+      if (deskNames.length > 1 && task.state !== 'done') {
+        const dk = document.createElement('select'); dk.setAttribute('aria-label', 'Desk of ' + task.title); dk.className = 'task-desk';
+        const at = task.desk && task.desk.name ? task.desk.name : 'general';
+        (deskNames.includes(at) ? deskNames : [at, ...deskNames]).forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = 'Desk ' + n; o.selected = n === at; dk.append(o); });
+        dk.addEventListener('change', async () => { const r = await api('/' + task.id + '/desk', { desk: dk.value }); dk.blur(); if (!r.ok) say(r.message, true); lastDrawn = ''; refresh(); });
+        li.append(dk);
+      }
       if (!task.worker && task.state !== 'done') li.append(button('Bring back', () => act(task, 'resume')));
       if (task.state === 'done' && !task.worker) { const one = button('Clean up', () => clean(task)); one.disabled = cleaningAll; li.append(one); }
       rows.append(li);
@@ -115,6 +122,7 @@
   async function refresh() {
     const r = await api('');
     if (!r.ok) { if (r.error === 'terminal_off') section.hidden = true; return; }
+    deskNames = Array.isArray(r.desks) ? r.desks : [];
     draw(r.tasks);
     if (window.run) window.run.do({ action: 'tasks', source: 'tasks', list: r.tasks.map((t) => ({ id: t.id, title: t.ticket ? t.ticket + ' · ' + t.title : t.title, state: t.state, pipeline: t.pipeline && t.pipeline.waits ? t.pipeline.state : null, who: (workerOf(t) || {}).id || null })) });
   }

@@ -1,5 +1,5 @@
 // The manager's watch: every managerWatchSeconds (60) the relay reads what it already keeps, looks for the seven signs
-// that work is stuck (relay/manager-watch-plan.ts), and the manager says what it finds. See
+// that work is stuck (the rows of relay/manager-rules.ts), and the manager says what it finds. See
 //
 // What it reads: each task (relay/tasks.ts), its Dev's session and the reviewers' sessions (relay/terminal.ts,
 // relay/liveness.ts), each open task PR's checks from the shared lookup (relay/gh.ts), Autopilot's finished runs
@@ -27,7 +27,8 @@ import * as state from './state.ts';
 import { classify, isBad } from './ci-conclusion.ts';
 import { oneLine } from './clean.ts';
 import { claim } from './lockfile.ts';
-import * as plan from './manager-watch-plan.ts';
+import * as plan from './manager-rules.ts';
+import * as jams from './jams.ts';
 import * as brakePlan from './trust-brake-plan.ts';
 import * as noteRefs from './manager-note-refs.ts';
 import * as files from './store.ts';
@@ -187,6 +188,7 @@ async function look(channel, now) {
       c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key: f.key, kind: f.kind, ticket: f.ticket, task: f.task, terminal: f.terminal, reason: f.reason, say: f.say });
       c.notes = c.notes.slice(-NOTES_KEPT);
       log(f.reason);
+      jams.record(channel, { kind: f.jam, ticket: f.ticket || undefined, fix: oneLine('The manager saw it: ' + f.say, 200), by: 'room' });
     }
     if (!rec.braked && brake.STALLS.has(f.kind)) {
       rec.braked = true;

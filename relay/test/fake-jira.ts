@@ -1,13 +1,15 @@
 // A fake Jira Cloud for relay/ticket-stores/jira.ts's tests, so none of them calls the real Jira.
 // start(options) listens on a free port of this computer and returns { url, user, token, issues, calls, close, ... }.
 // It answers only the calls the store makes (REST API version 3, basic auth of user and token):
-//   GET /myself, GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
+//   GET /myself, GET /project/KEY (404 when options.project is set to another key), GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
 //   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment,
 //   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
+// options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
+// options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
-// refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; calls holds { method, path, query, body } of each call that reached a route.
+// refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
 import http from 'http';
 
 const LINK = { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' };
@@ -18,23 +20,27 @@ function start(options?) {
   const user = o.user || 'me@example.com', token = o.token || 'secret-token';
   const statuses = (o.statuses || ['To Do', 'In Progress', 'Done']).map((name, i) => ({ id: String(10 + i), name }));
   const pageSize = o.pageSize || 50;
+  const searchLog = o.searchChangelog || 100;
+  const logPage = o.changelogPage || 100;
   const issues = new Map<string, any>();
   const links = new Map<string, any>();
   const counts = new Map<string, number>();
   const calls: any[] = [];
   let limited = 0, retryAfter = 1, refused = false, nextLink = 1;
-  let now = Date.parse('2026-12-28T10:00:00Z');
+  let now = Number.isFinite(o.clock) ? o.clock : Date.parse('2026-12-28T10:00:00Z');
   const iso = (ms) => new Date(ms).toISOString().replace('Z', '+0000');
   const stamp = () => iso(now += 1000);
   const send = (res, status, body?, headers?) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers || {})); res.end(body === undefined ? '' : JSON.stringify(body)); };
-  const shown = (i, props?) => ({
+  const shown = (i, props?, expand?) => ({
     id: String(i.n), key: i.key, self: 'x/' + i.key,
     fields: {
+      assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
       summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
       comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: 'Task' },
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
     },
-    properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {}
+    properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
+    ...(expand ? { changelog: { histories: i.histories.slice(0, searchLog) } } : {})
   });
   const touch = (i) => { i.updated = stamp(); };
   const attach = (link) => { for (const k of [link.inward, link.outward]) { const i = issues.get(k); if (i) touch(i); } };
@@ -43,6 +49,7 @@ function start(options?) {
     const q = url.searchParams, p = url.pathname.replace(/^\/rest\/api\/3/, '');
     let m;
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
+    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, [{ id: '1', name: 'Task', statuses }]);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};
@@ -51,7 +58,7 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[] };
+      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], assignee: null as string | null, histories: [] as any[] };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
@@ -104,6 +111,12 @@ function start(options?) {
       links.delete(m[1]); attach(link);
       return send(res, 204);
     }
+    if (req.method === 'GET' && (m = /^\/issue\/([A-Z][A-Z0-9_]*-\d+)\/changelog$/.exec(p))) {
+      const issue = issues.get(m[1]);
+      if (!issue) return send(res, 404, { errorMessages: ['Issue does not exist.'] });
+      const at = Number(q.get('startAt')) || 0, size = Math.min(Number(q.get('maxResults')) || logPage, logPage);
+      return send(res, 200, { startAt: at, maxResults: size, total: issue.histories.length, isLast: at + size >= issue.histories.length, values: issue.histories.slice(at, at + size) });
+    }
     if (req.method === 'GET' && p === '/search/jql') {
       const jql = q.get('jql') || '';
       const project = /project\s*=\s*"?([A-Z][A-Z0-9_]*)"?/.exec(jql);
@@ -115,7 +128,7 @@ function start(options?) {
       const page = list.slice(start, start + size);
       const props = (q.get('properties') || '').split(',').filter(Boolean);
       const more = start + size < list.length;
-      return send(res, 200, Object.assign({ issues: page.map((i) => shown(i, props)), isLast: !more }, more ? { nextPageToken: String(start + size) } : {}));
+      return send(res, 200, Object.assign({ issues: page.map((i) => shown(i, props, (q.get('expand') || '').includes('changelog'))), isLast: !more }, more ? { nextPageToken: String(start + size) } : {}));
     }
     return send(res, 404, { errorMessages: ['Not found: ' + req.method + ' ' + p] });
   }
@@ -139,6 +152,7 @@ function start(options?) {
       url: 'http://127.0.0.1:' + port, user, token, issues, links, calls, statuses: statuses.map((s) => s.name),
       limit(n, seconds) { limited = n; retryAfter = seconds; },
       refuse() { refused = true; },
+      assign(key, accountId, by) { const i = issues.get(key); i.histories.push({ id: String(i.histories.length + 1), author: { accountId: by, displayName: 'Name of ' + by }, created: stamp(), items: [{ field: 'assignee', to: accountId }] }); i.assignee = accountId; touch(i); },
       age(key, minutes) { issues.get(key).updated = iso(now - minutes * 60000); },
       edit(key, changes) { const i = issues.get(key); Object.assign(i, changes); touch(i); },
       close: () => new Promise<void>((done) => { server.close(() => done()); server.closeAllConnections(); })

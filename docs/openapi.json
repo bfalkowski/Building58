@@ -4712,6 +4712,64 @@
         }
       }
     },
+    "/channels/{channel}/tasks/{id}/desk": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Desk task",
+        "description": "{\"desk\": \"docs\"}: move a task that is not done to another desk, general or a name in the setting Desk profiles. The next brief carries that desk's lines and extra skills, and its model applies when the Dev's session next starts or resumes. Only the person: a session's token gets 403 person_only. 400 no_desk for a name the setting does not have, 409 done for a done task. A desk never changes who starts, moves or merges.\n\nTokens: the relay key only.",
+        "operationId": "deskTask",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOne"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The task's id.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{6}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskDesk"
+              }
+            }
+          }
+        }
+      }
+    },
     "/channels/{channel}/tasks/{id}/move": {
       "post": {
         "tags": [
@@ -6610,7 +6668,7 @@
           "Calls"
         ],
         "summary": "Get health",
-        "description": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and it has store: the store in use (files or postgres), lastSaveAt (when the store last wrote a save, or null), queue (the saves waiting to be written) and backup (null for the files store; for postgres at, the newest good dump or null, ok and error, how the last try went). With the ticket mirror on, it also has mirror: tickets (the tickets the mirror holds), queue (the writes waiting), oldest (when the oldest unsent write was queued, or null) and compare (at and count of differences of the last compare, or null). Otherwise mirror is null. From this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check.",
+        "description": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and it has store: the store in use (files or postgres), lastSaveAt (when the store last wrote a save, or null), queue (the saves waiting to be written) and backup (null for the files store; for postgres at, the newest good dump or null, ok and error, how the last try went). With the ticket mirror on, it also has mirror: tickets (the tickets the mirror holds), queue (the writes waiting), oldest (when the oldest unsent write was queued, or null) and compare (at and count of differences of the last compare, or null). Otherwise mirror is null. It also has ticketStore: null unless the ticket store is Jira (RELAY_TICKET_STORE=jira), else store, lastGoodReadAt (when a read from Jira last worked, or null), lastError (the last error as one line, or null), queue (the writes kept while Jira does not answer), oldest (when the oldest was queued, or null) and since (when Jira first failed to answer, or null while it answers). After 15 minutes without an answer, Needs you has one item. From this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check.",
         "operationId": "getHealth",
         "x-tokens": [],
         "responses": {
@@ -6841,7 +6899,7 @@
               "string",
               "null"
             ],
-            "description": "PM when the PM approved it, under The PM may approve, or auto when Autopilot approved it under Approve Triage tickets by itself. The Board says approved by the PM or by itself."
+            "description": "PM when the PM approved it, under The PM may approve, auto when Autopilot approved it under Approve Triage tickets by itself, or assignee when a person assigned the Jira ticket to the room user. The Board says approved by the PM, by itself or by assignment."
           },
           "parkedReason": {
             "type": [
@@ -7524,6 +7582,12 @@
               ]
             }
           },
+          "desks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "tasks": {
             "type": "array",
             "items": {
@@ -7582,6 +7646,23 @@
           {
             "title": "Fix the flaky test in tasks.test.ts",
             "brief": "Find why it fails about one run in ten on CI, and fix it."
+          }
+        ]
+      },
+      "TaskDesk": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk"
+        ],
+        "additionalProperties": true,
+        "examples": [
+          {
+            "desk": "docs"
           }
         ]
       },
@@ -9867,6 +9948,12 @@
                   "prs": {
                     "type": "number"
                   },
+                  "before": {
+                    "type": "number"
+                  },
+                  "after": {
+                    "type": "number"
+                  },
                   "without": {
                     "type": "number"
                   },
@@ -9879,6 +9966,8 @@
                 },
                 "required": [
                   "prs",
+                  "before",
+                  "after",
                   "without",
                   "share"
                 ],
@@ -11664,6 +11753,21 @@
                     "line": {
                       "type": "string"
                     },
+                    "raw": {
+                      "type": "string"
+                    },
+                    "firstRaw": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "countNow": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "note": {
                       "type": "string"
                     },
@@ -11686,6 +11790,9 @@
                     "arrow",
                     "verdict",
                     "line",
+                    "raw",
+                    "firstRaw",
+                    "countNow",
                     "note",
                     "firstDays",
                     "lastDays",
@@ -12216,6 +12323,53 @@
                   "queue",
                   "oldest",
                   "compare"
+                ],
+                "additionalProperties": true
+              },
+              "ticketStore": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "store": {
+                    "type": "string"
+                  },
+                  "lastGoodReadAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastError": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "queue": {
+                    "type": "number"
+                  },
+                  "oldest": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "since": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "store",
+                  "lastGoodReadAt",
+                  "lastError",
+                  "queue",
+                  "oldest",
+                  "since"
                 ],
                 "additionalProperties": true
               }

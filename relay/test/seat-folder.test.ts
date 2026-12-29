@@ -29,7 +29,7 @@ async function seen(R, id) {
 }
 
 test('only the watching roles get a deny rule, for Edit and Write under the relay\'s folder', () => {
-  assert.deepStrictEqual(seat.deny('dev').filter((r) => !r.includes('/acceptance/**')), []);
+  assert.deepStrictEqual(seat.deny('dev').filter((r) => !r.includes('/acceptance/**')), ['AskUserQuestion']);
   assert.deepStrictEqual(seat.deny(null), []);
   for (const role of ['manager', 'security', 'lead']) {
     const rules = seat.deny(role);
@@ -96,10 +96,12 @@ test('a Dev started through the relay gets the walls of its checkout in its sett
   for (const tool of ['Edit', 'Write']) assert.ok(rules.includes(tool + '(/' + repo + '/**)'), 'the main checkout is denied for ' + tool + ': ' + rules.join(' '));
   assert.ok(rules.includes('Read(/' + repo + '/.env)'));
   assert.ok(!rules.some((r) => r.includes(mine)), 'its own checkout stays open: ' + rules.join(' '));
+  const pre = walls(screen).hooks.PreToolUse.filter((h) => h.hooks.some((x) => x.command.includes('pr-gate.ts') && !x.async));
+  assert.strictEqual(pre.length, 1, 'the first gh pr create gate is in the Dev\'s own settings');
 });
 
 test('a reviewer\'s settings deny the Edit and Write tools everywhere', () => {
-  assert.deepStrictEqual(seat.deny('reviewer', '/tmp').slice(0, 2), ['Edit', 'Write']);
+  assert.deepStrictEqual(seat.deny('reviewer', '/tmp').slice(0, 3), ['Edit', 'Write', 'AskUserQuestion']);
 });
 
 test('a Dev\'s settings deny the main checkout, the other checkouts and the main .env, and leave its own checkout open', () => {
@@ -133,7 +135,7 @@ test('a Dev whose checkout is inside the main one keeps it open and still loses 
     const mine = path.join(base, '.worktrees', 'mine');
     git(base, 'worktree', 'add', '-q', '-b', 'a', mine);
     const rules = seat.deny('dev', mine);
-    assert.deepStrictEqual(rules.filter((r) => !r.includes('/acceptance/**')), ['Read(/' + base + '/.env)']);
+    assert.deepStrictEqual(rules.filter((r) => !r.includes('/acceptance/**')), ['Read(/' + base + '/.env)', 'AskUserQuestion']);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
@@ -176,7 +178,7 @@ test('a Dev that starts where git cannot list the checkouts gets a log line nami
   const lines = [];
   t.mock.method(console, 'error', (m) => lines.push(String(m)));
   try {
-    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !r.includes('/acceptance/**')), []);
+    assert.deepStrictEqual(seat.deny('dev', base).filter((r) => !r.includes('/acceptance/**')), ['AskUserQuestion']);
     assert.ok(lines.some((l) => l.includes(base) && l.includes('git worktree list')), lines.join('\n'));
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });

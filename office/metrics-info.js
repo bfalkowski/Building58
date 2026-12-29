@@ -163,8 +163,8 @@
       bad: 'Every change to the page or the relay should be seen running before the PR. If the share is low, fix the Dev brief, and file a ticket naming the sessions that skipped it.'
     },
     'tile:PRs with no self-review': {
-      measures: 'The share of Dev sessions that opened a PR without first running the code-review skill on their own diff.',
-      counted: 'From each Dev transcript, for the sessions that ran gh pr create: the session had a self-review when it called code-review, read its whole SKILL.md, started it with an Agent call, or the relay typed it as the first message, before the first gh pr create. A session that opened no PR is not counted. A session counts once, even if it opened more than one PR. A session whose task Autopilot handed to you with the reason no-self-review, after 30 minutes with no code-review call, counts as without one.',
+      measures: 'The share of Dev sessions that opened a PR and never ran the code-review skill on their own diff, with the sessions that did split into before the PR and after the relay asked.',
+      counted: 'From each Dev transcript, for sessions that ran gh pr create, in three groups from one rule that the review hold shares. Before the PR: code-review ran before the first gh pr create. After the relay asked: it ran only after the PR was open. Never: it did not run, or Autopilot handed the task to you as no-self-review. The number is the share in never.',
       good: 'Close to 0%, and 0% is the target.',
       bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },
@@ -250,7 +250,7 @@
 
     'card:improving': {
       measures: 'Whether the room is getting better: ten numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red, minutes building, minutes in review, PRs with no self-review), this week against the week before and the first week recorded.',
-      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned, so a day recorded before a number existed has none of it. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. In review is the wait for a review plus the review. PRs with no self-review counts Dev PRs opened with no code-review run first. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
+      counted: 'From a row kept for each UTC day, never pruned. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs with 1 review round. PRs with no self-review is the share of Dev PRs opened with no code-review run first. Jams and red runs are for each 10 merges. A rate needs 5 or more the week before, else not enough to compare. The count beside it is never judged. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
       good: 'Each tile reads better. Three have a target and a Moves line to copy: review rounds per PR at 1.3 or fewer (it was 2.1), merged on the first try over 60% (it was about 34%), and minutes in review at or under minutes building.',
       bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
     },
@@ -345,10 +345,10 @@
       bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
     },
     'card:pm': {
-      measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
-      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
-      good: 'Many checked, and hours saved above zero.',
-      bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
+      measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved).',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. One verdict is kept for each answer the PM gives to a check (relay/pm-check.ts): checked, plus moved, held, closed or merged by what came of it. Nothing measures hours saved, so it is not shown. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
+      good: 'Many checked, with holds, closes and merges for tickets that were not needed.',
+      bad: 'If the card stays empty while Autopilot runs, the PM is not being asked, or PM trust is Off.'
     },
     'card:health-memory': {
       measures: 'How much memory the programs in the container hold over time, against the most the container may use, and the peak since it started.',
