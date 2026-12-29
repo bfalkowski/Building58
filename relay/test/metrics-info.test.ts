@@ -96,3 +96,10 @@ test('the cards that were pending have a text, and a key with no text is refused
   for (const key of keys) assert.ok(I.filled(I.get(key)), key + ' has no text');
   assert.ok(!I.filled(I.get('card:not-written')), 'a card with no text is not filled');
 });
+
+test('the Lessons card has a text that says what its three counts are', () => {
+  assert.ok(I.filled(I.INFO['card:lessons']), 'card:lessons has all four parts');
+  assert.match(I.INFO['card:lessons'].counted, /check ticket/);
+  assert.match(I.INFO['card:lessons'].counted, /check merged in ticket/);
+  assert.ok(!I.filled(I.INFO['card:not-a-card']), 'a card with no text is not filled');
+});
