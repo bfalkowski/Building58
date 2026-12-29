@@ -52,8 +52,44 @@ test('a later commit after the review makes the next first gh pr create wait aga
   commit(0);
   assert.strictEqual(run(dir, rev(5)), '');
   commit(10);
-  refused(run(dir, rev(5)));
-  assert.strictEqual(run(dir, [rev(5), rev(12)].join('\n')), '');
+  const tried = [rev(5), create(8, 'c8'), answered(9, 'c8', 'Run /' + SKILL + ' first', true)].join('\n');
+  refused(run(dir, tried));
+  assert.strictEqual(run(dir, [tried, rev(12)].join('\n')), '');
+});
+
+test('one fix round after a counted review is free: review, fix commit, gh pr create passes; no review at all keeps the old message', () => {
+  const { dir, commit } = repo();
+  commit(0);
+  const first = [create(1, 'c1'), answered(2, 'c1', 'Run /' + SKILL + ' on your diff, fix what it finds, then run gh pr create again.', true)].join('\n');
+  assert.strictEqual(refused(run(dir, first)), gate.REASON, 'no review at all: the old message');
+  commit(10);
+  assert.strictEqual(run(dir, [first, rev(5)].join('\n')), '', 'review, then a fix commit: allowed');
+  const second = [first, rev(5), create(11, 'c2'), answered(12, 'c2', gate.AFTER_FIRST, true)].join('\n');
+  commit(15);
+  const reason = refused(run(dir, second));
+  assert.ok(reason.startsWith(gate.AFTER_FIRST), reason);
+  assert.ok(reason.includes(new Date(T0 + 15 * 60000).toISOString()) && reason.includes(new Date(T0 + 5 * 60000).toISOString()), 'it names the commit and the review time');
+  assert.ok(!reason.includes('\n'), 'one line');
+  assert.notStrictEqual(reason, gate.REASON);
+  assert.strictEqual(run(dir, [second, rev(20)].join('\n')), '', 'a new review after the refusal passes');
+});
+
+test('a review that is only a call, before a later commit, is not free', () => {
+  const { dir, commit } = repo();
+  commit(10);
+  assert.strictEqual(refused(run(dir, call(5))), gate.REASON);
+});
+
+test('deniedBy sees a second refusal after a counted review, and not a first, or one with no review', () => {
+  const r1 = [create(1, 'c1'), answered(2, 'c1', gate.REASON, true)].join('\n');
+  const r2 = [create(11, 'c2'), answered(12, 'c2', gate.AFTER_FIRST + ' (x)', true)].join('\n');
+  assert.strictEqual(gate.deniedBy([r1, rev(5), r2].join('\n'), 0).at, T0 + 12 * 60000);
+  assert.strictEqual(gate.deniedBy([r1, rev(5)].join('\n'), 0), null, 'one refusal');
+  const r3 = [create(3, 'c3'), answered(4, 'c3', gate.REASON, true)].join('\n');
+  assert.strictEqual(gate.deniedBy([r1, r3].join('\n'), 0), null, 'no review before them');
+  assert.strictEqual(gate.deniedBy([r1, rev(5), r2].join('\n'), T0 + 20 * 60000), null, 'the Dev has moved on since');
+  const other = [create(13, 'c4'), answered(14, 'c4', 'Something else failed', true)].join('\n');
+  assert.strictEqual(gate.deniedBy([r1, rev(5), other].join('\n'), 0), null, 'a refusal that is not ours');
 });
 
 test('a PR already open is not touched, and a refused create is not an open PR', () => {
