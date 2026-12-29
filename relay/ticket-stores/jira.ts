@@ -44,6 +44,10 @@
 //   the room's facts, components and fix version come with putLink: link.facts { reviewer, reviewRounds, findingsFixed, tokens, fixVersion } and link.files (the paths the PR changed). PR link and merge commit are filled from the
 //              link itself. Each field that has a setting is written in its own PUT, so one Jira refuses (a 4xx) is logged and the others go on. The components are the project's own components named relay, office, shared, docs or deploy
 //              for a changed folder of that name; the fix version is the project's version of that name. A component or version the project lacks is left out.
+//   start date  when a ticket is first written as started, the room keeps startedAt in its property and sets the project's date field called Start date (RELAY_JIRA_START_FIELD, open()'s startField) to that day, once: a field that already has a date is left alone, and a project with no such date field gets none.
+//   time in each state  Jira's own changelog holds it: each status the room moves a ticket to (the map, and the stage statuses of relay/jira-columns.ts) is a real transition, so cycle time, the control chart and the cumulative flow need no other tool.
+//   work logged  when a started ticket is first written as done and the project has time tracking on (GET /configuration says timeTrackingEnabled; a login that cannot read it counts as off), one worklog of the minutes from startedAt to now, starting at startedAt, once (workLogged in the property; a worklog with the room's text is never added again).
+//               Both writes are tolerated: a refusal by Jira is logged and the queue goes on.
 //   b58-test   the one label with the b58- prefix that is kept when a write sets the labels: the rehearsal (relay/jira-rehearsal.ts) marks its issues with it
 //   priority   the label b58-priority-high, -normal or -low (the room reads this one back)
 //   blockedBy  a Jira link of type Blocks ("is blocked by"), for an id that is an issue key. Any other blocker stays in the
@@ -105,6 +109,8 @@ const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
 const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
+const WORKLOG = 'Time from start to merge, logged by the room.';
+const jiraTime = (ms: number) => new Date(ms).toISOString().replace('Z', '+0000');
 const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
@@ -216,6 +222,7 @@ function open(options?) {
   const explicit = Object.assign({}, given || {});
   for (const k of Object.keys(explicit)) if (!KEYS.includes(k) || typeof explicit[k] !== 'string' || !explicit[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name');
   const NAMES = namesOf(process.env, Object.assign({}, o.fieldNames, o.agentField !== undefined ? { agent: o.agentField } : {}));
+  const START_FIELD = pick(o.startField, 'RELAY_JIRA_START_FIELD') || 'Start date';
   const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task', JAM = pick(o.jamType, 'RELAY_JIRA_JAM_TYPE');
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
@@ -280,7 +287,8 @@ function open(options?) {
   const checked = new Map(), projectTypes = new Map<string, string[]>(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
   const fallback = resolve(explicit, []);
   const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
-  const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '');
+  let startId: string | null = null, timeOn = false, timingLooked = false;
+  const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '') + (startId ? ',' + startId : '');
   async function lookAgent() {
     if (!Object.keys(NAMES).length || agentLooked) return;
     const all = (await call('GET', '/field')) || [];
@@ -292,6 +300,14 @@ function open(options?) {
       if (f) factFields.set(k, { id: String(f.id), type: f.schema ? f.schema.type : 'string' });
     }
     agentLooked = true;
+  }
+  async function lookTiming() {
+    if (timingLooked) return;
+    const all = (await call('GET', '/field')) || [];
+    const hit = (Array.isArray(all) ? all : []).find((x) => x && sameName(x.name, START_FIELD) && x.schema && x.schema.type === 'date');
+    startId = hit ? String(hit.id) : null;
+    try { const c = await call('GET', '/configuration'); timeOn = !!c && c.timeTrackingEnabled === true; } catch (e) { if (e && (e.down || e.status === 401)) throw e; timeOn = false; }
+    timingLooked = true;
   }
   async function lookLinkTypes() {
     if (linkTypes !== undefined) return;
@@ -310,6 +326,7 @@ function open(options?) {
     if (!key) throw new Error('No Jira project keeps the tickets of channel ' + project + '. Set RELAY_JIRA_PROJECT.');
     if (!me) me = (await call('GET', '/myself')).accountId;
     await lookAgent();
+    await lookTiming();
     await lookLinkTypes();
     if (!checked.has(key)) {
       const found = await call('GET', '/project/' + key + '/statuses');
@@ -566,7 +583,17 @@ function open(options?) {
       const want = workerOf(ticket), have = (f && typeof f[agentId] === 'string' && f[agentId]) || null;
       if (have !== want) fields[agentId] = want;
     }
+    if (ticket.status === 'started' && !ticket.startedAt) ticket.startedAt = new Date(clock()).toISOString();
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
+    if (startId && ticket.status === 'started' && !(f && f[startId])) await tolerate('the start date of ' + key, () => call('PUT', '/issue/' + key, { fields: { [startId as string]: String(ticket.startedAt).slice(0, 10) } }));
+    if (timeOn && ticket.status === 'done' && ticket.startedAt && !ticket.workLogged && before && before.status !== 'done') {
+      const spent = Math.max(60, Math.round((clock() - Date.parse(ticket.startedAt)) / 60000) * 60);
+      const logged = await tolerate('the work logged on ' + key, async () => {
+        const there = await call('GET', '/issue/' + key + '/worklog');
+        if (!((there && there.worklogs) || []).some((w) => w && w.comment && fromAdf(w.comment).startsWith(WORKLOG))) await call('POST', '/issue/' + key + '/worklog', { timeSpentSeconds: spent, started: jiraTime(Date.parse(ticket.startedAt)), comment: toAdf(WORKLOG) });
+      });
+      if (logged) ticket.workLogged = true;
+    }
     if (!priorities || !priorities.length) priorities = await namesAt('/priority');
     const named = priorities.find((n) => sameName(n, priorityOf(ticket.priority)));
     if (named && !(f && f.labels.includes(LABEL + 'priority-' + ticket.priority))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
