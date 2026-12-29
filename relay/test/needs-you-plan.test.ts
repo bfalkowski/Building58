@@ -240,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 // T-374: reviews waited for a desk, and every desk was held by a session the relay may not stop.
@@ -400,7 +400,7 @@ test('setup: a failed or timed out setup is one item that names the cause, and t
 });
 
 test('the kinds that are high are set in code (relay/needs-alert.ts pushes them), and each other kind is normal or low', () => {
-  assert.deepStrictEqual(SEVERITY.high, ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room']);
+  assert.deepStrictEqual(SEVERITY.high, ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room', 'folder-off']);
   for (const k of SEVERITY.high) assert.strictEqual(severityOf(k), 'high');
   for (const k of SEVERITY.low) assert.strictEqual(severityOf(k), 'low');
   for (const k of [...SEVERITY.high, ...SEVERITY.low]) assert.ok(KINDS.includes(k), k + ' is not a Needs you kind');
@@ -496,7 +496,7 @@ test('a wip-snapshot fault is one Needs you item, and an unknown kind in the sam
 });
 
 test('a folder off main says the command to run, and a folder on main says nothing', () => {
-  const line = (off) => listOf({ off }).filter((i) => i.kind === 'relay-behind').map((i) => i.line);
+  const line = (off) => listOf({ off }).filter((i) => i.kind === 'folder-off').map((i) => i.line);
   assert.deepStrictEqual(line({ dir: '/room', branch: '' }), ['The relay\'s folder /room is not on a branch, so Update refuses it. Run: git -C /room checkout main']);
   assert.deepStrictEqual(line({ dir: '/room', branch: 'other' }), ['The relay\'s folder /room is on other, so Update refuses it. Run: git -C /room checkout main']);
   assert.deepStrictEqual(line(null), []);
