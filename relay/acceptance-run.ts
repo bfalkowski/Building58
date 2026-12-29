@@ -8,7 +8,7 @@
 //                            keeps status.json (relay/acceptance.ts). The scenario and the PR come from the run, not the report.
 // The comment on the PR holds the status, score, bar and each gate's id with pass or fail, never the scenario text or what the
 // runner saw (relay/acceptance-plan.ts commentOf). When gh cannot post it, nothing is kept, the answer is 502 and the runner may
-// report again. A run reports once. The session leaves when its turn ends, as the security officer's does.
+// report again. A run reports once, and a second report while the first posts is refused too. The session leaves when its turn ends, as the security officer's does.
 import path from 'path';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
@@ -45,10 +45,11 @@ function ask(channel, body, ctx) {
 async function report(body, agent) {
   const run = agent && agent.role === 'acceptance' ? agent.acceptance : null;
   if (!run) return [403, { ok: false, error: 'not_the_runner', message: 'Only the acceptance runner reports a run.' }];
-  if (run.done) return [409, { ok: false, error: 'reported', message: 'This run has reported. It reports once.' }];
+  if (run.done || run.posting) return [409, { ok: false, error: 'reported', message: 'This run has reported. It reports once.' }];
   let status;
   try { status = acceptance.check(run.scenario, run.pr, body); } catch (e) { return [400, { ok: false, error: 'bad_report', message: oneLine(e.message, 300) }]; }
-  const posted = await door.exec(['pr', 'comment', run.link, '--body-file', '-'], { input: commentOf(status) });
+  run.posting = true;
+  const posted = await door.exec(['pr', 'comment', run.link, '--body-file', '-'], { input: commentOf(status) }).finally(() => { run.posting = false; });
   if (posted.err) return [502, { ok: false, error: 'gh', message: 'gh could not post the score, so nothing was kept: ' + (oneLine(posted.stderr, 200) || 'gh failed') + ' Report again.' }];
   try { acceptance.keep(status); } catch (e) { return [500, { ok: false, error: 'not_kept', message: 'The score is on the PR, but status.json was not written: ' + oneLine(e.message, 200) }]; }
   run.done = true;
@@ -82,4 +83,4 @@ async function handle(req, res, channel, rest, ctx) {
   return true;
 }
 
-export { handle, noteHook, running };
+export { handle, noteHook };
