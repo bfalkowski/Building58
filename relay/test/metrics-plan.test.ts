@@ -417,6 +417,7 @@ test('New tickets per merged PR counts what sessions filed in the range, and a r
   assert.strictEqual(plan.noteFiled(store, 'dev', NaN), false);
   const built = plan.build({ ...INPUT, filed: store.filed, range: '7d' });
   assert.strictEqual(built.newTickets.total, 2);
+  assert.deepStrictEqual(built.newTickets.byRole, [{ role: 'dev', count: 1 }, { role: 'reviewer', count: 0 }, { role: 'pm', count: 1 }, { role: 'manager', count: 0 }]);
   assert.strictEqual(built.newTickets.merged, built.merged.days.reduce((a, d) => a + d.autopilot + d.person, 0));
   assert.ok(built.newTickets.merged > 0);
   assert.strictEqual(built.newTickets.perMergedPr, Math.round((2 / built.newTickets.merged) * 10) / 10);

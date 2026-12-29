@@ -296,11 +296,12 @@ function noteFiled(store, role, at) {
   store.filed.push({ at, role });
   return true;
 }
+const ROLES_FILED = ['dev', 'reviewer', 'pm', 'manager'];
 function newTicketsOf(list, from, now, mergedDays) {
   const mine = (list || []).filter((x) => x.at >= from);
   const merged = mergedDays.reduce((a, d) => a + d.autopilot + d.person, 0);
   return {
-    total: mine.length, merged, perMergedPr: merged ? round1(mine.length / merged) : null,
+    total: mine.length, byRole: ROLES_FILED.map((role) => ({ role, count: mine.filter((x) => x.role === role).length })), merged, perMergedPr: merged ? round1(mine.length / merged) : null,
     days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
   };
 }
