@@ -963,6 +963,8 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-lessons" aria-labelledby="set-tab-lessons" tabindex="0" hidden>
       <section aria-labelledby="set-cfg-lessons-title"><h3 id="set-cfg-lessons-title">Lessons</h3><p class="set-what">A lesson holds a mistake until a relay check for it merges, and it keeps only what the relay cannot check. Only you make a rule: a lesson a session sends is a finding.</p><div id="set-cfg-lessons"></div></section>
+      <section aria-labelledby="lessons-title"><h3 id="lessons-title">Lesson list</h3><div id="lessons-list"></div>
+        <form id="lessons-form" class="set-row"><div><label>New lesson <input type="text" id="lessons-text" maxlength="300"></label> <label>Repo <input type="text" id="lessons-repo" placeholder="all" maxlength="201"></label></div><div><button type="button" class="btn" id="lessons-make-rule">Make a rule</button> <button type="button" class="btn" id="lessons-make-finding">Make a finding</button></div><p class="set-now" id="lessons-said" aria-live="polite"></p></form></section>
       </div>
       <div class="set-panel" role="tabpanel" id="set-panel-advanced" aria-labelledby="set-tab-advanced" tabindex="0" hidden>
       <section aria-labelledby="set-cfg-advanced-title"><h3 id="set-cfg-advanced-title">How often the relay checks</h3><p class="set-what">How often the relay asks GitHub, git and the Lead. Few people need to change these. A value of 0 stops that check.</p><div id="set-cfg-advanced"></div></section>
@@ -1065,6 +1067,7 @@ html.trailer #stage.tr-snap { box-shadow: 0 0 0 1.4vw #f6f3ec, 0 2vw 6vw rgba(0,
 <script src="about.js"></script>
 <script src="terminal.js"></script>
 <script src="rules.js"></script>
+<script src="lessons.js"></script>
 <script src="jam-kinds.js"></script>
 <script src="tasks.js"></script>
 <script src="games.js"></script>
