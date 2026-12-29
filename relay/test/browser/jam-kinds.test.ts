@@ -17,7 +17,7 @@ test.before(async () => {
   fs.mkdirSync(dir, { recursive: true });
   const jam = (kind, hours, extra?) => Object.assign({ at: iso(NOW - hours * 3600000), kind, ticket: null, pr: null, since: null, fix: 'Fixed by hand.', by: 'you' }, extra);
   fs.writeFileSync(path.join(dir, 'jams.json'), JSON.stringify({ t: [jam('no-first-review', 2, { cameBack: true, ticket: '1500' }), jam('desks-full', 3)] }));
-  o = await office({ home });
+  o = await office({ scene: false, home });
 });
 test.after(async () => { if (o) await o.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 const get = () => o;

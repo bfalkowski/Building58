@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 pageTest('Waiting shows the four columns and one row for each thing that waits', () => o, async (p) => {

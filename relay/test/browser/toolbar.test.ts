@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office({ webgl: false }); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 const GROUPS = {
