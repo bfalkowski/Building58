@@ -23,6 +23,10 @@
 //      checkout that is not pushed goes to the person. A PR handed over only because it changes a file
 //      only a person merges is still read at each look (follow): its reason follows its review, CI and
 //      GitHub, and says ready for your merge when the same merge test passes. It is never merged here.
+//      The rung Let Autopilot merge a Dockerfile, compose or CI PR (autopilotSetupFiles, off, relay/setup-rung.ts, ticket 2119): readPr reads the diff of such a PR in the
+//      relay's own repo once for each head and runs the security officer's list on it. A list that finds nothing stops the Dockerfile and compose.yaml from locking the PR,
+//      so the normal review, green CI and GitHub decide; a list that refuses, or a diff that cannot be read, holds those files and any workflow file for the person. CLAUDE.md, the
+//      constitution and the lint rules never clear. Each merge it makes adds a low setup-merged item to Needs you with the diff (setupMergeItems). Off, nothing changes.
 //      The slot (relay/person-slot-plan.ts, ticket 1937): such a PR with a merge verdict at its head and green CI takes the channel's one slot (c.slot, once
 //      for each PR: rec.slotUsed). Behind main, follow updates it (updateWithMain), and while the slot is open lastChecks refuses every merge of another PR
 //      (condition person-slot) and the person's merge of any PR is never asked. The slot ends when its PR is no longer open, or Slot for a merge by you
@@ -116,6 +120,7 @@ import fs from 'fs';
 import { execFile } from 'child_process';
 import { mergedMain, holdsAll, withHead, headsSince } from './merged-main.ts';
 import * as workflowPush from './workflow-push.ts';
+import * as setupRung from './setup-rung.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as terminal from './terminal.ts';
@@ -656,6 +661,7 @@ async function readPr(task, rec) {
   if (pr.state === 'OPEN') {
     try { files = await ghDoor.files(task.pr, pr.headRefOid, task.repo); } catch (e) { rec.why = 'Could not list the PR\'s files: ' + e.message; return null; }
   }
+  if (pr.state === 'OPEN') await setupRung.look(task.pr, pr.headRefOid, files, ownRepo(task), () => ghDoor.diff(task.pr, task.repo));
   return { pr, files };
 }
 async function headMoved(task, seen) {
@@ -702,7 +708,7 @@ async function follow(channel, task) {
   if (!isOn(channel)) return;
   if (got.pr.state === 'MERGED') { markDone(channel, task); return; }
   if (got.pr.state !== 'OPEN') { endStaleSlot(channel, task.pr); return; }
-  const locked = plan.lockedOf(got.files, ownRepo(task));
+  const locked = lockedFor(task, got.pr, got.files);
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   await settleUpdate(channel, task, rec, got.pr);
   const f = forPersonMerge(channel, task, rec, got.pr, locked);
@@ -889,7 +895,7 @@ async function lookAt(channel, task) {
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
-    const f = forPersonMerge(channel, task, rec, pr, plan.lockedOf(files, ownRepo(task)));
+    const f = forPersonMerge(channel, task, rec, pr, lockedFor(task, pr, files));
     handOver(channel, task, rec, f.why, d.reason, pr.headRefOid);
     readyNow(channel, task, rec, f);
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
@@ -922,7 +928,7 @@ async function lastChecks(channel, task, rec, pr, files, byPerson): Promise<{ co
 }
 const decideFor = (byPerson, pr, files, v, gone, exhibit, channel, task, rec) => (!byPerson && headToHead.step(task)) || (byPerson
   ? plan.forReviewed(pr, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task))
-  : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task)));
+  : plan.forPr(pr, files, v, roundsOf(rec), MAX_ROUNDS(), gone, exhibit, reviews.noReview(channel, task.pr), plan.baseOf(task), ownRepo(task), setupMode(task, pr, files)));
 const updateTurn = (channel, task) => plan.updateTurnOf({ updating: chOf(channel).updating, me: task.pr, open: tasks.list(channel).filter((x) => open(channel, x)).map((x) => x.pr) });
 function releaseUpdateTurn(channel, task, d) {
   const c = chOf(channel);
@@ -985,7 +991,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   const { pr, files } = got;
   if (pr.state === 'MERGED') return refuse('already-merged', 'PR ' + name + ' is merged already.');
   if (pr.state !== 'OPEN') return refuse('pr-closed', 'PR ' + name + ' was closed without merging.');
-  const locked = plan.lockedOf(files, ownRepo(task));
+  const locked = lockedFor(task, pr, files);
   if (locked.length && !byPerson) return refuse('protected-file', 'It changes ' + locked.join(' and ') + ', which only a person merges.', 403);
   const c = chOf(channel);
   if (c.day !== today()) { c.day = today(); c.merged = 0; save(); }
@@ -1010,6 +1016,8 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   return [200, { ok: true, merged: done.state === 'merged', queued: done.state === 'queued', pr: task.pr, head: pr.headRefOid, message: text + '.' }];
 }
 const ownRepo = (task) => setupFiles.ownRepo(task.repo);
+const setupMode = (task, pr, files) => setupRung.modeFor(task.pr, pr.headRefOid, files, ownRepo(task));
+const lockedFor = (task, pr, files) => plan.lockedOf(files, ownRepo(task), setupMode(task, pr, files));
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
 const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
@@ -1153,6 +1161,7 @@ function counted(channel, task, rec, head, by = BY) {
   if (c.updating === task.pr) c.updating = null;
   if (rec.apiFiles) { c.apiHeads = withHead(c.apiHeads, c.apiSeq || 0, head); c.apiSeq = (c.apiSeq || 0) + 1; }
   if (run) runs.merged(run, Date.now(), by);
+  c.setupMerges = setupRung.record(c.setupMerges, task.pr, task.ticket, head, by);
   for (const fn of hooks.roomMerged.fns) { try { fn(channel, task, by); } catch (e) { console.error('A room merge callback failed: ' + e.message); } }
   save();
 }
@@ -1849,4 +1858,5 @@ async function wouldMerge(channel) {
 
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
-export { markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
+export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
