@@ -1,9 +1,9 @@
-// The Criteria heading may carry marks and words (ticket 2204): criteriaListOf opens the list on any line that starts with Criteria,
+// The Criteria heading may carry marks and words (ticket 2222): criteriaListOf opens the list on any line that starts with Criteria,
 // a review with no such heading is still refused, and a merge verdict with no readable list gets one tell (relay/autopilot-plan.ts).
 import test from 'node:test';
 import assert from 'node:assert';
 import fs from 'fs';
-import { whyNotReview, criteriaListOf, criteriaUnreadable, CRITERIA_TELL } from '../autopilot-plan.ts';
+import { whyNotReview, criteriaListOf, criteriaUnreadable, criteriaTurn, CRITERIA_TELL } from '../autopilot-plan.ts';
 import { pageScript } from '../page-script.ts';
 
 const { readBlock } = pageScript('reviews.js');
@@ -40,4 +40,16 @@ test('the reviewer brief gives the exact heading and an example', () => {
   assert.match(brief, /Criteria:/);
   assert.match(brief, /on its own line/);
   assert.match(brief, /Example:/);
+});
+
+test('the reviewer is told once, the new review is held once, and then it is given up', () => {
+  let turn = criteriaTurn(null, 'post', true);
+  assert.strictEqual(turn.act, 'tell');
+  turn = criteriaTurn(turn.state, 'post', true);
+  assert.strictEqual(turn.act, 'none', 'a second unreadable post is not told again');
+  turn = criteriaTurn(turn.state, 'end');
+  assert.strictEqual(turn.act, 'hold', 'the first end after the tell waits for the corrected comment');
+  assert.strictEqual(criteriaTurn(turn.state, 'end').act, 'give', 'the second end goes on to the new review');
+  assert.strictEqual(criteriaTurn(null, 'post', false).act, 'none', 'a readable review is not told');
+  assert.strictEqual(criteriaTurn(null, 'end').act, 'give', 'a review that was never told is not held');
 });
