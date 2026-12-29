@@ -72,7 +72,7 @@ function save() {
 }
 const chOf = (channel) => {
   const c = store[channel] || (store[channel] = {});
-  return Object.assign(c, { open: c.open || {}, notes: c.notes || [], seq: c.seq || 0, checks: c.checks || {}, skipSince: c.skipSince || {}, lowered: c.lowered || [], jams: c.jams || {}, explains: c.explains || [] });
+  return Object.assign(c, { open: c.open || {}, notes: c.notes || [], seq: c.seq || 0, checks: c.checks || {}, lowered: c.lowered || [], jams: c.jams || {}, explains: c.explains || [] });
 };
 let ctx = null;
 const log = (text) => { if (ctx) ctx.log('Manager: ' + text); };
@@ -80,7 +80,7 @@ const ms = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
 const limits = () => ({
   buildingMs: config.get('managerBuildingMinutes') * 60000, checkFails: config.get('managerCheckFails'), briefMs: config.get('managerBriefMinutes') * 60000,
-  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), skipMs: config.get('managerSkipMinutes') * 60000, waitingMs: config.get('managerWaitingMinutes') * 60000, behindMs: config.get('managerBehindMinutes') * 60000
+  slotMs: config.get('managerSlotMinutes') * 60000, handoffs: config.get('managerHandoffs'), waitingMs: config.get('managerWaitingMinutes') * 60000, behindMs: config.get('managerBehindMinutes') * 60000
 });
 const checkName = (c) => oneLine(c.name || c.context || '', 60);
 
@@ -110,10 +110,10 @@ function waitingOf(channel, t) {
   const w = autopilot.waitReasonOf(channel, t), v = t.pr ? autopilot.verdictOf(channel, t.pr) : null;
   return { reason: w ? w.reason : null, since: (w && w.at) || ms(t.updatedAt) || ms(t.createdAt), verdict: v && v.posted ? v.kind : null };
 }
-async function boardOf(channel, now, every) {
+async function boardOf(channel, now) {
   const c = chOf(channel), all = tasks.list(channel).filter((t) => t.state !== 'done');
   const terminals = terminal.all(channel);
-  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], ready: [], behind: relayBehind.lineOf() };
+  const out = { now, limits: limits(), tasks: [], seats: [], runs: [], behind: relayBehind.lineOf() };
   for (const t of all) {
     const seen = t.state !== 'done' && t.pr ? await failedChecks(channel, t) : { failing: [], green: false };
     const dev = terminal.find(channel, t.owner && t.owner.terminal), lv = dev ? livenessOf(dev, now) : null;
@@ -135,16 +135,7 @@ async function boardOf(channel, now, every) {
   if (autopilot.isOn(channel)) {
     const repoOf = (id) => (tasks.list(channel).find((x) => x.id === id) || {}).repo || null;
     out.runs = autopilot.endedRuns(channel).map((r) => ({ task: r.task, ticket: r.ticket, repo: repoOf(r.task), outcome: r.outcome }));
-    const seen = new Set();
-    for (const t of every.filter((x) => x.status === 'ready' && x.repo && !tasks.ofTicket(channel, x))) {
-      const rejected = (t.blockedBy || []).filter((id) => (every.find((x) => x.id === id) || {}).status === 'rejected');
-      if (!rejected.length) continue;
-      seen.add(t.id);
-      if (!c.skipSince[t.id]) c.skipSince[t.id] = now;
-      out.ready.push({ id: t.id, title: t.title, repo: t.repo, rejected, since: c.skipSince[t.id] });
-    }
-    for (const id of Object.keys(c.skipSince)) if (!seen.has(id)) delete c.skipSince[id];
-  } else c.skipSince = {};
+  }
   return out;
 }
 
@@ -171,7 +162,7 @@ async function look(channel, now) {
   const c = chOf(channel);
   let every = [];
   try { every = await tickets.listAll(channel); } catch (e) { log('Could not read the tickets: ' + e.message); }
-  const board = await boardOf(channel, now, every);
+  const board = await boardOf(channel, now);
   const found = plan.findings(board);
   for (const old of every.filter((t) => (t.labels || []).includes('manager') && t.alert && t.alert.key && OLD_ALERT.includes(t.status))) {
     try {
@@ -246,7 +237,7 @@ async function tick() {
 function viewOf(channel) {
   const c = chOf(channel);
   const l = looked.get(channel);
-  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), skipMinutes: config.get('managerSkipMinutes'), waitingMinutes: config.get('managerWaitingMinutes'), behindMinutes: config.get('managerBehindMinutes') },
+  return { ok: true, on: ON(), every: config.get('managerWatchSeconds'), looks: l ? l.count : 0, lastLook: l ? new Date(l.at).toISOString() : null, limits: { buildingMinutes: config.get('managerBuildingMinutes'), checkFails: config.get('managerCheckFails'), briefMinutes: config.get('managerBriefMinutes'), slotMinutes: config.get('managerSlotMinutes'), handoffs: config.get('managerHandoffs'), waitingMinutes: config.get('managerWaitingMinutes'), behindMinutes: config.get('managerBehindMinutes') },
     checks: Object.entries<any>(c.checks).flatMap(([pr, mine]) => Object.entries<any>(mine).map(([name, heads]) => ({ pr, name, commits: heads.length }))),
     retro: retro.viewOf(channel), level: brake.levelNow(channel), levelName: levelWords(channel).name, lowersTrust: !!config.get('managerLowersTrust'), lowered: c.lowered.map((x) => Object.assign({}, x)), open: Object.entries<any>(c.open).map(([key, r]) => ({ key, since: new Date(r.at).toISOString(), ticket: r.ticket || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] })), notes: c.notes.map((n) => Object.assign({}, n)) };
 }

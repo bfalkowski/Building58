@@ -7,7 +7,7 @@ import { findings, ROWS, jamOf } from '../manager-rules.ts';
 import { JAM_KINDS } from '../metrics-plan.ts';
 
 const MIN = 60000, NOW = 1e12;
-const LIMITS = { buildingMs: 60 * MIN, checkFails: 3, briefMs: 10 * MIN, slotMs: 10 * MIN, handoffs: 3, skipMs: 30 * MIN, waitingMs: 60 * MIN, behindMs: 30 * MIN };
+const LIMITS = { buildingMs: 60 * MIN, checkFails: 3, briefMs: 10 * MIN, slotMs: 10 * MIN, handoffs: 3, waitingMs: 60 * MIN, behindMs: 30 * MIN };
 const task = (o?) => Object.assign({ id: 't1', ticket: 'T-1', title: 'Make it', repo: '/r', state: 'building', slot: true, terminal: 'a1', dev: 'live', movedAt: NOW - MIN, since: NOW - MIN, checks: [] }, o);
 const board = (o?) => Object.assign({ now: NOW, limits: LIMITS, tasks: [], seats: [], runs: [], ready: [] }, o);
 const kinds = (b) => findings(b).map((f) => f.kind);
@@ -70,14 +70,11 @@ test('Autopilot handing several tasks in a row to you is one finding, and a merg
   assert.strictEqual(findings(board({ runs: [run(0, 'merged'), run(1, 'handed'), run(2, 'handed'), run(3, 'handed'), run(4, 'handed')] }))[0].reason.match(/handed (\d+)/)[1], '4');
 });
 
-test('a Ready ticket Autopilot skips for a rejected blocker, after the limit', () => {
-  const ready = (o?) => Object.assign({ id: 'T-9', title: 'Later', repo: '/r', rejected: ['T-4'], since: NOW - 31 * MIN }, o);
-  const [f] = findings(board({ ready: [ready()] }));
-  assert.strictEqual(f.kind, 'skip');
-  assert.strictEqual(f.ticket, 'T-9');
-  assert.match(f.reason, /T-9 is in Ready, and Autopilot skips it because T-4 was rejected/);
-  assert.deepStrictEqual(kinds(board({ ready: [ready({ since: NOW - 5 * MIN })] })), []);
-  assert.match(findings(board({ ready: [ready({ rejected: ['T-4', 'T-5'] })] }))[0].reason, /T-4, T-5 were rejected/);
+test('a Ready ticket with a rejected blocker raises no sign, next to a task that is really stuck', () => {
+  const ready = [{ id: 'T-9', title: 'Later', repo: '/r', rejected: ['T-4'], since: NOW - 31 * MIN }];
+  assert.deepStrictEqual(kinds(board({ ready })), [], 'Autopilot starts such a ticket, so it is not stuck');
+  assert.deepStrictEqual(kinds(board({ ready, tasks: [task({ movedAt: NOW - 70 * MIN })] })), ['quiet']);
+  assert.ok(!Object.hasOwn(LIMITS, 'skipMs') && !ROWS.some((r) => r.id === 'skip'));
 });
 
 test('a quiet room has no findings, and a finding has the same key on the next look', () => {
@@ -92,8 +89,6 @@ test('each finding records the tasks, tickets and PRs it is about', () => {
   const runs = ['t1', 't2', 't3'].map((id, i) => ({ task: id, ticket: 'T-' + (i + 1), repo: '/r', outcome: 'handed' }));
   const [h] = findings(board({ runs }));
   assert.deepStrictEqual(h.about.tasks, ['t1', 't2', 't3']);
-  const [s] = findings(board({ ready: [{ id: 'T-5', title: 'x', repo: '/r', rejected: ['T-4'], since: NOW - 40 * MIN }] }));
-  assert.deepStrictEqual(s.about, { tasks: [], tickets: ['T-5'], prs: [] });
 });
 
 test('a PR is green only when it has checks, none failed, and every one passed', () => {
@@ -130,7 +125,7 @@ test('a merge verdict with green CI waits too long, and a fix verdict or red CI 
 
 test('each row names a jam kind the jam log counts, a limit the board has, and the manager as its owner with the person next', () => {
   const ids = ROWS.map((r) => r.id);
-  assert.deepStrictEqual(ids, ['quiet', 'check', 'brief', 'slot', 'handoffs', 'skip', 'waiting-long', 'behind']);
+  assert.deepStrictEqual(ids, ['quiet', 'check', 'brief', 'slot', 'handoffs', 'waiting-long', 'behind']);
   for (const r of ROWS) {
     assert.ok(Object.hasOwn(JAM_KINDS, r.jam), r.id + ' names a kind Metrics counts');
     assert.ok(Object.hasOwn(LIMITS, r.wait), r.id + ' waits on a limit of the board');
@@ -148,7 +143,6 @@ test('each row acts on its case and refuses the near miss, and every finding car
     brief: [board({ seats: [{ terminal: 's1', role: 'Dev', who: 'Ann', startedAt: NOW - 11 * MIN, briefed: false }] }), board({ seats: [{ terminal: 's1', role: 'Dev', who: 'Ann', startedAt: NOW - 11 * MIN, briefed: true }] })],
     slot: [board({ tasks: [task({ dev: 'gone', since: NOW - 11 * MIN })] }), board({ tasks: [task({ dev: 'gone', since: NOW - 9 * MIN })] })],
     handoffs: [board({ runs: [1, 2, 3].map((n) => ({ task: 't' + n, outcome: 'handed' })) }), board({ runs: [1, 2].map((n) => ({ task: 't' + n, outcome: 'handed' })) })],
-    skip: [board({ ready: [{ id: 'T-5', rejected: ['T-4'], since: NOW - 40 * MIN }] }), board({ ready: [{ id: 'T-5', rejected: ['T-4'], since: NOW - 20 * MIN }] })],
     'waiting-long': [board({ tasks: [task({ state: 'waiting_on_you', slot: false, waiting: { reason: 'silent', since: NOW - 90 * MIN, verdict: null } })] }), board({ tasks: [task({ state: 'waiting_on_you', slot: false, waiting: { reason: 'silent', since: NOW - 30 * MIN, verdict: null } })] })],
     behind: [board({ behind: { since: NOW - 40 * MIN, says: '3 merges behind main' } }), board({ behind: { since: NOW - 20 * MIN, says: '3 merges behind main' } })]
   };

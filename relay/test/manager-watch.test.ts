@@ -60,6 +60,7 @@ test('the watch is off at 0, and its limits are on the route', async (t) => {
   assert.strictEqual(got.on, false);
   assert.deepStrictEqual(got.notes, []);
   assert.strictEqual(got.limits.buildingMinutes, 60);
+  assert.ok(!Object.hasOwn(got.limits, 'skipMinutes'), 'no limit for a rejected blocker: Autopilot starts that ticket');
 });
 
 test('a check that fails on three commits in a row is a note, and a pass starts the count again', async (t) => {
