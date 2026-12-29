@@ -744,16 +744,8 @@ function build(input) {
     traces: tracesOf(input.traces, from, now),
     spend: spendOf(input.spend, from, now, new Set(items.map((x) => x.ticket).filter(Boolean)), items.reduce((m, x) => m.set(dayOf(x.at), (m.get(dayOf(x.at)) || 0) + 1), new Map()), input.prices),
     dora: dora.build({ now, from, days: size.days, updates: input.updates, reds: input.reds, tickets }),
-    briefEval: briefEvalOf(input.briefEval),
     pm: { available: pmDays.some((d) => d.checked || d.held || d.closed || d.merged || d.moved) || checkDays.some((d) => d.byCode || d.toPm), days: pmDays, checks: { byCode: checkDays.reduce((a, d) => a + d.byCode, 0), toPm: checkDays.reduce((a, d) => a + d.toPm, 0), days: checkDays } }
   };
-}
-
-function briefEvalOf(report) {
-  const j = report && report.judged;
-  if (!j || typeof j !== 'object') return { available: false };
-  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
-  return { available: true, on: typeof j.on === 'string' ? j.on.slice(0, 10) : null, passed: n(j.passed), total: n(j.total), score: n(j.score) };
 }
 
 const cell = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -806,7 +798,6 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved']) add('pm', d.day, '', s, d[s]);
   for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
-  if (data.briefEval.available) for (const k of ['passed', 'total', 'score']) add('pm_brief_eval', data.briefEval.on || '', '', k, data.briefEval[k]);
   for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) for (const k of ['sessions', 'turns', 'tokens', ...TOKEN_KINDS]) add('tokens_by_role', '', r, k, data.spend.roles[r][k]);
