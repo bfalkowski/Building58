@@ -17,12 +17,29 @@ The Jira store: the settings, the egress rule and the token's care (part 1), the
 | `RELAY_JIRA_PROJECT` | The project key, such as `ABC`. |
 | `RELAY_JIRA_USER` | The email of the account that made the token. |
 | `RELAY_JIRA_TOKEN` | The API token. |
+| `RELAY_JIRA_ISSUE_TYPE` | Optional. The type the room uses when a kind has no type of its own, or the project lacks that type. `Task` by default. |
+| `RELAY_JIRA_JAM_TYPE` | Optional. The type or label of a `jam` ticket (see **Issue types**). |
 
 The egress proxy allows the one host of `RELAY_JIRA_URL` (`acme.atlassian.net`), port 443, and no other Atlassian host. Set `RELAY_JIRA_URL` before `docker compose up -d --build`; the proxy reads it at start.
 
 ## Permissions the user needs
 
 In the project `RELAY_JIRA_PROJECT`, the account needs these project permissions: Browse projects, Create issues, Edit issues, Transition issues, Add comments, and Assign issues if the room assigns tickets. It needs no admin rights.
+
+## Issue types
+
+The room reads the issue types of the project, then files each ticket with the type of its kind, both when Jira is the store and when it is the mirror:
+
+| Room ticket | Jira type |
+| --- | --- |
+| kind `bug` | `Bug` |
+| kind `feature` | `Story` |
+| kind `docs` or `tests` | `Task` |
+| a container ticket (an epic) | `Epic` |
+| kind `jam` | the type `RELAY_JIRA_JAM_TYPE` names, if the project has it. Any other value is a label (spaces become `-`) on an issue of the default type. With no setting, the default type. |
+| any other kind | the default type |
+
+The default type is `RELAY_JIRA_ISSUE_TYPE`, else `Task`. A project that lacks a type gets the default for that kind, so nothing needs adding in Jira. Types match without case. The start check adds one line to its note naming `Bug`, `Story` and `Epic` when the project lacks them. A write that Jira refuses (for instance a type the project does not allow) does not stop the queue of writes.
 
 ## The status map
 
@@ -66,6 +83,8 @@ Start the room with `RELAY_TICKET_STORE=jira`. Before anything else loads, the r
 3. The login is taken (`RELAY_JIRA_USER` and `RELAY_JIRA_TOKEN`).
 4. The project `RELAY_JIRA_PROJECT` is there and the account can see it.
 5. The project has each status the status map names. The line names the missing ones and lists the project's statuses.
+
+After these pass, the note also says which of `Bug`, `Story` and `Epic` the project lacks. That never stops the start.
 
 No line holds the token.
 

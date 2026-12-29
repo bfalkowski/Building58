@@ -47,6 +47,11 @@
 //                         set the body and worked sends which PR it edited. A prompt that
 //                         is a task notice, which Claude Code types when a background command
 //                         ends, is marked as one, with none of its words.
+//                         Either way, PreToolUse, PostToolUse and PostToolUseFailure carry input_hash, the first 12 hex digits of
+//                         a sha256 of the call's whole input, and PostToolUse and PostToolUseFailure carry result_hash, the same of
+//                         the result or the error. A hash holds no text, so these events say no more of a command than they did. The
+//                         relay (relay/spin-watch.ts) compares them to tell a call that repeats: spinning is the same call failing 3
+//                         times in a row, or getting the same result 4 times in a row (relay/stuck.ts, relay/liveness.ts).
 //   OFFICE_SHOW_PROMPTS   1 to send the first 120 characters of each prompt. Off by default.
 //   OFFICE_SHOW_TITLES    0 to not send the session's title, which is written from its prompts,
 //                         nor the title you gave it with /rename, which is sent on its own too.
@@ -60,6 +65,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const STARTED = Date.now();
 import fs from 'fs';
+import { createHash } from 'node:crypto';
 import os from 'os';
 import path from 'path';
 
@@ -90,7 +96,7 @@ const MARK = 'office-hook.ts';
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 
 if (import.meta.main) main();
-export { dropStaleHooks, onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
+export { hashOf, dropStaleHooks, onMainCommit, hookSettings, hooksInstalled, hookCheckout, projectOf, summarize, pushedIn, prMade, editedTo };
 
 function main() {
   const arg = process.argv.slice(2).find((a) => ['--settings', '--install', '--uninstall', '--help', '-h'].includes(a)) || '';
@@ -189,6 +195,9 @@ function summarize(p) {
     const command = p.tool_input && typeof p.tool_input === 'object' && p.tool_input.command;
     out.denied = { tool: cut(p.tool_name, 40), command: cut(String(command || '').split('\n')[0], 120), reason: cut(p.reason, 160) };
   }
+  if (['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && p.tool_input !== undefined) out.input_hash = hashOf(p.tool_input);
+  const said = p.hook_event_name === 'PostToolUse' ? p.tool_response : p.hook_event_name === 'PostToolUseFailure' ? p.error : undefined;
+  if (said !== undefined) out.result_hash = hashOf(said);
   if (p.hook_event_name === 'PostToolUse') {
     delete out.tool_input;
     const ran = p.tool_name === 'Bash' && p.tool_input && String(p.tool_input.command || '');
@@ -202,6 +211,11 @@ function summarize(p) {
   }
   if (p.tool_name === 'Bash' && p.tool_input && refusedPush(String(p.tool_input.command || ''), p.hook_event_name === 'PostToolUseFailure' ? p.error : p.tool_response)) out.workflow_refused = true;
   return out;
+}
+function hashOf(value) {
+  let text;
+  try { text = typeof value === 'string' ? value : JSON.stringify(value === undefined ? null : value); } catch (e) { text = String(value); }
+  return createHash('sha256').update(String(text)).digest('hex').slice(0, 12);
 }
 const WORKFLOW_REFUSAL = /refusing to allow a GitHub App to create or update workflow/i;
 function refusedPush(cmd, said) {

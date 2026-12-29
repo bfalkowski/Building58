@@ -2,7 +2,8 @@
 // the PR watch's late PR, the main CI check, a session the relay could not type into) calls raise() with
 // a kind from the jam kinds (relay/metrics-plan.ts) and an id for the thing that is stuck. The same id is
 // kept once, whoever raises it again, with the owner that the kind has: Autopilot for the mechanical kinds,
-// the Lead for those that need judgment, the person for what only the person can do. The Lead reads this
+// the Lead for those that need judgment (spinning, a session that repeats one call: the same call failed 3 times in a row, or got
+// the same result 4 times in a row, raised by relay/spin-watch.ts from the hook's hashes, cleared when it makes a different call or its turn ends), the person for what only the person can do. The Lead reads this
 // list (relay/lead-check.ts) and is woken when a new item has the Lead as owner.
 import { EventEmitter } from 'events';
 import * as state from './state.ts';
@@ -16,7 +17,7 @@ import * as tasksModule from './tasks.ts';
 
 const OWNERS = {
   'no-first-review': 'autopilot', 'desks-full': 'autopilot', 'news-untold': 'autopilot', 'merged-not-done': 'autopilot', 'no-new-commit': 'autopilot', 'silent-ended': 'autopilot', 'pr-create-refused': 'autopilot', 'stale-cache': 'autopilot',
-  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'network-rerun': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
+  'waits-on-state': 'lead', 'dev-idle': 'lead', 'main-red': 'lead', 'tunnel-down': 'lead', 'push-refused': 'lead', 'stuck-job': 'lead', spinning: 'lead', 'news-behind-menu': 'lead', 'dev-asks': 'lead', 'not-needed': 'lead', 'handover-starts-new': 'lead', 'flake-blocks': 'lead', 'network-rerun': 'lead', 'check-blocks': 'lead', 'push-hold-red-ci': 'lead', 'update-waits': 'lead', rollback: 'lead', revert: 'lead', 'main-red-long': 'lead', other: 'lead',
   'handed-over': 'person', 'person-merge': 'person', 'signing-key': 'person', 'workflows-push': 'person', 'out-of-rounds': 'person', 'permission-prompt': 'person', 'menu-open': 'person', 'pm-idle': 'person', 'filed-as-note': 'person', 'pm-check-held': 'person',
 };
 const events = new EventEmitter();

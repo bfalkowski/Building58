@@ -819,6 +819,7 @@ function noteHook(channel, ev) {
   if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.ask = null;
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
+  for (const fn of hooks.hookSeen.fns) { try { fn(channel, t, ev); } catch (e) { console.error('Could not follow a hook: ' + e.message); } }
   if (t.lead) keepLeadSaved(channel, t);
   saveSessions();
   if (t.reviewOf) noteReview(channel, t, name, ev);

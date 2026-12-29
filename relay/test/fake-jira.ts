@@ -8,7 +8,7 @@
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
 // options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
-// options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
+// options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
 // refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
 import http from 'http';
@@ -20,6 +20,7 @@ function start(options?) {
   const o = options || {};
   const user = o.user || 'me@example.com', token = o.token || 'secret-token';
   const statuses = (o.statuses || ['To Do', 'In Progress', 'Done']).map((name, i) => ({ id: String(10 + i), name }));
+  const types: string[] = o.issueTypes || ['Task'];
   const pageSize = o.pageSize || 50;
   const searchLog = o.searchChangelog || 100;
   const logPage = o.changelogPage || 100;
@@ -37,7 +38,7 @@ function start(options?) {
     fields: {
       assignee: i.assignee ? { accountId: i.assignee, displayName: 'Name of ' + i.assignee } : null,
       ...i.custom, summary: i.summary, description: i.description, labels: i.labels.slice(), created: i.created, updated: i.updated,
-      comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: 'Task' },
+      comment: { comments: i.comments, total: i.comments.length }, status: { name: i.status }, issuetype: { name: i.type },
       issuelinks: [...links.values()].flatMap<any>((l) => (l.inward === i.key ? [{ id: l.id, type: LINK, inwardIssue: { key: l.outward } }] : l.outward === i.key ? [{ id: l.id, type: LINK, outwardIssue: { key: l.inward } }] : []))
     },
     properties: props ? Object.fromEntries(props.filter((p) => p in i.props).map((p) => [p, i.props[p]])) : {},
@@ -51,16 +52,19 @@ function start(options?) {
     let m;
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
-    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, [{ id: '1', name: 'Task', statuses }]);
+    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, types.map((name, n) => ({ id: String(1 + n), name, statuses })));
     if (req.method === 'GET' && p === '/field') return send(res, 200, o.fields || []);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};
       if (!f.project || f.project.key !== o.project && o.project) return send(res, 400, { errors: { project: 'unknown project' } });
       const key = f.project.key;
+      const type = f.issuetype && f.issuetype.name;
+      if (o.refuseTypes && o.refuseTypes.includes(type)) return send(res, 400, { errors: { customfield_1: 'Epic Name is required.' } });
+      if (!types.includes(type)) return send(res, 400, { errors: { issuetype: 'The issue type selected is invalid.' } });
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
+      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [] as any[], links: [] as any[], assignee: null as string | null, histories: [] as any[], custom: {} as Record<string, any> };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
