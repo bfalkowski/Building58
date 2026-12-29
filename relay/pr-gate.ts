@@ -11,7 +11,7 @@
 // NO_WORK, which tells the Dev not to edit the Skills run line to pass it.
 // Only the first gh pr create of the session waits (skill-steps classify finds the command). Once the transcript holds an
 // earlier one whose answer has a pull request link, a PR is open and nothing is held. A refused one has no link, so it is no PR.
-// A fix after a counted review is free once (ticket 2312, choice (a)): when the newest commit is after a counted review and no gh pr create
+// A fix after a counted review is free once (ticket 2312): when the newest commit is after a counted review and no gh pr create
 // was answered since that review began, the first gh pr create is let through, so the Dev that obeys "fix what it finds" is not refused for the fix.
 // A create answered since (a refusal) makes the next commit ask for a new review, with AFTER_FIRST, which names the commit and the review time.
 // refusalsOf counts the answered gh pr create calls this hook refused (a tool_result with is_error and one of the messages), for relay/refused.ts:
@@ -86,9 +86,9 @@ function createsAnswered(text) {
   return out;
 }
 
-const OURS = [AFTER_FIRST, 'Run /' + skillSteps.SELF_REVIEW + ' on your diff', 'has no review work after it'];
+const OURS = [AFTER_FIRST, REASON, NO_WORK];
 function refusalsOf(transcript) {
-  return createsAnswered(transcript).filter((c) => c.error && OURS.some((m) => c.text.includes(m)));
+  return createsAnswered(transcript).filter((c) => c.error && OURS.some((m) => c.text.includes(m.split(' (')[0])));
 }
 
 function prOpenIn(text) {
@@ -113,7 +113,8 @@ function deniedBy(transcript, turnAt) {
   const list = refusalsOf(transcript);
   if (list.length < 2) return null;
   const last = list[list.length - 1];
-  if (!(last.at >= turnAt) || !(countedAfter(transcript, 0) > 0) || !(countedAfter(transcript, 0) < last.at)) return null;
+  const review = countedAfter(transcript, 0);
+  if (last.at < turnAt || review === 0 || review >= last.at) return null;
   return { tool: 'Bash', command: 'gh pr create', reason: 'The self-review hold refused gh pr create ' + list.length + ' times, after a counted review.', at: last.at };
 }
 
