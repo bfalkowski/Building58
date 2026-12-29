@@ -125,6 +125,14 @@ interface PageIds {
   "jamkinds-list": HTMLElementTagNameMap['div'];
   "jamkinds-said": HTMLElementTagNameMap['p'];
   "key-warn": HTMLElementTagNameMap['p'];
+  "lessons-form": HTMLElementTagNameMap['form'];
+  "lessons-list": HTMLElementTagNameMap['div'];
+  "lessons-make-finding": HTMLElementTagNameMap['button'];
+  "lessons-make-rule": HTMLElementTagNameMap['button'];
+  "lessons-repo": HTMLElementTagNameMap['input'];
+  "lessons-said": HTMLElementTagNameMap['p'];
+  "lessons-text": HTMLElementTagNameMap['input'];
+  "lessons-title": HTMLElementTagNameMap['h3'];
   "lobby": HTMLElementTagNameMap['div'];
   "metrics-link": HTMLElementTagNameMap['a'];
   "needs-you": HTMLElementTagNameMap['section'];
