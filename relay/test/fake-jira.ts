@@ -1,7 +1,7 @@
 // A fake Jira Cloud for relay/ticket-stores/jira.ts's tests, so none of them calls the real Jira.
 // start(options) listens on a free port of this computer and returns { url, user, token, issues, calls, close, ... }.
 // It answers only the calls the store makes (REST API version 3, basic auth of user and token):
-//   GET /myself, GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
+//   GET /myself, GET /project/KEY (404 when options.project is set to another key), GET /project/KEY/statuses, POST /issue, GET, PUT and DELETE /issue/KEY,
 //   GET and POST /issue/KEY/transitions, GET and PUT /issue/KEY/properties/NAME, GET and POST /issue/KEY/comment,
 //   POST /issueLink (inwardIssue is blocked by outwardIssue), DELETE /issueLink/ID, and GET /search/jql with a page token.
 // The fake keeps its own clock, one second more for each write. A search understands project = KEY, updated >= -Nm (N minutes ago on that clock) and ORDER BY created ASC, and pages by options.pageSize.
@@ -49,6 +49,7 @@ function start(options?) {
     const q = url.searchParams, p = url.pathname.replace(/^\/rest\/api\/3/, '');
     let m;
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
+    if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, [{ id: '1', name: 'Task', statuses }]);
     if (req.method === 'POST' && p === '/issue') {
       const f = body.fields || {};

@@ -6668,7 +6668,7 @@
           "Calls"
         ],
         "summary": "Get health",
-        "description": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and it has store: the store in use (files or postgres), lastSaveAt (when the store last wrote a save, or null), queue (the saves waiting to be written) and backup (null for the files store; for postgres at, the newest good dump or null, ok and error, how the last try went). With the ticket mirror on, it also has mirror: tickets (the tickets the mirror holds), queue (the writes waiting), oldest (when the oldest unsent write was queued, or null) and compare (at and count of differences of the last compare, or null). Otherwise mirror is null. From this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check.",
+        "description": "The relay is up. No key needed, and without the key it answers {\"ok\": true} alone. With the key it also says which world it serves and which channels have pages, and it has store: the store in use (files or postgres), lastSaveAt (when the store last wrote a save, or null), queue (the saves waiting to be written) and backup (null for the files store; for postgres at, the newest good dump or null, ok and error, how the last try went). With the ticket mirror on, it also has mirror: tickets (the tickets the mirror holds), queue (the writes waiting), oldest (when the oldest unsent write was queued, or null) and compare (at and count of differences of the last compare, or null). Otherwise mirror is null. It also has ticketStore: null unless the ticket store is Jira (RELAY_TICKET_STORE=jira), else store, lastGoodReadAt (when a read from Jira last worked, or null), lastError (the last error as one line, or null), queue (the writes kept while Jira does not answer), oldest (when the oldest was queued, or null) and since (when Jira first failed to answer, or null while it answers). After 15 minutes without an answer, Needs you has one item. From this computer it also has restore: whether bringing back the saved sessions is done, and which could not come back, for the rollback check.",
         "operationId": "getHealth",
         "x-tokens": [],
         "responses": {
@@ -12323,6 +12323,53 @@
                   "queue",
                   "oldest",
                   "compare"
+                ],
+                "additionalProperties": true
+              },
+              "ticketStore": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "store": {
+                    "type": "string"
+                  },
+                  "lastGoodReadAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastError": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "queue": {
+                    "type": "number"
+                  },
+                  "oldest": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "since": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "store",
+                  "lastGoodReadAt",
+                  "lastError",
+                  "queue",
+                  "oldest",
+                  "since"
                 ],
                 "additionalProperties": true
               }

@@ -31,6 +31,7 @@
 //
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
+// With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
@@ -40,6 +41,8 @@
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
+import * as jiraStart from './jira-start.ts';
+import * as jiraOutbox from './jira-outbox.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
 import * as storeHealth from './store-health.ts';
@@ -159,13 +162,17 @@ const storeFile = (file) => (file.endsWith('.js') && !fs.existsSync(file) && fs.
 
 function openStore() {
   const spec = process.env.RELAY_TICKET_STORE || 'local';
+  if (spec === 'jira') return require('./ticket-stores/jira.ts').open();
   return require(spec === 'local' ? './ticket-stores/local.ts' : storeFile(path.resolve(spec))).open();
 }
 const firstStore = openStore();
 const secondStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
 const cutover = ticketCutover.open();
 const swapped = secondStore ? cutover.settle(ticketMirror.fileOf()) : false;
-const store = swapped ? secondStore : firstStore;
+const chosen = swapped ? secondStore : firstStore;
+const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
+const store = outbox || chosen;
+if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
