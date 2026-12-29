@@ -50,7 +50,7 @@
 // While the relay mechanic is on (mechanic, relay/mechanic.ts), one more sentence says the relay does its six fixes, so the Lead does not (no-new-commit joined the five in 1780, after the mechanic logged it 14 times in 2026-12-20 to 26 while the Lead fixed none).
 // The other unstick duties stay: dev-idle (2 stalls by hand, 263.5 hours), handed-over (5, 142.7 hours), main-red, push-refused and the rest have no
 // relay fix in that window that leaves no stall by hand, or too few runs (1780).
-// The lessons block for the Lead role (lessons, ticket 1485) is built by the caller (relay/terminal.ts) and comes after the Lead's rules, before its skills, so it is typed again with each brief after a refresh or a /clear. It costs at most the setting Lessons in a brief (1,500 bytes).
+// The lessons block for the Lead role (lessons, ticket 1485) is built by the caller (relay/terminal.ts) and ends the Lead's own text, before its skills and rules, so it is typed again with each brief after a refresh or a /clear. It costs at most the setting Lessons in a brief (1,500 bytes).
 import path from 'path';
 import { WAIT_LINES_SHORT } from './wait-lines.ts';
 import { keeper } from './brief-parts.ts';
