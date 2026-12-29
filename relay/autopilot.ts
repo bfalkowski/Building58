@@ -130,6 +130,8 @@ import * as mainRedPlan from './main-red-plan.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
 import * as reviews from './reviews.ts';
+import * as checkouts from './checkouts.ts';
+import { pageScript } from './page-script.ts';
 import * as selfReview from './self-review.ts';
 import * as mainMerge from './main-merge.ts';
 import * as owedFirst from './owed-first.ts';
@@ -360,12 +362,24 @@ const unposted = (rec, t) => rec && rec.verdicts.find((x) => x.sessionId === t.s
 const COMMENT_ID = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+#issuecomment-(\d+)$/;
 const checking = new Map();
 const faults = new Map();
-async function bodyFault(url, kind) {
+const commentBody = async (url) => {
   const m = String(url).match(COMMENT_ID);
-  if (!m) return null;
+  const comment = m && JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]]));
+  return comment && typeof comment.body === 'string' ? comment.body : null;
+};
+async function criteriaCtx(channel, pr) {
+  const ticket = await checkouts.ticketOf(channel, pr).catch(() => null);
+  const count = ticket ? pageScript('reviews.js').criteriaOf(ticket.body).length : 0;
+  if (!count) return null;
+  const earlier = [];
+  for (const v of postedOf(chOf(channel).prs[pr]).slice(-5).reverse()) earlier.push(plan.criteriaListOf(await commentBody(v.posted)));
+  return { count, earlier };
+}
+async function bodyFault(url, kind, channel?, pr?) {
+  if (!COMMENT_ID.test(String(url))) return null;
   try {
-    const comment = JSON.parse(await gh(['api', 'repos/' + m[1] + '/issues/comments/' + m[2]]));
-    return typeof comment.body !== 'string' ? null : plan.whyNotReview(comment.body, kind);
+    const body = await commentBody(url);
+    return body === null ? null : plan.whyNotReview(body, kind, channel ? await criteriaCtx(channel, pr) : null);
   } catch (e) {
     console.error('Could not read the review at ' + url + ', so it counts as posted: ' + e.message);
     return null;
@@ -375,7 +389,7 @@ async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
   const url = t.posted.url, pr = t.reviewOf;
-  const fault = await bodyFault(url, v.kind);
+  const fault = await bodyFault(url, v.kind, channel, pr);
   faults.delete(t.sessionId);
   if (fault) { faults.set(t.sessionId, fault); console.log('The review of ' + pr + ' at ' + url + ' does not count: ' + fault + '.'); return; }
   if (v.posted) return;
