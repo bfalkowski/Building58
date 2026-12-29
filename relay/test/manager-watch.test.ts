@@ -31,6 +31,8 @@ test('the manager notes a task that stopped moving, puts one item on Needs you a
   const open = (await call('GET', '/manager')).body.open.find((o) => o.key === quiet.key);
   assert.deepStrictEqual([open.tasks, open.tickets], [[task.id], [ticket.id]]);
   assert.deepStrictEqual(await mine(), [], 'no ticket');
+  const logged = (await call('GET', '/jams')).body.jams.filter((j) => j.ticket === ticket.id && j.by === 'room' && j.kind === 'dev-idle');
+  assert.strictEqual(logged.length, 1, 'the quiet row logs its jam kind once');
 
   const seq = (await notes()).slice(-1)[0].seq;
   const looks = (await call('GET', '/manager')).body.looks;
@@ -46,6 +48,7 @@ test('the manager notes a task that stopped moving, puts one item on Needs you a
   await until(async () => (await items()).find((i) => i.kind === 'manager-note' && /building slot with no Dev/.test(i.line)), 'an item for the slot');
   assert.deepStrictEqual(await mine(), [], 'still no ticket');
   assert.strictEqual((await call('GET', '/tasks/' + task.id)).body.task.state, 'building', 'the watch did not move the task');
+  assert.strictEqual((await call('GET', '/jams')).body.jams.filter((j) => j.ticket === ticket.id && j.by === 'room').length, 2, 'the slot row logged its own, and the quiet one is not logged again');
 
   assert.strictEqual((await call('GET', '/manager', undefined, { 'X-Office-Token': 'nope' })).status, 401);
 });
