@@ -32,6 +32,7 @@
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
 // With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
+// With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts).
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
@@ -43,6 +44,7 @@ import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
+import * as jiraComments from './jira-comments.ts';
 import * as ticketCompare from './ticket-compare.ts';
 import * as ticketCutover from './ticket-cutover.ts';
 import * as storeHealth from './store-health.ts';
@@ -173,6 +175,13 @@ const chosen = swapped ? secondStore : firstStore;
 const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
 const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
+if (outbox) {
+  const comments = jiraComments.create({ store });
+  const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
+  hooks.taskEvents.on('created', comment('created'));
+  hooks.taskEvents.on('pr', comment('pr'));
+  hooks.taskEvents.on('state', comment('state'));
+}
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
