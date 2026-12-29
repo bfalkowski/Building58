@@ -8,7 +8,7 @@
 // What it reads: each PR the room merged (recorded here when relay/autopilot.ts counts a merge by Autopilot or the Lead, the
 // newest 200 for 14 days, in RELAY_ROLLBACK_SIGNALS_FILE, rollback-signals.json in the state folder), the merged PRs of those repos (gh pr list
 // --state merged), the red mains of relay/main-ci.ts with the PR of the failing commit (gh api commits/<sha>/pulls), and the
-// tickets (relay/tickets.ts). A signal older than the moment the switch went on does not count, and each signal counts once.
+// tickets (relay/tickets.ts). A signal older than the moment the switch went on does not count, and each signal counts once. Signals about the same PR within 24 hours count together: only the first lowers.
 // It writes the trust switches one step down, through the brake, at most twice in 24 hours counted together with the manager's
 // brake (the list in relay/manager-watch.ts), and it writes one item for Needs you for each signal, also when a limit or a level
 // with no rung kept it from lowering. It never raises a level, reverts no PR, reopens or rejects no ticket and stops no session.
@@ -40,7 +40,7 @@ function save() {
 }
 const chOf = (channel) => {
   const c = store[channel] || (store[channel] = {});
-  return Object.assign(c, { on: c.on || null, merges: c.merges || [], seen: c.seen || {}, notes: c.notes || [] });
+  return Object.assign(c, { on: c.on || null, merges: c.merges || [], seen: c.seen || {}, lowered: c.lowered || [], notes: c.notes || [] });
 };
 const isOn = () => !!config.get('rollbackSignals');
 
@@ -90,10 +90,13 @@ async function factsOf(channel, c) {
 }
 
 function say(channel, s, now, from) {
+  const c = chOf(channel);
+  c.lowered = c.lowered.filter((x) => now - Date.parse(x.at) < DAY);
   const rung = from === null ? null : brakePlan.NAMES[from];
   const head = 'Rollback signal: ' + plan.wording(s) + '. PR ' + s.pr + '.';
   const level = brake.levelNow(channel), name = level === null ? 'no level' : level + ', ' + brakePlan.NAMES[level];
   if (!plan.RUNGS[level] || !plan.RUNGS[level].includes(s.kind)) return { text: head + ' The room is at ' + name + ', which has no rollback signals, so the trust level stays.', lowered: false };
+  if (c.lowered.some((x) => x.pr === s.pr)) return { text: head + ' The trust level was already lowered for this PR in the last day, so it stays at ' + level + ', ' + brakePlan.NAMES[level] + '. The rest is yours.', lowered: false };
   const out = brake.stepDown(channel, managerWatch.lowerings(channel), now);
   if (out.limit) return { text: head + ' The trust level was lowered ' + brake.PER_DAY + ' times in the last day already, so it stays at ' + level + ', ' + brakePlan.NAMES[level] + '. The rest is yours.', lowered: false };
   if (out.none) return { text: head + ' The trust level stays at ' + name + ': there is no step down.', lowered: false };
@@ -101,6 +104,8 @@ function say(channel, s, now, from) {
   const said = head + ' The relay lowered the trust level from ' + step.from + ', ' + rung + ': ' + done.join(', ') + '. ' + where + '.' + (missed.length ? ' It could not change ' + missed.join(', ') + '.' : '') + ' Raising it again is yours.';
   brake.keep(managerWatch.lowerings(channel), { at, key: s.key, from: step.from, to: got, saw: oneLine(plan.wording(s), 300), said: oneLine(said, 600), say: oneLine('Lowered the trust level' + (got === null ? ' a step' : ' to ' + got + ', ' + brakePlan.NAMES[got]) + '. ' + plan.wording(s) + '.', 140) });
   managerWatch.save();
+  c.lowered.push({ pr: s.pr, at: new Date(now).toISOString() });
+  save();
   return { text: said, lowered: true };
 }
 
