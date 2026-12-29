@@ -8,7 +8,7 @@
 //                          (GET /project/KEY) and the project has each status the status map names (GET /project/KEY/statuses, with
 //                          RELAY_JIRA_STATUS_MAP over the default map of relay/ticket-stores/jira.ts). The first thing wrong is the answer.
 //                          The note also names the issue types of relay/jira-types.ts (Bug, Story, Epic) the project lacks, and the link types ("is blocked by", "duplicates", "relates to") and the parent for a part that relay/jira-relations.ts needs and the project lacks (GET /issueLinkType); it never stops the start.
-//                          The same note names, in one line, the priority High, the resolution Won't Do, the components relay, office, shared, docs and deploy, and the fields the settings RELAY_JIRA_FIELD_* and RELAY_JIRA_AGENT_FIELD name that the project lacks (relay/jira-facts.ts).
+//                          The same note names, in one line, the date field Start date (RELAY_JIRA_START_FIELD) and time tracking (GET /configuration, which a login without the admin right cannot read: it counts as off), the priority High, the resolution Won't Do, the components relay, office, shared, docs and deploy, and the fields the settings RELAY_JIRA_FIELD_* and RELAY_JIRA_AGENT_FIELD name that the project lacks (relay/jira-facts.ts).
 // Tests: relay/test/jira-start.test.ts, with relay/test/fake-jira.ts.
 import { oneLine } from './clean.ts';
 import { readJira, redactJira } from './jira-settings.ts';
@@ -61,7 +61,7 @@ async function check(env, doFetch: typeof fetch = fetch) {
   if (!('failed' in links) && links.ok) { try { const j = await links.json(); linkTypes = j && Array.isArray(j.issueLinkTypes) ? linkTypesOf(j.issueLinkTypes) : null; } catch { linkTypes = null; } }
   const list = async (path) => { const r = await get(path); if ('failed' in r || !r.ok) return null; try { const j = await r.json(); return Array.isArray(j) ? j : null; } catch { return null; } };
   const has = (all, name) => !all || all.some((x) => x && sameName(x.name, name));
-  const wanted = namesOf(e), fieldList = Object.keys(wanted).length ? await list('/field') : null;
+  const wanted = namesOf(e), fieldList = await list('/field');
   const lackingFacts: string[] = [];
   for (const [label, name, all] of [['priority', 'High', await list('/priority')], ['resolution', 'Won\'t Do', await list('/resolution')]] as const) if (!has(all, name)) lackingFacts.push(label + ' ' + name);
   const comps = await list('/project/' + s.project + '/components');
@@ -69,6 +69,11 @@ async function check(env, doFetch: typeof fetch = fetch) {
   if (noComps.length) lackingFacts.push('component ' + noComps.join(', '));
   const noFields = fieldList ? FACTS.filter((k) => wanted[k] && !fieldList.some((x) => x && x.custom && sameName(x.name, wanted[k]))).map((k) => wanted[k]) : [];
   if (noFields.length) lackingFacts.push('field ' + noFields.join(', '));
+  const startField = String(e.RELAY_JIRA_START_FIELD || '').trim() || 'Start date';
+  if (fieldList && !fieldList.some((x) => x && sameName(x.name, startField) && x.schema && x.schema.type === 'date')) lackingFacts.push('date field ' + startField);
+  const config = await get('/configuration');
+  if (!('failed' in config) && config.ok) { try { const j = await config.json(); if (!j || j.timeTrackingEnabled !== true) lackingFacts.push('time tracking'); } catch { lackingFacts.push('time tracking'); } }
+  else if (!('failed' in config)) lackingFacts.push('time tracking');
   const note = [lackingLine(resolve(given, names).lacking), typesLine(lackingTypes(typeNames), String(e.RELAY_JIRA_ISSUE_TYPE || '').trim() || 'Task'), relationsLine(lackingRelations(linkTypes, typeNames)), factsLine(lackingFacts)].filter(Boolean).join(' ');
   return note ? { ok: true as const, note } : { ok: true as const };
 }

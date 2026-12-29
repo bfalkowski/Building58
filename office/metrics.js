@@ -624,7 +624,32 @@
       legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
       memoryChart(mem, xs, pts, mmax, gb, mainOf);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
+      normalRange(mem, pts[pts.length - 1], d.load.baseline, gb);
     }
+  }
+  function normalRange(c, last, baseline, gb) {
+    var pct = function (v) { return v === null || v === undefined ? 'n/a' : (Math.round(v * 1000) / 10) + '%'; };
+    var base = baseline && baseline.current ? baseline.current.baseline : null, ready = !!base && base.state === 'ready';
+    var names = [['memory', 'memoryShare', 'Memory use'], ['cpu', 'cpuShare', 'CPU use'], ['memoryPressure', 'memoryPressure', 'Memory pressure'], ['cpuPressure', 'cpuPressure', 'CPU pressure']];
+    var section = document.createElement('div');
+    section.className = 'normal-range';
+    section.dataset.state = ready ? 'ready' : 'learning';
+    var head = 'Real memory use: ' + (last.programMb === null ? 'n/a' : gb(last.programMb) + ' of ' + gb(last.limitMb) + ' (' + pct(last.memoryShare) + ')') + ', without the file cache.';
+    var t = document.createElement('table');
+    t.className = 'data normal';
+    t.innerHTML = '<tr><th>Value</th><th>Now</th><th>Normal</th><th>High</th></tr>' + names.map(function (n) {
+      return '<tr data-value="' + n[0] + '"><td>' + esc(n[2]) + '</td><td>' + esc(pct(last[n[1]])) + '</td><td>' + esc(ready ? pct(base.median[n[0]]) : 'still learning') + '</td><td>' + esc(ready ? pct(base.top[n[0]]) : 'still learning') + '</td></tr>';
+    }).join('');
+    var said = ready ? 'Normal is the usual level on this machine, from ' + base.samples + ' samples over ' + base.days + ' days. High is the level only the busiest tenth of samples pass.'
+      : 'Still learning what is normal: ' + (base ? base.days : 0) + ' of ' + (base ? base.needsDays : 3) + ' days so far, counted over samples taken while a desk was working.';
+    var p1 = document.createElement('p'), p2 = document.createElement('p');
+    p1.className = p2.className = 'tokens-note';
+    p1.textContent = head;
+    p2.textContent = said;
+    section.appendChild(p1);
+    section.appendChild(t);
+    section.appendChild(p2);
+    c.appendChild(section);
   }
   function drawHealthMemory(d) {
     var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
@@ -743,29 +768,8 @@
     var list = d.headToHead || [], c = card('head-to-head', 'Head-to-head', list.length ? list.length + ' tickets run twice, once for each skill set. You pick the winner.' : 'Two runs of one ticket side by side. None started.', true);
     if (!list.length) return empty(c, 'No head-to-head started.');
     list.forEach(function (p) {
-      var box = document.createElement('div'), h = document.createElement('h3');
-      box.className = 'h2h';
-      box.dataset.pair = p.id;
-      h.textContent = 'Ticket ' + (p.ticket || '?');
-      box.appendChild(h);
-      if (!p.finished) { note(box, p.why); c.appendChild(box); return; }
-      var rows = [
-        { name: 'Skill set', get: function (s) { return s.skillSet || 'none'; } },
-        { name: 'Review rounds to a merge verdict', get: function (s) { return s.rounds === null ? 'no merge verdict' : s.rounds; } },
-        { name: 'Fix-now findings in each round', get: function (s) { return s.fixNow.length ? s.fixNow.join(', ') : 'none'; } },
-        { name: 'Minutes to the merge verdict', get: function (s) { return s.minutes === null ? 'none' : s.minutes; } },
-        { name: 'CI', get: function (s) { return s.ci || 'none'; } },
-        { name: 'Last verdict', get: function (s) { return s.verdict || 'none'; } },
-        { name: 'Findings of the last round', get: function (s) { return s.findings.length ? s.findings.map(function (f) { return f.label + ' (' + f.weight + '): ' + f.text; }).join('; ') : 'none'; } }
-      ];
-      var t = document.createElement('table');
-      t.className = 'h2h-table';
-      t.innerHTML = '<thead><tr><th></th>' + p.sides.map(function (s) { return '<th data-side="' + esc(s.side) + '">Side ' + esc(s.side) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        rows.map(function (r) { return '<tr><th>' + esc(r.name) + '</th>' + p.sides.map(function (s) { return '<td data-side="' + esc(s.side) + '">' + esc(String(r.get(s))) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>';
-      box.appendChild(t);
-      c.appendChild(box);
+      c.appendChild(window.officeHeadToHead.render(p));
     });
-    note(c, 'Not counted yet: tokens or turns, size of the diff, tests added, skill calls.');
   }
   function drawLeftovers(d) {
     var l = d.leftovers, c = card('leftovers', 'Processes left in done tasks', l.total ? l.total + ' processes stopped in ' + l.stops + ' stops. Each one was left running in the checkout of a task that was done, and held memory.' : 'Processes a test run left running in the checkout of a done task. The relay stops them when a task is done and every 10 minutes.', true);

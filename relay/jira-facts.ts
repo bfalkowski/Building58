@@ -9,7 +9,8 @@
 //   namesOf(env, given)           the field name set for each fact.
 //   factValue(key, value, field)  what to write to a field for a fact, or undefined to skip it: a text field gets a clean line, a number field a whole number of 0 or more. Text goes through oneLine and the key scrub.
 //   lackingLine(lacking)          the start check's one line naming what the project lacks, or null.
-// Tests: relay/test/jira-facts.test.ts.
+// Start date, time in each state and work logged (ticket 2258, part 6) are in relay/ticket-stores/jira.ts; the start check names a missing one here.
+// Tests: relay/test/jira-facts.test.ts, relay/test/jira-timing.test.ts.
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';
 

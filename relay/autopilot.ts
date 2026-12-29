@@ -4,6 +4,7 @@
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
+// When it turned itself off for a start the start check refused (c.off.cause, start_check), each look asks the start check again (reviveOff); once it passes Autopilot is on, the autopilot-off item is gone and the chat says so. Another cause stays for the person.
 // With RELAY_TEST_SETTLED=1 each tick, on or off and even one that ends in an error, ends by printing SETTLED tick:autopilot (relay/settled.ts), so a test waits for a tick and does not poll.
 //
 // While it is on, every RELAY_AUTOPILOT_TICK_MS (20 seconds):
@@ -646,6 +647,7 @@ async function tick() {
     await findLatePosts();
     for (const channel of proposals.channels()) await tickets.sweepProposals(channel).catch((e) => { if (ctx) ctx.log('Could not sweep the proposals: ' + e.message); });
     for (const channel of Object.keys(store)) await tickets.startByAssignee(channel).catch((e) => { if (ctx) ctx.log('Could not start by assignee: ' + e.message); });
+    for (const channel of Object.keys(store)) await reviveOff(channel).catch((e) => { if (ctx) ctx.log('Could not check why Autopilot is off: ' + e.message); });
     for (const channel of Object.keys(store)) if (isOn(channel)) await look(channel);
   } catch (e) { if (ctx) ctx.log('Autopilot: ' + e.message); } finally { ticking = false; settled('tick:autopilot'); }
 }
@@ -1435,12 +1437,21 @@ async function maybeStartOnce(channel, skip: Set<string>) {
     }
     if (refusal.act === 'off') {
       note(channel, 'Could not start ' + next.id + ': ' + out.message);
-      c.on = false; c.off = plan.offItem(next.id, out, Date.now()); save(); terminal.rebriefLead(channel);
+      c.on = false; c.off = plan.offItem(next.id, out, Date.now(), next.repo); save(); terminal.rebriefLead(channel);
       note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.');
       return;
     }
     note(channel, 'Started ' + next.id + ': ' + next.title);
   } finally { starting = false; }
+}
+
+async function reviveOff(channel) {
+  const c = chOf(channel), off = c.off, cause = !c.on && off && off.cause;
+  if (!cause) return;
+  const answer = await startCheck.gate(channel, cause.repo);
+  if (!answer.ok || c.on || c.off !== off) return;
+  c.on = true; c.off = null; c.idle = null; save(); terminal.rebriefLead(channel);
+  note(channel, 'Autopilot turned on again by itself: the start check that stopped it passes now.');
 }
 
 const STOP_WAIT = 5000;

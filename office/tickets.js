@@ -245,6 +245,7 @@
       for (const n of t.notes) { const item = document.createElement('li'); const who = document.createElement('b'); who.textContent = n.by + (n.role ? ' (' + n.role + ')' : '') + ', ' + M.noteTime(n.at) + ': '; item.append(who, document.createTextNode(n.text)); ul.append(item); }
       d.append(ul);
     }
+    if (t.headToHead && window.officeHeadToHead) d.append(window.officeHeadToHead.render(t.headToHead));
     if (window.officeTicketHistory) d.append(window.officeTicketHistory.render(t));
     li.append(d);
     const meta = document.createElement('small');
