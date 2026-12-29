@@ -55,6 +55,33 @@ test('the files store reports its own writes and an empty queue', () => {
   assert.strictEqual(v.backup, null);
 });
 
+test('with pg_dump missing at start the relay says so in one line, Health shows the backup red and Needs you gets one high item; with pg_dump present none', async () => {
+  const lines = [];
+  const missing = async () => ({ ok: false, line: 'No database backup can be made: pg_dump is missing or does not run.' });
+  await watch.checkAtStart({ name: 'postgres', check: missing, log: (l) => lines.push(l) });
+  assert.strictEqual(lines.length, 1);
+  assert.match(lines[0], /pg_dump is missing/);
+  const f = () => Object.assign(facts()(), { tool: watch.toolNow() });
+  await watch.sweep(T0 + 40 * MIN, async () => true, f);
+  const items = watch.needsOf();
+  assert.strictEqual(items.length, 1);
+  const listed = needsPlan.listOf({ seats: [], tasks: [], storeHealth: items });
+  assert.strictEqual(listed[0].kind, 'backup-tool');
+  assert.strictEqual(needsPlan.severityOf('backup-tool'), 'high');
+  assert.match(listed[0].line, /No database backup can be made/);
+  const backup = watch.backupView({ store: 'postgres', lastBackupAt: null, tried: null, tool: watch.toolNow() });
+  assert.strictEqual(backup.ok, false);
+  assert.match(backup.error, /pg_dump is missing/);
+
+  const more = [];
+  await watch.checkAtStart({ name: 'postgres', check: async () => ({ ok: true, line: null }), log: (l) => more.push(l) });
+  assert.deepStrictEqual(more, []);
+  await watch.sweep(T0 + 41 * MIN, async () => true, () => Object.assign(facts()(), { tool: watch.toolNow() }));
+  assert.deepStrictEqual(watch.needsOf(), []);
+  await watch.checkAtStart({ name: 'files', check: missing, log: (l) => more.push(l) });
+  assert.deepStrictEqual(more, [], 'the files store makes no dump, so no check');
+});
+
 test('a stuck ticket mirror reaches Needs you through setMirror: the oldest write of 16 minutes gives a high item, 14 minutes none', async () => {
   const at = Date.UTC(2026, 11, 29, 0, 0);
   let trouble: any = { since: at, queue: 380, ticket: '1963', error: 'did not sign' };

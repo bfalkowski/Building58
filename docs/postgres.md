@@ -33,7 +33,7 @@ and then checks each hour. The dumps go to the `backups` folder in the state vol
 (a folder in the room's container; mount a volume there to keep it on another disk). A dump is named `building58-<UTC date>-<time>.dump`,
 mode 0600, and a dump older than 14 days is removed after a good one. The password goes to `pg_dump` in its environment only: it is never in a
 command line, a log line or a file name. `backups/last-backup.json` says when the last try ran, and whether it worked. A failed dump is
-logged ("The database backup failed") and the earlier dumps stay. To dump by hand: `docker compose exec room bun relay/backup.ts dump`.
+logged ("The database backup failed") and the earlier dumps stay. At start the relay runs `pg_dump --version` and asks the server for its major version. If pg_dump is missing or older than the server, the log has one line, Health shows the backup red, and Needs you has a high item "No database backup can be made". A backup that never worked, or whose newest dump is older than 36 hours, shows on Needs you and sends the push once a day. The image gets pg_dump from `postgresql-client-17` in the Dockerfile; the relay updates its code from git but not its image, so `docker/image-needs.json` names the smallest image version the code needs, and an older image gives a Needs you item "Pull a new image" (`relay/image-need.ts`). To dump by hand: `docker compose exec room bun relay/backup.ts dump`.
 
 Copy the folder off the machine as well: a dump in the state volume survives a lost database volume, not a lost disk.
 
