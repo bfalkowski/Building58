@@ -34,6 +34,7 @@
 // With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
 // Jira comments for evidence (when the PR opens and at each reviewed head), each review verdict (hooks.reviewVerdict) and the CI line at the merge are sent by the same commentOnJira (ticket 2257, part 2).
 // With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts) and puts the PR on the issue as a remote link (relay/jira-links.ts), and also while Jira is the mirror (RELAY_TICKET_MIRROR=jira), through the mirror queue.
+// A started ticket with a Jira key (the id with the Jira store, the mirror's id with the mirror) gets the key in its branch name and at the start of its PR title (relay/jira-key.ts, ticket 2258 part 2); with none, as before.
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
@@ -43,6 +44,7 @@
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
+import * as jiraKeys from './jira-key.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as jiraComments from './jira-comments.ts';
@@ -1017,7 +1019,8 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
-const taskBody = (ticket, by) => ({ title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by, approved: personApproved(ticket) });
+const jiraKeyOf = (channel, id) => jiraKeys.keyOf({ id, jiraStore: store.name === 'jira', mirrorId: mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR) ? mirror.mirrorId(channel, id) : null });
+const taskBody = (channel, ticket, by) => ({ title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, jiraKey: jiraKeyOf(channel, ticket.id), kind: ticket.kind, by, approved: personApproved(ticket) });
 const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
@@ -1053,7 +1056,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
     });
     if (refused) return refused;
     const settledNote = blockers.startNote(ticket, all);
-    const made = (extra) => tasks.create(channel, { ...taskBody(ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
+    const made = (extra) => tasks.create(channel, { ...taskBody(channel, ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
     let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : {});
     let second = null;
     if (pair && status < 400) {
@@ -1586,7 +1589,7 @@ function sendChange(channel, ticket) {
 
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
-const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { ...taskBody(ticket, by), swarm: { n, of } }, ctx);
+const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { ...taskBody(channel, ticket, by), swarm: { n, of } }, ctx);
 
 const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 
@@ -1613,5 +1616,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

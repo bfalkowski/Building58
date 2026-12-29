@@ -9,14 +9,14 @@
 // code-review the relay waits for); any other kind starts with implement (relay/skills.ts, relay/test/fix-starts-with-tdd.test.ts).
 // While Use lessons is on, the brief carries the lessons block for the Dev role and the ticket's repo in the
 // place of the list of what reviewers find most often (relay/lessons.ts), and each block's lesson ids are kept
-// in task.lessonBriefs. When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
+// in task.lessonBriefs once the brief is delivered, not when it is made (a brief that is never delivered records none). When a brief is delivered, the task's history gets a briefed entry with the brief's size in bytes
 // (bytes), so the room's metrics show how the Dev brief grows. No test caps that size: a paste arrives whole at any length
 // (relay/typed.ts, relay/test/tasks.test.ts). With the switch off the brief carries that list as it was.
 // The Dev's rules say what to run after a merge of the base that changes none of the Dev's files: the tests of its own files, push, stop (shortRun).
 // The brief is made in named parts (briefing(task, sink)), and deliver() adds each part, each lesson and each skill to the session's
 // context receipt by size and hash, marked loaded once the brief is delivered (relay/receipt.ts, relay/test/receipt.test.ts).
 // The Dev's rules go to the session in --append-system-prompt, at each start and each resume (relay/terminal.ts), so they
-// stay for the whole session and a compaction does not drop them. briefing(task) gives { rules, typed }: only typed, the
+// stay for the whole session and a compaction does not drop them. briefing(task) gives { rules, typed, lessons } (lessons: the ids in the block): only typed, the
 // first step and the ticket's title and text, is typed into the session (ticket 1367, relay/test/rules-in-flag.test.ts).
 // The flag shows in the process list, so rules hold no key.
 // A new worktree links the node_modules of the checkout it came from, after the room installs them there when bun.lock
@@ -34,6 +34,7 @@
 // with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
+// While Hold new starts above a usage level is on (off by default) and the account's 5-hour or weekly usage is above its level, a start by the Lead is refused with 409 usage_hold; the person's own start and Autopilot's own gate are separate (relay/claude-usage.ts holdProblem, relay/test/usage-hold.test.ts).
 // A task keeps the desk it started at (task.desk = { name, lines, skills, model }), picked from its kind by the setting Desk profiles
 // (relay/desk-profiles.ts): its lines and extra skills go into the rules, and its model goes to the Dev's session (terminal.start,
 // own.model). A desk changes nothing about who starts or merges. Each time the brief is built (a start, a restart or Bring back)
@@ -86,6 +87,7 @@ import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as sharedModules from './shared-modules.ts';
 import * as startCheck from './start-check.ts';
+import * as claudeUsage from './claude-usage.ts';
 import * as waits from './waits.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
@@ -211,11 +213,9 @@ function lintLine(folder) {
 
 const MODULES_LINE = ' Your node_modules is a link to packages the room installed, dev tools included, shared with other Devs: do not run npm ci or bun install while it is a link, and never delete or edit inside it. If your change touches bun.lock, run rm node_modules once, then bun install --frozen-lockfile for your own copy.';
 const MAX_LESSON_BRIEFS = 20;
-function lessonsOf(task, sink?) {
+function lessonsOf(task, sink?, ids?: string[]) {
   const got = lessonsModule.briefBlock('dev', { repo: githubOf(task.repo), title: task.title, text: task.brief });
-  if (got.ids.length) {
-    task.lessonBriefs = (task.lessonBriefs || []).concat({ at: now(), brief: 'dev', ids: got.ids }).slice(-MAX_LESSON_BRIEFS);
-  }
+  if (ids) ids.push(...got.ids);
   if (sink) {
     const byId = new Map(lessonsModule.list().map((l) => [l.id, l]));
     for (const id of got.ids) if (byId.has(id)) sink.push({ kind: 'lesson', name: id, text: id + ' ' + byId.get(id).text, how: 'flag' });
@@ -243,6 +243,7 @@ function setDesk(channel, task, body, by) {
 
 type Sink = { kind: string; name: string; text: string; how: string };
 function briefing(task, sink?: Sink[]) {
+  const lessonIds: string[] = [];
   const kept = (name: string, text: string, how = 'flag') => { if (sink && text) sink.push({ kind: 'brief', name, text, how }); return text; };
   const brief = kept('ticket', task.brief ? ' ' + task.brief : '', 'typed') + kept('swarm', task.swarm ? swarmPlan.line(task.swarm.n, task.swarm.of) : '');
   const skills = skillsModule;
@@ -251,7 +252,7 @@ function briefing(task, sink?: Sink[]) {
   const first = fix || skills.start('dev', { repo: task.worktree, set: task.skillSet });
   const keep = kept('keep', fix ? ' Keep to the ticket. Run typechecking regularly, single test files regularly, and the full test suite once at the end. Once done, call the Skill tool with code-review on your own diff: the relay holds the review of your PR until you have.' : '');
   const note = kept('base-note', task.baseNote ? ' ' + task.baseNote : '') + keep + kept('skills', skills.brief('dev', { repo: task.worktree, set: task.skillSet, started: first, without: fix ? skills.startOf('dev') : undefined })) + kept('rules', rulesModule.brief());
-  const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + task.ticket + ' and a colon, as in "' + task.ticket + ': ' + task.title + '".' : '');
+  const title = kept('pr-title', task.ticket ? ' Start the PR title with ' + (task.jiraKey && task.jiraKey !== task.ticket ? task.jiraKey + ' (the Jira key) and then ' + task.ticket + ' and a colon' : task.ticket + ' and a colon') + ', as in "' + titleOf(task) + '".' : '');
   const link = kept('link', isTicketId(task.ticket) ? ' Put "Ticket: #' + task.ticket + '" on its own line in the PR body. Never write Closes or another closing keyword: the relay closes the ticket.' : '');
   const lint = kept('lint', lintLine(task.worktree) + (isLink(path.join(task.worktree, MODULES)) ? MODULES_LINE : ''));
   const browserTests = kept('browserTests', ' Run only the browser test files you changed; CI runs the rest.');
@@ -268,7 +269,7 @@ function briefing(task, sink?: Sink[]) {
   const haveSkills = new Map([...skills.installed().skills, ...skills.repoSkills(task.worktree)]);
   const skillLabel = (n) => { const k = haveSkills.get(n); return k && k.manual ? n + ' (it cannot be called, so read ' + k.file + ' and follow it)' : n; };
   const desk = kept('desk', deskProfiles.line(deskOf(task), skillLabel));
-  const common = config.get('lessons') ? lessonsOf(task, sink) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
+  const common = config.get('lessons') ? lessonsOf(task, sink, lessonIds) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
   const report = kept('report', lessonsModule.reportAsk('dev'));
   const bake = kept('bake', task.ticket ? ' If your change adds, moves or removes a solid part of the main floor, it needs a Blender bake no session can run (office/baked/README.md). Before you build, run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and says the ticket needs a bake. Start the PR body with "Needs a bake".' : '');
   const openapi = kept('openapi', ' After a merge of ' + task.base + ' that touched docs/openapi.json, take either side if it conflicts, then run bun run openapi and commit the result.');
@@ -284,7 +285,7 @@ function briefing(task, sink?: Sink[]) {
   const typed = skills.startWith(first, kept('task', 'Your task is to build this now: ' + task.title + '.', 'typed') + brief + setup).replace(/\s+/g, ' ').trim();
   const rules = ('You have your own checkout at ' + task.worktree + ' on branch ' + task.branch +
     ', so stay in it.' + base + ' If you find other work, do not do it here: file it with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' create "Title" --body - <<\'EOF\' then what to do on the lines below and a last line of only EOF. Never put a body in double quotes, where backticks and $( ) run as commands.' + wording + bake + notHere + already + openapi + shortRun + ' When the work is finished, commit it on this branch, push the branch, and open a pull request against ' + task.base + '.' + title + link + ' Do not merge it.' + desk + prBody + common + report + workflows + lint + browserTests + flaky + checks + waits + review + ' Push with a plain git push, not quiet and not piped into another command.' + env + denied + verify + chat + leave + note).replace(/\s+/g, ' ').trim();
-  return { rules, typed };
+  return { rules, typed, lessons: lessonIds };
 }
 
 function baseProblem(base) {
@@ -294,6 +295,7 @@ function baseProblem(base) {
 
 const creating = new Map();
 import * as prOpen from './pr-open-plan.ts';
+import { KEY, branchOf as jiraBranchOf, titleOf } from './jira-key.ts';
 import * as prWatchPlan from './pr-watch-plan.ts';
 import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
@@ -315,6 +317,8 @@ function reserveProblem(channel) {
 }
 async function create(channel, body, ctx) {
   if (building(channel) >= terminal.wipLimit()) return atLimit();
+  const held = body.lead && claudeUsage.holdProblem({ on: config.get('usageHold'), level: config.get('usageHoldPercent'), view: claudeUsage.view(Date.now()) });
+  if (held) return [409, { ok: false, error: 'usage_hold', message: held }];
   const noRoom = reserveProblem(channel);
   if (noRoom) return [409, { ok: false, error: 'spend_reserve', message: noRoom }];
   const refused = body.lead && leadRefusal(channel, body.lead);
@@ -345,8 +349,8 @@ async function createTask(channel, body, ctx) {
   try { await git(top, ['rev-parse', '--verify', '--quiet', base + '^{commit}']); } catch (e) {
     return [400, { ok: false, error: 'no_base', message: 'There is no branch ' + base + ' with any commits.' }];
   }
-  const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id;
-  const worktree = path.join(worktrees.dirFor(top), name), branch = 'task/' + name;
+  const id = crypto.randomBytes(3).toString('hex'), name = slugOf(title) + '-' + id, jiraKey = typeof body.jiraKey === 'string' && KEY.test(body.jiraKey) ? body.jiraKey : null;
+  const worktree = path.join(worktrees.dirFor(top), name), branch = jiraBranchOf(jiraKey, name);
   let checked, modulesProblem = null;
   try {
     checked = await checkRemote(top, base);
@@ -367,7 +371,7 @@ async function createTask(channel, body, ctx) {
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, jiraKey, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
@@ -443,7 +447,10 @@ function deliver(channel, task, terminalId, brief) {
   delivery.save(channel, { key: BRIEF_KEY(task), terminal: t.id, sessionId: t.sessionId, text, first: true, untilTurn: true, on: (what, why) => {
     t.owesTaskBrief = false;
     receipt.delivered(t.sessionId, what === 'delivered', why);
-    if (what === 'delivered') task.briefed = true;
+    if (what === 'delivered') {
+      task.briefed = true;
+      if (brief.lessons.length) task.lessonBriefs = (task.lessonBriefs || []).concat({ at: now(), brief: 'dev', ids: brief.lessons }).slice(-MAX_LESSON_BRIEFS);
+    }
     record(task, what === 'delivered' ? { type: 'briefed', bytes } : { type: 'note', note: 'The brief was not delivered in a day' + (why ? ': ' + why : '') + '.' });
     save();
   } });

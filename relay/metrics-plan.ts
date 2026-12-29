@@ -22,6 +22,7 @@ import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
 import * as workerAlive from './worker-alive-plan.ts';
 import * as undonePlan from './undone-plan.ts';
+import * as sideBySide from './head-to-head-compare.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -688,6 +689,13 @@ function perDay(from, now, make) {
   return out;
 }
 
+function briefsOf(list, from) {
+  const sizes = [];
+  for (const task of list || []) for (const h of task.history || []) if (h && h.type === 'briefed' && Number.isFinite(h.bytes) && h.bytes >= 0 && ms(h.at) >= from) sizes.push({ ticket: idOf(task.ticket) || idOf(task.id), bytes: h.bytes });
+  const largest = sizes.reduce((m, x) => (!m || x.bytes > m.bytes ? x : m), null);
+  return { count: sizes.length, medianBytes: median(sizes.map((x) => x.bytes)), largestBytes: largest ? largest.bytes : null, largestTicket: largest ? largest.ticket : null };
+}
+
 function build(input) {
   const now = input.now, key = rangeOf(input.range) || '7d', size = RANGES[key], from = now - size.days * DAY;
   const items = shipped(input, from), desks = input.desks || [];
@@ -724,6 +732,7 @@ function build(input) {
       noPersonShare: withRun.length ? round1((noPerson.length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
+    headToHead: sideBySide.build({ pairs: input.headToHead }),
     perTicket: { parts: PARTS, medianMinutes: median(items.map((x) => x.minutes)), tickets: tickets.slice(-MAX_ITEMS) },
     where: { parts: PARTS, minutes: totals },
     outcomes: outcomesOf(input.runs || [], from),
@@ -736,6 +745,7 @@ function build(input) {
     relayFixed: workerAlive.fixesOf((input.jams || []).filter(byRelay), now, JAM_KINDS),
     undone: undonePlan.summary(input.undone, from),
     skills: skillsOf(input.skills, from, handedOf(input.runs)),
+    briefs: briefsOf(input.tasks, from),
     findings: findings.summary(input.findings || [], from),
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),

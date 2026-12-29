@@ -65,6 +65,7 @@
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
 //   1f. A review that cannot start now (its Dev is in a turn) holds no start. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 10 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
+//   1d3. Before that, while Hold new starts above a usage level is on (off by default, relay/claude-usage.ts holdProblem), a known 5-hour or weekly usage above its level starts nothing and the idle line says so. It stops no work that is running.
 //   1d2. Before that it reads the server (relay/host-load.ts, docs/manual/host-load.md): free memory under Least free memory, or the 5 minute load over Most load for each core times the cores, starts nothing and the idle line names memory or load.
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
 //   2. While fewer than RELAY_AUTOPILOT_AT_ONCE tasks (1) are open (at the limit its idle line says "Tickets at once is full", names the tickets that hold the slots, and is replaced by the next gate's line or cleared when a ticket starts), it starts the next Ready ticket a
@@ -132,6 +133,7 @@ import * as mainCi from './main-ci.ts';
 import * as mainRed from './main-red.ts';
 import * as startCheck from './start-check.ts';
 import * as hostLoad from './host-load.ts';
+import * as claudeUsage from './claude-usage.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
@@ -1369,6 +1371,8 @@ async function maybeStart(channel) {
       c.idle = left.length ? none + ' Left in Triage, not approved by itself: ' + left.slice(0, 3).map(([id, why]) => why.startsWith(id + ' ') ? why : id + ': ' + why).join(' ') + (left.length > 3 ? ' And ' + (left.length - 3) + ' more.' : '') : none;
       return;
     }
+    const usageHeld = claudeUsage.holdProblem({ on: config.get('usageHold'), level: config.get('usageHoldPercent'), view: claudeUsage.view(Date.now()) });
+    if (usageHeld) { c.idle = 'Not starting: ' + usageHeld; return; }
     const strained = hostLoad.gate();
     if (!strained.ok) { c.idle = strained.idle; return; }
     const started = await startCheck.gate(channel, next.repo);
@@ -1858,6 +1862,7 @@ function verdictOf(channel, pr) {
   const r = store[channel] && store[channel].prs[pr], v = r && latest(r);
   return v ? { kind: v.kind, commit: v.commit, posted: postOf(channel, v), open: v.gateOpen || null } : null;
 }
+const verdictsOf = (channel, pr) => { const r = store[channel] && store[channel].prs[pr]; return r ? postedOf(r).map((v) => ({ kind: v.kind, commit: v.commit, at: v.at })) : []; };
 const movesIt = (channel, task) => isOn(channel) && mineTask(task);
 function endedRuns(channel) {
   const end = (r) => (r.mergedAt ? { at: r.mergedAt, outcome: 'merged' } : r.handed && r.handed.reason !== 'merged-by-person' ? { at: r.handed.at, outcome: 'handed' } : r.blocked ? { at: r.blocked.at, outcome: 'handed' } : null);
@@ -1916,4 +1921,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

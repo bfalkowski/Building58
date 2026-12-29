@@ -18,6 +18,7 @@
 //   each session's tokens by kind and its turns, with its role and its ticket
 //     if it had one, so a ticket's tokens stay after its task is cleaned up, and its tokens by model and kind (subagents'
 //     included, from relay/seat-steps.ts, read again when a subagent's transcript grows after the session's own stopped), never a dollar amount: a figure is priced from shared/prices.js when the answer is made (1354)
+// The size of each Dev brief is read from the tasks' briefed history entries (bytes), by briefsOf in relay/metrics-plan.ts: its count, median and largest are in the answer as briefs (docs/manual/dev-brief-size-tile.md).
 // The file is saved with files.saveAsync, so the fsync of its several megabytes runs off the event loop, not on it every 5 minutes.
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
@@ -248,10 +249,20 @@ function noteCheckBy(who) {
   save();
 }
 
+function headToHeadPairs(channel) {
+  const byId = new Map<string, any>();
+  for (const task of tasks.list(channel)) if (task.headToHead && typeof task.headToHead.id === 'string') {
+    const pair = byId.get(task.headToHead.id) || { id: task.headToHead.id, ticket: task.ticket, sides: [] };
+    pair.sides.push({ side: task.headToHead.side, task, verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
+    byId.set(pair.id, pair);
+  }
+  return [...byId.values()];
+}
+
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {

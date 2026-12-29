@@ -11,6 +11,8 @@
 //
 //   limitsOf(input) -> { five_hour: { used_percentage, resets_at }, seven_day: ... } from a status line input, or null
 //   note(limits, now) -> keeps each window that is valid and not past its reset, at the time now; returns true if any was kept
+//   holdProblem({ on, level, view }) -> why a new start is held, or null. Held only while on and a window that is known has used more than level percent;
+//     a window that is not known never holds, so a missing reading starts work as before. Off by default (settings Hold new starts above a usage level and Hold new starts above this usage). It compares the rounded percent left, so a fraction of a point either way is not counted.
 //   view(now) -> { readAt, fiveHour, sevenDay }; a window is { known: true, leftPercent, resetsAt, readAt } or { known: false }
 //
 // A window is "not known" when nothing was read, when the number is older than STALE_MS, or when its reset time has
@@ -60,6 +62,18 @@ function view(now) {
   return out;
 }
 
+const NAMES = { fiveHour: '5-hour', sevenDay: 'weekly' };
+function holdProblem({ on, level, view: v }) {
+  if (!on || !(level >= 0) || !v) return null;
+  for (const key of Object.keys(NAMES)) {
+    const w = v[key];
+    if (!w || !w.known) continue;
+    const used = 100 - w.leftPercent;
+    if (used > level) return 'The ' + NAMES[key] + ' usage limit is ' + used + '% used, above the ' + level + '% set in Settings, so nothing new starts. It resets at ' + w.resetsAt + '.';
+  }
+  return null;
+}
+
 function forget() { kept.clear(); }
 
-export { STALE_MS, limitsOf, note, view, forget };
+export { STALE_MS, limitsOf, note, view, holdProblem, forget };

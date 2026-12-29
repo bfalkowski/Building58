@@ -12,8 +12,9 @@
 //   -> { act: null, why } or { act: 'open', from: 'file' | 'commits', title, body }
 // The Dev writes the body to BODY_FILE with the Write tool first, so it survives a refused command. The body always holds the line
 // "Ticket: #id" for a ticket whose id is safe text, and the title starts with the ticket and a colon, as the Dev's brief says.
-import { keepLines, oneLine } from './clean.ts';
+import { keepLines } from './clean.ts';
 import { isTicketId } from './ticket-id.ts';
+import { titleOf } from './jira-key.ts';
 
 const BODY_FILE = '.pr-body.md';
 const BODY_CUT = 20000;
@@ -34,7 +35,7 @@ function planOf(s) {
   let body = file || keepLines(s.commits, BODY_CUT).trim();
   const link = isTicketId(s.ticket) ? 'Ticket: #' + s.ticket : '';
   if (link && !body.split('\n').some((l) => l.trim() === link)) body += '\n\n' + link;
-  const title = oneLine((s.ticket ? s.ticket + ': ' : '') + s.title, 200);
+  const title = titleOf(s);
   return { act: 'open' as 'open' | null, why: '', from, title, body };
 }
 

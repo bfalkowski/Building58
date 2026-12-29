@@ -73,7 +73,7 @@ async function read({ dir, from, to, reach = plan.WINDOW_DAYS * plan.DAY, limitM
     const merges = log.split(RECORD).map((r) => r.replace(/^\n/, '')).filter(Boolean).map((r) => {
       const [sha, parents, ct, subject, body] = r.split(FIELD), ps = parents.split(' ').filter(Boolean);
       const m = /^Merge pull request #(\d+)/.exec(subject) || /\(#(\d+)\)\s*$/.exec(subject);
-      const ticket = new RegExp('^\\s*(' + KEYED + '):').exec(body) || new RegExp('^(' + KEYED + '):').exec(subject);
+      const ticket = new RegExp('^\\s*(?:[A-Z][A-Z0-9]+-\\d+ )?(' + KEYED + '):').exec(body) || new RegExp('^(?:[A-Z][A-Z0-9]+-\\d+ )?(' + KEYED + '):').exec(subject);
       return m ? { number: Number(m[1]), sha, base: ps[0], head: ps[1] || sha, at: Number(ct) * 1000, ticket: ticket ? ticket[1] : null } : null;
     }).filter(Boolean).filter((m) => m.base);
     const owner = new Map();

@@ -471,3 +471,15 @@ test('zero target: the jams fixed by hand are counted by day, and the relay\'s o
   assert.strictEqual(z.days.reduce((a, d) => a + d.jamsFixedByHand, 0), 1);
   assert.strictEqual(plan.build({ ...INPUT, jams }).numbers.jamsFixedByHand, z.jamsFixedByHand);
 });
+
+test('briefs: the size of each Dev brief delivered in the range, its median and its largest, and one outside the range or with no size stays out', () => {
+  const briefed = (at, bytes) => ({ at: iso(at), type: 'briefed', bytes });
+  const tasks = [
+    task('a1', 'T-1', 30, [briefed(ago(3), 4000), briefed(ago(2), 6000)]),
+    task('b2', 'T-2', 30, [briefed(ago(1), 5000), { at: iso(ago(1)), type: 'note', note: 'The brief was not delivered in a day.' }, { at: iso(ago(1)), type: 'briefed' }]),
+    task('c3', 'T-3', 400, [briefed(NOW - 40 * DAY, 99999)])
+  ];
+  const b = plan.build({ ...INPUT, tasks }).briefs;
+  assert.deepStrictEqual(b, { count: 3, medianBytes: 5000, largestBytes: 6000, largestTicket: 'T-1' });
+  assert.deepStrictEqual(plan.build({ ...INPUT, tasks: [] }).briefs, { count: 0, medianBytes: null, largestBytes: null, largestTicket: null });
+});

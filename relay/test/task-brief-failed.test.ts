@@ -19,7 +19,7 @@ const tasks = await import('../tasks.ts');
 const { stopVerdict } = await import('../stop-verdict.ts');
 
 const NOW = 1_800_000_000_000;
-const brief = { typed: 'Build it.', rules: 'Rules.' };
+const brief = { typed: 'Build it.', rules: 'Rules.', lessons: ['L-1'] };
 const start = () => {
   const t: Record<string, any> = { id: 'a', sessionId: 's-a', state: 'idle', spoke: false, hooked: false, drafting: false, task: 't1' };
   const task: Record<string, any> = { id: 't1', state: 'building', briefed: false, history: [] };
@@ -37,6 +37,7 @@ test('a brief that is not delivered stops being owed, and a delivered one is mar
     saved[0].on('expired', 'the session was not ready');
     assert.strictEqual(t.owesTaskBrief, false);
     assert.strictEqual(task.briefed, false);
+    assert.strictEqual(task.lessonBriefs, undefined, 'no lessons recorded for a brief that never arrived');
     assert.match(stopVerdict(t, task, NOW, null).reason, /its brief was never delivered/);
   });
   await c.test('delivered: nothing is owed and the task is briefed', () => {
@@ -44,5 +45,6 @@ test('a brief that is not delivered stops being owed, and a delivered one is mar
     saved[0].on('delivered', NOW);
     assert.strictEqual(t.owesTaskBrief, false);
     assert.strictEqual(task.briefed, true);
+    assert.deepStrictEqual(task.lessonBriefs.map((b) => [b.brief, b.ids]), [['dev', ['L-1']]]);
   });
 });

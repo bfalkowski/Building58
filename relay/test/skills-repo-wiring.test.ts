@@ -70,3 +70,15 @@ test('Settings says a repo skill the room\'s checkout lacks is not found, and a 
   assert.deepStrictEqual([real.installed, real.repo], [true, true]);
   assert.deepStrictEqual([plugin_.installed, plugin_.repo], [true, false]);
 });
+
+test('Settings lists the skills of the steps as edited, not the default steps', () => {
+  const coded = () => config.list().find((s) => s.name === 'devExtraSkills').coded.map((x) => x.name);
+  assert.ok(coded().includes('mattpocock-skills:pr'), 'the default steps are listed first');
+  config.set({ values: { devSteps: [
+    { skill: 'mattpocock-skills:implement', start: true, when: 'For the whole build, run', why: 'one' },
+    { skill: 'mattpocock-skills:tdd', optional: true, when: 'Before code, run', why: 'two' }
+  ] } });
+  assert.deepStrictEqual(coded(), ['mattpocock-skills:implement'], 'an edited list shows its own skills and leaves out an optional step and a dropped one');
+  config.set({ reset: ['devSteps'] });
+  assert.ok(coded().includes('mattpocock-skills:pr'));
+});

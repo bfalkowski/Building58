@@ -42,6 +42,10 @@
 //              a folder.
 //   status     triage, ready, parked and started are the labels office:triage, office:ready, office:parked, office:started.
 //              done is closed as completed, and rejected is closed as not planned.
+//   kind       the relay's note keeps it. A note with no kind takes it from the label kind:<kind> when the label
+//              names one kind the room knows (docs, tests, bug, feature, jam), so a ticket filed on GitHub has one. Two
+//              kind labels with feature among them make it feature. The label kind:feature always wins, even over a
+//              kind in the note, so a feature waits for the person. The next write keeps the kind in the note, and a write with no kind takes the known kind labels off.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
 //   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
@@ -76,7 +80,7 @@
 // The copies are saved to github-cache.json beside the key (options.cacheFile) after each refresh that changed them, with a hash of the
 // signing key: a file saved under another key is not used. A restart then reads the comments and the blockers only of tickets whose
 // updated time or counts changed since. Only the first start, or one with no saved file, reads the comments and the blockers of
-// every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
+// every ticket that has any. A read that fails does not stop the others: each one's copy is kept and saved, so the next try reads only the ones that failed. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
 // a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
 // then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
@@ -105,6 +109,7 @@ import { likelyTwins } from '../ticket-twins.ts';
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
 const KIND_PREFIX = 'kind:';
+const LABEL_KINDS = ['docs', 'tests', 'bug', 'feature', 'jam'];
 const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:parked': 'bfd4f2', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
@@ -302,6 +307,9 @@ function open(options) {
       : (Object.keys(STATUS_LABELS).find((s) => labels.includes(STATUS_LABELS[s])) || 'triage');
     const priority = PRIORITIES.find((p) => labels.includes('office:priority-' + p)) || 'normal';
     const { blockedBy: extra, ...rest } = note;
+    const named = [...new Set(labels.filter((l) => l.startsWith(KIND_PREFIX)).map((l) => l.slice(KIND_PREFIX.length)).filter((k) => LABEL_KINDS.includes(k)))];
+    if (named.includes('feature')) rest.kind = 'feature';
+    else if (!(typeof rest.kind === 'string' && rest.kind) && named.length === 1) rest.kind = named[0];
     if ('repo' in rest) rest.repo = folderOf(rest.repo);
     const text = {
       title: clean(issue.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE),
@@ -383,7 +391,7 @@ function open(options) {
     const out = new Array(items.length);
     let next = 0, failed = null;
     const lane = async () => {
-      while (!failed && next < items.length) {
+      while (next < items.length) {
         const i = next++;
         try { out[i] = await fn(items[i]); } catch (e) { failed = failed || e; }
       }
@@ -503,7 +511,7 @@ function open(options) {
   function shape(ticket, labels, extra, number) {
     const ours = Object.values(STATUS_LABELS).concat(PRIORITIES.map((p) => 'office:priority-' + p));
     const kind = typeof ticket.kind === 'string' && ticket.kind ? ticket.kind : null;
-    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(kind && l.toLowerCase().startsWith(KIND_PREFIX)));
+    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(l.toLowerCase().startsWith(KIND_PREFIX) && (kind || LABEL_KINDS.includes(l.toLowerCase().slice(KIND_PREFIX.length)))));
     if (STATUS_LABELS[ticket.status]) next.push(STATUS_LABELS[ticket.status]);
     next.push('office:priority-' + (PRIORITIES.includes(ticket.priority) ? ticket.priority : 'normal'));
     if (kind) next.push(KIND_PREFIX + kind);
