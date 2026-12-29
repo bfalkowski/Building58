@@ -34,6 +34,7 @@
 // with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
+// While Hold new starts above a usage level is on (off by default) and the account's 5-hour or weekly usage is above its level, a start is refused with 409 usage_hold (relay/claude-usage.ts holdProblem, relay/test/usage-hold.test.ts).
 // A task keeps the desk it started at (task.desk = { name, lines, skills, model }), picked from its kind by the setting Desk profiles
 // (relay/desk-profiles.ts): its lines and extra skills go into the rules, and its model goes to the Dev's session (terminal.start,
 // own.model). A desk changes nothing about who starts or merges. Each time the brief is built (a start, a restart or Bring back)
@@ -86,6 +87,7 @@ import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as sharedModules from './shared-modules.ts';
 import * as startCheck from './start-check.ts';
+import * as claudeUsage from './claude-usage.ts';
 import * as waits from './waits.ts';
 
 const FILE = state.file('tasks.json', 'RELAY_TASKS_FILE');
@@ -315,6 +317,8 @@ function reserveProblem(channel) {
 }
 async function create(channel, body, ctx) {
   if (building(channel) >= terminal.wipLimit()) return atLimit();
+  const held = claudeUsage.holdProblem({ on: config.get('usageHold'), level: config.get('usageHoldPercent'), view: claudeUsage.view(Date.now()) });
+  if (held) return [409, { ok: false, error: 'usage_hold', message: held }];
   const noRoom = reserveProblem(channel);
   if (noRoom) return [409, { ok: false, error: 'spend_reserve', message: noRoom }];
   const refused = body.lead && leadRefusal(channel, body.lead);
