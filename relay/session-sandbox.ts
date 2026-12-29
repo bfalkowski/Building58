@@ -6,8 +6,8 @@
 // forSession(o) returns the "sandbox" block that goes in the session's --settings (relay/terminal.ts):
 //   writes     the session's checkout, and the git folder it shares with its main checkout (a worktree's commits,
 //              branches and index live there). Claude Code adds its own temp folder for the session. Nothing else.
-//   reads      refused for the state folder, the folder that holds the main checkout of the repo (its repos folder), and the relay's own Claude Code
-//              folder, except the checkout and the shared git folder, which are allowed back in (Claude Code lets
+//   reads      refused for the state folder, the folder that holds the main checkout of the repo (its repos folder),
+//              except the checkout and the shared git folder, which are allowed back in (Claude Code lets
 //              allowRead win inside a denied folder), so other checkouts, the tokens in the state folder and .env
 //              stay closed.
 //   escape     allowUnsandboxedCommands is false: a command that fails in the sandbox is not offered a way out.
@@ -42,12 +42,12 @@ function hostsOf(env) {
   try { return [...loadHosts(env)].sort(); } catch (e) { return []; }
 }
 
-function forSession(o: { cwd: string, stateDir: string, reposDir?: string, claudeDir?: string, relayDir: string, gitDir?: string | null, hosts?: string[], env?: any }) {
+function forSession(o: { cwd: string, stateDir: string, reposDir?: string, relayDir: string, gitDir?: string | null, hosts?: string[], env?: any }) {
   const cwd = real(o.cwd);
   const git = o.gitDir === undefined ? commonGitDir(cwd) : o.gitDir;
   const back = uniq([cwd, git]);
   const repos = o.reposDir || (git && path.basename(git) === '.git' ? path.dirname(path.dirname(git)) : null);
-  const closed = uniq([real(o.stateDir), repos && real(repos), o.claudeDir && real(o.claudeDir)]).filter((d) => !back.includes(d));
+  const closed = uniq([real(o.stateDir), repos && real(repos)]).filter((d) => !back.includes(d));
   return {
     enabled: true,
     allowUnsandboxedCommands: false,
