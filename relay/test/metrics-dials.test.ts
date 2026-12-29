@@ -20,6 +20,8 @@ test('the zone limits are the ones in the ticket', () => {
   assert.deepStrictEqual([z.desks.red, z.desks.green, z.desks.better], [2, 5, 'high']);
   assert.deepStrictEqual([z.restore.green, z.restore.red, z.restore.better], [15, 30, 'low']);
   assert.deepStrictEqual([z.nohelp.red, z.nohelp.green, z.nohelp.better], [30, 60, 'high']);
+  assert.match(z.nohelp.reads, /merged tickets/);
+  assert.doesNotMatch(z.nohelp.reads, /started/);
   assert.deepStrictEqual([z.lead.green, z.lead.red, z.lead.better], [8, 16, 'low']);
   assert.deepStrictEqual([z.deploys.red, z.deploys.green, z.deploys.better], [1, 3, 'high']);
   assert.deepStrictEqual([z.merges.amber, z.merges.red, z.merges.better], [0.75, 0.92, 'cap']);

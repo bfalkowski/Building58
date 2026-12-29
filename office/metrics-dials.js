@@ -32,7 +32,7 @@
     desks: { title: 'Desks working', reads: "The average number of desks working at once, from the desk samples. Idle desks under it show the share of staffed desks that were idle.", style: 'speedometer', better: 'high', red: 2, green: 5, min: 0, max: 9 },
     lead: { title: 'Lead time', reads: "The median time from a PR's first commit to the Update that brought it in (DORA).", style: 'speedometer', better: 'low', green: 8, red: 16, min: 0, max: 24 },
     restore: { title: 'Restore', reads: "The median time until main is green again after a failure (DORA).", style: 'gauge', better: 'low', green: 15, red: 30, min: 0, max: 60 },
-    nohelp: { title: 'No help', reads: "The share of tickets Autopilot started that merged first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
+    nohelp: { title: 'No help', reads: "The share of merged tickets that Autopilot took first try, with no review fix and no hand.", style: 'gauge', better: 'high', red: 30, green: 60, min: 0, max: 100 }
   };
   const CACHE_GOOD = 'most of what a turn reads comes from the cache: 85% or more for each role.';
   ZONES.cache = { title: 'Cache hit', reads: 'The share of the input a session read from the cache, not paid again: cache reads over input, cache writes and cache reads, for each role. Low means the context is written again and again.', style: 'gauge', better: 'high', red: 60, green: 85, min: 0, max: 100 };
