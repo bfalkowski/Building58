@@ -1,11 +1,11 @@
 // The Pause button in the room bar (office/pause.js, relay/pause.ts): it reads Pause or Resume to match the
-// room, also after a reload, and a pause shows a banner that says why. WebGL off.
+// room, also after a reload, and a pause shows a banner that says why. No 3D scene.
 import test from 'node:test';
 import assert from 'node:assert';
 import { office, pageTest, frames } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
