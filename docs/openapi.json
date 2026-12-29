@@ -12245,6 +12245,63 @@
                 ],
                 "additionalProperties": true
               },
+              "cgroups": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "ready": {
+                    "type": "boolean"
+                  },
+                  "sessions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "memoryMb": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "limitMb": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cpuSeconds": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "oomKills": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "memoryMb",
+                        "limitMb",
+                        "cpuSeconds",
+                        "oomKills"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "ready",
+                  "sessions"
+                ],
+                "additionalProperties": true
+              },
               "restarts": {
                 "type": "array",
                 "items": {

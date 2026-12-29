@@ -448,6 +448,12 @@ function deliver(channel, task, terminalId, brief) {
     save();
   } });
 }
+hooks.sessionEnd((channel, t) => {
+  const task = t.oomKilled && t.task && tasksOf(channel).find((x) => x.id === t.task);
+  if (!task) return;
+  record(task, { type: 'note', note: 'The session was ended by the system: it hit its memory limit' + (t.oomKilled.memoryMb ? ' of ' + t.oomKilled.memoryMb + ' MB' : '') + ', and so did every program it started. Raise Session memory limit in Settings, or ask the Dev to run less at once, then Bring back.' });
+  save();
+});
 hooks.sessionEnd((channel, t, code, closing) => {
   const task = !closing && t.task && tasksOf(channel).find((x) => x.id === t.task);
   if (!task || task.briefed !== false || !task.owner || task.owner.terminal !== t.id) return;

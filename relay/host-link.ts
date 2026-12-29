@@ -59,7 +59,7 @@ function receive(m) {
     const buf = Buffer.from(String(m.data || ''), 'base64');
     if (mine) mine.handlers.out(buf); else if (waiting) waiting.out.push(buf);
   } else if (m.op === 'exit') {
-    if (mine) { sessions.delete(m.id); mine.handlers.exit(m.code); } else live.delete(m.id);
+    if (mine) { sessions.delete(m.id); mine.handlers.exit(m.code, m.oom || null); } else live.delete(m.id);
   }
 }
 

@@ -57,6 +57,10 @@
 //   to the host:   { op: 'list' }, { op: 'spawn', id, cwd, env, cmd, cols, rows, meta },
 //                  { op: 'write', id, data (base64) }, { op: 'resize', id, cols, rows },
 //                  { op: 'hangup', id }, { op: 'kill', id, signal },
+//                  A spawn may carry cgroup: { root, memoryMax, cpuWeight, reservedCores } (relay/session-cgroup.ts): the session
+//                  and every program it starts run in their own cgroup, end together, and an exit says oom: { memoryMb } when
+//                  the system ended them for memory. With no cgroup, or one that cannot be made, the session runs as before and
+//                  says so in its output. An older host ignores the field, so VERSION stays.
 //                  { op: 'end', id, pid }  ends one job of that session (relay/jobs.ts), and only a job, never the session
 //                  { op: 'handoff' }  from the supervisor, never the relay: hand every session to a new host. The reply is
 //                  { op: 'handoff', ok, why, socket, pid, count }. { op: 'adopt', ... }, { op: 'commit' } and { op: 'watch' }
@@ -73,6 +77,7 @@ import os from 'os';
 import path from 'path';
 import * as jobs from './jobs.ts';
 import * as sessionUser from './session-user.ts';
+import * as cgroups from './session-cgroup.ts';
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(import.meta.dirname, 'pty-bridge.py');
@@ -82,7 +87,7 @@ const HANDOFF_ACK_MS = 5000;
 const VERSION = 4;
 const OPS = { list: 1, spawn: 1, write: 1, resize: 1, hangup: 1, kill: 1, end: 3, handoff: 4, adopt: 4, commit: 4, watch: 4 };
 const HEAD = 5;
-const CODE = ['session-host.ts', 'jobs.ts', 'session-user.ts', 'pty-holder.py'];
+const CODE = ['session-host.ts', 'jobs.ts', 'session-user.ts', 'session-cgroup.ts', 'pty-holder.py'];
 
 const ackMs = () => (Number(process.env.RELAY_HOST_HANDOFF_MS) > 0 ? Number(process.env.RELAY_HOST_HANDOFF_MS) : HANDOFF_ACK_MS);
 const frame = (kind, payload?) => { const body = payload === undefined ? Buffer.alloc(0) : Buffer.isBuffer(payload) ? payload : Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload)); const h = Buffer.alloc(HEAD); h.write(kind, 0, 'latin1'); h.writeUInt32BE(body.length, 1); return Buffer.concat([h, body]); };
@@ -148,9 +153,28 @@ function serve(socket) {
   function finish(s, code) {
     if (s.exited) return;
     s.exited = true; s.code = code;
-    if (client && !client.destroyed && !handing) { send({ op: 'exit', id: s.id, code }); drop(s); }
+    const oom = ended(s);
+    if (client && !client.destroyed && !handing) { send(Object.assign({ op: 'exit', id: s.id, code }, oom ? { oom } : {})); drop(s); }
   }
   const say = (s, text) => out(s, Buffer.from(text));
+  function ended(s) {
+    if (!s.cg) return null;
+    const r = cgroups.stop(s.cg, s.id);
+    if (r.oomKills <= 0) return null;
+    const mb = r.memoryMax ? Math.round(r.memoryMax / 1048576) : null;
+    say(s, '\r\nThis session hit its memory limit' + (mb ? ' of ' + mb + ' MB' : '') + ', and the system ended it and every program it started.\r\n');
+    return { memoryMb: mb };
+  }
+  function place(m, note) {
+    const c = m.cgroup;
+    if (!c || typeof c.root !== 'string' || !(c.memoryMax > 0)) return null;
+    const ready = cgroups.prepare(c.root, { reservedCores: Number(c.reservedCores) || 0 });
+    if (ready.ok) cgroups.sweep(c.root, [...sessions.keys()]);
+    const made = ready.ok ? cgroups.create(c.root, m.id, { memoryMax: c.memoryMax, cpuWeight: Number(c.cpuWeight) || 100 }) : ready;
+    if (made.ok) return c.root;
+    note.late.push('\r\nThis session runs with no cgroup limit: ' + made.why + '\r\n');
+    return null;
+  }
 
   function attach(s, at, from) {
     return new Promise<void>((resolve, reject) => {
@@ -184,15 +208,21 @@ function serve(socket) {
   function start(m) {
     if (sessions.has(m.id)) return;
     const run = sessionUser.launch(['python3', BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), m.env);
+    const note: any = { late: [] };
+    const cg = place(m, note);
     const sock = path.join(folder, 'h' + process.pid + '-' + (++counter) + '-' + Math.random().toString(36).slice(2, 8) + '.sock');
     let holder;
-    try { holder = spawn('python3', [HOLDER, sock, String(KEEP)].concat(run.cmd), { cwd: m.cwd, env: run.env, stdio: ['ignore', 'pipe', 'inherit'] }); } catch (err) {
+    const holderCmd = ['python3', HOLDER, sock, String(KEEP)].concat(run.cmd);
+    const launch = cg ? ['sh', '-c', 'echo $$ > "$0" && exec "$@"', cgroups.procsFile(cg, m.id)].concat(holderCmd) : holderCmd;
+    try { holder = spawn(launch[0], launch.slice(1), { cwd: m.cwd, env: run.env, stdio: ['ignore', 'pipe', 'inherit'] }); } catch (err) {
+      if (cg) cgroups.stop(cg, m.id);
       send({ op: 'out', id: m.id, data: Buffer.from('\r\nCould not start the terminal: ' + err.message + '\r\n').toString('base64') });
       send({ op: 'exit', id: m.id, code: 1 });
       return;
     }
-    const s: any = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, sock, holder, out: [], outSize: 0, offset: 0, exited: false, code: null, conn: null, attached: false, early: [], child: null };
+    const s: any = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, sock, holder, out: [], outSize: 0, offset: 0, exited: false, code: null, conn: null, attached: false, early: [], child: null, cg };
     sessions.set(m.id, s);
+    for (const text of note.late) say(s, text);
     holder.on('error', (err: any) => { say(s, '\r\nCould not start the terminal: ' + (err.code === 'ENOENT' ? 'python3 was not found.' : err.message) + '\r\n'); finish(s, 1); });
     holder.on('close', (code) => { if (!s.attached) { if (!s.exited) say(s, '\r\nCould not start the terminal: its holder stopped.\r\n'); finish(s, code === null ? 1 : code); } });
     holder.stdout.once('data', () => {
@@ -237,7 +267,7 @@ function serve(socket) {
     if (bad) { tell(conn, { op: 'nak', why: 'a session in the snapshot is not one of this folder\'s' }); return; }
     incoming = { epoch: Number(m.epoch) || 1, sessions: list.map((x) => {
       const buf = Buffer.from(String(x.out || ''), 'base64');
-      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, snap: x };
+      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, cg: typeof x.cg === 'string' ? x.cg : null, snap: x };
     }) };
     const until = Date.now() + ackMs();
     Promise.all(incoming.sessions.filter((s) => !s.snap.exited).map((s) => probe(s.sock, until))).then(
@@ -283,7 +313,7 @@ function serve(socket) {
       const phase = (what) => withLimit(Promise.race([what, new Promise((_, no) => child.once('exit', () => no(new Error(exitedEarly))))]), limit, 'no answer from the new host within ' + limit + ' ms');
       link = await phase(dial(newSocket, Date.now() + limit, () => exitedEarly));
       const reader = lines(link);
-      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code })) }) + '\n');
+      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code, cg: s.cg || null })) }) + '\n');
       const ack = await phase(reader.next());
       if (ack.op !== 'ack') throw new Error(ack.op === 'nak' ? 'the new host refused: ' + ack.why : 'the new host answered ' + ack.op);
       committed = true;
@@ -332,6 +362,7 @@ function serve(socket) {
     const timer = setInterval(() => {
       if (left().length && Date.now() - started < ENDING) return;
       for (const s of left()) { signal(s, 'SIGKILL'); if (s.holder && !s.attached) quiet(() => s.holder.kill('SIGKILL')); }
+      for (const s of sessions.values()) if (s.cg) cgroups.stop(s.cg, s.id);
       clearInterval(timer);
       quiet(() => fs.rmSync(folder, { recursive: true, force: true }));
       process.exit(0);
