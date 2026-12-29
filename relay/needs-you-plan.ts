@@ -67,6 +67,7 @@
 //   sign-in      Claude rejected the room's sign-in (relay/pause.ts signInOf): one line with what to do, until the room is resumed
 //   github-limit GitHub's request limit is at 0 (relay/gh.ts limitOf): the relay sends no request until the reset time, shown in the line, and starts again by itself, so the item is gone then
 //   permission   a session waits on the person, and its message asks for permission
+//   one-way-door a session waits at a question that names a merge, a delete, a change of trust or a key (relay/prompt-limit.ts): high severity, so it is pushed once; the relay never answers it
 //   question     a session waits on the person for anything else, or a question is on its screen
 //   denied       auto mode refused a tool call of a session, and it has begun no turn since (relay/terminal.ts): the session,
 //                the command and the reason
@@ -140,13 +141,13 @@ import { oneLine, keepLines } from './clean.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
-  high: ['relay', 'main-fix', 'main', 'oom'],
+  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door'],
   low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'store-backup', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'store-backup', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'workflow-push', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -163,6 +164,7 @@ function seatItem(s, t) {
   if (s.live === 'gone') return null;
   const message = oneLine(s.message, 200);
   if (s.live === 'waiting' && PERMISSION.test(message)) return item('permission', 'Approve or deny the request from ' + who + ': ' + message);
+  if (s.live === 'waiting' && s.oneWay) return item('one-way-door', 'Answer ' + who + ': its question names a one-way door, so the relay does not answer it for you: ' + (oneLine(s.askText, 200) || message || 'it waits on you.'));
   if (s.live === 'waiting') return item('question', 'Answer ' + who + ': ' + (message || 'it waits on you.'));
   if (s.denied) return item('denied', 'Auto mode refused ' + who + (s.denied.command ? ': ' + oneLine(s.denied.command, 120) : ' a ' + (oneLine(s.denied.tool, 40) || 'tool') + ' call') + (s.denied.reason ? ' (' + oneLine(s.denied.reason, 160) + ')' : '') + '. Open its session and run it yourself, allow it, or tell the session what to do.');
   if (s.screen === 'trust') return item('question', 'Answer the question on the screen of ' + who + ': does it trust this folder?');
@@ -285,6 +287,7 @@ const WHY = {
   'github-limit': 'Only GitHub can lift its limit: the relay starts again by itself at the reset.',
   permission: 'Only you can grant a permission to a session.',
   question: 'Only you can answer: the answer is yours to give.',
+  'one-way-door': 'Only you can answer a question that names a merge, a delete, a change of trust or a key.',
   denied: 'Only you can allow what auto mode refused.',
   desks: 'Only you may stop a session that holds a desk.',
   'main-fix': 'Only you can decide how to fix a red main.',
