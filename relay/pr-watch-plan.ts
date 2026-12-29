@@ -3,6 +3,7 @@
 // For a task Autopilot moves, the watch still tells an idle Dev to push commits the
 // PR lacks, and that a check failed on a head with no verdict: Autopilot only brings back a Dev that is gone.
 // A PR that changes a file only a person merges (lockedOf in relay/autopilot-plan.ts: with own, the room's setup in
+// With setup (the mode relay/setup-rung.ts modeFor gives), a cleared Dockerfile or compose PR is not locked, so it is not left to the person.
 // the relay's own repo too) waits on the person, never on the Lead.
 // The bookkeeping is here too, each a pure function the tests run with a time they hand it:
 //   track(rec, move, head, now, everyMs)  the PR's line between looks: the same wait keeps its start; a new head, owner or cause, or a gap
@@ -58,7 +59,7 @@ function nextMove(s) {
   if (!v.posted) return at('reviewer', 'verdict', null, 'Its reviewer gave a verdict on ' + short(head) + ' but has not posted the review.');
   if (v.open) return at(v.open.some((o) => o.to === 'lead') ? 'Lead' : 'PM', 'gate', null, 'Its review of ' + short(head) + ' is at the round-3 gate: ' + v.open.map((o) => o.id).join(', ') + ' still need an answer.');
   if (v.kind === 'fix') return forDev('fix', 'The review of ' + short(head) + ' has blocking or fix-now findings.');
-  const locked = s.files ? lockedOf(s.files, s.own) : [];
+  const locked = s.files ? lockedOf(s.files, s.own, s.setup) : [];
   if (locked.length) return at('you', 'protected', null, 'Reviewed at its head, green and clean, and it changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only you merge.');
   if (!CLEAN.includes(pr.mergeStateStatus)) return at('CI', 'mergeable', null, 'GitHub says it is ' + String(pr.mergeStateStatus || 'not ready').toLowerCase() + '.');
   return at(s.leadMerges ? 'Lead' : 'you', 'ready', 'tell-lead', 'Reviewed at its head ' + short(head) + ' with no blocking findings, green, and it merges cleanly.');
