@@ -8,11 +8,12 @@
 //   create(room, mirrorStore, mirror, options)  { run, begin, view }. run() compares every channel the mirror knows, keeps the time and
 //     the count in ticket-compare.json (RELAY_TICKET_COMPARE_FILE) and answers { at, count, differences }. begin() runs it once a day on
 //     the clock (a day after the last run kept in the file, at once when none), and a run that fails is logged and tried the next day.
-//   view() is { tickets, queue, oldest, compare: { at, count } | null }: the mirror line on Health (GET /health and Metrics health.mirror).
+//   view() is { tickets, queue, oldest, stuck, compare: { at, count } | null }; stuck is true when the oldest unsent write is older than 15 minutes (Health shows it red, ticket 2253): the mirror line on Health (GET /health and Metrics health.mirror).
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { realClock } from './clock.ts';
 import type { Clock } from './clock.ts';
+import { MIRROR_MS as STUCK_MS } from './store-health-plan.ts';
 
 type Difference = { channel: string; id: string; mirrorId: string | null; field: string; room: unknown; mirror: unknown };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,7 +67,7 @@ function create(room: any, mirrorStore: any, mirror: any, options: { file?: stri
     const daily = () => run().catch((e) => console.error('The ticket compare failed: ' + e.message));
     clock.setTimeout(() => { daily(); clock.setInterval(daily, DAY_MS).unref(); }, wait).unref();
   }
-  const view = () => ({ tickets: mirror.total(), queue: mirror.length(), oldest: mirror.oldest(), compare: last });
+  const view = () => { const t = mirror.trouble ? mirror.trouble() : null; return { tickets: mirror.total(), queue: mirror.length(), oldest: mirror.oldest(), stuck: !!t && clock.now() - t.since >= STUCK_MS, compare: last }; };
   return { run, begin, view };
 }
 
