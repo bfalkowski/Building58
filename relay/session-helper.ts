@@ -21,7 +21,6 @@
 // Every container and network it makes has the label building58.session=<id>. Any failure on the way removes what was made.
 // Tests: relay/test/session-helper.test.ts (a fake runtime), relay/test/session-container-real.test.ts (the real one).
 import fs from 'fs';
-import http from 'http';
 import net from 'net';
 import path from 'path';
 
@@ -100,17 +99,12 @@ function plan(req, cfg) {
 const parse = (text) => { try { return text ? JSON.parse(text) : null; } catch (e) { return text; } };
 
 function dockerOf(socketPath) {
-  return (method, url, body?) => new Promise<{ status: number, body: any }>((resolve, reject) => {
-    const data = body === undefined ? null : JSON.stringify(body);
-    const r = http.request({ socketPath, path: url, method, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, (res) => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (d) => { text += d; });
-      res.on('end', () => resolve({ status: res.statusCode, body: parse(text) }));
-    });
-    r.on('error', reject);
-    r.end(data);
-  });
+  return async (method, url, body?) => {
+    const init: any = { method, unix: socketPath, headers: body === undefined ? {} : { 'Content-Type': 'application/json' } };
+    if (body !== undefined) init.body = JSON.stringify(body);
+    const res = await fetch('http://docker' + url, init);
+    return { status: res.status, body: parse(await res.text()) };
+  };
 }
 
 const q = (o) => encodeURIComponent(JSON.stringify(o));
