@@ -254,7 +254,7 @@ test('a range that is not 1d, 7d or 30d is not one', () => {
   assert.strictEqual(plan.rangeOf('__proto__'), null);
 });
 
-test('Metrics counts Skill calls by role from session logs, in the answer and the CSV', () => {
+test('Metrics counts Skills used by role from session logs, in the answer and the CSV', () => {
   const fs = require('fs'), os = require('os'), path = require('path');
   const seatSteps = require('../seat-steps.ts');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-log-'));
