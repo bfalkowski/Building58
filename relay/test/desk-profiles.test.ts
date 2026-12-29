@@ -83,7 +83,7 @@ test('a profile may name skills and a model: parsed, and unknown ones are refuse
   assert.strictEqual(desks.check(FULL), null);
   assert.match(desks.check('a = x = l = mattpocock-skills:nope = sonnet') || '', /skill mattpocock-skills:nope for a, which this room does not have/);
   assert.match(desks.check('a = x = l = mattpocock-skills:implement = gpt-9') || '', /model gpt-9 for a, which this room does not know/);
-  for (const good of ['opus', 'claude-sonnet-5-5', 'claude-opus-5-5[1m]']) assert.strictEqual(desks.check('a = x = l = = ' + good), null, good);
+  for (const good of ['opus', 'claude-sonnet-5-5', 'claude-opus-5-5[1m]', 'claude-fable-5-2']) assert.strictEqual(desks.check('a = x = l = = ' + good), null, good);
   assert.deepStrictEqual(desks.pick(FULL, 'docs').skills, ['mattpocock-skills:implement']);
   assert.deepStrictEqual(Object.keys(desks.pick(FULL, 'docs')).sort(), ['kinds', 'lines', 'model', 'name', 'skills'], 'still no right on a desk');
   assert.strictEqual(desks.named(FULL, 'art').model, 'haiku');

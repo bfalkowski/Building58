@@ -39,7 +39,7 @@ test('the manager pauses the room while the person allows it, and never resumes 
     const r = await as(POST, '/pause', { why: 'Main red for 70 minutes while 4 PRs merged.' });
     assert.strictEqual(r.status, 200);
     assert.deepStrictEqual([r.body.paused, r.body.why, r.body.now, r.body.until], [true, 'manager', false, null]);
-    assert.match(r.body.reason, /^Paused by the manager at \d\d:\d\d: Main red for 70 minutes while 4 PRs merged\. It stays paused until the person resumes\.$/);
+    assert.match(r.body.reason, /^Paused by the manager at \d\d:\d\d UTC: Main red for 70 minutes while 4 PRs merged\. It stays paused until the person resumes\.$/);
     assert.strictEqual((await R.call(POST, '/tasks', { title: 'Work', repo })).status, 409, 'no task starts');
     assert.strictEqual((await as(POST, '/pause', { why: 'Again.' })).status, 409, 'already paused');
     assert.deepStrictEqual((await jams()).map((j) => [j.kind, j.fix]), [['other', 'pause: manager: Main red for 70 minutes while 4 PRs merged.']]);
