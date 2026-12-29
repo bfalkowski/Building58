@@ -414,6 +414,7 @@ test('New tickets per merged PR counts what sessions filed in the range, and a r
   assert.strictEqual(plan.noteFiled(store, 'pm', ago(3)), true);
   assert.strictEqual(plan.noteFiled(store, 'dev', ago(24 * 20)), true, 'older than the range, kept but not counted');
   assert.strictEqual(plan.noteFiled(store, 'Bad Role', ago(1)), false, 'a role is a short lowercase word');
+  assert.strictEqual(plan.noteFiled(store, 'lead', ago(1)), false, 'a Lead is not one of the four roles, so the role table sums to the total');
   assert.strictEqual(plan.noteFiled(store, 'dev', NaN), false);
   const built = plan.build({ ...INPUT, filed: store.filed, range: '7d' });
   assert.strictEqual(built.newTickets.total, 2);

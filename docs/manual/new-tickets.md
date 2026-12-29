@@ -4,5 +4,6 @@ The Metrics card "New tickets per merged PR" counts each ticket a session files,
 
 - A Dev or a reviewer files a proposal to the PM. It counts once, when the session proposes it. The PM filing it later is not a second ticket, and the same proposal sent again is not counted again.
 - The PM and the manager file direct, and count when they file.
+- A Lead's ticket is not counted, so the roles add up to the total.
 - A ticket you file is not counted, and nor is one the relay files itself.
 - A note on a ticket is not a new ticket. A proposal the PM drops still counts once, when it was proposed.
