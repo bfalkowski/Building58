@@ -18,12 +18,13 @@ const about: { repo?: string | null; title: string; text: string } = { repo: 'o/
 const post = (body) => { const [status, out] = lessons.add(body, !!body.asPerson); assert.ok(status < 300, JSON.stringify(out)); return out.lesson.id; };
 const block = (role = 'dev', a = about, limit?) => lessons.briefBlock(role, a, limit);
 const houseOnly = (ids) => ids.length === lessons.HOUSE_RULES.length;
+const HOUSE = lessons.HOUSE_RULES;
 const idOf = (text) => lessons.list().find((l) => l.text === text).id;
 
 test('the house rules are stored once as rules for the Dev and the reviewer, and a retired one is not stored again', () => {
   const first = block();
   assert.ok(houseOnly(first.ids), first.text);
-  for (const l of lessons.list()) assert.deepStrictEqual([l.tier, l.repo, l.roles, l.source], ['rule', 'all', ['dev', 'reviewer'], 'person']);
+  for (const l of lessons.list()) assert.deepStrictEqual([l.tier, l.repo, l.roles, l.source], ['rule', 'all', ['dev', 'reviewer'], 'session']);
   lessons.change(idOf('No dead branch.'), { retire: 'not wanted' });
   block();
   block('reviewer');
@@ -129,11 +130,40 @@ test('the default budget is the setting Lessons in a brief at most, 1,500 bytes,
 
 test('the Dev brief carries the block and the task keeps the ids that went in', () => {
   const task = { title: about.title, brief: about.text, worktree, branch: 'task/x-aaaaaa', base: 'main', ticket: '1', repo: worktree };
-  const brief = tasks.briefing(task).rules;
-  const ids = task['lessonBriefs'][0].ids;
-  assert.strictEqual(task['lessonBriefs'][0].brief, 'dev');
+  const made = tasks.briefing(task);
+  const brief = made.rules;
+  const ids = made.lessons;
+  assert.strictEqual(task['lessonBriefs'], undefined, 'making the brief records nothing: that waits for its delivery');
   assert.ok(ids.length);
   const mine = brief.slice(brief.indexOf('Lessons: mistakes'));
   for (const id of ids) assert.ok(mine.includes(' ' + id + ' '), id + ' is in the brief');
   for (const l of lessons.list()) if (!ids.includes(l.id)) assert.ok(!mine.includes(' ' + l.id + ' '), l.id + ' is not in the brief');
+});
+
+test('the house rules come in the order of their seed number, so a tight budget drops the last first, and a stored one is not the person\'s', () => {
+  const text = block('dev', { repo: null, title: 'x', text: 'y' }).text;
+  const at = HOUSE.slice(0, 5).map((r) => text.indexOf(r));
+  assert.ok(at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])), 'in order: ' + at);
+  const about2 = { repo: null, title: 'x', text: 'y' };
+  let budget = Buffer.byteLength(text), cut = text;
+  while (budget > 0 && (!/ left out\./.test(cut) || !HOUSE.slice(0, 5).some((r) => cut.includes(r)))) cut = block('dev', about2, budget -= 10).text;
+  const kept = HOUSE.slice(0, 5).filter((r) => cut.includes(r)).length;
+  assert.ok(kept < 5, cut);
+  assert.deepStrictEqual(HOUSE.slice(0, 5).map((r) => cut.includes(r)), HOUSE.slice(0, 5).map((_, i) => i < kept), 'what is dropped is the end of the list');
+  post({ text: 'Person rule before the house.', tier: 'rule', roles: ['dev'], asPerson: true });
+  const mixed = block('dev', { repo: null, title: 'x', text: 'y' }).text;
+  assert.ok(mixed.indexOf('Person rule before') < mixed.indexOf(HOUSE[0]), 'the person\'s rule first');
+  for (const l of lessons.list()) if (HOUSE.includes(l.text)) assert.strictEqual(l.source, 'session');
+});
+
+test('a house rule stored with source person is made a session rule by the next brief, and a person\'s own rule stays', () => {
+  const rows = fs.readFileSync(lessons.FILE, 'utf8').trim().split('\n').map((x) => JSON.parse(x));
+  for (const r of rows) if (r.seen[0].ticket && /^seed:/.test(r.seen[0].ticket)) r.source = 'person';
+  fs.writeFileSync(lessons.FILE, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  lessons.load();
+  assert.ok(lessons.list().some((l) => l.source === 'person' && HOUSE.includes(l.text)), 'the control: stored as person');
+  block();
+  for (const l of lessons.list()) assert.strictEqual(l.source, HOUSE.includes(l.text) ? 'session' : l.source);
+  assert.ok(lessons.list().every((l) => !HOUSE.includes(l.text) || l.source === 'session'));
+  assert.strictEqual(lessons.list().find((l) => l.text === 'Person rule before the house.').source, 'person');
 });
