@@ -840,15 +840,17 @@ function reviewRefused(channel, pr, move) {
   rec.refused = move.refused;
   const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
   if (move.act === 'hand' || !from) {
-    rec.failed = oneLine(move.why || 'Auto mode refused its reviewer, and the relay has nothing to start a new review from.', 300);
+    rec.failed = oneLine(move.why || 'Auto mode refused its reviewer, and the relay has nothing to start a new review from. Press Get a review on its session.', 300);
     rec.pending = null;
     save();
-    say(channel, 'The reviewer of PR ' + number(pr) + ' was refused by auto mode twice on one commit. ' + rec.failed, 'off');
+    say(channel, 'The reviewer of PR ' + number(pr) + ' was refused by auto mode. ' + rec.failed, 'off');
     return false;
   }
-  if (!rec.first && !rec.pending) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
+  const queued = !rec.first && !rec.pending;
+  if (queued) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true };
   rec.why = null;
   save();
+  if (!queued) { say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A review already waits to start.', 'wait'); return true; }
   say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A new review of the same commit starts.', 'wait');
   return true;
 }

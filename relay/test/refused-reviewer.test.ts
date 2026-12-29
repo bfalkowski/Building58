@@ -36,9 +36,6 @@ test('refusal one restarts the review, refusal two on the same head gives one it
   assert.match(items()[0].line, /writes to a PR/);
   assert.strictEqual(refuse(3), null, 'a third refusal adds nothing');
 
-  const rec = JSON.parse(fs.readFileSync(process.env.RELAY_REVIEWS_FILE, 'utf8'));
-  rec.c.prs[pr].head = 'bbb'; delete rec.c.prs[pr].failed;
-  fs.writeFileSync(process.env.RELAY_REVIEWS_FILE, JSON.stringify(rec));
   fs.rmSync(dir, { recursive: true, force: true });
   assert.strictEqual(reviewerMoveOf({ rec: { head: 'bbb', refused: two.refused }, reviewer: { live: 'idle', denied: { tool: 'Bash', command: 'x', reason: '', at: 4 }, posted: null } }).act, 'restart', 'a new head starts over');
 });
