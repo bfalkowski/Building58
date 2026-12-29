@@ -1,7 +1,7 @@
 // Which Jira issue type a room ticket gets (ticket 2263, part 3 of 2258). Used by relay/ticket-stores/jira.ts, which both the ticket store and
 // the ticket mirror write through, and by the start check (relay/jira-start.ts).
 //   typeFor(ticket, projectTypes, settings)  -> { type, label? }
-//     bug -> Bug, feature -> Story, docs and tests -> Task, a ticket marked container (an epic) -> Epic.
+//     bug -> Bug, feature -> Story, docs and tests -> Task, a ticket with container true (an epic) -> Epic.
 //     jam -> the type or label that settings.jam names (RELAY_JIRA_JAM_TYPE): a name the project has as a type is the type; any other
 //     name is a label (one word, no spaces) on an issue of the default type. With no setting a jam gets the default type.
 //     Any other kind gets the default type. A type the project does not have gets settings.fallback (RELAY_JIRA_ISSUE_TYPE, else Task),
@@ -25,7 +25,7 @@ export function typeFor(ticket: any, projectTypes: string[], settings: { fallbac
   const types = Array.isArray(projectTypes) ? projectTypes : [];
   const fallback = settings.fallback || 'Task';
   const use = (name: string) => (types.length ? has(types, name) || fallback : fallback);
-  if (ticket && ticket.mark === 'container') return { type: use(WANTED.epic) };
+  if (ticket && ticket.container === true) return { type: use(WANTED.epic) };
   const kind = ticket && typeof ticket.kind === 'string' ? ticket.kind : '';
   if (kind === 'jam') {
     const named = jamName(settings.jam);

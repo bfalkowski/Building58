@@ -16,7 +16,7 @@ const ALL = ['Task', 'Bug', 'Story', 'Epic', 'Incident'];
 
 test('typeFor maps each kind to its type when the project has it, and to the default when it does not', () => {
   const s = { fallback: 'Task' };
-  const cases: [any, string][] = [[{ kind: 'bug' }, 'Bug'], [{ kind: 'feature' }, 'Story'], [{ kind: 'docs' }, 'Task'], [{ kind: 'tests' }, 'Task'], [{ kind: 'other' }, 'Task'], [{ mark: 'container', kind: 'feature' }, 'Epic']];
+  const cases: [any, string][] = [[{ kind: 'bug' }, 'Bug'], [{ kind: 'feature' }, 'Story'], [{ kind: 'docs' }, 'Task'], [{ kind: 'tests' }, 'Task'], [{ kind: 'other' }, 'Task'], [{ container: true, kind: 'feature' }, 'Epic']];
   for (const [t, want] of cases) assert.strictEqual(typeFor(t, ALL, s).type, want);
   for (const [t] of cases) assert.strictEqual(typeFor(t, ['Task'], s).type, 'Task', 'a project with only Task gets the default');
   assert.strictEqual(typeFor({ kind: 'bug' }, ['bug'], s).type, 'bug', 'the project\'s own spelling');
@@ -33,7 +33,7 @@ test('a jam gets the type its setting names when the project has it, else a labe
 test('the store files each kind with its type; a project without the type gets the default; the jam label stays', async () => {
   const full = await fake({ project: 'B58', issueTypes: ALL }), lean = await fake({ project: 'B58' });
   const a = on(full, { jamType: 'Incident' }), b = on(lean, { jamType: 'room-jam' });
-  for (const [kind, extra, want, wantLean] of [['bug', {}, 'Bug', 'Task'], ['feature', {}, 'Story', 'Task'], ['docs', {}, 'Task', 'Task'], ['tests', {}, 'Task', 'Task'], ['jam', {}, 'Incident', 'Task'], ['feature', { mark: 'container' }, 'Epic', 'Task']] as any[]) {
+  for (const [kind, extra, want, wantLean] of [['bug', {}, 'Bug', 'Task'], ['feature', {}, 'Story', 'Task'], ['docs', {}, 'Task', 'Task'], ['tests', {}, 'Task', 'Task'], ['jam', {}, 'Incident', 'Task'], ['feature', { container: true }, 'Epic', 'Task']] as any[]) {
     const x = await a.create('p', fields({ kind, ...extra })), y = await b.create('p', fields({ kind, ...extra }));
     assert.strictEqual(full.issues.get(x.id).type, want, kind + ' with the type');
     assert.strictEqual(lean.issues.get(y.id).type, wantLean, kind + ' without it');
@@ -58,7 +58,7 @@ test('the start check names the types the project lacks and still passes', async
 test('a create that Jira refuses for its type is filed again with the default type, and leaves one issue', async () => {
   const f = await fake({ project: 'B58', issueTypes: ALL, refuseTypes: ['Epic'] });
   const s = on(f);
-  const t = await s.create('p', fields({ mark: 'container' }));
+  const t = await s.create('p', fields({ container: true }));
   assert.strictEqual(f.issues.get(t.id).type, 'Task');
   const bug = await s.create('p', fields({ kind: 'bug' }));
   assert.strictEqual(f.issues.get(bug.id).type, 'Bug', 'a type Jira takes is not changed');
