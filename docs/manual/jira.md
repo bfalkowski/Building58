@@ -27,3 +27,15 @@ In the project `RELAY_JIRA_PROJECT`, the account needs these project permissions
 ## The status map
 
 Which Jira status is which room status (Triage, Ready, In progress, In review, Done) is set in the next part, with the start check that reads the project's statuses and says in one line which is missing.
+
+## Give work to the room in Jira
+
+Set `RELAY_JIRA_ROOM_USER` to the Jira account id of the user that stands for the room (empty by default, which turns this off). Find it in the profile address of the user, `.../people/<account id>`. Use a user apart from the API token's account if you can.
+
+Each Autopilot tick the relay asks Jira, with one search, for the tickets of the project changed since its last look. It opens no port. The first look after a start sets the starting point and returns nothing, so a ticket assigned while the relay was down is not started: assign it again. The reader (`relay/jira-changes.ts`) only reads; what acts on a change is `relay/jira-assign.ts`, so a webhook can replace the search later with no other change.
+
+The rule: a ticket in Triage that a person assigns to the room user counts as the person's approval. The room moves it to Ready and puts a note on it that says who assigned it and when. It does not start the ticket when:
+
+- the one who assigned it is the room's own account (the API token's account, or the room user itself);
+- its title or body names `docs/constitution.md`, `CLAUDE.md`, `.github/workflows`, settings, trust, permissions or keys, or a session edited its text after it was filed. It stays in Triage with one note that says why, and the person approves it there;
+- it is no longer assigned to the room user, or is not in Triage.
