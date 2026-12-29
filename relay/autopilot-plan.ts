@@ -211,7 +211,7 @@ function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main
   if (reason === 'exhibit') return exhibit && exhibit.verdict === 'meets_policy' && now.startsWith(String(exhibit.commit || '\0')) ? 'Exhibit says meets_policy at ' + at : null;
   if (reason === 'stalled' && pushed) return 'its Dev pushed ' + at;
   if (reason === 'stalled') return waitsOnRedMain(String(why).replace(/^.*?\((?=Waiting: main is red)/, '')) && main === 'green' ? 'main is green again' : null;
-  if (reason === 'ci-red' && !pushed) return ciOf(pr.statusCheckRollup) === 'green' ? 'CI is green on ' + at + ', the same commit that failed: it is green now' : null;
+  if (reason === 'ci-red' && !pushed) return head && ciOf(pr.statusCheckRollup) === 'green' ? 'CI is green on ' + at + ', the same commit that failed: it is green now' : null;
   if (reason === 'ci-red') return ciOf(pr.statusCheckRollup) !== 'red' ? 'CI is ' + (ciOf(pr.statusCheckRollup) === 'green' ? 'green' : 'running') + ' on ' + at + ', a newer commit than the one that failed' : null;
   if (reason === 'no-ci') return stateOf(pr.statusCheckRollup) !== 'none' ? 'CI has started on ' + at + ' (' + ciOf(pr.statusCheckRollup) + ')' : null;
   if (reason === 'work-left-out') return checkout === 'clean' ? 'its Dev\'s checkout has no uncommitted change to a tracked file now' : null;

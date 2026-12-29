@@ -249,7 +249,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       const h = k.handed;
       if (!h.ended && now >= h.endAt) {
         h.ended = true;
-        if (h.kind === 'handed-ci-red') { const same = rng() < 0.3; k.pr = { ...k.pr, headRefOid: same ? h.head : h.head + 'n', statusCheckRollup: same || rng() < 0.5 ? green(now) : [] }; }
+        if (h.kind === 'handed-ci-red') { const same = rng() < 0.3, ok = rng() < 0.5; k.pr = { ...k.pr, headRefOid: same ? h.head : h.head + 'n', statusCheckRollup: same || ok ? green(now) : [] }; }
         if (h.kind === 'handed-uncommitted') h.checkout = 'clean';
         if (h.kind === 'handed-exhibit') h.exhibit = { verdict: 'meets_policy', commit: h.head };
         if (h.kind === 'handed-review-unlisted') h.review = 'merge';
