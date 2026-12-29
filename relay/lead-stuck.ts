@@ -13,10 +13,9 @@ import * as config from './config.ts';
 import * as jams from './jams.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
 import * as failuresModule from './failures.ts';
+import { PASSES, GONE_MS } from './stuck-rules.ts';
 
 const PASS_MS = Number(process.env.RELAY_STUCK_PASS_MS) >= 0 && process.env.RELAY_STUCK_PASS_MS !== undefined ? Number(process.env.RELAY_STUCK_PASS_MS) : 2 * 60 * 1000;
-const GONE_MS = 60 * 60 * 1000;
-const PASSES = 3;
 const MAX_ITEMS = 100;
 const store = new Map();
 const items = (channel) => store.get(channel) || store.set(channel, new Map()).get(channel);
