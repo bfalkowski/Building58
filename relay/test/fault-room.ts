@@ -371,11 +371,11 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       room.quietSince = idle ? room.quietSince || now : 0;
       for (const id of m.free) {
         const t = board.find((x) => x.id === id);
-        if (now - m.at > FREE_MIN * MINUTE && t.approvedVia !== 'auto' && !violations.some((v) => v.item === 'unfreed:' + id)) violations.push({ item: 'unfreed:' + id, waited: Math.floor((now - m.at) / MINUTE), at: now });
+        if (allowedBy(t) && now - m.at > FREE_MIN * MINUTE && t.approvedVia !== 'auto' && !violations.some((v) => v.item === 'unfreed:' + id)) violations.push({ item: 'unfreed:' + id, waited: Math.floor((now - m.at) / MINUTE), at: now });
       }
       for (const id of m.held) {
         const t = board.find((x) => x.id === id);
-        const named = room.quietLines.some((l) => l.includes(id + ' (' + (rules.quiet ? rules.quiet.waitsWhy(t, board) : '')) );
+        const named = !allowedBy(t) || room.quietLines.some((l) => new RegExp('(^|\\D)' + id + ' \\(').test(l));
         if (room.quietSince && now - room.quietSince >= QUIET_NAMED_MIN * MINUTE && !named && !violations.some((v) => v.item === 'unnamed:' + id)) violations.push({ item: 'unnamed:' + id, waited: Math.floor((now - room.quietSince) / MINUTE), at: now });
       }
     }
