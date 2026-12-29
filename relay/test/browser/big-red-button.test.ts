@@ -1,14 +1,15 @@
 // The big red button in the manager's office (office/office.js, office/pause.js): where it stands, that its
 // glow follows the room's pause, that the manager walks to it and presses it when he pauses, and that a click
 // on it opens the Pause choice and never pauses by itself. WebGL off: the people and the button's state run
-// without a scene. The click on the drawn button is checked by hand (see the pull request).
+// without a scene. The glow and the Pause choice do not look at the world, so they run on the page with no
+// scene (?scene=off); the walks and the button's place stay on the full page. The click on the drawn button is checked by hand (see the pull request).
 import assert from 'node:assert';
 import test from 'node:test';
 import { office, pageTest, until, watch } from './page.ts';
 
-let o;
-test.before(async () => { o = await office(); });
-test.after(() => o && o.stop());
+let o, flat;
+test.before(async () => { o = await office(); flat = await office({ scene: false }); });
+test.after(async () => { if (o) await o.stop(); if (flat) await flat.stop(); });
 const get = () => o;
 const BODY = 0.24;
 const meets = (a, b) => a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2];
@@ -39,7 +40,7 @@ pageTest('the button stands inside the office, clear of the desk, the door and t
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('its glow follows the room\'s pause, whoever paused it, and the hover says who and why', get, async (p) => {
+pageTest('its glow follows the room\'s pause, whoever paused it, and the hover says who and why', () => flat, async (p) => {
   await p.open();
   await p.page.evaluate(() => window.run.ready());
   const now = () => p.page.evaluate(() => window.run.button());
@@ -88,7 +89,7 @@ pageTest('when the manager pauses, he walks to the button, presses it, and the g
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('a click on the button opens the Pause choice and pauses nothing until the person chooses', get, async (p) => {
+pageTest('a click on the button opens the Pause choice and pauses nothing until the person chooses', () => flat, async (p) => {
   await p.open();
   await p.page.evaluate(() => window.run.ready());
   await p.page.evaluate(() => window.dispatchEvent(new CustomEvent('office:pause-choice')));
@@ -98,11 +99,11 @@ pageTest('a click on the button opens the Pause choice and pauses nothing until 
   assert.strictEqual(await p.page.locator('#pc-now').isVisible(), true);
   assert.strictEqual(await p.page.locator('#pc-until').isVisible(), true);
   assert.strictEqual(await p.page.locator('#pc-resume').isVisible(), false);
-  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false, 'opening the choice pauses nothing');
+  assert.strictEqual((await flat.R.call('GET', '/pause')).body.paused, false, 'opening the choice pauses nothing');
   assert.strictEqual((await p.page.evaluate(() => window.run.button())).lit, false);
   await p.page.click('#pc-pause');
   await until(p, () => window.run.button().lit);
-  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, true);
+  assert.strictEqual((await flat.R.call('GET', '/pause')).body.paused, true);
   assert.strictEqual(await dialog.isVisible(), false, 'the choice closes once the room is paused');
   await p.page.evaluate(() => window.dispatchEvent(new CustomEvent('office:pause-choice')));
   await dialog.waitFor();
@@ -110,6 +111,6 @@ pageTest('a click on the button opens the Pause choice and pauses nothing until 
   assert.strictEqual(await p.page.locator('#pc-resume').isVisible(), true);
   await p.page.click('#pc-resume');
   await until(p, () => !window.run.button().lit);
-  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false);
+  assert.strictEqual((await flat.R.call('GET', '/pause')).body.paused, false);
   assert.deepStrictEqual(p.errors, []);
 });

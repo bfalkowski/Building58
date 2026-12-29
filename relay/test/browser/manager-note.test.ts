@@ -6,9 +6,9 @@ import test from 'node:test';
 import { office, pageTest, until } from './page.ts';
 import { makeRepo, until as waitFor } from '../helpers.ts';
 
-let o;
-test.before(async () => { o = await office(); });
-test.after(() => o && o.stop());
+let o, flat;
+test.before(async () => { o = await office(); flat = await office({ scene: false }); });
+test.after(async () => { if (o) await o.stop(); if (flat) await flat.stop(); });
 const get = () => o;
 const SAY = 'T-12 has not moved in 70 minutes.';
 
@@ -45,7 +45,7 @@ pageTest('a note about no desk is said at the board, and a note with no words is
   assert.deepStrictEqual(p.errors, []);
 });
 
-pageTest('the page reads the relay\'s notes, once each, and not the old ones', get, async (p) => {
+pageTest('the page reads the relay\'s notes, once each, and not the old ones', () => flat, async (p) => {
   await p.context.addInitScript(() => {
     const real = window.fetch;
     const notes = [{ seq: 4, at: new Date().toISOString(), reason: 'T-9 holds a building slot with no Dev, for 12 minutes.', say: 'T-9 holds a slot and has no Dev.', terminal: null, ticket: 'T-9', filed: 'T-20' }, { seq: 3, at: new Date(Date.now() - 3600000).toISOString(), reason: 'Old news.', say: 'Old.', terminal: null, ticket: null, filed: null }];
