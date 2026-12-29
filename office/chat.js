@@ -1,7 +1,8 @@
 // The chat board: the relay's news in #office, one chat channel per ticket, and fun ones you
 // make. A ticket's is deleted when its PR merges or it is done. A failure's is archived: it is listed
 // under Archived, to read (relay/chat.ts). Posting here types nothing into a session, unless
-// the post mentions exactly one of them by name, and then only a pointer, once it is idle.
+// the post mentions exactly one of them by name, and then only a pointer, once it is idle. Until the first list of channels
+// comes, the panel shows Loading (shared/loading.js). If the first list fails, it says so with what to do and reads again.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -9,6 +10,7 @@
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
   if (!section || !channel) return;
+  section.hidden = false;
 
   const roomsList = $('chat-rooms'), postsList = $('chat-posts'), title = $('chat-room-title'), about = $('chat-room-about');
   const form = $('chat-form'), text = $('chat-text'), note = $('chat-note'), newForm = $('chat-new'), newName = $('chat-new-name'), del = $('chat-delete');
@@ -92,9 +94,16 @@
     else { const e = postsList.querySelector('.empty'); if (e) e.remove(); }
     if (fresh || atEnd) postsList.scrollTop = postsList.scrollHeight;
   }
+  let answered = false;
   async function loadRooms() {
     const r = await api('');
-    if (!r.ok) return false;
+    if (!r.ok) {
+      if (r.error === 'terminal_off') { window.Loading.hide(postsList); section.hidden = true; return false; }
+      if (!answered) window.Loading.fail(postsList, 'Chat could not be read: ' + String(r.message || 'the relay did not answer').replace(/\.$/, '') + '. Start the relay with bun run office if it is stopped. This panel tries again every 3 seconds.');
+      return false;
+    }
+    answered = true;
+    window.Loading.hide(postsList);
     rooms = r.rooms;
     if (!rooms.some((x) => x.name === current)) { current = 'office'; shown = ''; }
     drawRooms();
@@ -131,10 +140,9 @@
     refresh();
   });
 
+  window.Loading.show(postsList);
   loadRooms().then((ok) => {
-    if (!ok) return;
-    section.hidden = false;
-    loadPosts();
+    if (ok) loadPosts();
     window.pollEvery(refresh, 3000);
   });
 })();

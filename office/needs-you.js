@@ -10,6 +10,8 @@
 // the person can do it (relay/needs-you-plan.ts).
 // While the page is open and focused it posts a lease every 30 seconds (POST /needs-you/lease, relay/needs-lease.ts), and the relay
 // sends no push for a high item then (relay/needs-alert.ts).
+// Until the first answer the panel shows Loading (shared/loading.js). If the first answer fails, it says so with what to do, and
+// reads again every two seconds, so the next good answer clears the words.
 // A line about a full Ready column (kind ready-full) opens the Board and scrolls to its Ready column (office/tickets.js, event office:column).
 (function () {
   'use strict';
@@ -25,7 +27,10 @@
   const PR = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
   const RUN = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+$/;
   const onGithub = (u) => !!u && (PR.test(u) || RUN.test(u));
-  let drawn = '';
+  let drawn = '', answered = false;
+  empty.hidden = true;
+  section.hidden = false;
+  window.Loading.show(list);
 
   function open(link) {
     if (link.terminal) {
@@ -205,8 +210,12 @@
     return li;
   }
   function draw(s) {
-    if (!s || !s.ok) return;
-    section.hidden = false;
+    if (!s || !s.ok) {
+      if (!answered) window.Loading.fail(list, 'Needs you could not be read: ' + (s && s.message ? String(s.message).replace(/\.$/, '') : 'the relay did not answer') + '. Start the relay with bun run office if it is stopped. This panel tries again every 2 seconds.');
+      return;
+    }
+    answered = true;
+    window.Loading.hide(list);
     const state = JSON.stringify(s.items);
     if (state === drawn) return;
     drawn = state;
@@ -223,9 +232,5 @@
   window.pollEvery(holdLease, LEASE_EVERY);
   window.addEventListener('focus', holdLease);
   const read = () => fetch(url).then((r) => r.json()).catch(() => null);
-  read().then((s) => {
-    if (!s || !s.ok) return;
-    draw(s);
-    window.pollEvery(() => read().then(draw), 2000);
-  });
+  read().then(draw).then(() => window.pollEvery(() => read().then(draw), 2000));
 })();

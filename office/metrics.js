@@ -1,6 +1,7 @@
 // The Metrics page (office/metrics.html): asks GET /metrics of the relay for 1, 7 or 30 days and draws each
 // chart as plain SVG, with its own legend, a Table of the same numbers, and a number on hover. A chart with
-// no data says "No data yet".
+// no data says "No data yet". Until the first answer comes, the page says Loading (shared/loading.js); when the first
+// answer is a failure, #status says so, with what to do.
 // The page has two looks, kept by office/metrics-look.js as data-look on <html>. Plain is every card in one
 // grid. Lobby (the start) draws the same cards, with the same ids, questions, tooltips and Table buttons, in
 // the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
@@ -1107,9 +1108,11 @@
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
-    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer.' }, null]; }).then(function (both) {
+    window.Loading.show(grid);
+    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer. Start it with bun run office, then press a range button to try again.' }, null]; }).then(function (both) {
       var r = both[0];
-      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
+      window.Loading.hide(grid);
+      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay could not build the metrics. Press a range button to try again, and if this stays, check the relay\'s log.'); return; }
       problem('');
       data = r;
       data.cameBack = both[1];

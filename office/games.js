@@ -2,7 +2,8 @@
 // its score and reveal when it ends, and what each seat did (Steps), from the seat's own transcript. The
 // relay runs the round (relay/games.ts). This panel names no game: it shows what the relay sends, and
 // a game's own words for itself and its numbers (about, metrics). Like the Tasks panel, it asks the
-// relay every 2 seconds.
+// relay every 2 seconds. The panel is hidden when the relay has no games (GAMES_REPO unset). While the first answer is
+// out, it shows Loading (shared/loading.js), and if the first answer fails, it says so with what to do.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -11,7 +12,7 @@
   const params = new URLSearchParams(location.search);
   const channel = params.get('channel');
   if (!channel) { section.hidden = true; return; }
-  section.hidden = true;
+  section.hidden = false;
 
   const list = $('game-list'), form = $('game-form'), pick = $('game-pick'), seatsIn = $('game-seats-n'), seedIn = $('game-seed');
   const watchIn = $('game-watch'), settingsIn = $('game-settings'), note = $('game-note');
@@ -63,8 +64,16 @@
     if (!(n >= g.players.min && n <= g.players.max)) seatsIn.value = g.players.min;
   }
   pick.addEventListener('change', fitSeats);
+  let gamesAnswered = false;
   async function loadGames() {
     const r = await api('/games');
+    if (!r.ok && !gamesAnswered && r.error !== 'terminal_off') {
+      section.hidden = false;
+      window.Loading.fail(list, 'Games could not be read: ' + String(r.message || 'the relay did not answer').replace(/\.$/, '') + '. Start the relay with bun run office if it is stopped. This panel tries again every 15 seconds.');
+      return;
+    }
+    gamesAnswered = true;
+    window.Loading.hide(list);
     section.hidden = !r.ok || r.on === false;
     if (r.ok) { games = r.games; drawGames(); }
   }
@@ -240,6 +249,7 @@
     round = r.round; drawRound();
   });
 
+  window.Loading.show(list);
   loadGames(); loadPast(); refresh();
   window.pollEvery(refresh, 2000);
   window.pollEvery(() => { if (!round) loadGames(); }, 15000);
