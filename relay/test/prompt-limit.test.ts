@@ -70,3 +70,48 @@ test('a Notification asks permission by its type, or by its words when it has no
   assert.strictEqual(asksPermission({ message: 'Claude needs your permission to use Bash' }), true);
   assert.strictEqual(asksPermission({ message: 'Claude has a question' }), false);
 });
+
+import { ANSWERED, ENTER, noteAsk, askDue, answerFirst, answerAll } from '../prompt-limit.ts';
+import { listOf, severityOf } from '../needs-you-plan.ts';
+import { planOf } from '../needs-alert-plan.ts';
+
+const ask = (question, labels, extra?) => ({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: [Object.assign({ question, options: labels.map((label) => ({ label })) }, extra)] } });
+const waiter = (ev, o?) => { const t: Record<string, any> = Object.assign({ state: 'waiting', waitKind: 'question', waitingAt: 1000, refusedAt: 0, writes: [], io: { write: (d) => t.writes.push(d) } }, o); noteAsk(t, ev); return t; };
+
+test('a question waits for the limit and gets its first option; a one-way door is refused and goes to Needs you at high severity with one push', () => {
+  const late = 1000 + 15 * MIN;
+  const reversible = waiter(ask('Which name for the helper?', ['parse (Recommended)', 'read']));
+  const door = waiter(ask('Merge the PR now?', ['Yes', 'No']));
+  const optionDoor = waiter(ask('What next?', ['Delete the branch', 'Keep it']));
+  assert.strictEqual(askDue(reversible, late - 1, settings), false);
+  assert.strictEqual(askDue(reversible, late, settings), true);
+  assert.strictEqual(askDue(reversible, late, { on: false, minutes: 15 }), false);
+  assert.strictEqual(askDue(door, late, settings), false);
+  assert.strictEqual(askDue(optionDoor, late, settings), false);
+  const told = [];
+  const done = answerAll([reversible, door, optionDoor], late, settings, (t) => answerFirst(t, late, (x) => told.push(x)));
+  assert.deepStrictEqual(done, [reversible]);
+  assert.deepStrictEqual(reversible.writes, [ENTER]);
+  assert.deepStrictEqual(told, [ANSWERED + 'parse (Recommended). Go on with it, or change it another way.']);
+  assert.deepStrictEqual([door.writes, optionDoor.writes], [[], []]);
+  assert.strictEqual(askDue(reversible, late + MIN, settings), false);
+
+  assert.strictEqual(severityOf('one-way-door'), 'high');
+  const seat = { terminal: 'a', who: 'Dev', role: 'Dev', live: 'waiting', message: 'Claude needs your input', oneWay: door.ask.oneWay, askText: door.ask.text };
+  const items = listOf({ seats: [seat], tasks: [], waits: [], relays: [], desks: [], mains: [], mainFixes: [], writes: [] }).map((i) => Object.assign({}, i, { severity: severityOf(i.kind), id: 'seat a' }));
+  assert.deepStrictEqual(items.map((i) => [i.kind, i.severity]), [['one-way-door', 'high']]);
+  const plan = planOf({ items, track: { 'seat a': { due: 0, sent: 0 } }, now: 10, waitMs: 5, leased: false });
+  assert.strictEqual(plan.send.length, 1);
+  assert.strictEqual(listOf({ seats: [{ ...seat, oneWay: false }], tasks: [], waits: [], relays: [], desks: [], mains: [], mainFixes: [], writes: [] })[0].kind, 'question');
+});
+
+test('a question of several parts or multiple choice, and a tool that ended, are left alone', () => {
+  const late = 1000 + 60 * MIN;
+  assert.strictEqual(askDue(waiter(ask('Pick any', ['a', 'b'], { multiSelect: true })), late, settings), false);
+  const two = ask('One?', ['a']); (two.tool_input.questions as any[]).push({ question: 'Two?', options: [{ label: 'b' }] });
+  assert.strictEqual(askDue(waiter(two), late, settings), false);
+  assert.strictEqual(askDue(waiter(ask('Name?', ['a']), { answeredAt: 2000 }), late, settings), false);
+  const t = waiter(ask('Name?', ['a']));
+  noteAsk(t, { hook_event_name: 'PreToolUse', tool_name: 'Bash' });
+  assert.strictEqual(askDue(t, late, settings), false);
+});

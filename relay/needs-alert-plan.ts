@@ -34,7 +34,7 @@ function planOf({ items, track, now, waitMs, leased }) {
   return { track: next, send };
 }
 
-const PROBLEMS = { relay: 'second relay running', main: 'main is red', 'main-fix': 'main is red', oom: 'out of memory', question: 'Dev asks you', 'proposal-late': 'proposal waits', 'sign-in': 'sign-in rejected', undone: 'task undone', 'spend-cap': 'spend cap hit', 'rollback-signal': 'rollback signal', 'ticket-write': 'ticket write failed' };
+const PROBLEMS = { relay: 'second relay running', main: 'main is red', 'main-fix': 'main is red', oom: 'out of memory', question: 'Dev asks you', 'one-way-door': 'question names a one-way door', 'proposal-late': 'proposal waits', 'sign-in': 'sign-in rejected', undone: 'task undone', 'spend-cap': 'spend cap hit', 'rollback-signal': 'rollback signal', 'ticket-write': 'ticket write failed' };
 const prNumber = (pr) => (/(\d+)\/?$/.exec(String(pr || '')) || [])[1];
 
 function titleOf(s) {

@@ -12,6 +12,8 @@
 // (projects, hasTrustDialogAccepted, in CLAUDE_CONFIG_DIR/.claude.json, the file container-setup.ts also writes, or
 // ~/.claude.json of the session user when that is not set) under the folder and its real path, before the seat starts. A file that is not
 // JSON is left as it is and logged. trust() marks only a folder inside the seats folder, and leaves the rest of the file as it is.
+// Both also deny AskUserQuestion: a Dev or reviewer does not ask the person about a reversible choice (relay/prompt-limit.ts
+// answers a question nobody answers), and a one-way door is for a note or a stop, not a question.
 // A reviewer's settings deny the Edit and Write tools everywhere. A Dev's settings deny Edit and Write in the
 // main checkout of its repo and in every other checkout git lists for it (git worktree list), and deny Read of
 // the main checkout's .env, so its own checkout is the one place it can write. The paths are read when the
@@ -97,9 +99,10 @@ function devDeny(cwd) {
   return rules;
 }
 const hidden = () => acceptance.denied().flatMap((d) => ['Read', 'Edit', 'Write'].map((tool) => rule(tool, d + '/**')));
+const ASK = 'AskUserQuestion';
 function deny(role, cwd?) {
-  if (role === 'reviewer') return ['Edit', 'Write', ...hidden()];
-  if (role === 'dev') return [...(cwd ? devDeny(cwd) : []), ...hidden()];
+  if (role === 'reviewer') return ['Edit', 'Write', ASK, ...hidden()];
+  if (role === 'dev') return [...(cwd ? devDeny(cwd) : []), ASK, ...hidden()];
   if (!ROLES.includes(role)) return [];
   return variants(ROOT).flatMap((r) => [rule('Edit', r + '/**'), rule('Write', r + '/**')]);
 }
