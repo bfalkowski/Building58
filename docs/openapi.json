@@ -11360,6 +11360,12 @@
               "total": {
                 "type": "number"
               },
+              "byRole": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
               "merged": {
                 "type": "number"
               },
@@ -11378,6 +11384,7 @@
             },
             "required": [
               "total",
+              "byRole",
               "merged",
               "perMergedPr",
               "days"
