@@ -33,6 +33,8 @@
 //           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
 //           the mirror's answer and that save is the one way a ticket could be made twice.
 //   ids     blockedBy, closedFor and fromTicket of a write are turned to mirror ids when it is sent; an id not in the map keeps its room id. A write whose title is "N part K: ..." carries partParent, the mirror id of ticket N, when N is in the map, so the part gets its parent in Jira (ticket 2258, part 4; relay/jira-relations.ts).
+//   parents once, at the first attach with this file, each part already in the map whose parent is in the map gets an update of its title (ticket 2258, part 5), which sends partParent, so the part gets its parent in Jira and loses the prefix "N part K: " in its summary.
+//           parented in the file says it was done; backfillParts() does it again on request and returns how many it queued.
 //   fill    fill(channel, { done }) queues a create for each open ticket (with done, each ticket) not in the map yet.
 //   views   channels(), ids(channel), queued(channel) and total() read the map and queue for the compare tool and Health; none changes them.
 //   drained drained() resolves when the queue is empty.
@@ -51,7 +53,7 @@ import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
 type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update' | 'note' | 'link'; fields: Record<string, any>; at: string; tries: number; error: string | null; logged?: number };
-type Saved = { swapped?: boolean; noted: Record<string, string[]>; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
+type Saved = { swapped?: boolean; parented?: boolean; noted: Record<string, string[]>; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
 const SET_ASIDE = 5, LOG_EVERY = 60 * 60000;
@@ -64,7 +66,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
   const base = options.retryMs || 1000, cap = options.maxRetryMs || 5 * 60000;
   const owns = claim(file);
   const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
-  const saved: Saved = { swapped: loaded.swapped === true, noted: files.isRecord(loaded.noted) ? loaded.noted as Saved['noted'] : {}, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
+  const saved: Saved = { swapped: loaded.swapped === true, parented: loaded.parented === true, noted: files.isRecord(loaded.noted) ? loaded.noted as Saved['noted'] : {}, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
   function restore(): number {
     const back: Write[] = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 }));
     saved.failed = [];
@@ -219,6 +221,23 @@ function attach(store: any, mirror: any, options: Options = {}) {
     return running;
   }
 
+  async function backfillParts(): Promise<number> {
+    let queued = 0;
+    for (const channel of Object.keys(saved.map)) {
+      const map = mapOf(channel);
+      for (const t of await store.list(channel)) {
+        const part = partOfTitle(t.title);
+        if (!part || !map[part.of] || !map[t.id]) continue;
+        push(channel, t.id, 'update', { title: t.title });
+        queued++;
+      }
+    }
+    saved.parented = true;
+    save();
+    return queued;
+  }
+  if (owns && !saved.parented) backfillParts().catch((e) => console.error('The ticket mirror could not queue the parents of old parts: ' + e.message));
+
   if ('owns' in mirror) mirror.owns = (channel: string, key: string) => Object.values(mapOf(channel)).includes(key);
 
   const create = store.create.bind(store), update = store.update.bind(store);
@@ -250,6 +269,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
 
   return {
     kick,
+    backfillParts,
     comment: (channel: string, id: string, note: { by?: string; text: string }): boolean => pushNote(channel, id, { ...note, at: new Date(clock.now()).toISOString() }, false),
     link: (channel: string, id: string, link: any): boolean => pushLink(channel, id, link),
     retry: () => kick(),

@@ -1329,6 +1329,10 @@ const reviewStuckItems = (channel) => {
 };
 const loadOf = (channel) => finishFirst.load(tasks.building(channel), tasks.list(channel).filter((t) => !tasks.counted(channel, t)));
 async function maybeStart(channel) {
+  const skip = new Set<string>();
+  for (let seen = -1; seen !== skip.size;) { seen = skip.size; await maybeStartOnce(channel, skip); }
+}
+async function maybeStartOnce(channel, skip: Set<string>) {
   const c = chOf(channel);
   for (const said of pmCheck.takeHeld(channel)) note(channel, said);
   if (starting || tasks.busy() || update.restarting()) return;
@@ -1363,7 +1367,7 @@ async function maybeStart(channel) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = (redFix && redFix.fix) || plan.nextTicket(all, (t) => !!tasks.ofTicket(channel, t), c.only, asked);
+    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) {
       const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.';
@@ -1383,7 +1387,7 @@ async function maybeStart(channel) {
       if (main && main.state === 'red') {
         const rec = await mainRed.look(channel, main);
         const hasTask = (t) => !!tasks.ofTicket(channel, t);
-        const fix = rec && plan.fixTicket(await tickets.listAll(channel), hasTask, c.only, (t) => mainRedPlan.fixes(t, rec));
+        const fix = rec && plan.fixTicket(await tickets.listAll(channel), (t) => skip.has(t.id) || hasTask(t), c.only, (t) => mainRedPlan.fixes(t, rec));
         if (fix) { next = fix; c.idle = 'Main is red; starting ' + next.id + ', which fixes it'; }
       }
     }
@@ -1422,7 +1426,19 @@ async function maybeStart(channel) {
       return;
     }
     if (out.task) runsOf(channel)[out.task.id] = runs.start({ task: out.task.id, ticket: next.id, kind: next.kind, at: out.task.createdAt || Date.now() });
-    if (status >= 400) { note(channel, 'Could not start ' + next.id + ': ' + out.message); c.on = false; save(); terminal.rebriefLead(channel); note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.'); return; }
+    const refusal = plan.startRefusal(status, out);
+    if (refusal.act === 'skip') {
+      skip.add(next.id);
+      const said = next.id + ': ' + out.message;
+      if (c.skipped !== said) { c.skipped = said; note(channel, 'Did not start ' + said + ' Autopilot takes the next ticket.'); }
+      return;
+    }
+    if (refusal.act === 'off') {
+      note(channel, 'Could not start ' + next.id + ': ' + out.message);
+      c.on = false; c.off = plan.offItem(next.id, out, Date.now()); save(); terminal.rebriefLead(channel);
+      note(channel, 'Autopilot turned itself off. Turn it on again once that is fixed.');
+      return;
+    }
     note(channel, 'Started ' + next.id + ': ' + next.title);
   } finally { starting = false; }
 }
@@ -1552,6 +1568,7 @@ function liftHold(channel) {
   const item = noPrHold.itemOf(hold);
   if (dismissedItems.has(channel, item.id, dismissedItems.causeOf(item))) streak(channel, { kind: 'answered' });
 }
+const offItems = (channel) => { const c = store[channel]; return c && !c.on && c.off ? [c.off] : []; };
 const noPrHoldItems = (channel) => { const h = store[channel] && store[channel].noPrHold; return h && h.hold ? [noPrHold.itemOf(h.hold)] : []; };
 const noPrHanded = (channel, task) => {
   const c = chOf(channel), h = c.noPr && c.noPr[task.id];
@@ -1741,6 +1758,7 @@ async function handle(req, res, channel, rest, rctx) {
     if (body.on !== undefined && body.on !== c.on) {
       c.on = body.on;
       c.idle = null;
+      c.off = null;
       terminal.rebriefLead(channel);
       note(channel, 'Turned ' + (c.on ? 'on' : 'off') + ' by the person' + (c.on && c.only ? ', for ' + c.only.join(', ') + ' only' : '') + '.');
     }
@@ -1921,4 +1939,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

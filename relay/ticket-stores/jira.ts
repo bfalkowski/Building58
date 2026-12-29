@@ -59,6 +59,9 @@
 //   parent     a part ("2258 part 4: Fix it") is filed under the ticket its title names (2258 part 4 of ticket 2258): in the store the issue with that number in this project, in the mirror the issue the mirror made for it
 //              (the write's partParent). Under an Epic the part keeps its type; under any other type it is a Sub-task when the project has that type; else it gets no parent and nothing changes. Once the part has its parent, its summary drops the
 //              prefix "2258 part 4: " and the room property keeps it as partPrefix, with the number as part, so the room's title reads the same as before. A parent Jira refuses is no error: the part keeps its prefix. relay/jira-relations.ts.
+//   epic       the ticket that was cut into parts is an Epic in Jira (ticket 2258, part 5). When a part is filed under a ticket of another type (a Task, also one the PM closed as cut) and the project has an Epic type, the parent's type is changed to Epic
+//              first (a PUT of issuetype; only a ticket of the default type, Task, is changed), so the part keeps its own type and is its child. A project with no Epic type, or a change Jira refuses, falls back to the Sub-task above. When a part is written as done and every child of its parent is Done, a parent
+//              that was closed as cut (label b58-rejected) and is not yet in the Done status is moved there and labelled b58-done, and a later write of it as rejected leaves it Done. The check reads the children with one search (parent = KEY) and does nothing when the search has more than 100 children.
 //   links      the Duplicate link ("duplicates") from a ticket rejected as replaced or merged to each ticket in closedFor, and its transition to Done carries the resolution Duplicate when the project has it (sent again without it if Jira refuses it).
 //              The Relates link ("relates to") from a follow-up to fromTicket, the ticket it came from, and a remote link of that relationship to fromPr, the PR. Each is made once: a link already there is not made again. A project with no such link type
 //              (GET /issueLinkType) makes none, and a project with no Blocks type keeps blockedBy in the room's property. A refusal of such a link by Jira (a 4xx) is logged and does not fail the write.
@@ -401,13 +404,32 @@ function open(options?) {
     const id = ISSUE.test(part.of) ? part.of : k + '-' + part.of;
     return idOf(project, id);
   };
+  async function howOf(want, up, types) {
+    const name = up.fields.issuetype && up.fields.issuetype.name;
+    const how = parentFor(name, types), epic = types.find((t) => same(t, 'Epic'));
+    if (how === 'child' || !same(name, TYPE) || !epic) return how;
+    return (await tolerate('the type of ' + want + ' to Epic', () => call('PUT', '/issue/' + want, { fields: { issuetype: { name: epic } } }))) ? 'child' : how;
+  }
   async function subtaskOf(project, ticket) {
     const want = parentKeyOf(project, ticket);
     const types = projectTypes.get(keyOf(project)) || [];
     const type = subtaskType(types);
     if (!want || !type) return null;
     const up = await readOne(want, [404]);
-    return up && parentFor(up.fields.issuetype && up.fields.issuetype.name, types) === 'subtask' ? { type, parent: want } : null;
+    return up && (await howOf(want, up, types)) === 'subtask' ? { type, parent: want } : null;
+  }
+  async function closeEpic(parent) {
+    const up = await readOne(parent, [404]);
+    if (!up || !up.fields.issuetype || !same(up.fields.issuetype.name, 'Epic') || !(up.fields.labels || []).includes(LABEL + 'rejected')) return;
+    const done = columnsOf(parent).base.done;
+    if (same(up.fields.status && up.fields.status.name, done)) return;
+    const kids = await call('GET', '/search/jql?jql=' + encodeURIComponent('parent = ' + parent) + '&fields=status&maxResults=100');
+    const list = (kids && kids.issues) || [];
+    if (!kids || kids.isLast === false || !list.length || !list.every((k) => k.fields && k.fields.status && same(k.fields.status.name, done))) return;
+    const move = await transition(parent, 'done', undefined, up.fields.status && up.fields.status.name);
+    if (!move) return;
+    await move();
+    await call('PUT', '/issue/' + parent, { fields: { labels: up.fields.labels.filter((l) => l !== LABEL + 'rejected').concat(LABEL + 'done') } });
   }
   async function linkOnce(key, type, other, f, { outward, symmetric }) {
     if (!type || !other || other === key || !ISSUE.test(other)) return;
@@ -469,6 +491,7 @@ function open(options?) {
       if (held.length) throw Object.assign(new Error('Issue ' + key + ' has a property this relay\'s key did not sign, so its ' + held.join(', ') + ' cannot change. Check RELAY_TICKET_KEY_FILE, or take the property out of the issue.'), { refused: true });
     }
     const links = await blockersCheck(project, ticket, now);
+    if (ticket.status === 'rejected' && f && f.issuetype && same(f.issuetype.name, 'Epic') && (f.labels || []).includes(LABEL + 'done') && same(f.status && f.status.name, columnsOf(key).base.done)) ticket.status = 'done';
     const dupOf = duplicateOf(ticket);
     const move = await transition(key, ticket.status, ticket.stage, f && f.status.name, dupOf);
     if (move) await move();
@@ -478,11 +501,12 @@ function open(options?) {
     if (want && want !== key && want !== parent && (projectTypes.get(keyOf(project)) || []).some((t) => same(t, 'Epic') || subtaskType([t]))) {
       const up = await readOne(want, [404]);
       const type = f && f.issuetype && f.issuetype.name;
-      const how = up && parentFor(up.fields.issuetype && up.fields.issuetype.name, projectTypes.get(keyOf(project)) || []);
+      const how = up && await howOf(want, up, projectTypes.get(keyOf(project)) || []);
       if (how === 'child' || (how === 'subtask' && isSubtask(type))) {
         if (await tolerate('the parent ' + want + ' of ' + key, () => call('PUT', '/issue/' + key, { fields: { parent: { key: want } } }))) parent = want;
       }
     }
+    if (parent && ticket.status === 'done' && partOfTitle(ticket.title)) await tolerate('the closing of ' + parent, () => closeEpic(parent));
     const part = parent ? partOfTitle(ticket.title) : null;
     if (part) Object.assign(ticket, { partPrefix: part.prefix.trim(), part: part.n }); else { delete ticket.partPrefix; delete ticket.part; }
     const summary = part ? part.rest : ticket.title;
@@ -530,7 +554,7 @@ function open(options?) {
     },
     triaged(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').map((t) => ({ id: t.id, title: t.title })); },
     held(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.mark === 'hold' && t.holdUntil).map((t) => ({ id: t.id, title: t.title, status: t.status, mark: t.mark, holdReason: t.holdReason, holdUntil: t.holdUntil })); },
-    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
+    readyCount(project) { const c = cacheOf(project); if (!c.listedAt) return null; return [...c.tickets.values()].filter((t) => t.status === 'ready').length; },
     async get(project, id) {
       const key = idOf(project, id);
       if (!key) return null;

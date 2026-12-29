@@ -469,13 +469,18 @@
   }
 
   function drawMerged(d) {
-    var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it.');
-    var days = d.merged.days;
-    if (!sum(days.map(function (x) { return x.autopilot + x.person; }))) return empty(c);
+    var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it. The line is the tickets in Ready each day.');
+    var days = d.merged.days, ready = d.ready.days;
+    var sampled = ready.filter(function (x) { return x.ready !== null; });
+    if (!sum(days.map(function (x) { return x.autopilot + x.person; })) && !sampled.length) return empty(c);
     legend(c, ['By Autopilot', 'By you']);
     var labels = days.map(function (x) { return dayText(x.day); });
     stackedBars(c, labels, [{ name: 'By Autopilot', vals: days.map(function (x) { return x.autopilot; }) }, { name: 'By you', vals: days.map(function (x) { return x.person; }) }], String, { whole: true });
-    table(c, ['Day', 'By Autopilot', 'By you'], days.map(function (x) { return [x.day, x.autopilot, x.person]; }));
+    if (sampled.length) {
+      legend(c, ['Ready'], [SERIES[2]]);
+      lineChart(c, sampled.map(function (x) { return dayText(x.day); }), sampled.map(function (x) { return x.ready; }), niceMax(Math.max.apply(null, sampled.map(function (x) { return x.ready; })), true), String, 'Ready', SERIES[2]);
+    }
+    table(c, ['Day', 'By Autopilot', 'By you', 'Ready'], days.map(function (x, i) { return [x.day, x.autopilot, x.person, ready[i].ready === null ? '' : ready[i].ready]; }));
   }
   function drawNewTickets(d) {
     var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug. The table counts them by role: Dev, reviewer, PM and manager. Tickets you file are not counted.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes, so this stays low. A proposal counts when it is proposed, even if the PM drops it.', true);

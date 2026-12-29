@@ -5,7 +5,7 @@
 // relay/tasks.ts resume refuses and relay/needs-you-plan.ts shows as one item.
 //
 //   POST /floor/spend-cap  { task, decision: 'resume' | 'keep', capUsd? }  the person only. resume sets the cap (capUsd, or double the cap)
-//                          above the spend so far, lifts the hold and resumes the Dev. keep leaves the Dev stopped and hides the item.
+//                          above the spend so far (finite, at most 10000, the Settings maximum) and within Total spend cap (409 spend_reserve), lifts the hold and resumes the Dev. keep leaves the Dev stopped and hides the item.
 import fs from 'fs';
 import * as config from './config.ts';
 import * as tasks from './tasks.ts';
@@ -17,6 +17,7 @@ import * as plan from './spend-cap-plan.ts';
 import { BUILDING } from './building-states.ts';
 
 const EVERY = () => (Number(process.env.RELAY_SPEND_CAP_MS) >= 50 ? Number(process.env.RELAY_SPEND_CAP_MS) : 10000);
+const MAX_CAP_USD = 10000;
 const read = new Map<string, { size: number; usd: number }>();
 
 function spentOf(channel, task) {
@@ -86,7 +87,10 @@ function decide(channel, body, ctx): [number, any] {
   }
   if (body.decision !== 'resume') return [400, { ok: false, error: 'bad_param', message: 'decision is resume or keep.' }];
   const capUsd = body.capUsd === undefined ? plan.raiseTo(hold.capUsd, hold.spentUsd) : Number(body.capUsd);
+  if (!Number.isFinite(capUsd) || capUsd > MAX_CAP_USD) return [400, { ok: false, error: 'bad_cap', message: 'The new cap must be a number of dollars, at most $' + MAX_CAP_USD + '.' }];
   if (!(capUsd > hold.spentUsd)) return [400, { ok: false, error: 'bad_cap', message: 'The new cap must be above the $' + hold.spentUsd.toFixed(2) + ' already spent, or the Dev would stop again at once.' }];
+  const noRoom = tasks.reserveProblem(channel, task, capUsd);
+  if (noRoom) return [409, { ok: false, error: 'spend_reserve', message: noRoom }];
   const was = { cap: task.spendCapUsd, warned: task.spendWarned };
   delete task.spendHold; task.spendCapUsd = capUsd; task.spendWarned = false;
   const [status, out] = tasks.resume(channel, task, {}, ctx, 'you');

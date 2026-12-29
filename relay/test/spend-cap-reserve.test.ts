@@ -27,3 +27,17 @@ test('with the cap off, or no total, the start is not refused for spend', async 
     assert.notEqual(out.error, 'spend_reserve');
   }
 });
+
+test('a task held at its cap still counts toward the total, and a resume that passes it is refused', () => {
+  Object.assign(settings, { spendCap: true, spendCapTotalUsd: 30, spendCapReservePercent: 50 });
+  const held = { id: 'h1', ticket: '9', state: 'building', spentUsd: 20, spendCapUsd: 20, spendHold: { kept: false, spentUsd: 20, capUsd: 20 } };
+  const other = { id: 'h2', ticket: '10', state: 'building', spentUsd: 20, spendCapUsd: 20, spendHold: { kept: false, spentUsd: 20, capUsd: 20 } };
+  tasks.list('c').push(held, other);
+  assert.match(tasks.reserveProblem('c', held, 40), /hold \$20\.00 of the \$30\.00 .* needs \$20\.00 reserved/, 'the other held task counts, this one does not');
+  assert.equal(tasks.reserveProblem('c', held, 4), null, 'a small enough cap still fits');
+  settings.spendCapTotalUsd = 0;
+  assert.equal(tasks.reserveProblem('c', held, 40), null, 'no total, no refusal');
+  other.spendHold.kept = true;
+  settings.spendCapTotalUsd = 30;
+  assert.equal(tasks.reserveProblem('c', held, 40), null, 'a task kept stopped holds nothing');
+});

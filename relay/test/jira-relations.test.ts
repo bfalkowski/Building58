@@ -183,3 +183,91 @@ test('the start check names what the project lacks in one line and still passes'
   assert.match(note, /no link type or parent for: "duplicates", "relates to", a parent for a part/);
   assert.ok(!/link type/.test(((await check(env(full), via(full))) as any).note || ''));
 });
+
+for (const [mode, rig] of [['store', storeMode], ['mirror', mirrorMode]] as const) {
+  test(mode + ': a ticket cut into parts becomes an Epic, also when a Task, and a project with no Epic type keeps the Sub-task', async () => {
+    const r: any = await rig({ issueTypes: ['Task', 'Epic', 'Sub-task'] });
+    const cut = await r.store.create('p', fields({ title: 'Cut ticket', status: 'rejected', closedAs: 'closed', closedFor: [] }));
+    await r.settle();
+    const num = mode === 'store' ? cut.id.split('-')[1] : cut.id;
+    assert.strictEqual(r.f.issues.get(r.key(cut.id)).type, 'Task');
+    const part = await r.store.create('p', fields({ title: num + ' part 2: second' }));
+    await r.settle();
+    assert.strictEqual(r.f.issues.get(r.key(cut.id)).type, 'Epic', 'the cut ticket is an Epic');
+    const kid = r.f.issues.get(r.key(part.id));
+    assert.strictEqual(kid.type, 'Task', 'the part keeps its type');
+    assert.strictEqual(kid.parent, r.key(cut.id));
+    assert.strictEqual(kid.summary, 'second');
+
+    const plain: any = await rig({ issueTypes: ['Task', 'Sub-task'] });
+    const top = await plain.store.create('p', fields({ title: 'Cut ticket' }));
+    await plain.settle();
+    const n2 = mode === 'store' ? top.id.split('-')[1] : top.id;
+    await plain.store.create('p', fields({ title: n2 + ' part 2: second' }));
+    await plain.settle();
+    assert.strictEqual(plain.f.issues.get(plain.key(top.id)).type, 'Task', 'no Epic type, so no change');
+  });
+
+  test(mode + ': a cut ticket that was set aside is Done when its last part is done, not before', async () => {
+    const r: any = await rig({ issueTypes: ['Task', 'Epic'], statuses: ['To Do', 'In Progress', 'Done', 'Set aside'] });
+
+    const f = r.f;
+    const store: any = mode === 'store' ? jira.open({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'k', cacheMs: 0, statusMap: { rejected: 'Set aside' } }) : null;
+    let tickets = r.store, settle = r.settle, key = r.key;
+    if (mode === 'mirror') {
+      const inner = jira.open({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'k', cacheMs: 0, statusMap: { rejected: 'Set aside' } });
+      const memoryRoom: any = memory.open();
+      const mir = mirrors.attach(memoryRoom, inner, { file: path.join(dir, 'm-' + n++ + '.json'), clock: fakeClock(), retryMs: 5, maxRetryMs: 10 });
+      tickets = memoryRoom; settle = () => mir.idle(); key = (id) => mir.mirrorId('p', id);
+    } else tickets = store;
+    const cut = await tickets.create('p', fields({ title: 'Cut ticket', status: 'rejected', closedAs: 'closed', closedFor: [] }));
+    const num = mode === 'store' ? cut.id.split('-')[1] : cut.id;
+    const one = await tickets.create('p', fields({ title: num + ' part 1: first' }));
+    const two = await tickets.create('p', fields({ title: num + ' part 2: second' }));
+    await settle();
+    const epic = f.issues.get(key(cut.id));
+    assert.strictEqual(epic.status, 'Set aside');
+    await tickets.update('p', one.id, { status: 'done' });
+    await settle();
+    assert.strictEqual(epic.status, 'Set aside', 'a part is still open');
+    await tickets.update('p', two.id, { status: 'done' });
+    await settle();
+    assert.strictEqual(epic.status, 'Done');
+    assert.ok(epic.labels.includes('b58-done') && !epic.labels.includes('b58-rejected'));
+    await tickets.update('p', cut.id, { body: 'edited' });
+    await settle();
+    assert.strictEqual(epic.status, 'Done', 'a later write does not reopen it');
+  });
+}
+
+test('mirror: the parts already in Jira get their parent and lose the prefix once, through the queue', async () => {
+  const f = await start({ project: 'B58', issueTypes: TYPES });
+  fakes.push(f);
+  const file = path.join(dir, 'm-' + n++ + '.json');
+  const inner = jira.open({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'k', cacheMs: 0 });
+  const room: any = memory.open();
+  const first = mirrors.attach(room, inner, { file, clock: fakeClock(), retryMs: 5, maxRetryMs: 10 });
+  const epic = await room.create('p', fields({ title: 'Epic', container: true }));
+  const part = await room.create('p', fields({ title: epic.id + ' part 3: third' }));
+  const other = await room.create('p', fields({ title: 'No part here' }));
+  await first.idle();
+  const issue = f.issues.get(first.mirrorId('p', part.id));
+  f.edit(issue.key, { parent: null, summary: epic.id + ' part 3: third' });
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.strictEqual(saved.parented, true);
+  saved.parented = false;
+  fs.writeFileSync(file, JSON.stringify(saved));
+  const before = f.calls.length;
+  const second = mirrors.attach(room, inner, { file, clock: fakeClock(), retryMs: 5, maxRetryMs: 10 });
+  await new Promise((resolve) => setImmediate(resolve));
+  await second.drained();
+  await second.idle();
+  assert.strictEqual(issue.parent, first.mirrorId('p', epic.id));
+  assert.strictEqual(issue.summary, 'third');
+  assert.ok(!f.calls.slice(before).some((c) => c.method === 'PUT' && c.path === '/issue/' + f.issues.get(first.mirrorId('p', other.id)).key && c.body.fields && c.body.fields.parent), 'a ticket that is no part gets no parent');
+  const after = f.calls.length;
+  const third = mirrors.attach(room, inner, { file, clock: fakeClock(), retryMs: 5, maxRetryMs: 10 });
+  await new Promise((resolve) => setImmediate(resolve));
+  await third.idle();
+  assert.strictEqual(f.calls.length, after, 'it is done once');
+});
