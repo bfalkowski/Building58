@@ -9,6 +9,7 @@
 // A room sample row is [at, cpu, memory, limit, delayMs, anon, file, oomKill, max, memoryPressure, cpuPressure, cpus,
 // memoryShare, cpuShare] (989): the last five come from relay/room-pressure.ts, pressure is the share of time work waited,
 // and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
+// Ready (1154 part 2): noteReady keeps one { at, channel, count } a day for each channel, the tickets in Ready, the first time it is asked on a UTC day; readyOf gives the days of the range, count null where no sample was kept, beside each day's merges (answer ready, CSV ready_tickets).
 // New tickets (1781): newTickets.byRole counts what a Dev, a reviewer, the PM and the manager filed, once each; a Lead's, the person's own and the relay's tickets are not counted (relay/tickets.ts calls noteFiled).
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
@@ -73,12 +74,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], ready: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'ready', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -99,6 +100,7 @@ function prune(store, now) {
   store.wakes = keep(store.wakes, (x) => x.at);
   store.refused = keep(store.refused, (x) => x.at);
   store.filed = keep(store.filed, (x) => x.at);
+  store.ready = keep(store.ready, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
   store.github = keep(store.github, (x) => x.at);
   store.quiet = keep(store.quiet, (x) => x.at);
@@ -305,6 +307,16 @@ function newTicketsOf(list, from, now, mergedDays) {
     total: mine.length, byRole: ROLES_FILED.map((role) => ({ role, count: mine.filter((x) => x.role === role).length })), merged, perMergedPr: merged ? round1(mine.length / merged) : null,
     days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
   };
+}
+function noteReady(store, channel, count, at) {
+  if (typeof channel !== 'string' || !channel || !Number.isInteger(count) || count < 0 || !Number.isFinite(at)) return false;
+  if (store.ready.some((x) => x.channel === channel && dayOf(x.at) === dayOf(at))) return false;
+  store.ready.push({ at, channel, count });
+  return true;
+}
+function readyOf(list, channel, from, now, mergedDays) {
+  const mine = (list || []).filter((x) => x.channel === channel).sort((a, b) => a.at - b.at);
+  return { days: mergedDays.map((m) => { const x = mine.find((r) => dayOf(r.at) === m.day); return { day: m.day, ready: x ? x.count : null, merged: m.autopilot + m.person }; }) };
 }
 function noteLeftovers(store, count, at) {
   if (!(count > 0) || !Number.isFinite(at)) return false;
@@ -752,6 +764,7 @@ function build(input) {
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
     newTickets: newTicketsOf(input.filed, from, now, mergedDays),
+    ready: readyOf(input.ready, input.channel, from, now, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
     github: githubOf(input.github, from),
     zero: zeroOf(input, from, now),
@@ -787,6 +800,7 @@ function csv(data) {
   for (const d of data.zero.days) { add('zero_target', d.day, '', 'quiet_minutes', d.quietMinutes); add('zero_target', d.day, '', 'jams_fixed_by_hand', d.jamsFixedByHand); }
   for (const d of data.leftovers.days) add('leftover_processes_stopped', d.day, '', 'count', d.count);
   for (const d of data.newTickets.days) { add('new_tickets', d.day, '', 'filed', d.filed); add('new_tickets', d.day, '', 'merged_prs', d.merged); }
+  for (const d of data.ready.days) if (d.ready !== null) add('ready_tickets', d.day, '', 'ready', d.ready);
   for (const d of data.refused.days) for (const k of Object.keys(data.refused.limits)) add('refused_tickets', d.day, '', k, d[k]);
   for (const r of data.relayFixed.rows) data.relayFixed.days.forEach((day, i) => add('relay_fixed', day, r.kind, r.worker, r.days[i]));
   const lead = data.lead;
@@ -839,4 +853,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteReady, readyOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
