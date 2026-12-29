@@ -52,12 +52,13 @@ function runOnPr(ghDir) {
 test('a missing kind label is created in the PR\'s repo, then the PR is labeled', (t) => {
   const { ghDir, answers, log } = direct();
   t.after(() => removeDir(ghDir));
-  answers({ labels: ['bug'], prs: { [PR]: { labels: [] } } });
+  answers({ labels: [], prs: { [PR]: { labels: [] } } });
   const r = runOnPr(ghDir);
   assert.strictEqual(r.stderr, '');
   const calls = log('calls.log');
-  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'pr edit']);
+  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'pr edit', 'label create', 'pr edit']);
   assert.match(calls[1], /^label create kind:bug --repo acme\/widgets --color c5def5 /);
+  assert.match(calls[4], /^label create bug --repo acme\/widgets --color d73a4a /);
   assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug', PR + ' --add-label bug']);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8')).prs[PR].labels, [{ name: 'kind:bug' }, { name: 'bug' }]);
 });
