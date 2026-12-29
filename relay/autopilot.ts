@@ -919,7 +919,7 @@ async function lookAt(channel, task) {
     const r = await lastChecks(channel, task, rec, pr, files, false);
     if (!r || !r.why || r.quiet) rec.why = workflowPush.reasonFor(channel, task.id, d.why);
     if (r) {
-      if (r.askMain) askApiMain(channel, task, rec, pr);
+      if (r.askMain) await askApiMain(channel, task, rec, pr);
       if (r.why && !r.quiet) rec.why = r.why;
       if (r.act) rec.act = r.act;
       return;
@@ -1039,7 +1039,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   if (first.act !== 'merge') return refuse(first.cond || 'not-ready', first.act === 'bring-back' && first.cond === 'merge-hold' ? 'There is review news its Dev was never told, and its session has ended. Bring the Dev back to tell it, then ask again.' : first.why);
   const checked = await lastChecks(channel, task, rec, pr, files, byPerson);
   if (checked) {
-    if (checked.askMain) askApiMain(channel, task, rec, pr);
+    if (checked.askMain) await askApiMain(channel, task, rec, pr);
     return refuse(checked.condition, checked.condition === 'merges-a-day' ? MAX_MERGES_A_DAY() + ' PRs merged today through the relay, its limit (Merges a day). Merge it on GitHub, or wait for tomorrow.' : checked.why);
   }
   if (task.state === 'queued' || rec.mergedHead === pr.headRefOid) return refuse('already-merged', 'PR ' + name + ' is merged or in the merge queue already.');
@@ -1058,7 +1058,7 @@ const setupMode = (task, pr, files) => setupRung.modeFor(task.pr, pr.headRefOid,
 const lockedFor = (task, pr, files) => plan.lockedOf(files, ownRepo(task), setupMode(task, pr, files));
 const CONFLICT_KEY = (task) => 'autopilot-conflict ' + task.pr;
 const CONFLICT_ASK_MS = Number(process.env.RELAY_CONFLICT_ASK_MS) > 0 ? Number(process.env.RELAY_CONFLICT_ASK_MS) : 12 * 60 * 60 * 1000;
-const mergeBase = (task) => ' ' + conflictText.STEPS(plan.baseOf(task)) + ' A follow-up review checks how you resolved it.';
+const mergeBase = (task, short = false) => ' ' + conflictText.STEPS(plan.baseOf(task), short) + ' A follow-up review checks how you resolved it.';
 async function conflictAsk(channel, task, rec, pr, dev?) {
   const again = rec.conflictAsks > 1, base = plan.baseOf(task);
   const jobs = again && dev ? stuckJobsOf(dev).map((j) => ({ command: oneLine(j.command, 120), minutes: Math.floor((Date.now() - j.since) / 60000) })) : [];
@@ -1099,15 +1099,18 @@ async function askToMergeMain(channel, task, rec, pr, dev) {
   else if (!step.first) note(channel, plan.conflictWords(!!rec.conflictExpired, base, number(task.pr), at).again);
   else note(channel, 'PR ' + number(task.pr) + ' conflicts with ' + base + ', so its Dev was asked to merge ' + base + '.');
   rec.conflictAt = pr.headRefOid; rec.conflictTypedAt = null; rec.conflictTurnAt = null; rec.conflictExpired = false; rec.apiSeq = chOf(channel).apiSeq || 0; save();
+  await failuresModule.askedMain(channel, task, pr.headRefOid);
   await conflictAsk(channel, task, rec, pr, dev);
   return false;
 }
 const APIMAIN_KEY = (task) => 'autopilot-api-main ' + task.pr;
-function askApiMain(channel, task, rec, pr) {
+async function askApiMain(channel, task, rec, pr) {
   const c = chOf(channel);
+  const short = await conflictText.isShortRun(task.worktree, plan.baseOf(task));
+  await failuresModule.askedMain(channel, task, pr.headRefOid);
   c.apiTurn = task.pr; rec.apiAsked = { seq: c.apiSeq || 0, head: pr.headRefOid }; save();
   delivery.save(channel, { key: APIMAIN_KEY(task), terminal: task.owner && task.owner.terminal, sessionId: task.owner && task.owner.sessionId, expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task) });
+    text: 'Your PR ' + task.pr + ' is ready to merge, but another PR that changes the API version merged first.' + mergeBase(task, short) });
   note(channel, 'PR ' + number(task.pr) + ' changes the API version, and another PR that does merged first, so its Dev was asked to merge ' + plan.baseOf(task) + ' before it merges.');
 }
 const EMPTY_BODY_TEXT = 'Your PR\'s description is empty. Write it again with the evidence, and run gh pr edit from your checkout.';
