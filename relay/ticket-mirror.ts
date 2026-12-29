@@ -27,19 +27,19 @@ import { realClock } from './clock.ts';
 import type { Clock, Timer } from './clock.ts';
 
 type Write = { seq: number; channel: string; id: string; kind: 'create' | 'update'; fields: Record<string, any>; at: string; tries: number; error: string | null };
-type Saved = { next: number; map: Record<string, Record<string, string>>; queue: Write[] };
+type Saved = { swapped?: boolean; next: number; map: Record<string, Record<string, string>>; queue: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
 const PRIVATE = ['id', 'createdAt', 'updatedAt'];
 const without = (fields: Record<string, any>) => Object.fromEntries(Object.entries(fields).filter(([k]) => !PRIVATE.includes(k)));
 
 function attach(store: any, mirror: any, options: Options = {}) {
-  const file = options.file || state.file('ticket-mirror.json', 'RELAY_TICKET_MIRROR_FILE');
+  const file = options.file || fileOf();
   const clock = options.clock || realClock;
   const base = options.retryMs || 1000, cap = options.maxRetryMs || 5 * 60000;
   const owns = claim(file);
   const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
-  const saved: Saved = { next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [] };
+  const saved: Saved = { swapped: loaded.swapped === true, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [] };
   let timer: Timer | null = null, running: Promise<void> | null = null, idleWaiters: Array<() => void> = [], emptyWaiters: Array<() => void> = [];
 
   function save() {
@@ -165,4 +165,6 @@ function open(spec: string | undefined, loader: any): any {
   }
 }
 
-export { attach, open };
+const fileOf = () => state.file('ticket-mirror.json', 'RELAY_TICKET_MIRROR_FILE');
+
+export { attach, open, fileOf };
