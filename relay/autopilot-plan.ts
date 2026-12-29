@@ -2,7 +2,7 @@
 // A wait for a PR whose Dev is not running, with review news the Dev was never told, becomes a bring-back for the news (newsBack): a Dev stopped to free a desk
 // is not a decision for the person, so the task waits for a desk and the Dev is told the news on resume. A hand-over (round limit, protected file) is never changed.
 // conflictWords words the conflict handover, its note and its jam: expired asks (no turn began) differ from asks that a turn ended on.
-// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. Normal and high are not affected.
+// Autopilot does not start a low-priority Ready ticket approved over 14 days ago (approvedAt, else createdAt); heldBack says "approval is old" and a fresh approval clears it. While Autopilot is on and the setting Approve Triage tickets by itself is on, renewal() lets Autopilot give that fresh approval (approvedVia auto) once the PM check has answered start for it. Normal and high are not affected.
 // A reviewer idle past IDLE_TELL_MS with no review posted is told once (idleTell) to post it or say why it cannot; a relay jam, no-first-review, logs the tell.
 // A reviewed PR whose newest commit has a red pipeline and a Dev that runs waits with a line that names the red pipeline, not a wait for a follow-up review (redWait).
 // What Autopilot does next (relay/autopilot.ts). Plain functions with no side effects, so the tests
@@ -271,6 +271,14 @@ function approvalOld(t, now = Date.now()) {
   const since = Date.parse(t.approvedAt || t.createdAt);
   return Number.isFinite(since) && now - since > OLD_APPROVAL_DAYS * 86400000;
 }
+function renewal({ ticket, advice, on, now = Date.now() }: { ticket: any; advice: any; on: boolean; now?: number }) {
+  if (!on) return { renew: false, why: 'The setting Approve Triage tickets by itself is off.' };
+  if (!approvalOld(ticket, now)) return { renew: false, why: ticket.id + ' is not a low-priority Ready ticket with an approval over ' + OLD_APPROVAL_DAYS + ' days old.' };
+  if (!advice) return { renew: false, why: 'The PM has not said whether ' + ticket.id + ' is still needed.' };
+  if (advice.answer !== 'start') return { renew: false, why: 'The PM says ' + ticket.id + ' is not needed as it stands (' + advice.answer + ').' };
+  if (!(Date.parse(advice.at) > Date.parse(ticket.approvedAt || ticket.createdAt))) return { renew: false, why: 'The PM answer for ' + ticket.id + ' is older than its approval.' };
+  return { renew: true, why: null };
+}
 const RED_FILED = 'Filed by the red-main rule.';
 const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
 function heldBack(t, all, now = Date.now()) {
@@ -437,4 +445,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };
+export { renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };

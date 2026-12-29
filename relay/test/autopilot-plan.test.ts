@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed } from '../autopilot-plan.ts';
+import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed, renewal } from '../autopilot-plan.ts';
 import * as plan from '../autopilot-plan.ts';
 
 const HEAD = 'a'.repeat(40);
@@ -447,6 +447,22 @@ test('a low ticket approved over 14 days ago waits for a fresh yes (T-1737)', ()
   assert.strictEqual(start(ready('T-6', 'low', 15, { approvedAt: ago(0) }))?.id, 'T-6', 'a fresh approval lets it start');
   assert.match(heldBack(ready('T-1', 'low', 15), [], NOW), /approval is old/);
   assert.strictEqual(heldBack(ready('T-2', 'low', 13), [], NOW), null);
+});
+
+test('a stale low ticket gets a fresh approval only after the PM says start (2117 part 3)', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const ticket = (priority, days) => ({ id: 'T-1', status: 'ready', repo: '/r', createdBy: 'you', approvedBy: 'you', priority, createdAt: ago(60), approvedAt: ago(days) });
+  const said = (answer, at = ago(0)) => ({ answer, at });
+  const run = (t, advice, on = true) => renewal({ ticket: t, advice, on, now: NOW });
+  assert.strictEqual(run(ticket('low', 15), said('start')).renew, true, 'allow: low, 15 days, PM says needed');
+  assert.strictEqual(run(ticket('normal', 15), said('start')).renew, false, 'refuse: normal');
+  assert.strictEqual(run(ticket('high', 15), said('start')).renew, false, 'refuse: high');
+  assert.strictEqual(run(ticket('low', 13), said('start')).renew, false, 'refuse: under 14 days');
+  assert.strictEqual(run(ticket('low', 15), said('not-needed')).renew, false, 'refuse: PM says not needed');
+  assert.strictEqual(run(ticket('low', 15), null).renew, false, 'refuse: no PM answer');
+  assert.strictEqual(run(ticket('low', 15), said('start', ago(20))).renew, false, 'refuse: the answer is older than the approval');
+  assert.strictEqual(run(ticket('low', 15), said('start'), false).renew, false, 'refuse: setting off');
 });
 
 test('news for a Dev that is not running brings it back from any wait, and never from a hand-over (ticket 1736)', () => {
