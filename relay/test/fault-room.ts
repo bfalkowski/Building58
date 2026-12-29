@@ -188,7 +188,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       return true;
     }
     if (kind === 'push-refused') { room.refusedUntil = clock.now() + REFUSED_MIN * MINUTE; return true; }
-    if (kind === 'pr-behind-main') { const k = open.find((x) => x.pr && !x.behind); if (!k) return false; k.behind = 3 + Math.floor(rng() * 25); k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; return true; }
+    if (kind === 'pr-behind-main') { const k = open.find((x) => x.pr && !x.behind && !x.handed); if (!k) return false; k.behind = 3 + Math.floor(rng() * 25); k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; return true; }
     return false;
   }
 
