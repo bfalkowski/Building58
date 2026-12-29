@@ -9,7 +9,7 @@
 // PR whose session ran no code-review before gh pr create, or whose task was handed over as no-self-review. A fix-now
 // finding on a ticket whose Dev did run the self-review is one it missed. TARGETS holds three goals: review rounds per
 // PR at 1.3 or fewer (from 2.1), the first-try share over 60% (from about 34%) and the review minutes at or under the
-// build minutes. A number compared between weeks is a rate: the share of Dev PRs with no self-review, jams by hand for each 10 merged tickets and red runs on main for each 10 merges, each from a week with 5 or more of what it divides by, else it reads not enough to compare, with no arrow. The raw count is shown beside it (raw) and is never judged; only merged tickets is a count that is judged. Each measure with a target carries a Moves line a ticket can copy. view() compares this week,
+// build minutes. A number compared between weeks is a rate: the share of Dev sessions that opened a PR with no self-review, jams by hand for each 10 merged tickets and red runs on main for each 10 merges, each from a week with 5 or more of what it divides by, else it reads not enough to compare, with no arrow. The raw count is shown beside it (raw) and is never judged; only merged tickets is a count that is judged. Each measure with a target carries a Moves line a ticket can copy. view() compares this week,
 // the week before and the first week recorded, which stays the baseline. Only counts, minutes and labels go in a row.
 import * as plan from './metrics-plan.ts';
 import * as findings from './findings-plan.ts';
@@ -36,7 +36,7 @@ const MEASURES = [
   { key: 'mainRed', name: 'Times main went red', better: 'down', unit: ' for each 10 merges', count: 'redCount', of: 'merged', ofName: 'merges' },
   { key: 'buildMinutes', name: 'Median minutes building per PR', better: 'down', unit: ' minutes' },
   { key: 'reviewMinutes', name: 'Median minutes in review per PR', better: 'down', unit: ' minutes' },
-  { key: 'selfReviewMisses', name: 'PRs with no self-review', better: 'down', unit: '% of Dev PRs', count: 'missCount', of: 'selfPrs', ofName: 'Dev PRs' }
+  { key: 'selfReviewMisses', name: 'PRs with no self-review', better: 'down', unit: '% of Dev sessions that opened a PR', count: 'missCount', of: 'selfPrs', ofName: 'Dev sessions that opened a PR' }
 ];
 const TARGETS = {
   roundsPerPr: { goal: 1.3, kind: 'atMost', text: 'Target: 1.3 or fewer, from 2.1.' },
