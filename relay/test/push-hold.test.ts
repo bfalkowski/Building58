@@ -304,3 +304,77 @@ test('once the remote commit is fetched, a push over it is judged as before', (t
   s.commit(s.wt, 'b.txt');
   assert.ok(s.push().ok, 'the remote has commits the verdict did not read, so a follow-up review is owed anyway');
 });
+
+function commitNew(s, file, text) {
+  fs.mkdirSync(path.dirname(path.join(s.wt, file)), { recursive: true });
+  fs.writeFileSync(path.join(s.wt, file), text);
+  s.git(s.wt, 'add', file);
+  s.git(s.wt, 'commit', '-qm', 'regenerate ' + file);
+  return s.git(s.wt, 'rev-parse', 'HEAD');
+}
+
+// 2026-12-29, ticket 1318 (PR 2174): after a merge of main, docs/openapi.json had to be made again, and the
+// hold refused that commit 8 times because the merge had not changed the file.
+test('after a merge of main, a commit that changes only docs/openapi.json is allowed, and one that changes a relay file is refused', (t) => {
+  const s = setup();
+  t.after(s.done);
+  const reviewed = s.commit(s.wt);
+  assert.ok(s.push().ok);
+  s.say('merge', reviewed);
+  mergeMain(s);
+  commitNew(s, 'docs/openapi.json', '{"openapi":"3.1.0"}\n');
+  const ok = s.push();
+  assert.strictEqual(ok.ok, true, ok.out);
+  assert.deepStrictEqual(refusedOf(s), [], 'nothing was refused');
+  const code = commitNew(s, 'relay/x.ts', 'export {};\n');
+  const bad = s.push();
+  assert.strictEqual(bad.ok, false, bad.out);
+  assert.match(bad.out, new RegExp('commit ' + code.slice(0, 7) + ' changes relay/x\\.ts'));
+});
+
+test('a commit that changes a generated file and a relay file together is refused', (t) => {
+  const s = setup();
+  t.after(s.done);
+  const reviewed = s.commit(s.wt);
+  assert.ok(s.push().ok);
+  s.say('merge', reviewed);
+  mergeMain(s);
+  fs.mkdirSync(path.join(s.wt, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(s.wt, 'docs/openapi.json'), '{}\n');
+  fs.writeFileSync(path.join(s.wt, 'relay-x.ts'), 'x\n');
+  s.git(s.wt, 'add', '-A');
+  s.git(s.wt, 'commit', '-qm', 'both');
+  const r = s.push();
+  assert.strictEqual(r.ok, false, r.out);
+  assert.match(r.out, /changes relay-x\.ts/);
+});
+
+test('tsc-baseline.json is allowed when a count goes down and refused when it goes up', (t) => {
+  const s = setup();
+  t.after(s.done);
+  fs.writeFileSync(path.join(s.repo, 'tsc-baseline.json'), '{"a.ts":5}\n');
+  s.git(s.repo, 'add', '-A');
+  s.git(s.repo, 'commit', '-qm', 'baseline');
+  s.git(s.repo, 'push', '-q', 'origin', 'main');
+  s.git(s.wt, 'fetch', '-q', 'origin');
+  s.git(s.wt, 'merge', '-q', '--no-edit', 'origin/main');
+  const reviewed = s.commit(s.wt);
+  assert.ok(s.push().ok);
+  s.say('merge', reviewed);
+  mergeMain(s);
+  commitNew(s, 'tsc-baseline.json', '{"a.ts":4}\n');
+  assert.strictEqual(s.push().ok, true);
+  const up = commitNew(s, 'tsc-baseline.json', '{"a.ts":9}\n');
+  const r = s.push();
+  assert.strictEqual(r.ok, false, r.out);
+  assert.match(r.out, new RegExp('commit ' + up.slice(0, 7)));
+});
+
+test('repeated names the refusal once the same pushed tip is refused twice, and not a different tip or an allowed push', () => {
+  const r = (tip, extra?) => Object.assign({ pr: PR, tip, why: 'w' }, extra);
+  assert.strictEqual(hold.repeated([r('a')]), null, 'once is not repeated');
+  assert.strictEqual(hold.repeated([r('a'), r('b')]), null, 'a different tip');
+  assert.strictEqual(hold.repeated([r('a'), r('a', { allowed: true })]), null, 'the last was allowed');
+  assert.strictEqual(hold.repeated([r('a'), r('b'), r('a')]).tip, 'a');
+  assert.strictEqual(hold.repeated([]), null);
+});
