@@ -32,6 +32,10 @@
       "description": "Calls any caller uses: commands, events and the page."
     },
     {
+      "name": "Acceptance",
+      "description": "One hidden scenario run by hand on one PR, in its own session, and its score on the PR."
+    },
+    {
       "name": "Autopilot",
       "description": "Autopilot, which starts and merges work by itself, and the verdicts and fixes it asks for."
     },
@@ -223,6 +227,140 @@
             }
           }
         ]
+      }
+    },
+    "/channels/{channel}/acceptance/report": {
+      "post": {
+        "tags": [
+          "Acceptance"
+        ],
+        "summary": "Post acceptance report",
+        "description": "The runner's own token only: {\"gates\":[{\"id\",\"passed\",\"saw\"}], \"score\", \"saw\"}. The relay works out the status (a gate that failed or was not checked is a fail whatever the score), posts it on the PR as a comment with the score, the bar and each gate's id with pass or fail, then writes status.json. 400 bad_report for a score outside 0 to 1 or a gate the scenario does not have, 502 gh when the comment could not be posted (nothing is kept, report again), 409 reported after one report.\n\nTokens: the relay key only.",
+        "operationId": "postAcceptanceReport",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/acceptance/run": {
+      "get": {
+        "tags": [
+          "Acceptance"
+        ],
+        "summary": "Get acceptance run",
+        "description": "The hidden scenario run that is going: the terminal, the scenario id and the PR number, or running: null. It never holds the scenario text.\n\nTokens: the relay key only.",
+        "operationId": "getAcceptanceRun",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Acceptance"
+        ],
+        "summary": "Start acceptance run",
+        "description": "{\"scenario\", \"pr\"}: the person starts one hidden scenario on one PR, by hand. pr is the PR's link. The relay starts a separate session (role acceptance), not the PR's Dev or reviewer, and types it a brief that holds the scenario, which no other brief holds. 404 no_scenario when the scenario is not kept, 409 running while one runs, 403 for a session's token.\n\nTokens: the relay key only.",
+        "operationId": "startAcceptanceRun",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     "/channels/{channel}/autopilot": {
@@ -12111,7 +12249,7 @@
               },
               "checks": {
                 "type": "object",
-                "description": "Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; days, the same by day."
+                "description": "Checks before a start in this range: byCode, answered by the relay with no PM turn; toPm, sent to the PM; unanswered, sent to the PM and not answered in time; days, the same by day."
               }
             },
             "required": [
