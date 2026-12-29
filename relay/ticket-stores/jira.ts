@@ -279,11 +279,12 @@ function open(options?) {
     try {
       const found = await call('GET', '/issueLinkType');
       linkTypes = found && Array.isArray(found.issueLinkTypes) ? linkTypesOf(found.issueLinkTypes) : null;
+      if (linkTypes === null) linkTypes = undefined;
     } catch (e) {
       if (e && (e.down || e.status === 401)) throw e;
-      linkTypes = null;
     }
   }
+  const blocksName = () => (linkTypes && linkTypes.blocks) || 'Blocks';
   const canBlock = () => !linkTypes || !!linkTypes.blocks;
   async function check(project) {
     const key = keyOf(project);
@@ -318,7 +319,7 @@ function open(options?) {
     return (extra && !kept.includes(extra) ? kept.concat(extra) : kept).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority, dev ? [dev] : []);
   };
   const stageOf = (ticket) => (ticket.status === 'started' ? (STAGES.includes(ticket.stage) ? ticket.stage : 'building') : null);
-  const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue && canBlock()).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
+  const blockerKeys = (f) => (f.issuelinks || []).filter((l) => canBlock() && l.type && l.inwardIssue && same(l.type.name, blocksName())).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
   function notesOf(f, key) {
     return ((f.comment && f.comment.comments) || []).filter((c) => c.author && c.author.accountId === me).flatMap((c) => {
       const m = NOTE.exec(fromAdf(c.body));
@@ -332,7 +333,7 @@ function open(options?) {
     const keysIn = blockerKeys(f).map((b) => b.key);
     const rest: Record<string, any> = {};
     for (const [k, v] of Object.entries(room)) if (!NATIVE.includes(k)) rest[k] = v;
-    const text = { title: (typeof room.partPrefix === 'string' && f.parent ? oneLine(room.partPrefix) + ' ' : '') + oneLine(f.summary), body: clean(fromAdf(f.description)) };
+    const text = { title: (typeof room.partPrefix === 'string' ? oneLine(room.partPrefix) + ' ' : '') + oneLine(f.summary), body: clean(fromAdf(f.description)) };
     const status = statusOf(labels, f.status && f.status.name, issue.key);
     const changed = status === 'triage' || status === 'ready' ? differing(rest.approvedText, text) : [];
     return Object.assign(rest, text, {
@@ -432,7 +433,7 @@ function open(options?) {
     return { add, drop };
   }
   async function linkBlockers(key, { add, drop }) {
-    for (const b of add) await call('POST', '/issueLink', { type: { name: 'Blocks' }, inwardIssue: { key }, outwardIssue: { key: b } });
+    for (const b of add) await call('POST', '/issueLink', { type: { name: blocksName() }, inwardIssue: { key }, outwardIssue: { key: b } });
     for (const d of drop) await call('DELETE', '/issueLink/' + d.id);
   }
 
@@ -473,7 +474,7 @@ function open(options?) {
     await linkBlockers(key, links);
     let parent = (f && f.parent && f.parent.key) || null;
     const want = parentKeyOf(project, ticket);
-    if (want && want !== key && want !== parent) {
+    if (want && want !== key && want !== parent && (projectTypes.get(keyOf(project)) || []).some((t) => same(t, 'Epic') || subtaskType([t]))) {
       const up = await readOne(want, [404]);
       const type = f && f.issuetype && f.issuetype.name;
       const how = up && parentFor(up.fields.issuetype && up.fields.issuetype.name, projectTypes.get(keyOf(project)) || []);
