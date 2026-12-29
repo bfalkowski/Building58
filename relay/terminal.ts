@@ -65,6 +65,8 @@ import { settled } from './settled.ts';
 import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
 import * as seatFolderModule from './seat-folder.ts';
 import * as prGate from './pr-gate.ts';
 import * as sessionSettings from './session-settings.ts';
@@ -181,7 +183,7 @@ function workOfTerm(t) {
 }
 const customTitleOf = (v) => (typeof v === 'string' && v.replace(/\s+/g, ' ').trim().slice(0, 60)) || null;
 function info(t) {
-  return { id: t.id, who: t.who || null, seat: t.seat || null, cwd: t.cwd, from: t.from, project: hook.projectOf(t.cwd), sessionId: t.sessionId, title: t.title, customTitle: t.customTitle || null, task: t.task, role: t.role, pr: t.pr, work: workOfTerm(t), talked: t.talked, lead: !!t.lead, standing: !!t.standing, owesBrief: !!t.owesBrief, briefHeld: !!(t.owesBrief && briefHeld(t)), hooksSilent: !!(t.spoke && !t.hooked), board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, lastStart: t.lastStart || null, startedAt: t.startedAt, running: !t.exited, exitCode: t.exitCode, hooks: t.hooks, state: t.state, message: t.message, lastActAt: t.lastActAt, replay: t.outSize, refresh: t.refresh ? t.refresh.phase : null, refreshNote: t.refreshNote || null, tired: leadTired.tiredOf(t), round: t.round || null };
+  return { id: t.id, who: t.who || null, seat: t.seat || null, cwd: t.cwd, from: t.from, project: hook.projectOf(t.cwd), sessionId: t.sessionId, title: t.title, customTitle: t.customTitle || null, task: t.task, role: t.role, pr: t.pr, work: workOfTerm(t), talked: t.talked, lead: !!t.lead, standing: !!t.standing, owesBrief: !!t.owesBrief, briefHeld: !!(t.owesBrief && briefHeld(t)), hooksSilent: !!(t.spoke && !t.hooked), board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, lastStart: t.lastStart || null, startedAt: t.startedAt, running: !t.exited, exitCode: t.exitCode, hooks: t.hooks, state: t.state, message: t.message, lastActAt: t.lastActAt, replay: t.outSize, refresh: t.refresh ? t.refresh.phase : null, refreshNote: t.refreshNote || null, tired: leadTired.tiredOf(t), round: t.round || null, lessonBriefs: t.lessonBriefs || undefined };
 }
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
@@ -251,7 +253,7 @@ const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
   const sink: Piece[] = [], kept = keeper(sink);
-  const text = (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }, sink) + kept('skills', skills.brief('lead')) + kept('rules', rulesModule.brief())).trim();
+  const text = (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic'), lessons: lessonsModule.blockFor('lead', t, { repo: githubOf(t.cwd) }, sink) }, sink) + kept('skills', skills.brief('lead')) + kept('rules', rulesModule.brief())).trim();
   seatReceipt.record(t.sessionId, 'lead', sink);
   delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text, on: (what, why) => {
     receipt.delivered(t.sessionId, what === 'delivered', why);

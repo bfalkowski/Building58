@@ -175,6 +175,12 @@
       bad: 'Open Tokens by role and Tokens per merged ticket, by day to see the day or role that grew, and look for sessions that reread a big context.'
     },
 
+    'card:lessons': {
+      measures: 'How many lessons the room keeps: the open ones, the open ones that have a check ticket, and the ones retired because their check merged.',
+      counted: 'Read from the relay with GET /lessons when the page opens, not by range. Open means not retired. With a check ticket means open and naming the ticket for its relay check. Retired by a merged check means retired with the reason check merged in ticket N. A lesson the person retired by hand is in none of them.',
+      good: 'Few open lessons, most of them with a check ticket, and the retired count growing as checks merge. A lesson is a stopgap until its check merges.',
+      bad: 'Many open lessons with no check ticket mean the same mistakes wait on words in a brief. Ask the PM for a ticket that fixes the cause of the oldest ones, or mark a lesson the relay cannot check.'
+    },
     'card:this-room': {
       measures: 'What this room runs right now: its code and image, and the Bun, Node, Claude Code and plugin versions. It is not a measure over time, but the context for the charts below.',
       counted: 'Read from the relay with GET /about each time the page opens: git in the relay folder and in the image\'s own copy of the code, the version of each program, and plugins.json. Settings, About this room, shows the rest: limits, identity, uptime and safety.',
