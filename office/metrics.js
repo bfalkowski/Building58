@@ -478,8 +478,9 @@
     table(c, ['Day', 'By Autopilot', 'By you'], days.map(function (x) { return [x.day, x.autopilot, x.person]; }));
   }
   function drawNewTickets(d) {
-    var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes or dropped, so this stays low.', true);
+    var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug. The table counts them by role: Dev, reviewer, PM and manager. Tickets you file are not counted.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes, so this stays low. A proposal counts when it is proposed, even if the PM drops it.', true);
     if (!n.total) return empty(c, 'No tickets filed by a session in this range.');
+    table(c, ['Role', 'New tickets'], n.byRole.map(function (x) { return [x.role, x.count]; }));
     legend(c, ['New tickets', 'Merged PRs']);
     stackedBars(c, n.days.map(function (x) { return dayText(x.day); }), [{ name: 'New tickets', vals: n.days.map(function (x) { return x.filed; }) }], String, { whole: true, extra: function (i) { return [{ k: 'Merged PRs', v: String(n.days[i].merged) }]; } });
     table(c, ['Day', 'New tickets', 'Merged PRs'], n.days.map(function (x) { return [x.day, x.filed, x.merged]; }));

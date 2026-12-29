@@ -254,7 +254,7 @@ const SCHEMAS = {
     spend: obj({ estimate: B, prices: obj({ version: N(), checked: S(), label: S() }), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_ROLE])), SPEND_ROLE_NAMES), tokens: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list(SPEND_DAY), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
-    newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
+    newTickets: obj({ total: N(), byRole: list({ type: 'object' }), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'byRole', 'merged', 'perMergedPr', 'days']),
     github: obj({ total: N(), sorts: { type: 'object' }, counts: { type: 'object' }, busiest: N(), hours: list({ type: 'object' }) }, ['total', 'sorts', 'counts', 'busiest', 'hours']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
     headToHead: list({ type: 'object' }),
