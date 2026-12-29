@@ -7,10 +7,12 @@
 //                          In order: the settings (readJira), the address answers, the login is taken (GET /myself), the project is there
 //                          (GET /project/KEY) and the project has each status the status map names (GET /project/KEY/statuses, with
 //                          RELAY_JIRA_STATUS_MAP over the default map of relay/ticket-stores/jira.ts). The first thing wrong is the answer.
+//                          The note also names the issue types of relay/jira-types.ts (Bug, Story, Epic) the project lacks; it never stops the start.
 // Tests: relay/test/jira-start.test.ts, with relay/test/fake-jira.ts.
 import { oneLine } from './clean.ts';
 import { readJira, redactJira } from './jira-settings.ts';
 import { KEYS, resolve, missing, lackingLine } from './jira-columns.ts';
+import { lackingTypes, typesLine } from './jira-types.ts';
 
 const isJira = (spec) => { const s = String(spec || '').trim(); return s === 'jira' || /(^|[\\/])ticket-stores[\\/]jira\.(ts|js)$/.test(s); };
 
@@ -50,7 +52,8 @@ async function check(env, doFetch: typeof fetch = fetch) {
   const names = [...new Set((Array.isArray(types) ? types : []).flatMap((t) => (t && Array.isArray(t.statuses) ? t.statuses : []).map((x) => String(x.name))))];
   const lacks = missing(given, names);
   if (lacks.length) return line('RELAY_JIRA_STATUS_MAP names a status the project ' + s.project + ' does not have: ' + lacks.join(', ') + '. The project has: ' + names.join(', ') + '.');
-  const note = lackingLine(resolve(given, names).lacking);
+  const typeNames = (Array.isArray(types) ? types : []).map((t) => String(t && t.name || '')).filter(Boolean);
+  const note = [lackingLine(resolve(given, names).lacking), typesLine(lackingTypes(typeNames), String(e.RELAY_JIRA_ISSUE_TYPE || '').trim() || 'Task')].filter(Boolean).join(' ');
   return note ? { ok: true as const, note } : { ok: true as const };
 }
 

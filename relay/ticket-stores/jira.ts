@@ -12,7 +12,9 @@
 //                       triage, ready and parked to To Do, started to In Progress, done and rejected to Done. The default
 //                       works in a project with only those three statuses and no change in Jira.
 //   RELAY_JIRA_AGENT_FIELD the name of a text field (such as Agent) to fill with the worker's name; empty by default, which writes none
-//   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files (Task)
+//   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files when its kind has no type of its own, or the project lacks that type (Task)
+//   RELAY_JIRA_JAM_TYPE    the issue type, or else the label, of a ticket of kind jam (none: a jam gets the default type)
+//   The type of each kind (bug Bug, feature Story, docs and tests Task, a container ticket Epic) is read from the project's types: relay/jira-types.ts.
 //   RELAY_JIRA_CACHE_MS (10 seconds) and RELAY_JIRA_FULL_READ_MS (5 minutes), as for the GitHub store.
 //
 // changes(project, since) is the reader of what changed in Jira since the last look (relay/jira-changes.ts), and account(project)
@@ -69,6 +71,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
+import { typeFor } from '../jira-types.ts';
 import * as state from '../state.ts';
 import { reader } from '../jira-changes.ts';
 import { DEFAULT_MAP, STATUSES, STAGES, KEYS, resolve, missing, workerLabel } from '../jira-columns.ts';
@@ -191,7 +194,7 @@ function open(options?) {
   const explicit = Object.assign({}, given || {});
   for (const k of Object.keys(explicit)) if (!KEYS.includes(k) || typeof explicit[k] !== 'string' || !explicit[k]) throw new Error('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name');
   const AGENT = pick(o.agentField, 'RELAY_JIRA_AGENT_FIELD');
-  const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task';
+  const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task', JAM = pick(o.jamType, 'RELAY_JIRA_JAM_TYPE');
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
   const clock = o.now || Date.now;
@@ -251,7 +254,7 @@ function open(options?) {
   }
 
   let me = null, agentId = null, agentLooked = false;
-  const checked = new Map(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
+  const checked = new Map(), projectTypes = new Map<string, string[]>(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
   const fallback = resolve(explicit, []);
   const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
   const FIELDS = () => BASE_FIELDS + (agentId ? ',' + agentId : '');
@@ -273,6 +276,7 @@ function open(options?) {
       const got = resolve(explicit, names), lacks = missing(explicit, names);
       if (lacks.length) throw new Error('RELAY_JIRA_STATUS_MAP names a status the Jira project ' + key + ' does not have: ' + lacks.join(', ') + '. The project\'s statuses are: ' + names.join(', ') + '.');
       resolved.set(key, got);
+      projectTypes.set(key, [...new Set<string>((found || []).map((t) => String(t.name || '')).filter(Boolean))]);
       checked.set(key, true);
     }
   }
@@ -285,9 +289,12 @@ function open(options?) {
     return STATUSES.find((s) => jiraNames(s, cols).some((n) => same(n, jira))) || 'triage';
   };
   const workerOf = (ticket) => (ticket.status === 'started' && typeof ticket.worker === 'string' ? ticket.worker : null);
-  const labelsOf = (ticket, labels) => {
+  const typeOf = (project, ticket) => typeFor(ticket, projectTypes.get(keyOf(project)) || [], { fallback: TYPE, jam: JAM });
+  const labelsOf = (project, ticket, labels) => {
     const dev = workerLabel(workerOf(ticket));
-    return labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority, dev ? [dev] : []);
+    const extra = typeOf(project, ticket).label;
+    const kept = labels.filter((l) => !l.startsWith(LABEL) || l === TEST_LABEL);
+    return (extra && !kept.includes(extra) ? kept.concat(extra) : kept).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority, dev ? [dev] : []);
   };
   const stageOf = (ticket) => (ticket.status === 'started' ? (STAGES.includes(ticket.stage) ? ticket.stage : 'building') : null);
   const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
@@ -386,7 +393,7 @@ function open(options?) {
     const move = await transition(key, ticket.status, ticket.stage, f && f.status.name);
     if (move) await move();
     await linkBlockers(key, links);
-    const labels = labelsOf(ticket, (f && f.labels) || []);
+    const labels = labelsOf(project, ticket, (f && f.labels) || []);
     const fields: Record<string, any> = {};
     if (!before || before.title !== ticket.title) fields.summary = ticket.title;
     if (!before || before.body !== ticket.body) fields.description = toAdf(ticket.body);
@@ -437,7 +444,7 @@ function open(options?) {
       const ticket = fresh(fields);
       for (const k of ['id', 'createdAt', 'updatedAt', 'notes']) delete ticket[k];
       if (approves(ticket.approvedBy)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes(ticket) });
-      const made = await call('POST', '/issue', { fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: TYPE }, labels: labelsOf(ticket, []) } });
+      const made = await call('POST', '/issue', { fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: typeOf(project, ticket).type }, labels: labelsOf(project, ticket, []) } });
       try {
         const issue = await readOne(made.key);
         return await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
