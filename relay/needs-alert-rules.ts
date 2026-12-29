@@ -8,6 +8,7 @@
 //           The push itself logs no jam today.
 //   owner   'person': the push is the last step of the ladder (step 4); there is no next step.
 //   wait    'needsAlertMinutes': the item must stay on the list, undismissed and with no lease held, for that wait before each push.
+//   wait    'now' (autopilot-off): the push is due at once, whatever the wait in Settings, since the whole room stops starting and merging.
 //   pushes  how many pushes the row sends, 2, and then never again while the item stays.
 //   pr      'none': a push about an item never needs a PR to exist.
 //   check   (item) => true when the row pushes this item. item { id, kind, severity, task }.
@@ -16,6 +17,8 @@
 const MAX_PUSHES = 2;
 
 const ROWS = [
+  { id: 'autopilot-off', jam: 'other', owner: 'person', step: 4, wait: 'now', pushes: 1, pr: 'none',
+    check: (i) => i.kind === 'autopilot-off' },
   { id: 'main-red', jam: 'main-red', owner: 'person', step: 4, wait: 'needsAlertMinutes', pushes: MAX_PUSHES, pr: 'none',
     check: (i) => i.severity === 'high' && (i.kind === 'main' || i.kind === 'main-fix') },
   { id: 'high', jam: 'other', owner: 'person', step: 4, wait: 'needsAlertMinutes', pushes: MAX_PUSHES, pr: 'none',

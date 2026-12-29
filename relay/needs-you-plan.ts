@@ -14,6 +14,7 @@
 // push is [{ id, line }] from relay/alert.ts problem(): one item, kind push-channel, while no push channel is set or its host is not on the egress list. A test message taken clears it.
 // startCheck is [{ id, kind, line }] from relay/start-check.ts: one item for each start check that fails (git identity, remote), and the reviewer's gh login (relay/reviewer-login.ts), kind start-check.
 // redIdle is [{ id, line, pr }] from relay/mechanic.ts: one handed-over item for each PR whose newest commit stayed red with its Dev idle for the limit of the red-idle row (relay/wait-ladder.ts, 30 minutes).
+// autopilotOff is [{ id, line }] from relay/autopilot.ts: one item while Autopilot is off because it turned itself off for a start the room could not make (relay/autopilot-plan.ts offItem), kind autopilot-off, high, pushed at once.
 // reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
 // strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
@@ -147,13 +148,13 @@ import { oneLine, keepLines } from './clean.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
-  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room'],
+  high: ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room'],
   low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -290,6 +291,7 @@ const WHY = {
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
   'start-check': 'Only you can fix the checkout\'s git identity, the remote\'s credentials or the reviewer\'s gh login.',
   'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
+  'autopilot-off': 'Only you can fix what stopped Autopilot, and turn it on again.',
   'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
   undone: 'Only you can say whether the undone change should come back.',
   'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
@@ -440,6 +442,9 @@ function listOf(input) {
   }
   for (const n of (input && input.noPrHold) || []) {
     if (n && n.id && n.line) items.push({ kind: 'no-pr-hold', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.autopilotOff) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'autopilot-off', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.reviewStuck) || []) {
     if (n && n.id && n.line) items.push({ kind: 'review-stuck', who: 'the relay', terminal: null, task: null, ticket: null, pr: PR_LINK.test(String(n.pr)) ? n.pr : null, line: oneLine(n.line, 400), link: PR_LINK.test(String(n.pr)) ? { url: n.pr } : {}, id: oneLine(n.id, 200) });
