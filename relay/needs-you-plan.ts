@@ -144,7 +144,7 @@ import { oneLine, keepLines } from './clean.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
-  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool'],
+  high: ['relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room'],
   low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
