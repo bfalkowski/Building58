@@ -11745,6 +11745,21 @@
                     "line": {
                       "type": "string"
                     },
+                    "raw": {
+                      "type": "string"
+                    },
+                    "firstRaw": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "countNow": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "note": {
                       "type": "string"
                     },
@@ -11767,6 +11782,9 @@
                     "arrow",
                     "verdict",
                     "line",
+                    "raw",
+                    "firstRaw",
+                    "countNow",
                     "note",
                     "firstDays",
                     "lastDays",

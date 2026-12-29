@@ -9,7 +9,7 @@
 // PR whose session ran no code-review before gh pr create, or whose task was handed over as no-self-review. A fix-now
 // finding on a ticket whose Dev did run the self-review is one it missed. TARGETS holds three goals: review rounds per
 // PR at 1.3 or fewer (from 2.1), the first-try share over 60% (from about 34%) and the review minutes at or under the
-// build minutes. Each measure with a target carries a Moves line a ticket can copy. view() compares this week,
+// build minutes. A number compared between weeks is a rate: the share of Dev PRs with no self-review, jams by hand for each 10 merged tickets and red runs on main for each 10 merges, each from a week with 5 or more of what it divides by, else it reads not enough to compare, with no arrow. The raw count is shown beside it (raw) and is never judged; only merged tickets is a count that is judged. Each measure with a target carries a Moves line a ticket can copy. view() compares this week,
 // the week before and the first week recorded, which stays the baseline. Only counts, minutes and labels go in a row.
 import * as plan from './metrics-plan.ts';
 import * as findings from './findings-plan.ts';
@@ -22,7 +22,8 @@ const iso = (at) => new Date(at).toISOString();
 const dayOf = (at) => iso(at).slice(0, 10);
 const startOf = (day) => Date.parse(day + 'T00:00:00.000Z');
 const round1 = (n) => Math.round(n * 10) / 10;
-const COUNTS = ['merged', 'jamsByHand', 'mainRed', 'selfReviewMisses'];
+const COUNTS = ['merged'];
+const MIN_BASIS = 5;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 const MEASURES = [
@@ -31,11 +32,11 @@ const MEASURES = [
   { key: 'roundsPerPr', name: 'Review rounds per PR', better: 'down', unit: '' },
   { key: 'fixNowPerPr', name: 'Fix-now findings per PR', better: 'down', unit: '' },
   { key: 'firstTryShare', name: 'Merged on the first try', better: 'up', unit: '%' },
-  { key: 'jamsByHand', name: 'Jams fixed by hand', better: 'down', unit: '' },
-  { key: 'mainRed', name: 'Times main went red', better: 'down', unit: '' },
+  { key: 'jamsByHand', name: 'Jams fixed by hand', better: 'down', unit: ' for each 10 merged tickets', count: 'jamsCount', of: 'merged', ofName: 'merged tickets' },
+  { key: 'mainRed', name: 'Times main went red', better: 'down', unit: ' for each 10 merges', count: 'redCount', of: 'merged', ofName: 'merges' },
   { key: 'buildMinutes', name: 'Median minutes building per PR', better: 'down', unit: ' minutes' },
   { key: 'reviewMinutes', name: 'Median minutes in review per PR', better: 'down', unit: ' minutes' },
-  { key: 'selfReviewMisses', name: 'PRs with no self-review', better: 'down', unit: '' }
+  { key: 'selfReviewMisses', name: 'PRs with no self-review', better: 'down', unit: '% of Dev PRs', count: 'missCount', of: 'selfPrs', ofName: 'Dev PRs' }
 ];
 const TARGETS = {
   roundsPerPr: { goal: 1.3, kind: 'atMost', text: 'Target: 1.3 or fewer, from 2.1.' },
@@ -118,6 +119,7 @@ function medianOf(list) {
   const s = [...list].sort((a, b) => a - b), m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : round1((s[m - 1] + s[m]) / 2);
 }
+const ratio = (top, base) => (base >= MIN_BASIS ? round1(top / base) : null);
 function weekOf(rows) {
   if (!rows.length) return null;
   const prs = sum(rows, 'prs'), per = (n) => (prs ? round1(n / prs) : null);
@@ -133,11 +135,12 @@ function weekOf(rows) {
     roundsPerPr: per(sum(rows, 'rounds')),
     fixNowPerPr: per(sum(rows, 'fixNow')),
     firstTryShare: prs ? Math.round((sum(rows, 'firstTry') / prs) * 100) : null,
-    jamsByHand: sum(rows, 'jams'),
-    mainRed: sum(rows, 'reds'),
+    jamsCount: sum(rows, 'jams'), redCount: sum(rows, 'reds'), missCount: sum(rows, 'selfMissed'), selfPrs: sum(rows, 'selfPrs'),
+    jamsByHand: ratio(sum(rows, 'jams') * 10, sum(rows, 'merged')),
+    mainRed: ratio(sum(rows, 'reds') * 10, sum(rows, 'merged')),
     buildMinutes: medianOf(rows.flatMap((r) => r.build || [])),
     reviewMinutes: medianOf(rows.flatMap((r) => r.review || [])),
-    selfReviewMisses: sum(rows, 'selfMissed')
+    selfReviewMisses: ratio(sum(rows, 'selfMissed') * 100, sum(rows, 'selfPrs'))
   };
 }
 
@@ -147,8 +150,11 @@ function verdictOf(measure, was, now) {
   return (now < was) === (measure.better === 'down') ? 'better' : 'worse';
 }
 const arrowOf = (was, now) => (was === null || now === null || was === now ? '→' : now > was ? '↑' : '↓');
+const rawOf = (m, w) => (m.count && w && w[m.count] !== undefined ? w[m.count] + ' of ' + w[m.of] + ' ' + m.ofName : null);
+const rawLine = (m, last, now) => (m.count ? [last && 'a week ago ' + last, now && 'now ' + now].filter(Boolean).join(', ') : '');
 const text = (m, v) => (v === null ? 'no number' : v + m.unit);
 function lineOf(m, last, now, verdict) {
+  if (m.count && last === null) return m.name + ': not enough to compare, fewer than ' + MIN_BASIS + ' ' + m.ofName + ' a week ago.';
   if (last === null) return m.name + ': ' + (now === null ? 'no number yet.' : text(m, now) + ' now, and no number a week ago yet.');
   if (now === null) return m.name + ': ' + text(m, last) + ' a week ago, no number now.';
   return m.name + ': ' + text(m, last) + ' a week ago, ' + text(m, now) + ' now, ' + (verdict === 'same' ? 'no change' : verdict) + '.';
@@ -183,8 +189,10 @@ function view(store, channel, now) {
   const measures = MEASURES.map((m) => {
     const last = get(windows.lastWeek, m.key), cur = get(windows.thisWeek, m.key), first = get(windows.firstWeek, m.key);
     const days = [daysOf(windows.firstWeek), daysOf(windows.lastWeek), daysOf(windows.thisWeek)];
-    const verdict = verdictOf(m, last, cur), sinceFirst = verdictOf(m, first, cur);
-    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), note: noteOf(m, days[0], days[1], days[2]), first, last, now: cur, arrow: arrowOf(last, cur), verdict, sinceFirst, line: lineOf(m, last, cur, verdict), target: targetOf(m, cur, windows) };
+    const verdict = verdictOf(m, last, cur), sinceFirst = verdictOf(m, first, cur), counted = !!m.count;
+    const raw = counted ? rawLine(m, rawOf(m, windows.lastWeek), rawOf(m, windows.thisWeek)) : '';
+    const enough = !counted || last !== null;
+    return { key: m.key, name: m.name, better: m.better, unit: m.unit, firstDays: daysOf(windows.firstWeek), lastDays: daysOf(windows.lastWeek), nowDays: daysOf(windows.thisWeek), note: noteOf(m, days[0], days[1], days[2]), first, last, now: cur, raw, firstRaw: counted ? rawOf(m, windows.firstWeek) : null, countNow: counted && windows.thisWeek ? windows.thisWeek[m.count] : null, arrow: enough ? arrowOf(last, cur) : '', verdict, sinceFirst, line: lineOf(m, last, cur, verdict), target: targetOf(m, cur, windows) };
   });
   const names = findings.NAMES, label = (w, n, k) => (w && w.labels[n] ? w.labels[n][k] : 0);
   const per = (w, n) => (w && w.prs ? round1(label(w, n, 'fixNow') / w.prs) : null);
