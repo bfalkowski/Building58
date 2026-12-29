@@ -78,6 +78,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
+import { scrub } from '../scrub.ts';
 import { typeFor } from '../jira-types.ts';
 import { partOfTitle, linkTypesOf, duplicateOf, parentFor, subtaskType, isSubtask } from '../jira-relations.ts';
 import type { LinkTypes } from '../jira-relations.ts';
@@ -387,7 +388,7 @@ function open(options?) {
   const tolerate = async (what, fn) => {
     try { await fn(); return true; } catch (e) {
       if (!refusedFor(e)) throw e;
-      console.error('Jira refused ' + what + ': ' + oneLine(e.message, 200));
+      console.error('Jira refused ' + oneLine(scrub(what), 200) + ': ' + oneLine(scrub(e.message), 200));
       return false;
     }
   };
