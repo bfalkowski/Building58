@@ -437,7 +437,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : restoring && body.role === 'pm' ? !!(restoring.spoke && !restoring.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, info: !!(own && own.info) || undefined, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -509,7 +509,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (own && typeof own.rules === 'string' && own.rules) args.push('--append-system-prompt', own.rules);
     if (role) skills.notice(channel);
     const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
-    const walls = seatFolderModule.deny(role, cwd);
+    const walls = seatFolderModule.deny(role || (body.role === 'acceptance' ? 'acceptance' : null), cwd);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     if (role === 'dev') settings.hooks = prGate.merge(settings.hooks);

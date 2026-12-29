@@ -29,7 +29,7 @@
 //   main-red-one-test     main goes red on one test, stuck-message.test.ts, that no open ticket names (the way back is the revert at 60 minutes, relay/main-revert.ts)
 //   stop-hook-lost        a Dev ends its turn while the relay restarts and its Stop hook is lost: the relay still shows it as working, and its screen shows the idle prompt (ticket 1968, part 3)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
-//   handed-ci-red         a task is handed over for CI that failed on its reviewed commit; 3 to 8 minutes later a newer commit is in CI (ticket 2116)
+//   handed-ci-red         a task is handed over for CI that failed on its reviewed commit; 3 to 8 minutes later a newer commit is in CI, or the same commit is green after a rerun (tickets 2116, 2359)
 //   handed-uncommitted    a task is handed over for an uncommitted checkout; 3 to 8 minutes later the Dev pushed, or only a scratch file is left (2116)
 //   handed-stalled-main   a task is handed over for "nothing moved it" while main was red; 3 to 8 minutes later main is green (2116)
 //   handed-update-stuck   a task is handed over because GitHub's update with main never changed the head; 3 to 8 minutes later the PR is not behind main (2131)
@@ -249,7 +249,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       const h = k.handed;
       if (!h.ended && now >= h.endAt) {
         h.ended = true;
-        if (h.kind === 'handed-ci-red') k.pr = { ...k.pr, headRefOid: h.head + 'n', statusCheckRollup: rng() < 0.5 ? green(now) : [] };
+        if (h.kind === 'handed-ci-red') { const same = rng() < 0.3, ok = rng() < 0.5; k.pr = { ...k.pr, headRefOid: same ? h.head : h.head + 'n', statusCheckRollup: same || ok ? green(now) : [] }; }
         if (h.kind === 'handed-uncommitted') h.checkout = 'clean';
         if (h.kind === 'handed-exhibit') h.exhibit = { verdict: 'meets_policy', commit: h.head };
         if (h.kind === 'handed-review-unlisted') h.review = 'merge';

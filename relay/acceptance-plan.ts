@@ -7,8 +7,12 @@
 //   success          every gate passed and the score is at or over the bar
 // The runner reports a score and the gates; it never reports the status, so it cannot claim a pass.
 // A score outside 0 to 1, a gate the scenario does not have, or a gate listed twice is refused.
+// briefOf() is what the one separate session is told: the scenario, and how to report. Nothing else ever holds the scenario text.
+// commentOf() is what goes on the PR, which a Dev and a reviewer read: the status, the score against the bar, and each gate's id
+// with pass or fail. It holds no scenario text and nothing the runner saw. It starts with MARK, so the Dev is not sent it as a review.
 import { oneLine, keepLines } from './clean.ts';
 
+const MARK = '<!-- office:acceptance -->';
 const STATUSES = ['success', 'partial_success', 'fail'];
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const unit = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
@@ -53,4 +57,21 @@ function judge(scenario, run, pr, at) {
   return { scenario: scenario.id, pr, status, score, bar: scenario.bar, gates, saw: keepLines(run.saw, 4000).trim(), at };
 }
 
-export { scenarioOf, judge, STATUSES, ID };
+function commentOf(status) {
+  const gates = status.gates.map((g) => '- ' + g.id + ': ' + (g.passed ? 'pass' : 'fail')).join('\n');
+  return MARK + '\n## Hidden acceptance check: ' + status.status + '\n' +
+    'Scenario ' + status.scenario + ' on PR ' + status.pr + ': score ' + status.score + ', bar ' + status.bar + '.' +
+    (status.status === 'fail' ? ' A goal gate failed, so this is a fail whatever the score.' : '') + '\n\nGoal gates:\n' + gates + '\n';
+}
+
+function briefOf(scenario, pr, page, cli) {
+  const gates = scenario.gates.map((g) => g.id + ' = ' + g.text).join('; ');
+  return ('You are the acceptance runner for PR ' + pr + '. You did not write or review it, and you do not change code, open a PR or file tickets. ' +
+    'Open the real room page at ' + page + ' in a browser and do this: ' + oneLine(scenario.goal, 4000) + ' ' +
+    'Goal gates, each must pass, and each needs what you saw: ' + gates + '. ' +
+    'Then give a satisfaction score from 0 to 1: how well the page did what the goal asked. Be honest, and do not round up. ' +
+    'Report once with bun "' + cli + '" accept-report, with this JSON on stdin: {"gates":[{"id":"<gate id>","passed":true,"saw":"what you saw"}],"score":0.0,"saw":"a short summary"}. ' +
+    'You never report the status: the relay works it out. Say what you could not check. Then stop.').replace(/\s+/g, ' ').trim();
+}
+
+export { scenarioOf, judge, commentOf, briefOf, STATUSES, ID, MARK };
