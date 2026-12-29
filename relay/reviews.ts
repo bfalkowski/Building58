@@ -198,7 +198,8 @@ async function firstReview(channel, pr, held) {
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
+  const trial = headToHead.isTrial(tasks.list(channel).find((t) => t.pr === pr));
+  const out = await startReview(channel, { from: held.from, pr, prompt: (trial ? headToHead.BLIND.trim() + ' ' : '') + prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); await startTrial(channel, pr, held, lessons); return; }
   const rec = c.prs[pr];
