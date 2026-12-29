@@ -215,3 +215,16 @@ test('the token rule: the Lead reaches the route only with its merge switch on, 
   assert.ok(!leadBrief('/r/relay', {}).includes('merge-pr'));
   assert.ok(!leadBrief('/r/relay', { autopilot: true, merge: true }).includes('merge-pr'));
 });
+
+test('two merge calls at once for one PR count the merge once and write one note', async (t) => {
+  const o = await office(t);
+  await verdict(o, 'merge');
+  await told(o);
+  const on = await lead(o, true);
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { autopilotMerges: 5 } })).status, 200);
+  const both = await Promise.all([ask(o, on.headers, { pr: PR, why: 'Twice at once' }), ask(o, on.headers, { pr: PR, why: 'Twice at once' })]);
+  assert.ok(both.some((r) => r.status === 200), JSON.stringify(both.map((r) => r.body)));
+  const ap = (await o.R.call('GET', '/autopilot')).body;
+  assert.strictEqual(ap.mergedToday, 1, 'counted once');
+  assert.strictEqual(ap.notes.filter((n) => /merged at the request of the Lead: Twice at once/.test(n.text)).length, 1, 'one note');
+});
