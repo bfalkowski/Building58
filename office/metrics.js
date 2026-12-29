@@ -1105,11 +1105,14 @@
       return (r.jams || []).filter(function (j) { return j.cameBack === true; }).map(function (j) { return { label: r.kinds[j.kind] || j.kind, ticket: j.ticket, pr: j.pr, at: j.at }; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
     }).catch(function () { return null; });
   }
+  var reads = 0;
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
+    var mine = ++reads;
     window.Loading.show(grid);
     loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer. Start it with bun run office, then press a range button to try again.' }, null]; }).then(function (both) {
+      if (mine !== reads) return;
       var r = both[0];
       window.Loading.hide(grid);
       if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay could not build the metrics. Press a range button to try again, and if this stays, check the relay\'s log.'); return; }
