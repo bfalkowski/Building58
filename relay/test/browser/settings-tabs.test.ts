@@ -1,4 +1,4 @@
-// Settings in tabs on the room page (relay/test/browser/page.ts, WebGL off): it opens on Trust, each tab
+// Settings in tabs on the room page (relay/test/browser/page.ts, no 3D scene): it opens on Trust, each tab
 // shows only its settings, search finds a setting on another tab and opens it, a setting changed from its
 // default shows the mark and its tab the count, and the tabs work from the keyboard and on a narrow window.
 import assert from 'node:assert';
@@ -6,7 +6,7 @@ import test from 'node:test';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 const openSettings = async (p) => { await p.page.click('#cc-settings'); await p.page.locator('#settings[open]').waitFor(); };
@@ -66,7 +66,7 @@ pageTest('a setting changed from its default shows the mark, and its tab shows t
   await count('autopilot').waitFor();
   assert.strictEqual(await count('autopilot').innerText(), '2');
   assert.strictEqual(await count('chat').innerText(), '1');
-  assert.strictEqual(await count('room').isVisible(), false, 'no count when nothing changed');
+  assert.strictEqual(await count('roles').isVisible(), false, 'no count when nothing changed');
   assert.strictEqual(await page.locator('#set-tab-autopilot').getAttribute('aria-label'), 'Autopilot, 2 changed');
   await page.click('#set-tab-autopilot');
   const row = page.locator('#set-cfg-autopilot .set-row', { has: page.locator('input[aria-label^="WIP limit"]') });

@@ -8,9 +8,9 @@ import test from 'node:test';
 import assert from 'node:assert';
 const { office, pageTest } = await import('./page.ts');
 
-let o;
-test.before(async () => { o = await office(); });
-test.after(() => o && o.stop());
+let o, full;
+test.before(async () => { o = await office({ scene: false }); full = await office(); });
+test.after(async () => { if (o) await o.stop(); if (full) await full.stop(); });
 const get = () => o;
 
 type Mode = 'hold' | 'fail' | 'pass';
@@ -69,7 +69,7 @@ for (const panel of PANELS) {
   });
 }
 
-pageTest('Activity shows its first line, and not Loading, once the room is open', get, async (p) => {
+pageTest('Activity shows its first line, and not Loading, once the room is open (the full page: the first line comes from the scene)', () => full, async (p) => {
   await p.open();
   await p.page.locator('#feed li').first().waitFor({ state: 'attached' });
   assert.strictEqual(await p.page.locator('#activity .loading').count(), 0);

@@ -431,11 +431,11 @@ test('New tickets per merged PR counts what sessions filed in the range, and a r
 
 test('checks before a start count those the relay answered by code against those sent to the PM, by day and in all', () => {
   const none = plan.build(INPUT).pm;
-  assert.deepStrictEqual([none.available, none.checks.byCode, none.checks.toPm], [false, 0, 0]);
-  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), byCode: 1 }, { at: ago(1), byCode: 1 }, { at: ago(1), toPm: 1 }] }).pm;
+  assert.deepStrictEqual([none.available, none.checks.byCode, none.checks.toPm, none.checks.unanswered], [false, 0, 0, 0]);
+  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), byCode: 1 }, { at: ago(1), byCode: 1 }, { at: ago(1), toPm: 1 }, { at: ago(1), unanswered: 1 }] }).pm;
   assert.strictEqual(d.available, true);
-  assert.deepStrictEqual([d.checks.byCode, d.checks.toPm], [2, 1]);
-  assert.deepStrictEqual(d.checks.days[7], { day: iso(NOW).slice(0, 10), byCode: 2, toPm: 1 });
+  assert.deepStrictEqual([d.checks.byCode, d.checks.toPm, d.checks.unanswered], [2, 1, 1]);
+  assert.deepStrictEqual(d.checks.days[7], { day: iso(NOW).slice(0, 10), byCode: 2, toPm: 1, unanswered: 1 });
   assert.deepStrictEqual(d.days[7].checked, 0, 'the verdict counts are unchanged');
 });
 

@@ -848,6 +848,27 @@
  },
  {
   "section": "routes",
+  "name": "getAcceptanceRun",
+  "method": "GET",
+  "path": "/channels/{channel}/acceptance/run",
+  "about": "The hidden scenario run that is going: the terminal, the scenario id and the PR number, or running: null. It never holds the scenario text."
+ },
+ {
+  "section": "routes",
+  "name": "startAcceptanceRun",
+  "method": "POST",
+  "path": "/channels/{channel}/acceptance/run",
+  "about": "{\"scenario\", \"pr\"}: the person starts one hidden scenario on one PR, by hand. pr is the PR's link. The relay starts a separate session (role acceptance), not the PR's Dev or reviewer, and types it a brief that holds the scenario, which no other brief holds. 404 no_scenario when the scenario is not kept, 409 running while one runs, 403 for a session's token."
+ },
+ {
+  "section": "routes",
+  "name": "postAcceptanceReport",
+  "method": "POST",
+  "path": "/channels/{channel}/acceptance/report",
+  "about": "The runner's own token only: {\"gates\":[{\"id\",\"passed\",\"saw\"}], \"score\", \"saw\"}. The relay works out the status (a gate that failed or was not checked is a fail whatever the score), posts it on the PR as a comment with the score, the bar and each gate's id with pass or fail, then writes status.json. 400 bad_report for a score outside 0 to 1 or a gate the scenario does not have, 502 gh when the comment could not be posted (nothing is kept, report again), 409 reported after one report."
+ },
+ {
+  "section": "routes",
   "name": "startHuddle",
   "method": "POST",
   "path": "/channels/{channel}/huddle",

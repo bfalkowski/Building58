@@ -697,6 +697,7 @@ function workOf(channel, t) {
   if (t.role === 'manager') return work('manager', null, null, 'Manager · watches the room');
   if (t.role === 'coo') return work('coo', null, null, 'COO · report on the room');
   if (t.role === 'security') return work('security', null, null, 'Security · report on access');
+  if (t.role === 'acceptance') return work('acceptance', null, null, 'Acceptance · hidden scenario');
   if (t.lead) return work('lead', null, null, t.title ? 'The Lead · ' + t.title : 'The Lead');
   if (t.role === 'reviewer') {
     const live = t.pr && tasksOf(channel).find((x) => x.ticket && (x.pr === t.pr || x.history.some((h) => h.type === 'pr' && h.pr === t.pr)));

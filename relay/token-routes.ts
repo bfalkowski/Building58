@@ -12,7 +12,7 @@ function managerReaches(method, rest) {
 
 function tokenReaches(agent, method, rest, seat?) {
   if (agent.role === 'manager' && !agent.lead) return managerReaches(method, rest);
-  const proposer = agent.role === 'coo' || agent.role === 'security';
+  const proposer = agent.role === 'coo' || agent.role === 'security' || agent.role === 'acceptance';
   const plays = method === 'POST' && rest === '/play';
   return !!((plays || (seat ? method === 'POST' && (rest === '/commands' || rest === '/terminals/context') : ((rest === '/tickets' && !(proposer && method !== 'GET')) || (!proposer && /^\/chat(\/[\w-]{1,64})?$/.test(rest)) || (agent.lead && method === 'GET' && rest === '/floor') || (method === 'GET' && rest === '/rules') || (method === 'GET' && rest === '/lessons') || (!proposer && method === 'POST' && rest === '/lessons') ||
     (agent.board && ((method === 'GET' && rest === '/tasks') || (method === 'POST' && (rest === '/floor/stop' || rest === '/floor/end-job' || /^\/(tasks|tickets)\/[^/]+\/move$/.test(rest))))) ||
@@ -24,6 +24,7 @@ function tokenReaches(agent, method, rest, seat?) {
     (method === 'GET' && rest === '/failures') ||
     (agent.role === 'coo' && ((method === 'GET' && rest === '/officers/coo/measures') || (method === 'POST' && rest === '/officers/coo/report'))) ||
     (agent.role === 'security' && ((method === 'GET' && rest === '/officers/security/measures') || (method === 'POST' && rest === '/officers/security/report'))) ||
+    (agent.role === 'acceptance' && method === 'POST' && rest === '/acceptance/report') ||
     ((agent.role === 'reviewer' || !!agent.reviewOf) && method === 'POST' && rest === '/autopilot/verdict') ||
     ((agent.role === 'pm' || agent.lead) && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/order$/.test(rest)) ||
     ((agent.role === 'pm' || agent.lead) && method === 'POST' && /^\/tickets\/[\w-]{1,64}\/(edit|propose)$/.test(rest)) ||
