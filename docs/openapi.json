@@ -9948,6 +9948,12 @@
                   "prs": {
                     "type": "number"
                   },
+                  "before": {
+                    "type": "number"
+                  },
+                  "after": {
+                    "type": "number"
+                  },
                   "without": {
                     "type": "number"
                   },
@@ -9960,6 +9966,8 @@
                 },
                 "required": [
                   "prs",
+                  "before",
+                  "after",
                   "without",
                   "share"
                 ],
