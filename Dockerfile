@@ -89,6 +89,8 @@ RUN cd /opt/building58 && bun install --frozen-lockfile --production && rm -rf /
 # docker/start.sh starts as root, sets who owns what, and runs the room as node.
 USER root
 WORKDIR /home/node
+# The image's own version: docker/image-needs.json names the smallest the code needs (relay/image-need.ts). Raise both together.
+ENV IMAGE_VERSION=1
 ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800
 
