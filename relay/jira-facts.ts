@@ -15,7 +15,7 @@ import { scrub } from './scrub.ts';
 
 export const FACTS = ['agent', 'reviewer', 'prLink', 'reviewRounds', 'findingsFixed', 'tokens', 'mergeCommit'] as const;
 export type Fact = (typeof FACTS)[number];
-const NUMBERS: string[] = ['reviewRounds', 'findingsFixed', 'tokens'];
+export const NUMBER_FACTS: string[] = ['reviewRounds', 'findingsFixed', 'tokens'];
 export const COMPONENTS = ['relay', 'office', 'shared', 'docs', 'deploy'];
 const PRIORITY = { high: 'High', normal: 'Medium', low: 'Low' };
 const norm = (s: unknown) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -51,7 +51,7 @@ export function namesOf(env: Record<string, string | undefined> | undefined, giv
 
 export function factValue(key: string, value: unknown, field: { type?: string }): string | number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-  if (NUMBERS.includes(key)) {
+  if (NUMBER_FACTS.includes(key)) {
     const n = Number(value);
     return field.type === 'number' && Number.isInteger(n) && n >= 0 ? n : undefined;
   }

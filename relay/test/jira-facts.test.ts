@@ -153,3 +153,18 @@ test('the start check says in one line what the project lacks of this', async ()
   const ok: any = await check({ ...env, RELAY_JIRA_FIELD_TOKENS: '' }, ((u, init) => fetch(String(u).replace('https://x.atlassian.net', full.url), init)) as typeof fetch);
   assert.doesNotMatch(String(ok.note), /no priority|no .*component|no .*field/);
 });
+
+test('a person\'s components and priority in Jira are kept, and a field of the wrong type is skipped', async () => {
+  const r = await rig('store', { fields: [{ id: 'customfield_9', name: 'Tokens used', custom: true, schema: { type: 'string' } }, FIELDS[0]] });
+  const t = await r.store.create('p', fields({ priority: 'high' }));
+  const issue = r.f.issues.get(t.id);
+  issue.components = ['Other'];
+  issue.priority = 'Highest';
+  await r.store.update('p', t.id, { body: 'changed' });
+  assert.strictEqual(issue.priority, 'Highest', 'the room does not undo a priority a person set in Jira');
+  await r.store.update('p', t.id, { priority: 'low' });
+  assert.strictEqual(issue.priority, 'Low', 'but a change in the room goes to Jira');
+  await r.link(t.id, { url: PR, status: 'open', files: ['relay/a.ts'], facts: { reviewer: 'Rae', tokens: 5 } });
+  assert.deepStrictEqual(issue.components, ['Other', 'relay']);
+  assert.deepStrictEqual(issue.custom, { customfield_1: 'Rae' }, 'a text field for a number fact gets nothing');
+});

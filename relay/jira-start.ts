@@ -63,7 +63,7 @@ async function check(env, doFetch: typeof fetch = fetch) {
   const has = (all, name) => !all || all.some((x) => x && sameName(x.name, name));
   const wanted = namesOf(e), fieldList = Object.keys(wanted).length ? await list('/field') : null;
   const lackingFacts: string[] = [];
-  for (const [name, all] of [['priority High', await list('/priority')], ['resolution Won\'t Do', await list('/resolution')]] as const) if (!has(all, name.split(' ').slice(1).join(' '))) lackingFacts.push(name);
+  for (const [label, name, all] of [['priority', 'High', await list('/priority')], ['resolution', 'Won\'t Do', await list('/resolution')]] as const) if (!has(all, name)) lackingFacts.push(label + ' ' + name);
   const comps = await list('/project/' + s.project + '/components');
   const noComps = comps ? COMPONENTS.filter((c) => !has(comps, c)) : [];
   if (noComps.length) lackingFacts.push('component ' + noComps.join(', '));

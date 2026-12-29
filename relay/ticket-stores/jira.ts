@@ -94,7 +94,7 @@ import { partOfTitle, linkTypesOf, duplicateOf, parentFor, subtaskType, isSubtas
 import type { LinkTypes } from '../jira-relations.ts';
 import * as state from '../state.ts';
 import { reader } from '../jira-changes.ts';
-import { FACTS, namesOf, priorityOf, resolutionFor, componentsOf, factValue, sameName } from '../jira-facts.ts';
+import { FACTS, NUMBER_FACTS, namesOf, priorityOf, resolutionFor, componentsOf, factValue, sameName } from '../jira-facts.ts';
 import type { Fact } from '../jira-facts.ts';
 import { DEFAULT_MAP, STATUSES, STAGES, KEYS, resolve, missing, workerLabel } from '../jira-columns.ts';
 
@@ -288,7 +288,7 @@ function open(options?) {
     const hit = NAMES.agent ? find(NAMES.agent, ['string']) : null;
     agentId = hit ? String(hit.id) : null;
     for (const k of FACTS) {
-      const f = NAMES[k] && k !== 'agent' ? find(NAMES[k], ['string', 'number']) : null;
+      const f = NAMES[k] && k !== 'agent' ? find(NAMES[k], [NUMBER_FACTS.includes(k) ? 'number' : 'string']) : null;
       if (f) factFields.set(k, { id: String(f.id), type: f.schema ? f.schema.type : 'string' });
     }
     agentLooked = true;
@@ -378,14 +378,11 @@ function open(options?) {
     if (!PRIORITIES.includes(ticket.priority)) ticket.priority = 'normal';
     return ticket;
   };
-  const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS() + '&properties=' + PROP, undefined, allow);
+  const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS() + ',components' + '&properties=' + PROP, undefined, allow);
 
-  const lists = new Map<string, string[]>();
-  async function listOf(path, pick) {
-    if (!lists.has(path)) {
-      try { const all = await call('GET', path); lists.set(path, (Array.isArray(all) ? all : []).map((r) => String(r && r[pick] || '')).filter(Boolean)); } catch (e) { if (e && (e.down || e.status === 401)) throw e; lists.set(path, []); }
-    }
-    return lists.get(path) as string[];
+  let priorities: string[] | null = null;
+  async function namesAt(path) {
+    try { const all = await call('GET', path); return (Array.isArray(all) ? all : []).map((r) => String(r && r.name || '')).filter(Boolean); } catch (e) { if (e && (e.down || e.status === 401)) throw e; return []; }
   }
   async function resolutionOf(name) {
     if (!name) return null;
@@ -480,19 +477,17 @@ function open(options?) {
     }
     const wanted = componentsOf(link.files);
     if (wanted.length) {
-      const have = await listFor(project, 'components');
-      const names = wanted.map((w) => have.find((h) => same(h, w))).filter(Boolean);
-      if (names.length) await put('the components', { components: names.map((name) => ({ name })) });
+      const have = await namesAt('/project/' + keyOf(project) + '/components');
+      const names = wanted.map((w) => have.find((h) => sameName(h, w))).filter(Boolean) as string[];
+      const now = await readOne(key, [404]);
+      const kept = ((now && now.fields.components) || []).map((c) => String(c && c.name || '')).filter((c) => c && !names.includes(c));
+      if (names.length) await put('the components', { components: kept.concat(names).map((name) => ({ name })) });
     }
     const version = oneLine(scrub(String(facts.fixVersion || '')), 100);
     if (version) {
-      const hit = (await listFor(project, 'versions')).find((v) => same(v, version));
+      const hit = (await namesAt('/project/' + keyOf(project) + '/versions')).find((v) => sameName(v, version));
       if (hit) await put('the fix version', { fixVersions: [{ name: hit }] });
     }
-  }
-  async function listFor(project, what) {
-    const k = keyOf(project);
-    return listOf('/project/' + k + '/' + what, 'name');
   }
   async function blockersCheck(project, ticket, now) {
     const want = canBlock() ? (ticket.blockedBy || []).map(String).filter((b) => ISSUE.test(b)) : [];
@@ -572,8 +567,9 @@ function open(options?) {
       if (have !== want) fields[agentId] = want;
     }
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
-    const named = (await listOf('/priority', 'name')).find((n) => sameName(n, priorityOf(ticket.priority)));
-    if (named && !(f && f.priority && same(f.priority.name, named))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
+    if (!priorities) priorities = await namesAt('/priority');
+    const named = priorities.find((n) => sameName(n, priorityOf(ticket.priority)));
+    if (named && !(f && f.labels.includes(LABEL + 'priority-' + ticket.priority))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
     const room = roomOf(ticket);
     if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
