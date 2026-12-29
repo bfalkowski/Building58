@@ -25,7 +25,8 @@ const quote = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
 const TRAILERS = [
   'trailers=; [ -n "$3" ] && trailers=no',
-  'case " $(ps -o args= -p "$PPID" 2>/dev/null) " in *" --amend "*) trailers=no ;; esac',
+  'parent="$(tr "\\000" " " < "/proc/$PPID/cmdline" 2>/dev/null || ps -o args= -p "$PPID" 2>/dev/null)"',
+  'case " $parent " in *" --amend "*) trailers=no ;; esac',
   'case "$2" in ""|message|template) ;; *) trailers=no ;; esac',
   'for state in rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD; do [ -e "$(git rev-parse --git-path "$state" 2>/dev/null)" ] && trailers=no; done',
   'if [ -z "$trailers" ] && [ -n "$ROOM_ROLE" ]; then',
