@@ -1,5 +1,6 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
 // person turns on and off with one switch.
+// Each counted review verdict calls hooks.reviewVerdict with the review text (judgePost); relay/tickets.ts makes one Jira comment from it (ticket 2257, part 2).
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
@@ -417,6 +418,8 @@ async function judgePost(channel, t) {
   await openGate(channel, pr, v);
   prComments.reviewPosted(channel, pr, url);
   reviews.reviewCounted(channel, pr);
+  const body = await commentBody(url).catch(() => null);
+  if (body !== null) for (const fn of hooks.reviewVerdict.fns) { try { fn(channel, pr, { url, kind: v.kind, commit: v.commit, body }); } catch (e) { console.error('A review verdict callback failed: ' + e.message); } }
 }
 hooks.reviewPosted((channel, t) => { checking.set(t.sessionId, judgePost(channel, t).finally(() => checking.delete(t.sessionId))); });
 hooks.reviewDone(async (channel, t) => {

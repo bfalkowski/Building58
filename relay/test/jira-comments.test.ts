@@ -94,3 +94,76 @@ test('a comment the store refuses is logged, does not throw, and the state is tr
   await comments.observe('p', task, 'created');
   assert.strictEqual(logs.length, 1);
 });
+
+const REVIEW = [
+  'Review of abc1234', 'Verdict: merge', '',
+  '- Fix now: tidy the name.', '',
+  'Criteria:', '1. Met: a PR with evidence gives one comment', '2. Not met: the CI line is missing', ''
+].join('\n');
+
+test('a PR with an Evidence section gives one evidence comment, and one with none says no evidence was given', async () => {
+  const { comments, task, texts } = await room();
+  task.pr = PR;
+  const body = '## Summary\nx\n\n## Evidence\nRan bun run test: 12 pass.\nBlast radius: the comments file.\n\n## Notes\nnot this';
+  await comments.evidence('p', task, { body, head: 'aaa' });
+  await comments.evidence('p', task, { body, head: 'aaa' });
+  assert.strictEqual(texts().length, 1, 'the same head gives no second comment');
+  assert.match(texts()[0], /Ran bun run test: 12 pass/);
+  assert.doesNotMatch(texts()[0], /not this|Summary/);
+  await comments.evidence('p', task, { body: '## Summary\nonly this', head: 'bbb' });
+  assert.strictEqual(texts().length, 2, 'a new head gives a new comment');
+  assert.match(texts()[1], /none was given/);
+  assert.match(texts()[1], new RegExp(PR));
+});
+
+test('long evidence is cut with the PR link for the rest, and a key in it is scrubbed', async () => {
+  const { comments, task, texts } = await room();
+  task.pr = PR;
+  await comments.evidence('p', task, { body: '## Evidence\ntoken=abcd1234efgh5678\n' + 'word '.repeat(1000), head: 'ccc' });
+  assert.doesNotMatch(texts()[0], /abcd1234efgh5678/);
+  assert.match(texts()[0], /The rest is in the PR/);
+  assert.ok(texts()[0].length < 2200);
+});
+
+test('a merge verdict gives one comment with each criterion and its answer, and the same review gives no second one', async () => {
+  const { comments, task, texts } = await room();
+  const url = PR + '#issuecomment-5';
+  await comments.review('p', task, { url, kind: 'merge', body: REVIEW });
+  await comments.review('p', task, { url, kind: 'merge', body: REVIEW });
+  assert.strictEqual(texts().length, 1);
+  assert.match(texts()[0], /verdict: merge/);
+  assert.match(texts()[0], /Blocking findings: 0\. Fix-now findings: 1/);
+  assert.match(texts()[0], /met: a PR with evidence gives one comment/);
+  assert.match(texts()[0], /not met: the CI line is missing/);
+  assert.match(texts()[0], /issuecomment-5/);
+});
+
+test('the CI line names the checks, says all were green, and gives the run link, once for a PR', async () => {
+  const { comments, task, texts } = await room();
+  task.pr = PR;
+  const checks = [{ name: 'pipeline', conclusion: 'SUCCESS' }, { name: 'test controls', conclusion: 'SKIPPED' }];
+  await comments.ci('p', task, { checks, url: 'https://github.com/o/r/actions/runs/9' });
+  await comments.ci('p', task, { checks, url: 'https://github.com/o/r/actions/runs/9' });
+  assert.strictEqual(texts().length, 1);
+  assert.match(texts()[0], /2 checks ran \(pipeline, test controls\), all green/);
+  assert.match(texts()[0], /runs\/9/);
+  const red = await room();
+  red.task.pr = PR;
+  await red.comments.ci('p', red.task, { checks: [{ name: 'pipeline', conclusion: 'FAILURE' }], url: null });
+  assert.match(red.texts()[0], /not all green: pipeline/);
+});
+
+test('a store that refuses an evidence comment is logged, and the next comment still goes', async () => {
+  const logged: string[] = [];
+  let refuse = true;
+  const sent: string[] = [];
+  const store = { addNote: async (_c, _id, note) => { if (refuse) throw new Error('refused'); sent.push(note.text); } };
+  const comments = create({ store, file: path.join(dir, 'refuse.json'), log: (t) => logged.push(t) });
+  const task: any = { ticket: 'B58-1', ticketAt: 'x', pr: PR, state: 'building' };
+  await comments.evidence('p', task, { body: '## Evidence\nok', head: 'a' });
+  assert.match(logged[0], /Could not comment on B58-1/);
+  refuse = false;
+  await comments.review('p', task, { url: PR + '#issuecomment-1', kind: 'fix', body: REVIEW });
+  await comments.evidence('p', task, { body: '## Evidence\nok', head: 'a' });
+  assert.strictEqual(sent.length, 2, 'the refused comment is tried again, and the review went');
+});
