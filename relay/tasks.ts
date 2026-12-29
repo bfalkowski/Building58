@@ -256,7 +256,7 @@ function briefing(task, sink?: Sink[]) {
   const lint = kept('lint', lintLine(task.worktree) + (isLink(path.join(task.worktree, MODULES)) ? MODULES_LINE : ''));
   const browserTests = kept('browserTests', ' Run only the browser test files you changed; CI runs the rest.');
   const flaky = kept('flaky', ' If ' + testCommand() + ' fails in files you did not touch, run it on ' + task.base + ' in a fresh checkout (origin/' + task.base + ' if the repo has a remote) before you stop or ask. If the failing test is a known flake in code your PR does not touch, say so on the flaky ticket with bun ' + path.join(import.meta.dirname, 'ticket.ts') + ' note, and stop. The relay reruns that job once, so do not rerun, retry or sleep.');
-  const prBody = kept('prBody', ' Before you run gh pr create, write the PR body to ' + prOpen.BODY_FILE + ' in your checkout with the Write tool, not with a heredoc, then run gh pr create with --body-file ' + prOpen.BODY_FILE + '. If auto mode refuses the command, stop and say so: the file stays, and when your turn ends with the branch pushed and no PR, the relay opens the PR from that file.');
+  const prBody = kept('prBody', ' Before you run gh pr create, write the PR body to ' + prOpen.BODY_FILE + ' in your checkout with the Write tool, not with a heredoc, then run git push as one command and gh pr create with --body-file ' + prOpen.BODY_FILE + ' as another, never both in one, so one refusal does not lose both. The hook that holds gh pr create counts a review that was done: read the diff and write your findings or "no findings" after the code-review call. Never edit the Skills run line to pass it. If auto mode refuses the command, stop and say so: the file stays, and when your turn ends with the branch pushed and no PR, the relay opens the PR from that file.');
   const checks = kept('checks', ' Then run gh pr checks --watch on it. If a check fails, fix it on this branch, push, and watch again. Say the work is ready only once every check passes, also after each push. If gh reports no checks, ask again in a minute, then say so in the PR. Run gh from your checkout. When a command writes a file for gh pr edit, stop if the file is empty: join the steps with &&.');
   const waits = kept('waits', ' Never put sleep in front of a command. Never loop on a log line or a background command. To wait for one run bun ' + path.join(import.meta.dirname, 'wait.ts') + ' --limit <seconds> -- <command>: it ends it at the limit, exit 124. Other loops need a counter. Monitor with an until-loop also waits: load it first with ToolSearch "select:Monitor".');
   const workflows = kept('workflows', ' If the change touches a file under .github/workflows, GitHub refuses the room\'s App any push that holds it, so the person pushes that commit as themselves. GitHub refuses the whole push if any commit in it changes a workflow file, so decide before you commit. If the branch also holds other work, commit that here, push and open the PR. Then run git switch -c on a branch named like this one with -workflow added, started from origin/' + task.base + ', commit the workflow change there alone, and run git push once so the room sees the refusal and puts Push this as you on Needs you. Then check out ' + task.branch + ' again. If the branch holds only the workflow change, commit it here and run git push once. Then stop: say the commit is ready, which branch holds it, and that the person pushes it and opens the PR.');
@@ -299,6 +299,8 @@ import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as pushHold from './push-hold.ts';
+import * as pushHoldHooks from './push-hold-hooks.ts';
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
 const counted = (channel, t) => counts(t) && !!(t.bringBack || terminal.find(channel, t.owner && t.owner.terminal));
 const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counted(channel, t)).length + (creating.get(channel) || 0);
@@ -354,6 +356,8 @@ async function createTask(channel, body, ctx) {
     await serial(top + '#modules', () => linkModules(top, worktree, checked.start));
     mergeDriver.ensure(top);
     await excludeBody(top);
+    const gitDir = pushHold.gitDirOf(worktree);
+    if (gitDir) pushHoldHooks.ensure(worktree, gitDir);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }
@@ -416,7 +420,7 @@ async function setUpThenBrief(channel, task, top, terminalId) {
   deliver(channel, task, terminalId, made);
 }
 function startWorker(channel, task, ctx, body, rules, resume?) {
-  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules, model: task.desk && task.desk.model });
+  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules, ticket: task.ticket, model: task.desk && task.desk.model });
   if (r.status < 400) task.owner = { terminal: r.body.id, sessionId: r.body.sessionId };
   return r;
 }
