@@ -10,7 +10,7 @@ With it on and bubblewrap working, the `sandbox` block of Claude Code goes in th
 - Reads refused: the state folder, the folder that holds the repo's main checkout, so other checkouts, the state folder's tokens and `.env` are closed. The checkout and the shared git folder are allowed back in.
 - Network: only the hosts on `relay/egress-hosts.json`, the list the egress proxy enforces (`docs/manual/egress.md`).
 - No way out: `allowUnsandboxedCommands` is false, so a command that fails in the sandbox is not offered a run outside it.
-- The one command outside the sandbox is the room's own tool, `bun relay/ticket.ts` (and `node`, and the full path), which must reach the relay on localhost with the session's token.
+- The one command outside the sandbox is the room's own tool, `bun <the relay's folder>/ticket.ts` (and `node`), by its full path only, which must reach the relay on localhost with the session's token. A relative `bun relay/ticket.ts` is a file in the session's own checkout, which it can write, so it is not excluded and runs inside the sandbox, where it cannot reach the relay. A session uses the full path, as the manager's and the officers' briefs already do.
 - Game seats get no block: they have their own wall (`relay/seat-boundary.ts`).
 - Traces, transcripts and metrics stay readable by the relay: the sandbox is around a session's commands, not around Claude Code, its hooks or the relay.
 
@@ -34,7 +34,7 @@ Turn it on only after `relay/test/session-sandbox.test.ts` passes on the real se
 | `bun install` | writes `~/.bun/install/cache` and `node_modules` links; fetches from `registry.npmjs.org` | the cache folder for write. The host is on the egress list. A `node_modules` that is a link into the room's shared packages is read-only by design (CLAUDE.md) |
 | browser tests (Playwright) | Chromium makes its own user namespace inside bubblewrap's, which may be refused | not decided: run the browser test on the real server first. If it fails, the smallest rule is to list that one command in `excludedCommands`, which the person approves. Not set here |
 | `gh` (pr create, pr checks) | reads `~/.config/gh` and calls `api.github.com` | the host is on the egress list. The token comes in the environment (`sessionEnv.ghEnv`), so no file rule is needed |
-| `bun relay/ticket.ts` | needs the relay on localhost, which the sandbox's network does not reach | in `excludedCommands`. Already in the block |
+| `bun relay/ticket.ts` | needs the relay on localhost, which the sandbox's network does not reach | the full path in `excludedCommands`. Already in the block. The relative form breaks: Devs must call the tool by its full path, which the Dev brief does not say yet (follow-up) |
 | tests that start a relay on a port | binds and connects on localhost | `network.allowLocalBinding` true, only if the real-server test shows it is refused. Not set here |
 
 This table comes from reading the code and the image, because the session that wrote it had no bubblewrap and its kernel refused user namespaces (`unshare -U` failed). Each row marked "only if" must be run on the real server, and a fence is never widened to make one pass: name the command and ask the person.
@@ -49,6 +49,6 @@ This table comes from reading the code and the image, because the session that w
 
 - What a session does with its own checkout, its git folder, and the one token it holds.
 - Anything Claude Code does itself (its Read, Edit and Write tools, which have their own deny rules in `relay/seat-folder.ts`), and its hooks.
-- `bun relay/ticket.ts`, which runs outside it.
+- The room's ticket tool by its full path, which runs outside it.
 - CPU and memory (`docs/manual/session-cgroups.md`), and the cost of a session that uses its whole share.
 - A bug in bubblewrap, and a session on a computer with no bubblewrap or no user namespace (a Mac uses its own `sandbox-exec` for game seats, `relay/seat-boundary.ts`).

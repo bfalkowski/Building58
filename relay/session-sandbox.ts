@@ -14,8 +14,8 @@
 //   network    only the hosts on the egress list (relay/egress-hosts.json), the same list the egress proxy
 //              enforces, so the sandbox adds no host of its own.
 //   excluded   the room's own tool, ticket.ts, which must reach the relay on localhost and runs with the session's
-//              token only. This is the one command outside the sandbox, and it is the same list as ROOM_TOOLS in
-//              relay/terminal.ts.
+//              token only. This is the one command outside the sandbox, and it is excluded by its full path in the relay's own folder only.
+//              A relative relay/ticket.ts is a file in the session's own checkout, which it can write, so excluding it would let a session run anything outside the sandbox.
 // probe() says whether bubblewrap can make the namespaces it needs here, once, by running it. Where it cannot,
 // sessions start as before and the relay logs why (docs/manual/session-sandbox.md). A container usually needs
 // the package bubblewrap, and a seccomp profile that lets an unprivileged user make a user namespace: that is a
@@ -30,7 +30,7 @@ import { loadHosts } from './egress-proxy.ts';
 
 const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return path.resolve(p); } };
 const uniq = (list) => [...new Set(list.filter(Boolean))];
-const ticketTool = (relayDir) => ['bun', 'node'].flatMap((run) => [run + ' relay/ticket.ts', run + ' ' + path.join(relayDir, 'ticket.ts')]);
+const ticketTool = (relayDir) => ['bun', 'node'].map((run) => run + ' ' + path.join(relayDir, 'ticket.ts'));
 
 function commonGitDir(cwd) {
   try {
