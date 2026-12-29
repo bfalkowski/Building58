@@ -80,3 +80,26 @@ test('the top labels of the last 14 days, for the Dev list', () => {
   const list = [mk('logic', null, 'a', { at: now - 1000 }), mk('logic', null, 'b', { at: now - 1000 }), mk('scope', null, 'c', { at: now - 1000 }), mk('other', null, 'd', { at: now - 1000 }), mk('security', null, 'e', { at: now - 20 * 86400000 })];
   assert.deepStrictEqual(f.top(list, now, 14, 5), [{ label: 'logic', count: 2 }, { label: 'scope', count: 1 }]);
 });
+
+test('parse keeps a .ts, .tsx, .mts and .d.ts path as file and line, and a text with no path as null', () => {
+  const one = (t) => f.parse('- [logic] fix now, technical: ' + t).findings[0];
+  assert.deepStrictEqual([one('relay/x.ts:12 wrong').file, one('relay/x.ts:12 wrong').line], ['relay/x.ts', 12]);
+  assert.strictEqual(one('shared/a.tsx:3 bad').file, 'shared/a.tsx');
+  assert.strictEqual(one('relay/b.mts bad').file, 'relay/b.mts');
+  assert.strictEqual(one('shared/types.d.ts:4 bad').file, 'shared/types.d.ts');
+  assert.strictEqual(one('relay/c.json:4 bad').file, 'relay/c.json');
+  assert.strictEqual(one('nothing here names a path').file, null);
+});
+test('a dropped .ts finding is fixed when the new commits changed the file, a false alarm when they did not', () => {
+  const mine = () => f.parse('- [test-timing] fix now, technical: relay/gh.ts:42 waits a fixed time').findings;
+  const changed = mine(), left = mine();
+  f.resolve(changed, [], { answered: true, touched: ['relay/gh.ts'] });
+  f.resolve(left, [], { answered: true, touched: ['relay/other.ts'] });
+  assert.deepStrictEqual([changed[0].state, left[0].state], ['fixed', 'false-alarm']);
+});
+test('repeats matches a .ts finding with new wording by label and file', () => {
+  const early = f.parse('- [logic] fix now, technical: relay/gh.ts:42 waits a fixed time').findings;
+  const later = f.parse('- [logic] fix now, technical: relay/gh.ts:50 something entirely different').findings;
+  f.resolve(early, later, { answered: true, touched: ['relay/gh.ts'] });
+  assert.strictEqual(early[0].state, 'open');
+});

@@ -5,6 +5,7 @@
 // brackets, as "- [test-timing] fix now, technical: text in a file and line". A finding with no label, or
 // with one that is not in LABELS, counts as other, and the parse says which lines had none or an unknown one.
 // A list line with no label counts only when it says blocking, fix now or follow-up.
+// A finding's file is a path that ends in .ts, .tsx, .mts (so also .d.ts), .js, .json, .html, .css, .md, .py, .yml, .yaml or .sh.
 // resolve(earlier, later, o) says what became of the earlier round's findings, by the rule at DROPPED.
 //
 // A ticket id is the text the ticket store gave and is never read as digits (relay/ticket-stores).
@@ -18,7 +19,7 @@ const LINE = /^\s*(?:[-*]|\d+[.)])\s+(?:\*\*)?\s*(?:\[([^\]\n]{1,40})\])?/;
 const LEGACY = /blocking|fix now|follow-up/i;
 const WEIGHT = /\b(fix now|blocking|follow-up|follow up)\b/i;
 const SIDE = /\b(functional|technical)\b/i;
-const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:js|json|html|css|md|py|yml|yaml|sh)):?(\d+)?/;
+const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:json|js|html|css|md|py|yml|yaml|sh|tsx|ts|mts)(?![\w-])):?(\d+)?/;
 const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. Dropped, it is a false alarm when the Dev answered that round and the finding names no file, or a file the new commits left alone. Dropped for a file they changed, or one whose changes the relay could not read, or with no Dev answer, it is fixed.';
 
 function finding(line, label, known) {
