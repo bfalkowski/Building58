@@ -66,6 +66,7 @@ import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
 import * as seatFolderModule from './seat-folder.ts';
+import * as prGate from './pr-gate.ts';
 import * as sessionSettings from './session-settings.ts';
 import * as receipt from './receipt.ts';
 import * as claudeVersion from './claude-version.ts';
@@ -499,6 +500,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     const walls = seatFolderModule.deny(role, cwd);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
+    if (role === 'dev') settings.hooks = prGate.merge(settings.hooks);
     args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
     receipt.begin(sessionId, { role: role || null, model: deskModel ? deskModel[1] : resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
     claudeVersion.once().then((v) => { if (v) receipt.version(sessionId, v.version); }, () => {});
