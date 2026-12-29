@@ -81,7 +81,7 @@ for (const hooksPath of [null, 'my-hooks']) {
   });
 }
 
-test('a repo whose pre-push already runs the hold does not get it twice', (t) => {
+test('a repo whose pre-push already runs the hold is left alone', (t) => {
   const s = setup('.githooks');
   t.after(s.done);
   fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.ts --pre-push "$1"\n', { mode: 0o755 });
