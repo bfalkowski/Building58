@@ -7,7 +7,7 @@ Every pass the relay looks at each red main. A row hits on the record it keeps f
 | Row | Jam kind | Acts when |
 | --- | --- | --- |
 | `rerun-network` | `network-rerun` | A new red run whose log shows only a failure to reach GitHub: rerun once, no ticket. |
-| `rerun-known` | `main-red` | A new red run whose failed tests an open flaky ticket names: rerun once, note it on that ticket. |
+| `rerun-known` | `main-red` | A new red run whose failed tests an open flaky ticket names: rerun once, note it on that ticket with the count of reruns so far; the third note raises the ticket to high unless it is high or the person set its priority. |
 | `rerun-unknown` | `main-red` | Any other new red run: rerun once. |
 | `file-fix` | `main-red` | No fix is named and the rerun has settled (or gh refused it): the relay names the open ticket that fixes it or files one. |
 | `replace-fix` | `main-red` | The named fix cannot start and no task builds it: the relay files its own. |

@@ -2,7 +2,7 @@
 // relay/main-ci.ts shows. For a run the relay has not looked at, it reads the failed tests from the run's log. If an open flaky
 // ticket names every one (relay/flake-plan.ts knownBy, the rule for a task PR), it reruns the failed jobs once (gh run rerun
 // --failed), notes it on that ticket with the run, tells the room, and logs a main-red jam by the relay. It never reruns a run
-// twice, and a rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. In every other case, whether an open ticket of another kind names a failing test of the run or none does (relay/main-red-plan.ts),
+// twice. The note says the count so far (Rerun N of main on this ticket), and the third note raises the ticket to high unless it is high or the person set its priority (plan.raiseTo, tickets.raiseByRelay). A rerun that gh refuses is not tried again, and a look that fails (the log is not there yet) is tried again after a minute. In every other case, whether an open ticket of another kind names a failing test of the run or none does (relay/main-red-plan.ts),
 // it reruns the failed jobs once as well (ticket 2027: on 2026-12-27 a ticket of kind tests named the file, no rerun ran, and main stayed red for 10 hours), files nothing until the rerun settles, then files one as the person would (and a session's jam or flaky ticket that names such a test is approved on filing: relay/tickets.ts), priority high, kind bug. When the rerun passes and no open ticket names the flake, the ticket
 // it files is kind flaky. A run whose failed log shows only a failure to reach GitHub (relay/network-rerun-plan.ts networkOnly) is rerun once the same way, with no ticket and no flake note, and a network-rerun jam: a ticket is filed only if that rerun is red again, and none when it passes. Autopilot starts that ticket first while main is red (relay/autopilot.ts). When the same run is red again
 // after a run that was not red, the flake note says so and Needs you shows "Main is red on <test> since <time>: <ticket> is the
@@ -51,7 +51,9 @@ async function rerun(channel, rec, known) {
   try { await gh.run(['run', 'rerun', run.id, '--failed', '-R', run.repo]); } catch (e) { rec.refused = true; save(); console.error('Main red: gh could not rerun ' + rec.url + ': ' + e.message); return; }
   if (!known) { chat.announce(channel, 'Main is red on ' + short(rec.url) + ' and no open flaky ticket names why. The relay reran the failed jobs once. If they pass, the fix ticket is filed as a flake; if they fail again, as a bug.'); return; }
   const test = oneLine(rec.tests.names.slice(0, 3).join('; '), 200);
-  await tickets().noteAsRelay(channel, known.id, 'Main went red on ' + short(rec.url) + ' only on this known flake: ' + test + '. The relay reran the failed jobs once: ' + rec.url + '. A second failure of the same run is not rerun.');
+  const count = plan.rerunsOf(known) + 1;
+  await tickets().noteAsRelay(channel, known.id, plan.rerunNote(rec.url, test, count));
+  if (plan.raiseTo(known, count)) await tickets().raiseByRelay(channel, known.id);
   jams.record(channel, { kind: rules.jamOf('rerun-known'), ticket: known.id, by: 'the relay', since: rec.at, fix: oneLine('Reran the failed jobs of main run ' + short(rec.url) + ' once. Known flake, ticket ' + known.id + '.', 200) });
   chat.announce(channel, 'The relay reran the failed jobs of main run ' + short(rec.url) + ' once. It is the known flake on ticket ' + known.id + '.');
 }

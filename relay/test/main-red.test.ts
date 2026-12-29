@@ -305,3 +305,57 @@ test('a main run with a real failure beside a network line is not a network reru
   await until(() => reruns().length === 1, 'the flake rerun');
   assert.strictEqual((await R.call('GET', '/jams')).body.jams.filter((j) => j.kind === 'network-rerun').length, 0);
 });
+
+const SEEDED = 'Main went red on #7 only on this known flake: ' + TEST + '. The relay reran the failed jobs once: https://github.com/acme/widgets/actions/runs/7.';
+
+test('the rerun note says the count so far, and only the third raises the ticket to high, not one already high or set by the person', () => {
+  const noted = (n) => ({ notes: Array.from({ length: n }, () => ({ text: SEEDED })) });
+  assert.strictEqual(plan.rerunsOf({}), 0);
+  assert.strictEqual(plan.rerunsOf(Object.assign(noted(2), { notes: [...noted(2).notes, { text: 'Main is red again: x' }] })), 2, 'other notes are not counted');
+  assert.match(plan.rerunNote(RUN, TEST, 2), /Rerun 2 of main on this ticket\.$/);
+  assert.match(plan.rerunNote(RUN, TEST, 3), /raised to high/);
+  assert.strictEqual(plan.raiseTo({ priority: 'normal' }, 1), null);
+  assert.strictEqual(plan.raiseTo({ priority: 'normal' }, 2), null);
+  assert.strictEqual(plan.raiseTo({ priority: 'normal' }, 3), 'high');
+  assert.strictEqual(plan.raiseTo({}, 3), 'high', 'no priority is normal');
+  assert.strictEqual(plan.raiseTo({ priority: 'high' }, 3), null);
+  assert.strictEqual(plan.raiseTo({ priority: 'low', orderedBy: 'you', orderedWhat: 'priority' }, 3), null, 'the person set it');
+  assert.strictEqual(plan.raiseTo({ priority: 'low', orderedBy: 'you', orderedWhat: 'place' }, 3), 'high', 'a place the person set is not a priority');
+});
+
+test('the second rerun note says so and leaves the priority alone', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const flaky = await ticket({ title: 'Coffee flake', body: 'The test "' + TEST + '" times out in coffee.test.js.', labels: ['flaky'], priority: 'normal' });
+  await R.call('POST', '/tickets/' + flaky.id + '/note', { text: SEEDED });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  await R.call('POST', '/autopilot', { on: true });
+  await until(() => reruns().length === 1, 'the rerun');
+  const got = await until(async () => { const x = (await R.call('GET', '/tickets/' + flaky.id)).body.ticket; return x.notes.some((n) => n.by === 'the relay') ? x : null; }, 'the note');
+  assert.match(got.notes[got.notes.length - 1].text, /Rerun 2 of main on this ticket\.$/);
+  assert.strictEqual(got.priority, 'normal');
+});
+
+test('the third rerun note raises the ticket that names the red to high', async (t) => {
+  const { R, answer, reruns, ticket } = await room(t);
+  const flaky = await ticket({ title: 'Coffee flake', body: 'The test "' + TEST + '" times out in coffee.test.js.', labels: ['flaky'], priority: 'normal' });
+  for (let i = 0; i < 2; i++) await R.call('POST', '/tickets/' + flaky.id + '/note', { text: SEEDED });
+  answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+  await R.call('POST', '/autopilot', { on: true });
+  await until(() => reruns().length === 1, 'the rerun');
+  const got = await until(async () => { const x = (await R.call('GET', '/tickets/' + flaky.id)).body.ticket; return x.priority === 'high' ? x : null; }, 'the ticket raised to high');
+  assert.match(got.notes[got.notes.length - 1].text, /Rerun 3 of main on this ticket\. It has been rerun 3 times, so its priority is raised to high\./);
+});
+
+test('a ticket already high or whose priority the person set is not changed by the third rerun note', async (t) => {
+  for (const [label, set] of [['high', 'high'], ['set by the person', 'low']]) {
+    const { R, answer, reruns, ticket } = await room(t);
+    const flaky = await ticket({ title: 'Coffee flake', body: 'The test "' + TEST + '" times out in coffee.test.js.', labels: ['flaky'], priority: 'normal' });
+    await R.call('POST', '/tickets/' + flaky.id + '/edit', { priority: set });
+    for (let i = 0; i < 2; i++) await R.call('POST', '/tickets/' + flaky.id + '/note', { text: SEEDED });
+    answer({ runs: [FAILED, run()], logs: { 42: LOG } });
+    await R.call('POST', '/autopilot', { on: true });
+    await until(() => reruns().length === 1, 'the rerun');
+    await until(async () => (await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes.some((n) => n.by === 'the relay'), 'the note');
+    assert.strictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.priority, set, label);
+  }
+});

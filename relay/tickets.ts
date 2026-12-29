@@ -800,6 +800,7 @@ async function carryOut(channel, ticket) {
   const note = await addNote(channel, ticket, { text: 'Let the Lead unstick the board is on, and both tickets are linked to one failure channel, so the relay merged this one into ' + (decided[1].ticket.closedFor || []).join(', ') + '. To bring it back, move it to Triage.' }, RELAYER);
   return [200, Object.assign({ ok: true, message: 'Merged ' + ticket.id + ' into ' + (decided[1].ticket.closedFor || []).join(', ') + '.' }, note[1].ok ? { ticket: note[1].ticket } : { ticket: decided[1].ticket })];
 }
+const OPEN_STATUS = ['triage', 'ready', 'started'];
 const RELAYER = { role: 'relay', who: 'the relay', sessionId: 'relay' };
 async function closeForFailure(channel, ids, pr, others, key) {
   const n = (link) => '#' + String(link).split('/').pop();
@@ -1524,6 +1525,17 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
+async function raiseByRelay(channel, id) {
+  return inTurn(channel, async () => {
+    const all = await listAll(channel);
+    const now = all.find((t) => t.id === id);
+    if (!now || !OPEN_STATUS.includes(now.status) || (now.priority || 'normal') === 'high') return false;
+    if (now.orderedBy === 'you' && now.orderedWhat === 'priority') return false;
+    await store.update(channel, now.id, { priority: 'high', rank: lastRank(all.filter((t) => t.id !== now.id), 'high', Date.now()) });
+    history.add(channel, now, { stage: 'edited', by: 'relay', what: ['priority'] });
+    return true;
+  });
+}
 const storeName = store.name;
 async function startByAssignee(channel) {
   const room = String(process.env.RELAY_JIRA_ROOM_USER || '').trim();
@@ -1532,5 +1544,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
