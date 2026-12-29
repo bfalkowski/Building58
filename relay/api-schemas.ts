@@ -257,6 +257,7 @@ const SCHEMAS = {
     newTickets: obj({ total: N(), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'merged', 'perMergedPr', 'days']),
     github: obj({ total: N(), sorts: { type: 'object' }, counts: { type: 'object' }, busiest: N(), hours: list({ type: 'object' }) }, ['total', 'sorts', 'counts', 'busiest', 'hours']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
+    headToHead: list({ type: 'object' }),
     zero: obj({ target: N(), quietMinutes: N(), jamsFixedByHand: N(), days: list(obj({ day: S(), quietMinutes: N(), jamsFixedByHand: N() }, ['day', 'quietMinutes', 'jamsFixedByHand'])) }, ['target', 'quietMinutes', 'jamsFixedByHand', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({

@@ -314,6 +314,12 @@
       good: 'Both at 0 every day.',
       bad: 'Quiet minutes mean work waited while nothing moved: open Needs you. A jam fixed by hand is a failure the room has no rule for: the manager files a ticket for its kind.'
     },
+    'card:head-to-head': {
+      measures: 'Two runs of one ticket side by side, each with its own skill set.',
+      counted: 'From the two tasks of a head-to-head, their posted review verdicts and the findings kept for their PRs (relay/head-to-head-compare.ts). Per run: review rounds until the merge verdict, the fix-now findings in each round, minutes from the start to that verdict, the CI result, and the last verdict with its findings. It shows a column for each run only when both runs have ended, and says which run has not when one has not. It gives no score and no winner.',
+      good: 'Both columns filled in, so you can read the two runs next to each other.',
+      bad: 'You pick the winner. Fewer rounds and less time are facts, not a verdict. Tokens, diff size, tests added and skill calls are not counted yet.'
+    },
     'card:leftovers': {
       measures: 'How many processes a test run left running in the checkout of a done task.',
       counted: 'From the relay\'s sweep (relay/leftovers-watch.ts): when a task is done, and every 10 minutes, it stops the processes still running in done checkouts and adds the count to the day. The chart shows the processes stopped, not those still running.',

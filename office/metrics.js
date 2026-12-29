@@ -725,6 +725,34 @@
     });
     table(c, ['Day', 'Quiet minutes', 'Jams fixed by hand'], z.days.map(function (x) { return [x.day, x.quietMinutes, x.jamsFixedByHand]; }));
   }
+  function drawHeadToHead(d) {
+    var list = d.headToHead || [], c = card('head-to-head', 'Head-to-head', list.length ? list.length + ' tickets run twice, once for each skill set. You pick the winner.' : 'Two runs of one ticket side by side. None started.', true);
+    if (!list.length) return empty(c, 'No head-to-head started.');
+    list.forEach(function (p) {
+      var box = document.createElement('div'), h = document.createElement('h3');
+      box.className = 'h2h';
+      box.dataset.pair = p.id;
+      h.textContent = 'Ticket ' + (p.ticket || '?');
+      box.appendChild(h);
+      if (!p.finished) { note(box, p.why); c.appendChild(box); return; }
+      var rows = [
+        { name: 'Skill set', get: function (s) { return s.skillSet || 'none'; } },
+        { name: 'Review rounds to a merge verdict', get: function (s) { return s.rounds === null ? 'no merge verdict' : s.rounds; } },
+        { name: 'Fix-now findings in each round', get: function (s) { return s.fixNow.length ? s.fixNow.join(', ') : 'none'; } },
+        { name: 'Minutes to the merge verdict', get: function (s) { return s.minutes === null ? 'none' : s.minutes; } },
+        { name: 'CI', get: function (s) { return s.ci || 'none'; } },
+        { name: 'Last verdict', get: function (s) { return s.verdict || 'none'; } },
+        { name: 'Findings of the last round', get: function (s) { return s.findings.length ? s.findings.map(function (f) { return f.label + ' (' + f.weight + '): ' + f.text; }).join('; ') : 'none'; } }
+      ];
+      var t = document.createElement('table');
+      t.className = 'h2h-table';
+      t.innerHTML = '<thead><tr><th></th>' + p.sides.map(function (s) { return '<th data-side="' + esc(s.side) + '">Side ' + esc(s.side) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr><th>' + esc(r.name) + '</th>' + p.sides.map(function (s) { return '<td data-side="' + esc(s.side) + '">' + esc(String(r.get(s))) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody>';
+      box.appendChild(t);
+      c.appendChild(box);
+    });
+    note(c, 'Not counted yet: tokens or turns, size of the diff, tests added, skill calls.');
+  }
   function drawLeftovers(d) {
     var l = d.leftovers, c = card('leftovers', 'Processes left in done tasks', l.total ? l.total + ' processes stopped in ' + l.stops + ' stops. Each one was left running in the checkout of a task that was done, and held memory.' : 'Processes a test run left running in the checkout of a done task. The relay stops them when a task is done and every 10 minutes.', true);
     if (!l.total) return empty(c, 'None stopped in this range.');
@@ -1018,7 +1046,7 @@
 
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, 'head-to-head': drawHeadToHead, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
     memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
@@ -1089,7 +1117,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
