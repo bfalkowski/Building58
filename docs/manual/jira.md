@@ -172,7 +172,7 @@ Notes:
 
 ### 4. Dashboard
 
-Open **Dashboards**, then **Create dashboard**, named `Building58`. Add one **Filter results** gadget for each saved filter above, in this order: Needs you, In review now, Merged today, Jams this week. Set each to 10 rows with the columns Key, Summary, Assignee, Updated. Add a **Created vs Resolved chart** on the project for the trend, and a **Two dimensional filter statistics** gadget on `B58 In review now` by the label `b58-dev-*` if you want to see who holds what (see **Who works on a ticket**).
+Open **Dashboards**, then **Create dashboard**, named `Building58`. Add one **Filter results** gadget for each saved filter above, in this order: Needs you, In review now, Merged today, Jams this week. Set each to 10 rows with the columns Key, Summary, Assignee, Updated. Add a **Created vs Resolved chart** on the project for the trend, and a **Filter results statistics** gadget on `B58 In review now`, with the statistic type **Labels**, if you want to see who holds what (see **Who works on a ticket**).
 
 The filters are plain JQL and need no setting. The Jira site address and the account email stay in settings, never in a ticket, a PR or these docs.
 
