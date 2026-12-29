@@ -13,7 +13,7 @@ import { claim } from './lockfile.ts';
 import * as plan from './load-baseline-plan.ts';
 
 const FILE = state.file('load-baseline.json', 'RELAY_LOAD_BASELINE_FILE');
-const saved = plan.shape(files.load(FILE, plan.blank()));
+const saved = plan.shape(files.load(FILE, plan.blank(), files.isRecord));
 const ownsFile = claim(FILE);
 
 function machineOf(cpus, limit) {
