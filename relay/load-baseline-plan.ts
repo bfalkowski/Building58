@@ -23,7 +23,7 @@ const VALUES = ['memory', 'cpu', 'memoryPressure', 'cpuPressure'];
 
 const round = (v, places = 4) => Math.round(v * 10 ** places) / 10 ** places;
 function keyOf(m) {
-  const named = oneLine(String(m && m.host || ''), 80), host = /^[0-9a-f]{12,64}$/.test(named) ? 'container-id' : named, cpus = Number(m && m.cpus) || 0, memoryMb = Math.round((Number(m && m.limit) || 0) / 1048576), container = !!(m && m.container);
+  const named = oneLine(String(m && m.host || ''), 80).replaceAll('|', ' '), host = /^[0-9a-f]{12,64}$/.test(named) ? 'container-id' : named, cpus = Number(m && m.cpus) || 0, memoryMb = Math.round((Number(m && m.limit) || 0) / 1048576), container = !!(m && m.container);
   return { id: host + '|' + cpus + '|' + memoryMb + '|' + (container ? 'container' : 'host'), host, cpus, memoryMb, container };
 }
 function median(sorted) {
