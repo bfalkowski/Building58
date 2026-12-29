@@ -16,11 +16,11 @@
 // In the container git runs as the user that owns the checkout (docker/git-as-session.sh), the session user, and
 // the relay runs as node. The temporary folder is made by node (mode 700), so handOver (relay/git-temp.ts) gives it
 // to the owner of the checkout when that is another user, and to no one else.
-// view(now) is the Health line: { tasks: [{ id, lastGoodAt, error }], failingSince, cause }. lastGoodAt is the time of
-// the last run that worked (a snapshot made, or nothing to make), error the last failure of a task or null. A sweep
-// where a run failed and none worked starts failingSince; one run that works clears it. When it is TROUBLE_MS (15
-// minutes) old, trouble(now) is one fault with the cause (Needs you, kind wip-snapshot), and needsOf(now) gives it as
-// an item. Both are in memory: a restart starts them again.
+// view(now) is the Health line: { tasks: [{ id, lastGoodAt, error }] }. lastGoodAt is the time of
+// the last run that worked (a snapshot made, or nothing to make), error the last failure of a task or null. A task
+// that is no longer open is dropped. A task that fails starts its own clock, and one run that works clears it. When a
+// clock is TROUBLE_MS (15 minutes) old, trouble(now) is one fault with the oldest cause (Needs you, kind
+// wip-snapshot), and needsOf(now) gives it as an item. All are in memory: a restart starts them again.
 // Clean up (relay/tasks.ts) takes a last snapshot, removes the checkout, and then keeps the ref for KEEP_DAYS
 // days (kept, in wip-kept.json): it says in its answer where the snapshot is and until when. The timer deletes
 // a ref once that time has passed. A ref of a task that was removed some other way is not deleted. Snapshots
@@ -45,7 +45,7 @@ let logging = console.log, running = null;
 const failed = new Map();
 const TROUBLE_MS = 15 * 60 * 1000;
 const good = new Map<string, number>(), lastError = new Map<string, string>();
-let failingSince: number | null = null, cause: string | null = null;
+const badSince = new Map<string, number>();
 
 function save() {
   if (!ownsFile) return;
@@ -109,34 +109,37 @@ async function expire(now = Date.now()) {
 
 async function once(list, now = Date.now()) {
   const made = [];
-  let worked = false, broke = false;
-  for (const c of list()) {
+  const open = list();
+  for (const id of [...good.keys(), ...lastError.keys()]) if (!open.some((c) => c.id === id)) { good.delete(id); lastError.delete(id); badSince.delete(id); }
+  for (const c of open) {
     try {
       const r = await snapshot(c.repo, c.folder, c.id);
       failed.delete(c.id);
-      if (r.why !== 'locked' && r.why !== 'gone') { good.set(c.id, now); lastError.delete(c.id); worked = true; }
+      if (r.why !== 'locked' && r.why !== 'gone') { good.set(c.id, now); lastError.delete(c.id); badSince.delete(c.id); }
       if (r.made) { made.push(r.ref); logging('Saved a snapshot of the uncommitted work of task ' + c.id + ' as ' + r.ref + ' (' + r.commit.slice(0, 8) + ').'); }
     } catch (e) {
-      lastError.set(c.id, e.message); cause = e.message; broke = true;
+      lastError.set(c.id, e.message); if (!badSince.has(c.id)) badSince.set(c.id, now);
       if (failed.get(c.id) !== e.message) logging('Could not snapshot the work of task ' + c.id + ': ' + e.message);
       failed.set(c.id, e.message);
     }
   }
-  if (worked) { failingSince = null; cause = null; } else if (broke && failingSince === null) failingSince = now;
   await expire(now);
   return made;
 }
 function view() {
   const ids = new Set([...good.keys(), ...lastError.keys()]);
   const tasks = [...ids].map((id) => ({ id, lastGoodAt: good.has(id) ? new Date(good.get(id)).toISOString() : null, error: lastError.get(id) || null }));
-  return { tasks, failingSince: failingSince === null ? null : new Date(failingSince).toISOString(), cause };
+  return { tasks };
 }
 function trouble(now = Date.now()) {
-  if (failingSince === null || now - failingSince < TROUBLE_MS) return null;
-  return { id: 'wip-snapshot', kind: 'wip-snapshot', line: 'No snapshot of a Dev\'s uncommitted work has worked for ' + Math.floor((now - failingSince) / 60000) + ' minutes, so the room keeps no copy of it. Cause: ' + oneLine(cause, 300) };
+  const old = [...badSince].filter(([, at]) => now - at >= TROUBLE_MS).sort((a, b) => a[1] - b[1]);
+  if (!old.length) return null;
+  const [id, at] = old[0];
+  const more = old.length > 1 ? ' (' + old.length + ' tasks)' : '';
+  return { id: 'wip-snapshot', kind: 'wip-snapshot', line: 'No snapshot of the uncommitted work of task ' + id + more + ' has worked for ' + Math.floor((now - at) / 60000) + ' minutes, so the room keeps no copy of it. Cause: ' + oneLine(lastError.get(id), 300) };
 }
 const needsOf = (now = Date.now()) => { const t = trouble(now); return t ? [t] : []; };
-function reset() { failed.clear(); good.clear(); lastError.clear(); failingSince = null; cause = null; }
+function reset() { failed.clear(); good.clear(); lastError.clear(); badSince.clear(); }
 
 function sweepNow(list) {
   if (!running) running = once(list).catch((e) => { logging('Could not look for work to snapshot: ' + e.message); return []; }).then((r) => { running = null; return r; });

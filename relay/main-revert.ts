@@ -94,9 +94,9 @@ async function openFixes(channel, main, red) {
 async function openRevert(top, repo, base, got, red, passed, checks) {
   const c = got.culprit, branch = plan.branchOf(c.pr || c.sha.slice(0, 8), redPlan.runOf(red.url).id);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'main-revert-'));
-  handOver(folder, top);
   const gone = () => fs.rmSync(folder, { recursive: true, force: true });
   try {
+    handOver(folder, top);
     await serial(top, async () => {
       await git(top, ['fetch', 'origin', base]);
       await git(top, ['worktree', 'add', '--detach', folder, 'origin/' + base]);

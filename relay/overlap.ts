@@ -21,11 +21,11 @@
 import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
-import { handOver } from './git-temp.ts';
 import path from 'path';
 import * as tasks from './tasks.ts';
 import * as ticketsModule from './tickets.ts';
 import * as plan from './overlap-plan.ts';
+import { handOver } from './git-temp.ts';
 import { baseRefLater } from './base-ref.ts';
 
 const EVERY_MS = 2 * 60 * 1000;
@@ -66,7 +66,7 @@ async function withIndexCopy(cwd, read) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'overlap-index-'));
   try {
     handOver(folder, cwd);
-    if (fs.existsSync(real)) fs.copyFileSync(real, path.join(folder, 'index'));
+    if (fs.existsSync(real)) { fs.copyFileSync(real, path.join(folder, 'index')); handOver(path.join(folder, 'index'), cwd); }
     return await read({ GIT_INDEX_FILE: path.join(folder, 'index') });
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 }

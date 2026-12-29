@@ -156,3 +156,18 @@ test('Health keeps the last good snapshot of each task, and 15 minutes with none
   await wip.once(list, t0 + 16 * 60000);
   assert.strictEqual(wip.trouble(t0 + 40 * 60000), null, 'one good run clears it');
 });
+
+test('one failing task is a fault even while another task snapshots, and a closed task leaves Health', async () => {
+  const { repo, folder } = setup();
+  fs.writeFileSync(path.join(folder, 'a.txt'), 'two\n');
+  const t0 = 1800000000000, notRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'wip-notrepo-'));
+  wip.reset(); wip.useOwner(() => null);
+  const list = () => [{ id: 'abc123', folder, repo }, { id: 'bad999', folder: notRepo, repo }];
+  await wip.once(list, t0);
+  await wip.once(list, t0 + 10 * 60000);
+  assert.strictEqual(wip.trouble(t0 + 14 * 60000), null);
+  assert.match(wip.trouble(t0 + 15 * 60000).line, /task bad999 .*Cause: .*not a git repository/);
+  await wip.once(() => [{ id: 'abc123', folder, repo }], t0 + 16 * 60000);
+  assert.deepStrictEqual(wip.view().tasks.map((t) => t.id), ['abc123']);
+  assert.strictEqual(wip.trouble(t0 + 60 * 60000), null);
+});
