@@ -248,10 +248,20 @@ function noteCheckBy(who) {
   save();
 }
 
+function headToHeadPairs(channel) {
+  const byId = new Map<string, any>();
+  for (const task of tasks.list(channel)) if (task.headToHead && typeof task.headToHead.id === 'string') {
+    const pair = byId.get(task.headToHead.id) || { id: task.headToHead.id, ticket: task.ticket, sides: [] };
+    pair.sides.push({ side: task.headToHead.side, task, verdicts: task.pr ? autopilot.verdictsOf(channel, task.pr) : [], findings: task.pr ? store.findings.filter((f) => f.pr === task.pr) : [] });
+    byId.set(pair.id, pair);
+  }
+  return [...byId.values()];
+}
+
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {

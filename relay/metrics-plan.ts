@@ -22,6 +22,7 @@ import { STEPS } from './skill-names.ts';
 import * as failuresPlan from './failures-plan.ts';
 import * as workerAlive from './worker-alive-plan.ts';
 import * as undonePlan from './undone-plan.ts';
+import * as sideBySide from './head-to-head-compare.ts';
 
 const KEEP_DAYS = 90;
 const EVERY_MS = 5 * 60 * 1000;
@@ -724,6 +725,7 @@ function build(input) {
       noPersonShare: withRun.length ? round1((noPerson.length / withRun.length) * 100) : null
     },
     merged: { days: mergedDays },
+    headToHead: sideBySide.build({ pairs: input.headToHead }),
     perTicket: { parts: PARTS, medianMinutes: median(items.map((x) => x.minutes)), tickets: tickets.slice(-MAX_ITEMS) },
     where: { parts: PARTS, minutes: totals },
     outcomes: outcomesOf(input.runs || [], from),
