@@ -1,6 +1,6 @@
 // The manager's rows (ticket 1941, Ladder 3 of epic 1931, part 3): the signs that work is stuck (relay/manager-watch.ts), as
 // rows of the rule table, read from a board the watch builds from what the relay already keeps. They replace the old plan module
-// (relay/manager-watch-plan.ts), deleted in the pull request that added this file. A new sign is a new row, never a new watcher.
+// (manager-watch-plan, a file that no longer exists), deleted in the pull request that added this file. A new sign is a new row, never a new watcher.
 // A row: { id, jam, owner, step, next, wait, check }.
 //   id    the row's name, and the kind of each finding it makes (the brief row makes brief and prompt).
 //   jam   the jam kind the watch logs, by 'room' (a stall the room detected; never a kind of relay/failures-plan.ts, which Metrics counts as a failure channel), when the row's finding first opens, so the jam
