@@ -47,6 +47,7 @@ test('a project that lacks the room\'s columns passes with one note that names t
   const lean = await fake({ project: 'ABC' });
   const note = ((await check(env(lean), via(lean))) as any).note;
   assert.match(note, /no status for Triage, Ready, Building, In review, Needs you, Rejected, Parked\./);
+  assert.match(note, /no issue type Bug, Story, Epic\. /);
   assert.ok(!/\n/.test(note));
   const full = await fake({ project: 'ABC', issueTypes: ['Task', 'Bug', 'Story', 'Epic'], statuses: ['To Do', 'In Progress', 'Triage', 'Ready', 'Building', 'In review', 'Needs you', 'Done', 'Rejected', 'Parked'] });
   const got: any = await check(env(full), via(full));
