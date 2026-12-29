@@ -3,7 +3,7 @@
 // bubblewrap with exactly those lists (a write outside the checkout and a read of the state folder are
 // refused, the same actions inside the checkout work) and is skipped where bubblewrap cannot run, as in a
 // container with no bwrap or a seccomp profile that refuses a user namespace. It must pass on the real server
-// before the setting is turned on.
+// before the setting is turned on. The last test starts a relay with a stand-in bwrap and checks the block reaches the session's --settings only with the setting on.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -83,4 +83,23 @@ test('real bubblewrap with the session\'s lists: outside the checkout and the st
   assert.notEqual(run('cat ' + r.state + '/tokens.json').status, 0, 'a read of the state folder is refused');
   assert.notEqual(run('cat ' + r.other + '/x.txt').status, 0, 'a read of another checkout is refused');
   fs.rmSync(r.base, { recursive: true, force: true });
+});
+
+test('a session started with the setting on and a working bwrap has the block in its --settings, and with it off has none', async () => {
+  const { relay, until } = await import('./helpers.ts');
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'sbx-bin-'));
+  fs.writeFileSync(path.join(bin, 'bwrap'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const started = async (on) => {
+    const R = await relay({ RELAY_SECURITY_GRACE_MS: '60000', PATH: bin + path.delimiter + process.env.PATH, ...(on ? { RELAY_SESSION_SANDBOX: '1' } : {}) });
+    try {
+      const asked = await R.call('POST', '/officers/security/ask', {});
+      assert.strictEqual(asked.status, 201, JSON.stringify(asked.body));
+      const screen: string = await until(async () => { const s = await R.screen(asked.body.terminal); return /--settings \{.*\}/.test(s.replace(/\r/g, '')) && s; }, 'the start');
+      return JSON.parse(/--settings (\{.*\})\s*$/m.exec(screen.replace(/\r/g, ''))![1]);
+    } finally { await R.stop(); }
+  };
+  const on = await started(true), off = await started(false);
+  assert.strictEqual(on.sandbox.enabled, true);
+  assert.strictEqual(on.sandbox.allowUnsandboxedCommands, false);
+  assert.strictEqual(off.sandbox, undefined);
 });

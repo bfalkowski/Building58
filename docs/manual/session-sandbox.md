@@ -11,6 +11,7 @@ With it on and bubblewrap working, the `sandbox` block of Claude Code goes in th
 - Network: only the hosts on `relay/egress-hosts.json`, the list the egress proxy enforces (`docs/manual/egress.md`).
 - No way out: `allowUnsandboxedCommands` is false, so a command that fails in the sandbox is not offered a run outside it.
 - The one command outside the sandbox is the room's own tool, `bun relay/ticket.ts` (and `node`, and the full path), which must reach the relay on localhost with the session's token.
+- Game seats get no block: they have their own wall (`relay/seat-boundary.ts`).
 - Traces, transcripts and metrics stay readable by the relay: the sandbox is around a session's commands, not around Claude Code, its hooks or the relay.
 
 ## Turn it on, and back

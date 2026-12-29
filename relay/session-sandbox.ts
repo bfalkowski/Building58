@@ -20,6 +20,7 @@
 // sessions start as before and the relay logs why (docs/manual/session-sandbox.md). A container usually needs
 // the package bubblewrap, and a seccomp profile that lets an unprivileged user make a user namespace: that is a
 // Dockerfile and compose change only the person merges, and nothing here makes it.
+// Game seats (a round's session, relay/games.ts) get no block: they run inside seatBoundary.wrap (sandbox-exec) already.
 // off(env) is the way back in one step: the setting off, and the next session starts with no sandbox block.
 // Every function returns a value and never throws.
 import fs from 'fs';
