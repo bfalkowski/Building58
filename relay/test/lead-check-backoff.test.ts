@@ -11,14 +11,15 @@ plant('terminal.ts', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onEnd
 plant('tasks.ts', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 plant('delivery.ts', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop: (c, k) => { const i = pending.findIndex((d) => d.key === k); if (i >= 0) pending.splice(i, 1); }, onStuck() {} });
 let open = [], leadLinesCalls = 0;
-plant('shadow.ts', { asks: () => '' });
+let ask = '';
+plant('shadow.ts', { asks: () => ask });
 plant('failures.ts', { rooms: () => open, leadLines: () => { leadLinesCalls++; return open.map((r) => '#' + r.name); } });
 plant('config.ts', { get: (n) => (n === 'leadCheckMinutes' ? minutes : n === 'leadUnstick'), every() {}, onChange() {} });
 const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');
 lead.begin();
 
-test.beforeEach(() => { stuck.reset(); lead.reset(); saved.length = 0; pending.length = 0; minutes = 60; open = []; leadLinesCalls = 0; });
+test.beforeEach(() => { stuck.reset(); lead.reset(); saved.length = 0; pending.length = 0; minutes = 60; ask = ''; open = []; leadLinesCalls = 0; });
 
 const ticks = (n) => { let sent = 0; for (let i = 0; i < n; i++) { pending.length = 0; const before = saved.length; lead.heartbeat(); sent += saved.length - before; } return sent; };
 const gaps = (n) => { const out = []; let last = 0; for (let i = 1; i <= n; i++) { pending.length = 0; const b = saved.length; lead.heartbeat(); if (saved.length > b) { out.push(i - last); last = i; } } return out; };
@@ -83,4 +84,15 @@ test('the heartbeat reads the failure lines once for each prompt, so New posts t
   lead.heartbeat();
   lead.heartbeat();
   assert.ok(leadLinesCalls <= 1, 'a skipped tick reads none');
+});
+
+test('the shadow question is asked at every tick, never held back, and nothing is sent without it', () => {
+  stuck.raise('t', { kind: 'main-red', id: 'main 1', text: 'Main is red' });
+  assert.strictEqual(ticks(8), 4, 'without a question the same list backs off');
+  stuck.clear('t', 'main 1');
+  assert.strictEqual(ticks(3), 0, 'nothing stuck and no question: nothing sent');
+  ask = 'Shadow mode is on for rung 3.';
+  assert.strictEqual(ticks(8), 8, 'with a question every heartbeat sends it');
+  ask = '';
+  assert.strictEqual(ticks(3), 0);
 });
