@@ -53,3 +53,13 @@ test('a change to the table changes the price and leaves the row as it was', () 
   near(prices.priceModels(row, dearer).usd, 3);
   assert.strictEqual(JSON.stringify(row), copy);
 });
+
+test('a new minor version is not priced as the model it starts with, a date or a [1m] tail is', () => {
+  assert.strictEqual(prices.priceOf('claude-fable-5-1').model, 'claude-fable-5-1');
+  assert.strictEqual(prices.priceOf('claude-sonnet-5-5-20260101').model, 'claude-sonnet-5-5');
+  assert.strictEqual(prices.priceOf('claude-opus-5[1m]').model, 'claude-opus-5');
+  assert.strictEqual(prices.priceOf('claude-fable-5-2'), null);
+  assert.strictEqual(prices.priceOf('claude-opus-5-6'), null);
+  const p = prices.priceModels(one('claude-fable-5-2', { input: 1e6 }));
+  assert.deepStrictEqual([p.guess, p.unpriced], [true, false]);
+});

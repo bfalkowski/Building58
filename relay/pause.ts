@@ -33,6 +33,7 @@
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as plan from './pause-plan.ts';
+import '../shared/pause-reason.js';
 import { oneLine } from './clean.ts';
 import * as alert from './alert.ts';
 import { localOnly } from './local-only.ts';
@@ -73,12 +74,7 @@ const onResume = hooks.resumed;
 const run = (fns, what, ...args) => { for (const fn of fns) { try { fn(...args); } catch (e) { console.error('After ' + what + ': ' + e.message); } } };
 
 function isPaused() { return !!saved.on; }
-function reasonOf(p) {
-  if (p.why === 'sign-in') return 'Paused because Claude rejected the room\'s sign-in at ' + plan.when(p.since, p.since) + '. Run claude setup-token, put the new token in .env, restart the room, then resume.';
-  if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + plan.when(p.since, p.since) + (p.until ? '. It resumes by itself at ' + plan.when(p.until, p.since) : '') + '.';
-  if (p.why === 'manager') return 'Paused by the manager at ' + plan.when(p.since, p.since) + ': ' + oneLine(p.reason, 200).replace(/[.\s]+$/, '') + '. It stays paused until the person resumes.';
-  return 'Paused by the person at ' + plan.when(p.since, p.since) + (p.until ? ', until ' + plan.when(p.until, p.since) : ', until they resume') + '.';
-}
+function reasonOf(p) { return globalThis.PauseReason.of({ why: p.why, since: p.since, until: p.until, reason: oneLine(p.reason, 200) }, plan.whenUtc); }
 function idleLine() { return saved.on ? reasonOf(saved.on).replace(/\.$/, '') : null; }
 function view() {
   const p = saved.on;

@@ -3,6 +3,7 @@
 //   untilOf(value, now)       the time a person typed, as a millisecond time after now and within MAX_DAYS, or an error
 //   usageLimit(text, now)     the reset time in Claude Code's usage-limit message found in a screen's text, or null
 //   when(ms)                  a time as the page and the notes say it: HH:MM today, or the date and HH:MM
+//   whenUtc(ms, now)          the same time on UTC, with "UTC" after it: the relay has no one's zone, so the reason, the Lead's idle line and the console say which clock they use
 //   signInFailure(text)       true when a screen's text holds Claude Code's sign-in failure on a line of its own
 //   signInEntry(line)         true when one line of a session's transcript is Claude Code's authentication error
 //   signInInTail(text, now)   true when the last entry in the tail of a transcript is that error and under 10 minutes old
@@ -145,4 +146,9 @@ function when(at, now) {
   return (same ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ') + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
-export { untilOf, usageLimit, signInFailure, signInEntry, signInInTail, when, MAX_DAYS };
+function whenUtc(at, now) {
+  const d = new Date(at), same = new Date(now || Date.now()).toISOString().slice(0, 10) === d.toISOString().slice(0, 10);
+  return (same ? '' : d.toISOString().slice(0, 10) + ' ') + d.toISOString().slice(11, 16) + ' UTC';
+}
+
+export { untilOf, whenUtc, usageLimit, signInFailure, signInEntry, signInInTail, when, MAX_DAYS };

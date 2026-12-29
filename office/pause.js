@@ -44,10 +44,8 @@
   function reason(p) {
     const since = Date.parse(p.since), end = p.until ? Date.parse(p.until) : null;
     if (!Number.isFinite(since) || (p.until && !Number.isFinite(end))) return p.reason;
-    if (p.why === 'manager' && p.reason) return p.reason;
-    if (p.why === 'sign-in') return 'Paused because Claude rejected the room\'s sign-in at ' + local(since, since) + '. Run claude setup-token, put the new token in .env, restart the room, then resume.';
-    if (p.why === 'usage-limit') return 'Paused because Claude\'s usage limit was reached at ' + local(since, since) + (end ? '. It resumes by itself at ' + local(end, since) : '') + '.';
-    return 'Paused by the person at ' + local(since, since) + (end ? ', until ' + local(end, since) : ', until they resume') + '.';
+    if (p.why === 'manager') return p.reason;
+    return window.PauseReason.of({ why: p.why, since, until: end }, local);
   }
   const choice = $('pause-choice'), pcSaid = $('pc-said'), pcSet = $('pc-set'), pcUntil = $('pc-until'), pcDate = $('pc-date'), pcPause = $('pc-pause'), pcNow = $('pc-now'), pcResume = $('pc-resume');
   function fillChoice() {

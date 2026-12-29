@@ -183,7 +183,7 @@
     },
     'card:tokens-cache': {
       measures: 'The share of the input each kind of session read from the cache, one dial or bar for each role.',
-      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns.',
+      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns. The tokens of a session\'s subagents count under that session, so under its role.',
       good: '85% or more for each role.',
       bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
     },
@@ -430,7 +430,7 @@
     },
     'card:tokens-biggest': {
       measures: 'The sessions that used the most tokens in the range.',
-      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The top 5 are shown.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The tokens of a session\'s subagents count under that session, not as their own rows. The top 5 are shown.',
       good: 'No one session far above the rest.',
       bad: 'A giant session kept going and reread a big context each turn. Open its ticket to see why it ran long, and end such a session early, or split the work into smaller tickets.'
     },
