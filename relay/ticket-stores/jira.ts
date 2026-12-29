@@ -56,6 +56,12 @@
 //              account this store signs in as. A comment by anyone else, or whose text was edited, is not a note, so what a
 //              person types in Jira never reaches a brief.
 //
+//   parent     a part ("2258 part 4: Fix it") is filed under the ticket its title names (2258 part 4 of ticket 2258): in the store the issue with that number in this project, in the mirror the issue the mirror made for it
+//              (the write's partParent). Under an Epic the part keeps its type; under any other type it is a Sub-task when the project has that type; else it gets no parent and nothing changes. Once the part has its parent, its summary drops the
+//              prefix "2258 part 4: " and the room property keeps it as partPrefix, with the number as part, so the room's title reads the same as before. A parent Jira refuses is no error: the part keeps its prefix. relay/jira-relations.ts.
+//   links      the Duplicate link ("duplicates") from a ticket rejected as replaced or merged to each ticket in closedFor, and its transition to Done carries the resolution Duplicate when the project has it (sent again without it if Jira refuses it).
+//              The Relates link ("relates to") from a follow-up to fromTicket, the ticket it came from, and a remote link of that relationship to fromPr, the PR. Each is made once: a link already there is not made again. A project with no such link type
+//              (GET /issueLinkType) makes none, and a project with no Blocks type keeps blockedBy in the room's property. A refusal of such a link by Jira (a 4xx) is logged and does not fail the write.
 //   PR links   putLink(project, id, { url, title, status, branch, mergeCommit }) posts a remote link (ticket 2258): the GitHub icon, the title, the status of open,
 //              merged or closed, with the branch and merge commit in its summary. Its globalId is the PR address, so Jira updates the one link and never makes a second. A url that is not a GitHub PR is refused.
 //
@@ -73,6 +79,8 @@ import fs from 'fs';
 import path from 'path';
 import { keepLines, noHidden, oneLine } from '../clean.ts';
 import { typeFor } from '../jira-types.ts';
+import { partOfTitle, linkTypesOf, duplicateOf, parentFor, subtaskType, isSubtask } from '../jira-relations.ts';
+import type { LinkTypes } from '../jira-relations.ts';
 import * as state from '../state.ts';
 import { reader } from '../jira-changes.ts';
 import { DEFAULT_MAP, STATUSES, STAGES, KEYS, resolve, missing, workerLabel } from '../jira-columns.ts';
@@ -83,8 +91,8 @@ const TEST_LABEL = 'b58-test';
 const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
-const NATIVE = ['changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
-const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment';
+const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
+const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
 const clean = (v) => noHidden(keepLines(v));
@@ -254,7 +262,7 @@ function open(options?) {
     }
   }
 
-  let me = null, agentId = null, agentLooked = false;
+  let me = null, agentId = null, agentLooked = false, linkTypes: LinkTypes | null | undefined, resolutions: string[] | null = null;
   const checked = new Map(), projectTypes = new Map<string, string[]>(), resolved = new Map<string, { base: Record<string, string>; stage: Record<string, string> }>();
   const fallback = resolve(explicit, []);
   const columnsOf = (key) => resolved.get(String(key).split('-')[0]) || fallback;
@@ -266,11 +274,23 @@ function open(options?) {
     agentId = hit ? String(hit.id) : null;
     agentLooked = true;
   }
+  async function lookLinkTypes() {
+    if (linkTypes !== undefined) return;
+    try {
+      const found = await call('GET', '/issueLinkType');
+      linkTypes = found && Array.isArray(found.issueLinkTypes) ? linkTypesOf(found.issueLinkTypes) : null;
+    } catch (e) {
+      if (e && (e.down || e.status === 401)) throw e;
+      linkTypes = null;
+    }
+  }
+  const canBlock = () => !linkTypes || !!linkTypes.blocks;
   async function check(project) {
     const key = keyOf(project);
     if (!key) throw new Error('No Jira project keeps the tickets of channel ' + project + '. Set RELAY_JIRA_PROJECT.');
     if (!me) me = (await call('GET', '/myself')).accountId;
     await lookAgent();
+    await lookLinkTypes();
     if (!checked.has(key)) {
       const found = await call('GET', '/project/' + key + '/statuses');
       const names: string[] = [...new Set<string>((found || []).flatMap((t) => (t.statuses || []).map((s) => s.name)))];
@@ -298,7 +318,7 @@ function open(options?) {
     return (extra && !kept.includes(extra) ? kept.concat(extra) : kept).concat(LABEL + ticket.status, LABEL + 'priority-' + ticket.priority, dev ? [dev] : []);
   };
   const stageOf = (ticket) => (ticket.status === 'started' ? (STAGES.includes(ticket.stage) ? ticket.stage : 'building') : null);
-  const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
+  const blockerKeys = (f) => (f.issuelinks || []).filter((l) => l.type && l.type.name === 'Blocks' && l.inwardIssue && canBlock()).map((l) => ({ id: l.id, key: l.inwardIssue.key }));
   function notesOf(f, key) {
     return ((f.comment && f.comment.comments) || []).filter((c) => c.author && c.author.accountId === me).flatMap((c) => {
       const m = NOTE.exec(fromAdf(c.body));
@@ -312,7 +332,7 @@ function open(options?) {
     const keysIn = blockerKeys(f).map((b) => b.key);
     const rest: Record<string, any> = {};
     for (const [k, v] of Object.entries(room)) if (!NATIVE.includes(k)) rest[k] = v;
-    const text = { title: oneLine(f.summary), body: clean(fromAdf(f.description)) };
+    const text = { title: (typeof room.partPrefix === 'string' && f.parent ? oneLine(room.partPrefix) + ' ' : '') + oneLine(f.summary), body: clean(fromAdf(f.description)) };
     const status = statusOf(labels, f.status && f.status.name, issue.key);
     const changed = status === 'triage' || status === 'ready' ? differing(rest.approvedText, text) : [];
     return Object.assign(rest, text, {
@@ -327,7 +347,7 @@ function open(options?) {
   const roomOf = (ticket) => {
     const out = {};
     for (const [k, v] of Object.entries(ticket)) if (!NATIVE.includes(k) && k !== '_sig' && v !== undefined) out[k] = v;
-    const rest = (ticket.blockedBy || []).map(String).filter((b) => !ISSUE.test(b));
+    const rest = (ticket.blockedBy || []).map(String).filter((b) => !canBlock() || !ISSUE.test(b));
     return rest.length ? Object.assign(out, { blockedBy: rest }) : out;
   };
   const fresh = (t) => {
@@ -340,17 +360,73 @@ function open(options?) {
   };
   const readOne = (key, allow?) => call('GET', '/issue/' + key + '?fields=' + FIELDS() + '&properties=' + PROP, undefined, allow);
 
-  async function transition(key, status, stage, current?) {
+  async function resolutionOf(name) {
+    if (!name) return null;
+    if (!resolutions) {
+      try { const all = await call('GET', '/resolution'); resolutions = (Array.isArray(all) ? all : []).map((r) => String(r && r.name || '')).filter(Boolean); } catch (e) { if (e && (e.down || e.status === 401)) throw e; resolutions = []; }
+    }
+    return resolutions.find((r) => same(r, name)) || null;
+  }
+  async function transition(key, status, stage, current?, resolution?) {
     const cols = columnsOf(key);
     const want = status === 'started' ? cols.stage[stageOf({ status, stage }) as string] : cols.base[status];
     if (current && same(current, want)) return null;
     const found = await call('GET', '/issue/' + key + '/transitions');
     const hit = ((found && found.transitions) || []).find((t) => t.to && same(t.to.name, want));
     if (!hit) throw new Error('Jira has no transition for ' + key + ' to "' + want + '" (room status ' + status + (stage && status === 'started' ? ', ' + stage : '') + ').');
-    return () => call('POST', '/issue/' + key + '/transitions', { transition: { id: hit.id } });
+    const named = resolution ? await resolutionOf(resolution) : null;
+    const post = (body) => call('POST', '/issue/' + key + '/transitions', body);
+    if (!named) return () => post({ transition: { id: hit.id } });
+    return () => post({ transition: { id: hit.id }, fields: { resolution: { name: named } } }).catch((e) => {
+      if (e && e.status === 400) return post({ transition: { id: hit.id } });
+      throw e;
+    });
+  }
+  const refusedFor = (e) => !!e && Number.isInteger(e.status) && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status);
+  const tolerate = async (what, fn) => {
+    try { await fn(); return true; } catch (e) {
+      if (!refusedFor(e)) throw e;
+      console.error('Jira refused ' + what + ': ' + oneLine(e.message, 200));
+      return false;
+    }
+  };
+  const parentKeyOf = (project, ticket) => {
+    if (typeof ticket.partParent === 'string' && ISSUE.test(ticket.partParent)) return ticket.partParent;
+    if (self.owns) return null;
+    const part = partOfTitle(ticket.title);
+    if (!part) return null;
+    const k = keyOf(project);
+    const id = ISSUE.test(part.of) ? part.of : k + '-' + part.of;
+    return idOf(project, id);
+  };
+  async function subtaskOf(project, ticket) {
+    const want = parentKeyOf(project, ticket);
+    const types = projectTypes.get(keyOf(project)) || [];
+    const type = subtaskType(types);
+    if (!want || !type) return null;
+    const up = await readOne(want, [404]);
+    return up && parentFor(up.fields.issuetype && up.fields.issuetype.name, types) === 'subtask' ? { type, parent: want } : null;
+  }
+  async function linkOnce(key, type, other, f, { outward, symmetric }) {
+    if (!type || !other || other === key || !ISSUE.test(other)) return;
+    const there = (f && f.issuelinks || []).some((l) => l.type && same(l.type.name, type) && ((l.inwardIssue && l.inwardIssue.key === other) || (l.outwardIssue && l.outwardIssue.key === other)) && (symmetric || (outward ? !!l.outwardIssue : !!l.inwardIssue)));
+    if (there) return;
+    if (!(await readOne(other, [404]))) return;
+    await tolerate('the ' + type + ' link of ' + key + ' to ' + other, () => call('POST', '/issueLink', { type: { name: type }, inwardIssue: { key: outward ? other : key }, outwardIssue: { key: outward ? key : other } }));
+  }
+  async function remoteLink(key, link, relationship, globalPrefix) {
+    const url = String(link.url || '');
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(url)) throw Object.assign(new Error('The remote link is not a GitHub PR address.'), { status: 400 });
+    const words = [link.status && 'PR ' + oneLine(link.status, 20), link.branch && 'branch ' + oneLine(link.branch, 200), link.mergeCommit && 'merge commit ' + oneLine(link.mergeCommit, 40)].filter(Boolean).join(', ');
+    await call('POST', '/issue/' + key + '/remotelink', {
+      globalId: globalPrefix + url,
+      application: { type: 'com.github', name: 'GitHub' },
+      relationship,
+      object: { url, title: oneLine(link.title, 255) || url, summary: words, icon: { url16x16: 'https://github.com/favicon.ico', title: 'GitHub' }, ...(link.status ? { status: { resolved: link.status === 'merged' || link.status === 'closed', icon: { title: oneLine(link.status, 20) } } } : {}) }
+    });
   }
   async function blockersCheck(project, ticket, now) {
-    const want = (ticket.blockedBy || []).map(String).filter((b) => ISSUE.test(b));
+    const want = canBlock() ? (ticket.blockedBy || []).map(String).filter((b) => ISSUE.test(b)) : [];
     const add = want.filter((b) => !now.some((n) => n.key === b)), drop = now.filter((n) => !want.includes(n.key));
     for (const b of add) if (!(await readOne(b, [404]))) throw new Error('Blocker ' + b + ' is not an issue in Jira.');
     return { add, drop };
@@ -391,12 +467,33 @@ function open(options?) {
       if (held.length) throw Object.assign(new Error('Issue ' + key + ' has a property this relay\'s key did not sign, so its ' + held.join(', ') + ' cannot change. Check RELAY_TICKET_KEY_FILE, or take the property out of the issue.'), { refused: true });
     }
     const links = await blockersCheck(project, ticket, now);
-    const move = await transition(key, ticket.status, ticket.stage, f && f.status.name);
+    const dupOf = duplicateOf(ticket);
+    const move = await transition(key, ticket.status, ticket.stage, f && f.status.name, dupOf);
     if (move) await move();
     await linkBlockers(key, links);
+    let parent = (f && f.parent && f.parent.key) || null;
+    const want = parentKeyOf(project, ticket);
+    if (want && want !== key && want !== parent) {
+      const up = await readOne(want, [404]);
+      const type = f && f.issuetype && f.issuetype.name;
+      const how = up && parentFor(up.fields.issuetype && up.fields.issuetype.name, projectTypes.get(keyOf(project)) || []);
+      if (how === 'child' || (how === 'subtask' && isSubtask(type))) {
+        if (await tolerate('the parent ' + want + ' of ' + key, () => call('PUT', '/issue/' + key, { fields: { parent: { key: want } } }))) parent = want;
+      }
+    }
+    const part = parent ? partOfTitle(ticket.title) : null;
+    if (part) Object.assign(ticket, { partPrefix: part.prefix.trim(), part: part.n }); else { delete ticket.partPrefix; delete ticket.part; }
+    const summary = part ? part.rest : ticket.title;
+    if (dupOf && ticket.closedAs && linkTypes && linkTypes.duplicate) for (const other of (ticket.closedFor || []).map(String)) await linkOnce(key, linkTypes.duplicate, other, f, { outward: true, symmetric: false });
+    if (linkTypes && linkTypes.relates && typeof ticket.fromTicket === 'string') await linkOnce(key, linkTypes.relates, ticket.fromTicket, f, { outward: false, symmetric: true });
+    if (typeof ticket.fromPr === 'string' && /^https:\/\/github\.com\//i.test(ticket.fromPr)) {
+      const there = await call('GET', '/issue/' + key + '/remotelink');
+      const id = 'b58-from=' + ticket.fromPr;
+      if (!(Array.isArray(there) ? there : []).some((l) => l && l.globalId === id)) await tolerate('the link of ' + key + ' to PR ' + oneLine(ticket.fromPr, 100), () => remoteLink(key, { url: ticket.fromPr, title: 'PR ' + ticket.fromPr.split('/').pop() }, 'relates to', 'b58-from='));
+    }
     const labels = labelsOf(project, ticket, (f && f.labels) || []);
     const fields: Record<string, any> = {};
-    if (!before || before.title !== ticket.title) fields.summary = ticket.title;
+    if (!f || oneLine(f.summary) !== summary) fields.summary = summary;
     if (!before || before.body !== ticket.body) fields.description = toAdf(ticket.body);
     if (!f || JSON.stringify(labels.slice().sort()) !== JSON.stringify(f.labels.slice().sort())) fields.labels = labels;
     if (agentId) {
@@ -445,12 +542,14 @@ function open(options?) {
       const ticket = fresh(fields);
       for (const k of ['id', 'createdAt', 'updatedAt', 'notes']) delete ticket[k];
       if (approves(ticket.approvedBy)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes(ticket) });
-      const fieldsOf = (type) => ({ fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: type }, labels: labelsOf(project, ticket, []) } });
+      const fieldsOf = (type, parent?) => ({ fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: type }, labels: labelsOf(project, ticket, []), ...(parent ? { parent: { key: parent } } : {}) } });
       const type = typeOf(project, ticket).type;
-      const made = await call('POST', '/issue', fieldsOf(type)).catch((e) => {
+      const sub = await subtaskOf(project, ticket);
+      const again = () => call('POST', '/issue', fieldsOf(type)).catch((e) => {
         if (e && e.status === 400 && type !== TYPE) return call('POST', '/issue', fieldsOf(TYPE));
         throw e;
       });
+      const made = await (sub ? call('POST', '/issue', fieldsOf(sub.type, sub.parent)).catch((e) => { if (e && e.status === 400) return again(); throw e; }) : again());
       try {
         const issue = await readOne(made.key);
         return await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
@@ -473,15 +572,7 @@ function open(options?) {
       if (!key) return null;
       await check(project);
       if (!(await readOne(key, [404]))) return null;
-      const url = String(link.url || '');
-      if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(url)) throw Object.assign(new Error('The remote link is not a GitHub PR address.'), { status: 400 });
-      const words = [link.status && 'PR ' + oneLine(link.status, 20), link.branch && 'branch ' + oneLine(link.branch, 200), link.mergeCommit && 'merge commit ' + oneLine(link.mergeCommit, 40)].filter(Boolean).join(', ');
-      await call('POST', '/issue/' + key + '/remotelink', {
-        globalId: 'b58-pr=' + url,
-        application: { type: 'com.github', name: 'GitHub' },
-        relationship: 'pull request',
-        object: { url, title: oneLine(link.title, 255) || url, summary: words, icon: { url16x16: 'https://github.com/favicon.ico', title: 'GitHub' }, status: { resolved: link.status === 'merged' || link.status === 'closed', icon: { title: oneLine(link.status, 20) } } }
-      });
+      await remoteLink(key, link, 'pull request', 'b58-pr=');
       return { ok: true };
     },
     async update(project, id, changes, options?) {

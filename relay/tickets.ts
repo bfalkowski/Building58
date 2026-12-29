@@ -490,7 +490,8 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  const origin = fromPr ? tasks.list(channel).find((x) => x.ticket && typeof x.pr === 'string' && x.pr.toLowerCase() === fromPr) : null;
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   if (!isTicketId(ticket.id)) {
     await store.update(channel, ticket.id, { status: 'rejected' }).catch(() => null);
     return [502, { ok: false, error: 'bad_id', message: 'The ticket store gave the new ticket the id ' + JSON.stringify(String(ticket.id).slice(0, 80)) + ', which is not safe in a route or a branch name (letters, digits, dashes and underscores, 64 at most, a letter or digit first). The ticket is rejected.' }];
