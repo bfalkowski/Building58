@@ -621,6 +621,8 @@ function open(options) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
     held(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.mark === 'hold' && t.holdUntil).map((t) => ({ id: t.id, title: t.title, status: t.status, mark: t.mark, holdReason: t.holdReason, holdUntil: t.holdUntil })); },
+    parked(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'parked' && t.wake).map((t) => ({ id: t.id, title: t.title, status: t.status, parkedReason: t.parkedReason, wake: t.wake })); },
+    statusOf(project, id) { const t = [...cacheOf(project).tickets.values()].find((x) => x.id === id); return t ? t.status : null; },
     readyCount(project) { const c = cacheOf(project); if (!c.listedAt) return null; return [...c.tickets.values()].filter((t) => t.status === 'ready').length; },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
