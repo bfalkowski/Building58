@@ -26,7 +26,7 @@ Object.assign(terminal, { find: (c, id) => (id === 't1' && !stopped.includes('t1
 Object.assign(history, { devSessions: () => [{ sessionId: 's1', cwd: '/w', task: 'abc123', ticket: '7', at: 1 }] });
 Object.assign(seatSteps, { fileOf: () => file, read: () => ({ usd: spend }) });
 Object.assign(tickets, { noteAsRelay: async (c, id, text) => { notes.push(id + ': ' + text); } });
-Object.assign(tasks, { list: () => [task], record: () => {}, save: () => {}, resume: (c, t) => { if (t.spendHold) return [409, { ok: false, error: 'spend_cap' }]; resumed.push(t.id); return [200, { ok: true }]; } });
+Object.assign(tasks, { list: () => [task], record: () => {}, save: () => {}, reserveProblem: () => null, resume: (c, t) => { if (t.spendHold) return [409, { ok: false, error: 'spend_cap' }]; resumed.push(t.id); return [200, { ok: true }]; } });
 const cap = require('../spend-cap.ts');
 const grow = (usd) => { spend = usd; fs.appendFileSync(file, 'x'); };
 
@@ -62,6 +62,27 @@ test('a cap at or under the spend is refused and keeps the hold', () => {
   const [code, out] = cap.decide('c', { task: 'abc123', decision: 'resume', capUsd: 20.5 }, {});
   assert.equal(code, 400);
   assert.equal(out.error, 'bad_cap');
+  assert.ok(task.spendHold);
+  assert.deepEqual(resumed, []);
+});
+
+test('a cap that is not finite or is above the Settings maximum is refused and keeps the hold', () => {
+  for (const capUsd of [Infinity, 1e308, 10001, NaN, 'abc']) {
+    const [code, out] = cap.decide('c', { task: 'abc123', decision: 'resume', capUsd }, {});
+    assert.equal(code, 400, String(capUsd));
+    assert.equal(out.error, 'bad_cap');
+  }
+  assert.ok(task.spendHold);
+  assert.deepEqual(resumed, []);
+});
+
+test('a resume that would pass the total spend cap is refused and keeps the hold', () => {
+  const real = tasks.reserveProblem;
+  tasks.reserveProblem = () => 'over the total';
+  const [code, out] = cap.decide('c', { task: 'abc123', decision: 'resume', capUsd: 40 }, {});
+  tasks.reserveProblem = real;
+  assert.equal(code, 409);
+  assert.equal(out.error, 'spend_reserve');
   assert.ok(task.spendHold);
   assert.deepEqual(resumed, []);
 });

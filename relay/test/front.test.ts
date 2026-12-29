@@ -101,3 +101,11 @@ test('a ticket opens at the link its store gave, else on the Board, and a PR on 
   assert.strictEqual(F.ticketHref('12', 'javascript:alert(1)', 'room'), 'board.html?channel=room&ticket=12');
   assert.strictEqual(F.repoSlug([null, PR]), 'acme/widgets');
 });
+
+test('the seat line says Spend warning at the warn level and not at the stop level', () => {
+  const row = (level) => ({ terminal: 'l1', name: 'Lee', role: 'Lead', seat: 'lead', desk: desk({}), spendCap: { level, words: '$16.00 of the $20.00 spend cap' } });
+  assert.match(F.seatOf('lead', [row('warn')], [], [], null).doing, /^Spend warning: /);
+  const stopped = F.seatOf('lead', [row('stop')], [], [], null).doing;
+  assert.doesNotMatch(stopped, /Spend warning/);
+  assert.match(stopped, /^Spend cap hit: /);
+});
