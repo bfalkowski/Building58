@@ -37,6 +37,7 @@ import * as tasks from './tasks.ts';
 import * as reviews from './reviews.ts';
 import * as autopilot from './autopilot.ts';
 import * as setupFiles from './setup-files.ts';
+import * as setupRung from './setup-rung.ts';
 import { unpushedIn } from './merge-hold.ts';
 import * as delivery from './delivery.ts';
 import * as chat from './chat.ts';
@@ -132,6 +133,7 @@ function keepCi(task, head, result) {
   tasks.record(task, { type: 'ci', head, result });
   tasks.save();
 }
+const setupOf = (task, head, files, enabled?) => (files ? setupRung.modeFor(task.pr, head, files, setupFiles.ownRepo(task.repo), enabled) : undefined);
 async function lookAt(channel, task, now) {
   const pr = await gh.pr(task.pr, task.repo);
   if (pr.state !== 'OPEN' || !pr.headRefOid) { forget(channel, task.pr); return; }
@@ -153,7 +155,7 @@ async function lookAt(channel, task, now) {
     pr, task: { state: task.state, autopilot: autopilot.movesIt(channel, task) },
     dev: dev ? { state: lv.state, cause: lv.cause } : null,
     unpushed: unpushed ? unpushed.count : null,
-    review: reviews.stateOf(channel, task.pr), verdict, files, own: setupFiles.ownRepo(task.repo),
+    review: reviews.stateOf(channel, task.pr), verdict, files, own: setupFiles.ownRepo(task.repo), setup: setupOf(task, head, files),
     leadMerges: !!(lead && lead.merge && !autopilot.isOn(channel)),
   });
   const rec = chOf(channel).prs[task.pr] || (chOf(channel).prs[task.pr] = { done: {} });
@@ -220,4 +222,4 @@ function begin(relayCtx) {
   config.every('prWatchSeconds', tick, 5000);
 }
 
-export { handle, begin, lineOf, moveOf, tick, TEXT };
+export { handle, begin, lineOf, moveOf, tick, TEXT, setupOf };

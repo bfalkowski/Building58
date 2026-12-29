@@ -698,10 +698,10 @@ function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel
   if (d.act === 'merge' && !hold) tellScratch(channel, task, dev);
   return hold ? { ...hold, cond: 'merge-hold' } : d;
 }
-function forPersonMerge(channel, task, rec, pr, locked) {
+function forPersonMerge(channel, task, rec, pr, locked, refusals: any[] = []) {
   const v = latest(rec);
   const d = mergeTest(channel, task, rec, (x, gone) => plan.forReviewed(pr, x, roundsOf(rec), MAX_ROUNDS(), gone, undefined, reviews.noReview(channel, task.pr), plan.baseOf(task)), pr.headRefOid);
-  return { ...plan.forPersonMerge(pr, locked, v, d), d };
+  return { ...plan.forPersonMerge(pr, locked, v, d, refusals), d };
 }
 async function follow(channel, task) {
   const rec = recOf(channel, task.pr), got = await readPr(task, rec);
@@ -712,7 +712,7 @@ async function follow(channel, task) {
   const locked = lockedFor(task, got.pr, got.files);
   if (!locked.length) { giveBackUnlocked(channel, task, rec); return; }
   await settleUpdate(channel, task, rec, got.pr);
-  const f = forPersonMerge(channel, task, rec, got.pr, locked);
+  const f = forPersonMerge(channel, task, rec, got.pr, locked, setupRung.refusalsFor(task.pr, got.pr.headRefOid));
   if (plan.updateSettled({ from: rec.updateFrom, head: got.pr.headRefOid, status: got.pr.mergeStateStatus })) { rec.updateFrom = null; rec.updateWaits = 0; save(); }
   releaseUpdateTurn(channel, task, f.d);
   if (f.why !== rec.handedOver) {
@@ -896,7 +896,7 @@ async function lookAt(channel, task) {
   else if (d.act === 'conflict') await askToMergeMain(channel, task, rec, pr, dev);
   else if (d.act === 'bring-back') await bringBack(channel, task, rec, d, d.for === 'fix' ? v.commit : pr.headRefOid, pr);
   else if (d.act === 'person' && d.reason === 'protected-file') {
-    const f = forPersonMerge(channel, task, rec, pr, lockedFor(task, pr, files));
+    const f = forPersonMerge(channel, task, rec, pr, lockedFor(task, pr, files), setupRung.refusalsFor(task.pr, pr.headRefOid));
     handOver(channel, task, rec, f.why, d.reason, pr.headRefOid);
     readyNow(channel, task, rec, f);
   } else if (d.act === 'person') handOver(channel, task, rec, d.why, d.reason, (v && v.commit) || pr.headRefOid);
