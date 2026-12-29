@@ -6,6 +6,9 @@
 // card to move, a ticket's chat to tell, or Autopilot to hold. A session's watch ends when the session is
 // stopped, or when gh says the PR is merged or closed.
 //
+// Which comment is news, which author is trusted and which link is settled before it is typed is decided in
+// relay/pr-comments-plan.ts, from data; this file reads gh and types.
+//
 // What it keeps is on the task in tasks.json, as task.reviews, so a restart neither loses nor repeats:
 //   seen      every comment and review it has looked at, by id
 //   own       links to comments the Dev's own session posted, from its hook events
@@ -60,7 +63,6 @@ import * as chat from './chat.ts';
 import * as stuckLog from './stuck.ts';
 import * as door from './gh.ts';
 import * as config from './config.ts';
-import * as exhibitModule from './exhibit.ts';
 import * as reviewHistoryModule from './review-history.ts';
 import * as metricsModule from './metrics.ts';
 import * as findingsPlan from './findings-plan.ts';
@@ -73,12 +75,10 @@ const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && Number(process.env.
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
-const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
-import { MARK as READY_MARK } from './ready-plan.ts';
+import { trustedItem, isNews, inlineSettled, reviewSettled, DEV_MARK, TOLD_MARK } from './pr-comments-plan.ts';
 import * as hooks from './hooks.ts';
 import * as words from './words.ts';
-const EXHIBIT_MARK = exhibitModule.MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
 const ENDED = 'Review waiting, Dev session has ended';
@@ -100,8 +100,6 @@ async function gh(args, input?) {
   const r = await door.exec(args, { timeout: GH_LIMIT, maxBuffer: 32 * 1024 * 1024, input });
   return r.err ? { failed: r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : clean(r.stderr, 200) || 'gh failed' } : { out: r.stdout };
 }
-const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-const WORKFLOWS = 'github-actions[bot]';
 const SELF_KEEP = 10 * 60 * 1000;
 let self = { login: null, at: 0 };
 async function selfLogin() {
@@ -125,7 +123,7 @@ async function itemsOf(pr) {
       if (!x || x.id == null) continue;
       const by = x.user && x.user.login ? String(x.user.login).toLowerCase() : null;
       const isSelf = !!me && by === me;
-      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, owner: x.author_association === 'OWNER', trusted: isSelf || by === WORKFLOWS || TRUSTED.includes(x.author_association), at: Date.parse(x.submitted_at || x.created_at) || null });
+      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, owner: x.author_association === 'OWNER', trusted: trustedItem({ self: isSelf, by, association: x.author_association }), at: Date.parse(x.submitted_at || x.created_at) || null });
     }
   }
   return { items };
@@ -136,13 +134,6 @@ async function ownReviewListed(items, sent) {
   if (!later.length) return false;
   const login = await selfLogin();
   return !!login && later.some((i) => i.by === login);
-}
-function isNews(r, item) {
-  if (!item.trusted) return false;
-  if (r.own.includes(item.url)) return false;
-  if (item.body.startsWith(DEV_MARK) || item.body.startsWith(TOLD_MARK) || item.body.startsWith(READY_MARK) || item.body.startsWith(EXHIBIT_MARK)) return false;
-  if (item.kind === 'r' && item.state === 'COMMENTED' && !item.body.trim()) return false;
-  return true;
 }
 async function closed(pr) {
   try { return { closed: (await door.pr(pr)).state !== 'OPEN' }; } catch (e) { return { failed: e instanceof SyntaxError ? 'gh sent something unreadable' : e.message }; }
@@ -323,20 +314,15 @@ async function settledLinks(pr, links) {
     try { threads = r.failed ? null : JSON.parse(r.out).data.repository.pullRequest.reviewThreads; } catch (e) { threads = null; }
     if (!threads || !Array.isArray(threads.nodes)) failed.push(r.failed || 'gh sent something unreadable');
     else {
-      const state = new Map<string, boolean>();
-      for (const t of threads.nodes) for (const c of (t && t.comments && t.comments.nodes) || []) if (c && c.databaseId != null) state.set(String(c.databaseId), !!(t.isResolved || t.isOutdated));
-      for (const l of inline) {
-        const id = l.match(LINK_ID)[2];
-        if (state.has(id) ? state.get(id) : !(threads.pageInfo && threads.pageInfo.hasNextPage)) settled.add(l);
-      }
+      for (const l of inline) if (inlineSettled(threads, l.match(LINK_ID)[2])) settled.add(l);
     }
   }
   for (const l of links) {
     const m = l.match(LINK_ID);
     if (!m || m[1] === 'discussion_r') continue;
     const r = await gh(['api', 'repos/' + owner + '/' + repo + (m[1] === 'issuecomment' ? '/issues/comments/' : '/pulls/' + n + '/reviews/') + m[2]]);
-    if (r.failed) { if (NOT_FOUND.test(r.failed)) settled.add(l); else failed.push(r.failed); continue; }
-    try { if (m[1] === 'pullrequestreview' && JSON.parse(r.out).state === 'DISMISSED') settled.add(l); } catch (e) { failed.push('gh sent something unreadable'); }
+    if (r.failed) { if (reviewSettled({ notFound: NOT_FOUND.test(r.failed) })) settled.add(l); else failed.push(r.failed); continue; }
+    try { if (m[1] === 'pullrequestreview' && reviewSettled({ state: JSON.parse(r.out).state })) settled.add(l); } catch (e) { failed.push('gh sent something unreadable'); }
   }
   return { settled, failed };
 }

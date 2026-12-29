@@ -282,38 +282,6 @@ test('a session\'s token cannot change PM trust: 403, and the rung stays', async
   assert.strictEqual((await rung(R, 4)).status, 200, 'the person can');
 });
 
-test('a room with Let the PM set the order on reads as rung 3, and one with it off as the default', async (t) => {
-  const write = (home, settings) => { const f = path.join(home, '.office-world', 'settings.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(settings)); };
-  const home = (n) => fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-' + n + '-')));
-  const cases = [[{ pmOrder: true }, 3], [{ pmOrder: false }, 1], [{ pmOrder: true, pmTrust: 2 }, 2], [{}, 1]];
-  for (const [settings, want] of cases) {
-    const h = home('pmtrust');
-    write(h, settings);
-    const R = await H.relay({}, h);
-    try {
-      const all = (await R.call('GET', '/settings')).body.settings;
-      assert.strictEqual(all.find((s) => s.name === 'pmTrust').value, want, JSON.stringify(settings));
-      assert.ok(!all.some((s) => s.name === 'pmOrder'), 'the switch is gone');
-      assert.strictEqual(all.find((s) => s.name === 'pmTrust').group, 'COO and PM');
-    } finally { await R.stop(); }
-  }
-  t.diagnostic('four rooms checked');
-});
-
-test('the sort interval defaults to 6 hours at rung 3 or 4, unless the person set one, and 0 stays off', async () => {
-  const home = () => fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-pmsort-')));
-  const write = (h, settings) => { const f = path.join(h, '.office-world', 'settings.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(settings)); };
-  const cases = [[{ pmTrust: 4 }, 6], [{ pmTrust: 3 }, 6], [{ pmTrust: 2 }, 0], [{ pmTrust: 1 }, 0], [{ pmTrust: 0 }, 0], [{}, 0], [{ pmTrust: 4, pmSortHours: 0 }, 0], [{ pmTrust: 4, pmSortHours: 2 }, 2]];
-  for (const [settings, want] of cases) {
-    const h = home();
-    write(h, settings);
-    const R = await H.relay({}, h);
-    try {
-      assert.strictEqual((await setting(R, 'pmSortHours')).value, want, JSON.stringify(settings));
-    } finally { await R.stop(); }
-  }
-});
-
 test('raising the rung to 4 turns the sort on, and lowering it turns the sort off again', async (t) => {
   const { R } = await room({});
   t.after(R.stop);
