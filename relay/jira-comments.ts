@@ -9,7 +9,9 @@
 //   never held, since observe never throws and nobody awaits it. A comment the store refuses (it throws) is logged, and the state is not marked, so the next change tries again.
 //   options.who(channel, task) names the session that has the task (relay/jira-board.ts); a comment other than Merged and Done ends with ` By: NAME.` when there is one. Only the name, never a session's words.
 //   Text goes through oneLine. A task with no ticket gives nothing.
-// Tests: relay/test/jira-comments.test.ts.
+//   The store is any object with addNote. With the Jira store it is the store itself; while Jira is the mirror it is { addNote: mirror.comment }, so the same comments
+//   reach Jira through the queue of relay/ticket-mirror.ts, in order with the notes (ticket 2257, part 1).
+// Tests: relay/test/jira-comments.test.ts, relay/test/jira-mirror-comments.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
