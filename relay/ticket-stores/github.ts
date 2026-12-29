@@ -405,9 +405,8 @@ function open(options) {
       const wrote = withNote(text, Object.assign({}, note, { approvedText: textHashes(read) }), issue.number);
       await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, { body: wrote });
       const after = await api('GET', '/repos/' + repo + '/issues/' + issue.number);
-      if (after.title !== now.title || after.body !== wrote) await unapprove(repo, after, note);
-      settled('ticket-approval:kept');
-    } catch (e) { console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
+      if (after.title !== now.title || after.body !== wrote) { await unapprove(repo, after, note); settled('ticket-approval:undone:' + issue.number); } else settled('ticket-approval:kept:' + issue.number);
+    } catch (e) { settled('ticket-approval:failed:' + issue.number); console.error('Ticket store (github): could not keep the approved text of #' + issue.number + ': ' + oneLine(e.message, 200)); }
   }
 
   async function unapprove(repo, issue, note) {
