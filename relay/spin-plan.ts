@@ -44,4 +44,4 @@ function wordsOf(spin) {
     : 'it ran the same ' + spin.tool + ' call ' + SAME + ' times in a row and got the same result each time.';
 }
 
-export { noteCall, spinOf, keyOf, wordsOf, FAILS, SAME, KEEP };
+export { noteCall, spinOf, keyOf, wordsOf };

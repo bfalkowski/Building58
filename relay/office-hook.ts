@@ -196,8 +196,8 @@ function summarize(p) {
     out.denied = { tool: cut(p.tool_name, 40), command: cut(String(command || '').split('\n')[0], 120), reason: cut(p.reason, 160) };
   }
   if (['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(p.hook_event_name) && p.tool_input !== undefined) out.input_hash = hashOf(p.tool_input);
-  if (p.hook_event_name === 'PostToolUse') out.result_hash = hashOf(p.tool_response);
-  if (p.hook_event_name === 'PostToolUseFailure') out.result_hash = hashOf(p.error);
+  const said = p.hook_event_name === 'PostToolUse' ? p.tool_response : p.hook_event_name === 'PostToolUseFailure' ? p.error : undefined;
+  if (said !== undefined) out.result_hash = hashOf(said);
   if (p.hook_event_name === 'PostToolUse') {
     delete out.tool_input;
     const ran = p.tool_name === 'Bash' && p.tool_input && String(p.tool_input.command || '');

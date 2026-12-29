@@ -61,6 +61,7 @@ test('the hook sends hashes of the input and the result, and no text of them', (
   assert.match(ok.result_hash, /^[0-9a-f]{12}$/);
   assert.match(bad.result_hash, /^[0-9a-f]{12}$/);
   assert.strictEqual(pre.result_hash, undefined);
+  assert.strictEqual(summarize({ ...base, hook_event_name: 'PostToolUse' }).result_hash, undefined);
   assert.strictEqual(pre.input_hash, ok.input_hash);
   assert.notStrictEqual(ok.result_hash, bad.result_hash);
   assert.strictEqual(hashOf('a'), hashOf('a'));
