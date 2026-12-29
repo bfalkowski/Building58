@@ -7,7 +7,8 @@
 //   { op: 'start', id, cwd, common?, env, cmd, cols, rows, memoryMb, cpus, cpuWeight }  ->  { ok, why? }
 //   { op: 'stop', id }  ->  { ok }            (it ends the container and removes its network, and may be sent twice)
 //   { op: 'sweep', keep: [id] }  ->  { ok, removed }   (removes every session container not in keep)
-// The helper's own config fixes the image, the mounts and the ceilings, so a request can name only its session's checkout.
+// The helper fixes the image, the mounts, the user and the network. A request names its session, its checkout, its command
+// and environment, and its limits up to the helper's ceilings.
 //
 // scope(role) says which roles run in a container. The first build is Devs only; reviewers come next, and the Lead, the
 // manager and the security officer stay outside until the Devs have run for a week with the setting on.

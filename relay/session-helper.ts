@@ -4,8 +4,10 @@
 //   start  one container for one session, on its own internal network, and nothing else
 //   stop   end that container and remove its network (the same call twice is fine)
 //   sweep  remove every session container and network whose id is not in keep
-// The request names a session id and its checkout, and nothing else decides what runs. The image (the helper's own),
-// the mounts, the user, the capabilities, the network and the ceilings are fixed here. plan() refuses an id that is not
+// The request names a session id (letters, digits, _ . -, not starting with a dot), its checkout, the command and environment
+// that run inside the container as the session user, and its limits up to the ceilings below, which are sanity bounds, not a
+// share of this computer. Nothing else decides what runs. The image (the helper's own), the mounts, the user, the capabilities
+// and the network are fixed here. plan() refuses an id that is not
 // plain, a checkout (or the repo of a worktree) outside ROOTS, a path with a dot segment, and a limit past its ceiling.
 //
 // What a session container holds (plan()):
@@ -42,6 +44,7 @@ const DROPPED = ['NODE_OPTIONS', 'RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PR
 const CEILING = { memoryMb: 262144, cpus: 64, cpuWeight: 10000 };
 const PIDS = 1024;
 
+const idOk = (id) => typeof id === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(id);
 const nameOf = (id) => String(id).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64);
 const cleanPath = (p) => typeof p === 'string' && path.isAbsolute(p) && p === path.posix.normalize(p) && !p.split('/').includes('..') && !p.includes('\0');
 
@@ -57,7 +60,7 @@ function rootOf(p, roots) {
 function plan(req, cfg) {
   const fail = (why) => ({ ok: false, why });
   if (!req || typeof req !== 'object') return fail('the request is not an object');
-  if (typeof req.id !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(req.id)) return fail('the session id is not plain');
+  if (!idOk(req.id)) return fail('the session id is not plain');
   const roots = cfg.roots || ROOTS;
   const checkout = rootOf(req.cwd, roots);
   if (!checkout) return fail('the checkout is not under a folder a session may have');
@@ -123,6 +126,7 @@ function helperOf(docker, cfg) {
   };
 
   async function stop(id) {
+    if (!idOk(id)) return { ok: false, why: 'the session id is not plain' };
     const name = nameOf(id), net = 'b58s-' + name;
     const problems = [];
     const done = async (what, fn) => { try { const r = await fn(); if (r && r.status >= 400 && r.status !== 404 && r.status !== 409) problems.push(what + ': ' + said(r)); } catch (e) { problems.push(what + ': ' + e.message); } };
@@ -169,7 +173,7 @@ function helperOf(docker, cfg) {
     for (const c of Array.isArray(r.body) ? r.body : []) ids.add((c.Labels || {})['building58.session']);
     for (const x of Array.isArray(n.body) ? n.body : []) ids.add((x.Labels || {})['building58.session']);
     let removed = 0;
-    for (const id of ids) if (!kept.has(nameOf(id))) { if ((await stop(id)).ok) removed++; }
+    for (const id of ids) if (idOk(id) && !kept.has(nameOf(id))) { if ((await stop(id)).ok) removed++; }
     return { ok: true, removed };
   }
 

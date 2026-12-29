@@ -64,6 +64,10 @@ test('plan gives a session its checkout and fixed fences, and refuses what is no
   const refused = (over, re) => { const r: any = helper.plan(good(over), cfg); assert.strictEqual(r.ok, false); assert.match(r.why, re); };
   refused({ id: '../x' }, /id is not plain/);
   refused({ id: 'a b' }, /id is not plain/);
+  refused({ id: '.' }, /id is not plain/);
+  refused({ id: '..' }, /id is not plain/);
+  refused({ id: '.hidden' }, /id is not plain/);
+  assert.strictEqual((helper.plan(good({ id: 'a.b-c_1' }), cfg) as any).ok, true, 'dots inside an id are fine');
   refused({ cwd: '/home/node/.office-world' }, /checkout is not under/);
   refused({ cwd: '/home/node/.office-world/pm-notes/x' }, /checkout is not under/);
   refused({ cwd: '/home/node/.office-world/worktrees' }, /checkout is not under/);
@@ -171,4 +175,19 @@ test('a second start for a live id is refused and leaves the live session alone;
   assert.deepStrictEqual([...strict.networks], ['live']);
   const nulls = async (m, u) => (u.startsWith('/containers/json?all') || u.startsWith('/networks?') ? { status: 200, body: [{ Labels: null }] } : { status: 204, body: null });
   assert.strictEqual((await helper.helperOf(nulls, cfg).sweep([]) as any).ok, true);
+});
+
+test('a stop or a sweep with an id that is not plain removes nothing, not even the holders folder', async () => {
+  const holders = fs.mkdtempSync(path.join(os.tmpdir(), 'holders-'));
+  fs.mkdirSync(path.join(holders, 'live'));
+  const rt = fakeRuntime();
+  const h = helper.helperOf(rt.docker, { ...cfg, holders });
+  for (const id of ['.', '..', '.x']) {
+    const r: any = await h.stop(id);
+    assert.strictEqual(r.ok, false, id);
+  }
+  assert.ok(fs.existsSync(path.join(holders, 'live')), 'the other session\'s folder is still there');
+  assert.deepStrictEqual(rt.calls.filter((c) => c.startsWith('DELETE')), [], 'the runtime was not asked to remove anything');
+  assert.deepStrictEqual((await h.stop('live') as any).ok, true, 'a plain id still stops');
+  assert.ok(!fs.existsSync(path.join(holders, 'live')));
 });
