@@ -5,6 +5,7 @@
 //   modeOf(files, own, entry, on?) -> 'off' | 'cleared' | 'held'
 //   look(link, head, files, own, diffOf, enabled?) -> the mode for this head, after reading the PR's diff once for each head
 //   modeFor(link, head, files, own) -> the mode a look already found; a head that was not looked at is 'held'
+//   refusalsFor(link, head, enabled?) -> [{ rule, file, line, text }] the security list gave for a held head, else []
 //   itemOf(link, head, enabled?) -> { files: [{ file, diff }] } of a cleared head while the rung is on, else null
 //   record(list, link, ticket, head, by, enabled?) -> the list of Needs you items with this merge added (none for a merge by the person, at most 20 kept)
 //
@@ -51,6 +52,10 @@ function modeFor(link, head, files, own, enabled = on()) {
   const entry = seen.get(link);
   return modeOf(files, own, entry && entry.head === head ? entry : undefined, enabled);
 }
+function refusalsFor(link, head, enabled = on()) {
+  const entry = seen.get(link);
+  return enabled && entry && entry.head === head && entry.verdict !== 'merge' ? entry.refusals : [];
+}
 function itemOf(link, head, enabled = on()) {
   const entry = seen.get(link);
   if (!enabled || !entry || entry.head !== head || entry.verdict !== 'merge') return null;
@@ -66,4 +71,4 @@ function record(list, link, ticket, head, by, enabled = on()) {
 }
 const forget = () => seen.clear();
 
-export { modeOf, look, modeFor, itemOf, record, forget, on };
+export { modeOf, look, modeFor, refusalsFor, itemOf, record, forget, on };

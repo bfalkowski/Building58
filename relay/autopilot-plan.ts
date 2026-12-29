@@ -210,7 +210,7 @@ function handedStillHolds({ reason, head, pr, devRunning, review, why = '', main
   return devRunning ? 'its Dev is running again' : null;
 }
 
-function forPersonMerge(pr, locked, verdict, d) {
+function forPersonMerge(pr, locked, verdict, d, refusals: any[] = []) {
   const short = verdict && verdict.commit ? String(verdict.commit).slice(0, 7) : '';
   if (d.act === 'merge') return { ready: pr.headRefOid, main: true, why: 'Ready for your merge: the review of ' + short + ' says merge, CI is green, and GitHub can merge it.' };
   let now;
@@ -219,7 +219,7 @@ function forPersonMerge(pr, locked, verdict, d) {
   else if (verdict.kind === 'fix') now = 'The review of ' + short + ' says fix, so its Dev fixes it first.';
   else if (d.act === 'conflict' || (d.act === 'bring-back' && d.for === 'conflict')) now = 'The review of ' + short + ' says merge, but it conflicts with main.';
   else now = d.why;
-  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + ' ' + now };
+  return { ready: null, main: now !== d.why || /^(Waiting for CI|CI failed)/.test(now), why: onlyAPerson(locked) + (refusals.length ? ' The security list refused: ' + refusals.slice(0, 3).map((r) => r.rule + (r.file ? ' ' + r.file + ':' + r.line : '')).join('; ') + (refusals.length > 3 ? ' and ' + (refusals.length - 3) + ' more' : '') + '.' : '') + ' ' + now };
 }
 
 const API_FILES = ['relay/api-routes.json', 'docs/openapi.json', 'relay/api-schemas.ts'];
