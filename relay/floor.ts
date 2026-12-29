@@ -67,6 +67,7 @@ function roleOf(t) {
   if (t.role === 'manager') return 'Manager';
   if (t.role === 'coo') return 'COO';
   if (t.role === 'security') return 'Security';
+  if (t.role === 'acceptance') return 'Acceptance';
   if (t.role === 'reviewer') return 'reviewer';
   return t.task ? 'Dev' : 'session';
 }
