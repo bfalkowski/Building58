@@ -63,9 +63,10 @@ function facts(channel, now, stalls) {
   for (const [k, n] of kinds) out.problems.push(n + ' jams of the kind ' + (JAM_KINDS[k] || k));
   const stalled = Object.entries<number>(stalls || {}).sort((a, b) => b[1] - a[1]).slice(0, 2);
   for (const [k, n] of stalled) out.problems.push(n + ' stalls of the kind ' + k);
-  const get = (key) => (week.measures.find((m) => m.key === key) || {}).now;
+  const found = (key): Record<string, any> => week.measures.find((m) => m.key === key) || {};
+  const get = (key) => found(key).now;
   if (get('roundsPerPr') > 1.5) out.problems.push(get('roundsPerPr') + ' review rounds per PR');
-  if (get('mainRed')) out.problems.push('main went red ' + get('mainRed') + ' times');
+  if (found('mainRed').countNow) out.problems.push('main went red ' + found('mainRed').countNow + ' times');
   const slow = metricsPlanModule.shipped(input, now - plan.WEEK).sort((a, b) => b.minutes - a.minutes).slice(0, 3).filter((x) => x.ticket);
   if (slow.length) out.problems.push('slowest tickets: ' + slow.map((x) => x.ticket + ' (' + Math.round(x.minutes) + ' minutes)').join(', '));
   out.numbers = week.measures.map((m) => m.line);
