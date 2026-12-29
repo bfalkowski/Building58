@@ -59,7 +59,7 @@ async function answer(channel: string, body: any): Promise<[number, any]> {
   if (!PRIORITIES.includes(priority)) return fail(400, 'bad_param', 'priority is high, normal or low.');
   if (!KINDS.includes(kind)) return fail(400, 'bad_param', 'kind is feature or jam.');
   const d = draftOf(l);
-  const title = b.title === undefined ? d.title : oneLine(noHidden(String(b.title)), TITLE_MAX + 1);
+  const title = b.title === undefined ? oneLine(d.title, TITLE_MAX) : oneLine(noHidden(String(b.title)), TITLE_MAX + 1);
   const text = b.text === undefined ? d.text : keepLines(noHidden(String(b.text)), BODY_MAX + 1).trim();
   if (!title || title.length > TITLE_MAX) return fail(400, 'bad_text', 'The title is 1 to ' + TITLE_MAX + ' characters.');
   if (!text || text.length > BODY_MAX) return fail(400, 'bad_text', 'The body is 1 to ' + BODY_MAX + ' characters.');
