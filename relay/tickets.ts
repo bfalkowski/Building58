@@ -1198,12 +1198,23 @@ const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
 const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
 const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base'];
+const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
+function pmKindOff(channel, agent, now, kind) {
+  const no = (message) => [403, { ok: false, error: 'forbidden', message }];
+  if (!trust.may(trust.MERGE)) return no('The person has not let the PM set a kind. They raise PM trust to Close and merge in Settings. Until then, the person sets it.');
+  if (pmCheck.seat(channel) !== agent) return no('Another PM is running, and only the standing PM, or else the newest running PM, may set a kind.');
+  if (now.status !== 'triage') return no('The PM sets a kind only on a ticket in Triage. ' + now.id + ' is ' + now.status + '.');
+  if (now.kind) return no(now.id + ' already has kind ' + now.kind + '. Only the person changes it.');
+  if (!kind || kind === JAM) return no(kind ? 'The PM does not give kind jam: it changes the priority. The person does.' : 'The PM gives a kind and does not clear one.');
+  return null;
+}
 const clearsHold = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'mark' && (body.mark === null || body.mark === '');
 async function edit(channel, ticket, body, agent) {
   const asked = EDITABLE.filter((k) => body[k] !== undefined);
   if (!asked.length) return [400, { ok: false, error: 'bad_param', message: 'Give at least one of ' + EDITABLE.map((k) => '"' + k + '"').join(', ') + '.' }];
   const pmClears = clearsHold(body, agent);
-  const theirs = agent && !pmClears ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
+  const pmKind = setsKind(body, agent);
+  const theirs = agent && !pmClears && !pmKind ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
   const want: Record<string, any> = {};
@@ -1252,7 +1263,8 @@ async function edit(channel, ticket, body, agent) {
     if (body.container === true && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked a container. This one is ' + state + '.' }];
     if (want.mark && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked. This one is ' + state + '.' }];
     if (body.shapes !== undefined && !['triage', 'ready', 'started'].includes(now.status)) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage, Ready or Started can change what it shapes. This one is ' + now.status + '.' }];
-    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, null); if (r.error) return r.error; want.kind = r.kind; }
+    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, pmKind ? agent : null); if (r.error) return r.error; want.kind = r.kind; }
+    if (pmKind) { const off = pmKindOff(channel, agent, now, want.kind); if (off) return off; if (!oneLine(body.why, MAX_WHY)) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why this kind, in one line of up to ' + MAX_WHY + ' characters.' }]; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
     const settingHold = body.mark === 'hold' && now.mark !== 'hold';
@@ -1285,7 +1297,16 @@ async function edit(channel, ticket, body, agent) {
     const approvalTaken = !!agent && now.status === 'ready' && personApproved(now) && (what.includes('title') || what.includes('body'));
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;
+    if (pmKind && what.includes('kind')) changes.kindBy = 'PM';
     const edited = await store.update(channel, now.id, changes);
+    if (pmKind && what.includes('kind')) {
+      try {
+        await appendNote(channel, now.id, agent, 'PM trust is Close and merge, so the PM set the kind to ' + want.kind + '. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { kind: now.kind || null, kindBy: null });
+        throw e;
+      }
+    }
     if (pmClears && what.includes('mark')) {
       try {
         await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
