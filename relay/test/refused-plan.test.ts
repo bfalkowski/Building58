@@ -12,7 +12,7 @@ test('an idle Dev whose last tool call was refused hands its task over with the 
   assert.strictEqual(move.act, 'hand');
   assert.match(move.why, /git push origin HEAD/);
   assert.match(move.why, /pushes to a shared branch/);
-  assert.deepStrictEqual(move.refused, { command: 'git push origin HEAD', reason: 'pushes to a shared branch', at: 100, handed: true });
+  assert.deepStrictEqual(move.refused, { command: 'git push origin HEAD', reason: 'pushes to a shared branch', at: 100, handed: true, from: 'building' });
 });
 
 test('a Dev whose turn ended normally, or is still in a turn, gives none', () => {
@@ -42,15 +42,16 @@ test('a refused gh pr create that a rule covers tells the Dev once and gives no 
 });
 
 test('a handed task comes back when the Dev takes a clean turn, and stays while the refusal stands or a turn has not ended', () => {
-  const handed = { state: 'waiting_on_you', pr: null, refused: { ...moveOf(facts()).refused } };
+  const handed = { state: 'waiting_on_you', pr: null, refused: { ...moveOf(facts({ task: { state: 'changes_requested', pr: null, refused: null } })).refused } };
+  assert.strictEqual(handed.refused.from, 'changes_requested');
   assert.strictEqual(moveOf(facts({ task: handed, dev: { live: 'idle', denied: null, turnAt: 150 } })).act, 'clear');
   assert.strictEqual(moveOf(facts({ task: handed, dev: { live: 'idle', denied: null, turnAt: 50 } })), null, 'no turn since');
   assert.strictEqual(moveOf(facts({ task: handed, dev: { live: 'working', denied: null, turnAt: 150 } })), null, 'turn still running');
 });
 
 test('a task with a PR drops the mark', () => {
-  const move = moveOf(facts({ task: { state: 'building', pr: 'https://github.com/a/b/pull/1', refused: { at: 100, handed: false } }, dev: { live: 'idle', denied: null, turnAt: 50 } }));
-  assert.strictEqual(move.act, 'clear');
+  const move = moveOf(facts({ task: { state: 'waiting_on_you', pr: 'https://github.com/a/b/pull/1', refused: { at: 100, handed: true, from: 'building' } }, dev: { live: 'idle', denied: null, turnAt: 150 } }));
+  assert.strictEqual(move.act, 'drop', 'it keeps its state: the person may hold it');
 });
 
 test('the handed task is one Needs you item with the command and the reason, shown after the Dev took a new turn', () => {

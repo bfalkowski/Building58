@@ -29,17 +29,17 @@ function look(channel, now = Date.now()) {
     const covered = !!denied && !!table.nextMove({ task: { id: task.id, state: task.state }, pr: null, dev: { state: lv.state }, denied, done: {}, now, wait: 0 });
     const move = moveOf({ task: { state: task.state, pr: task.pr || null, refused: task.refused || null }, dev: { live: lv.state, denied, turnAt: dev.turnAt || 0 }, covered });
     if (!move) continue;
+    if (move.act === 'drop') { delete task.refused; tasks.save(); continue; }
     if (move.act === 'clear') {
-      const handed = task.refused && task.refused.handed && task.state === 'waiting_on_you';
+      const back = task.refused.from || 'building';
       delete task.refused;
-      if (handed) tasks.setState(channel, task, 'building', BY, 'Its Dev took a turn after auto mode refused it and ended it with no refusal, so the task is back.');
-      else tasks.save();
+      tasks.setState(channel, task, back, BY, 'Its Dev took a turn after auto mode refused it and ended it with no refusal, so the task is back.');
       continue;
     }
     task.refused = move.refused;
     tasks.save();
     if (move.act === 'tell') {
-      delivery.save(channel, { key: 'refused ' + task.id, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + KEEP, text: move.text });
+      delivery.save(channel, { key: 'refused ' + task.id + ' ' + move.refused.at, terminal: dev.id, sessionId: dev.sessionId, expiresAt: now + KEEP, text: move.text });
       log('Told the Dev of ' + (task.ticket || task.id) + ': ' + oneLine(move.refused.command, 120) + ' was refused.');
       continue;
     }
