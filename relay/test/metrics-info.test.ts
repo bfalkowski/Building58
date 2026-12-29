@@ -85,7 +85,7 @@ test('the panel holds the four headings and the text, escaped', () => {
   try { assert.ok(I.panel('card:__probe', escape).includes('&lt;b&gt;a&lt;/b&gt; &amp; b')); } finally { delete I.INFO['card:__probe']; }
 });
 
-test('the Skills used and self-review texts say what the code counts', () => {
+test('the Skill calls and self-review texts say what the code counts', () => {
   const calls = I.get('tile:Skills used').counted, review = I.get('tile:PRs with no self-review').counted;
   assert.ok(/Skill tool/.test(calls) && /SKILL.md/.test(calls) && /Skills run:/.test(calls) && /not counted/.test(calls) && /Skills typed in/.test(calls), 'Skills used: the typed first message is not counted, and where it is');
   assert.ok(/gh pr create/.test(review) && /code-review/.test(review), 'self-review: the rule names gh pr create and code-review');
