@@ -33,8 +33,12 @@
 // with the same limits, and a clean-up that fails or times out is logged and the checkout is removed all the same.
 // While Spend cap per ticket is on (relay/spend-cap.ts), a task whose Dev was stopped at its cap holds task.spendHold and resume refuses it
 // with 409 spend_cap, and a start that would pass Total spend cap is refused with 409 spend_reserve (relay/test/spend-cap-reserve.test.ts).
-// A task keeps the desk it started at (task.desk = { name, lines }), picked from its kind by the setting Desk profiles
-// (relay/desk-profiles.ts): its lines go into the rules, and a desk changes nothing about who starts or merges.
+// A task keeps the desk it started at (task.desk = { name, lines, skills, model }), picked from its kind by the setting Desk profiles
+// (relay/desk-profiles.ts): its lines and extra skills go into the rules, and its model goes to the Dev's session (terminal.start,
+// own.model). A desk changes nothing about who starts or merges. Each time the brief is built (a start, a restart or Bring back)
+// the desk is read again by its name from the setting, so an edited profile applies then, not to a Dev in the middle of a turn.
+// POST /tasks/{id}/desk { desk } moves a task that is not done to another desk (general or a name in the setting), for the person only
+// (a session's token gets 403), and the next brief carries the new desk. GET /tasks also lists the desk names.
 // A task can be given a skill set (body.skillSet, task.skillSet: a set in the base's .claude/skill-sets.json or plugins, else 400
 // bad_skill_set) and be one side of a head-to-head (task.headToHead, relay/head-to-head.ts), or one Dev of a swarm on a red main
 // (task.swarm = { n, of }, set only by the relay, relay/swarm.ts: its brief says that others work on the same red). abandon takes a task that never
@@ -218,6 +222,24 @@ function lessonsOf(task, sink?) {
   return got.text;
 }
 
+const shownDesk = (d) => ({ name: d.name, lines: d.lines, skills: d.skills || [], model: d.model || '' });
+function deskOf(task) {
+  const now = task.desk && deskProfiles.named(config.get('deskProfiles'), task.desk.name);
+  if (now) task.desk = shownDesk(now);
+  return task.desk;
+}
+function setDesk(channel, task, body, by) {
+  const name = typeof body.desk === 'string' ? body.desk.trim() : '';
+  if (task.state === 'done') return [409, { ok: false, error: 'done', message: 'This task is done, so its desk does not change.' }];
+  const found = name === deskProfiles.GENERAL ? deskProfiles.pick('', null) : deskProfiles.named(config.get('deskProfiles'), name);
+  if (!found) return [400, { ok: false, error: 'no_desk', message: 'There is no desk ' + name.slice(0, 40) + ' in Desk profiles. Use general or a name from that setting.' }];
+  const was = task.desk && task.desk.name;
+  task.desk = shownDesk(found);
+  record(task, { type: 'note', note: 'Desk changed from ' + was + ' to ' + found.name + ' by ' + by + '. The Dev gets it the next time it is told or restarted.' });
+  save();
+  return [200, { ok: true, task: view(channel, task) }];
+}
+
 type Sink = { kind: string; name: string; text: string; how: string };
 function briefing(task, sink?: Sink[]) {
   const kept = (name: string, text: string, how = 'flag') => { if (sink && text) sink.push({ kind: 'brief', name, text, how }); return text; };
@@ -242,7 +264,9 @@ function briefing(task, sink?: Sink[]) {
   const cli = path.join(import.meta.dirname, 'ticket.ts');
   const wording = kept('wording', ' If the change also needs CLAUDE.md or docs/constitution.md updated, leave CLAUDE.md and docs/constitution.md out of this pull request: only a person merges a PR that changes them. Write the exact change in the PR body instead. Once the PR is open, add the change as a note on the one standing ticket "' + WORDING_TICKET + '", not a new ticket: bun ' + cli + ' note "' + WORDING_TICKET + '" --body - <<\'EOF\' with ' + (task.ticket ? 'this ticket, ' : 'your branch, ') + 'the PR and the exact change on the lines below and a last line of only EOF. If it says no ticket is titled that, run bun ' + cli + ' create "' + WORDING_TICKET + '" --priority low --kind docs --body - <<\'EOF\' with the same words. When that ticket is built, a person merges its PR.' +
     ' Only if the code cannot ship without the wording, because the constitution must describe what the code does, put it in this PR and say why there: the PR then waits on the person.');
-  const desk = kept('desk', deskProfiles.line(task.desk));
+  const haveSkills = new Map([...skills.installed().skills, ...skills.repoSkills(task.worktree)]);
+  const skillLabel = (n) => { const k = haveSkills.get(n); return k && k.manual ? n + ' (it cannot be called, so read ' + k.file + ' and follow it)' : n; };
+  const desk = kept('desk', deskProfiles.line(deskOf(task), skillLabel));
   const common = config.get('lessons') ? lessonsOf(task, sink) : kept('house-rules', ' Check what reviewers find most often: ' + lessonsModule.HOUSE_RULES.map((f, i) => (i + 1) + '. ' + f).join(' '));
   const report = kept('report', lessonsModule.reportAsk('dev'));
   const bake = kept('bake', task.ticket ? ' If your change adds, moves or removes a solid part of the main floor, it needs a Blender bake no session can run (office/baked/README.md). Before you build, run bun ' + cli + ' post ' + task.ticket + ' with a text in single quotes that starts with @Lead and says the ticket needs a bake. Start the PR body with "Needs a bake".' : '');
@@ -337,7 +361,7 @@ async function createTask(channel, body, ctx) {
   }
   const baseNote = BASE_NOTES[checked.state] ? BASE_NOTES[checked.state](base, checked.remote) : null;
   const by = String(body.by || 'you').slice(0, 40), at = now();
-  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: (({ name, lines }) => ({ name, lines }))(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
+  const task = { id, title, brief, baseNote, briefed: false, by, ticket: body.ticket ? String(body.ticket) : null, ticketAt: body.ticketAt || null, skillSet: wantSet, headToHead: body.headToHead || null, swarm: body.swarm && Number.isInteger(body.swarm.n) && Number.isInteger(body.swarm.of) && body.swarm.n >= 1 && body.swarm.n <= body.swarm.of ? { n: body.swarm.n, of: body.swarm.of } : null, kind: typeof body.kind === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(body.kind) ? body.kind : null, desk: shownDesk(deskProfiles.pick(config.get('deskProfiles'), body.kind)), state: 'building', repo: top, base, branch, worktree, env, pr: null, round: 0, owner: null, setup: null as any,
     createdAt: at, updatedAt: at, history: [] };
   record(task, { at, type: 'created', to: 'building', by });
   if (checked.state === 'behind') record(task, { type: 'note', note: 'Local ' + base + ' was behind ' + checked.remote + ', so this started from ' + checked.remote + '/' + base + '.' });
@@ -390,7 +414,7 @@ async function setUpThenBrief(channel, task, top, terminalId) {
   deliver(channel, task, terminalId, made);
 }
 function startWorker(channel, task, ctx, body, rules, resume?) {
-  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules });
+  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules, model: task.desk && task.desk.model });
   if (r.status < 400) task.owner = { terminal: r.body.id, sessionId: r.body.sessionId };
   return r;
 }
@@ -663,7 +687,7 @@ function workOf(channel, t) {
 hooks.workOf(workOf);
 
 async function handle(req, res, channel, rest, ctx) {
-  const route = rest.match(/^\/tasks(?:\/([0-9a-f]{6})(?:\/(move|resume|clean))?)?$/);
+  const route = rest.match(/^\/tasks(?:\/([0-9a-f]{6})(?:\/(move|resume|clean|desk))?)?$/);
   if (!route) { if (!/^\/tasks(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown task route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -671,7 +695,7 @@ async function handle(req, res, channel, rest, ctx) {
   const [, id, verb] = route;
   let out;
   if (!id && req.method === 'GET') {
-    out = [200, { ok: true, states: STATES, tasks: tasksOf(channel).map((t) => (ctx.agent ? { id: t.id, state: t.state, title: t.title, branch: t.branch, pr: t.pr } : view(channel, t))) }];
+    out = [200, { ok: true, states: STATES, desks: [deskProfiles.GENERAL, ...deskProfiles.parse(config.get('deskProfiles')).desks.map((d) => d.name)], tasks: tasksOf(channel).map((t) => (ctx.agent ? { id: t.id, state: t.state, title: t.title, branch: t.branch, pr: t.pr } : view(channel, t))) }];
   } else if (!id && req.method === 'POST') out = await create(channel, Object.assign(await ctx.readJson(req), { headToHead: undefined, swarm: undefined }), ctx);
   else if (id) {
     const task = tasksOf(channel).find((t) => t.id === id);
@@ -683,6 +707,10 @@ async function handle(req, res, channel, rest, ctx) {
         out = autopilotModule.leadRefusal(channel, String(body.to || ''), prMerged(channel, task)) || move(channel, task, Object.assign(body, { by: 'Lead' }), ctx.agent);
         if (out[1].ok) { out = [out[0], { ok: true, task: { id: task.id, state: task.state, branch: task.branch, pr: task.pr } }]; ctx.log('The Lead moved task ' + task.id + ' to ' + task.state); }
       } else out = move(channel, task, await ctx.readJson(req));
+    }
+    else if (req.method === 'POST' && verb === 'desk') {
+      const body = await ctx.readJson(req);
+      out = ctx.agent ? [403, { ok: false, error: 'person_only', message: 'Only the person changes a task\'s desk.' }] : setDesk(channel, task, body, 'you');
     }
     else if (req.method === 'POST' && verb === 'resume') out = resume(channel, task, await ctx.readJson(req), ctx, ctx.agent ? 'Lead' : 'you');
     else if (req.method === 'POST' && verb === 'clean') out = await clean(channel, task, await ctx.readJson(req));

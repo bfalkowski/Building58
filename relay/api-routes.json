@@ -232,6 +232,13 @@
  },
  {
   "section": "routes",
+  "name": "deskTask",
+  "method": "POST",
+  "path": "/channels/{channel}/tasks/{id}/desk",
+  "about": "{\"desk\": \"docs\"}: move a task that is not done to another desk, general or a name in the setting Desk profiles. The next brief carries that desk's lines and extra skills, and its model applies when the Dev's session next starts or resumes. Only the person: a session's token gets 403 person_only. 400 no_desk for a name the setting does not have, 409 done for a done task. A desk never changes who starts, moves or merges."
+ },
+ {
+  "section": "routes",
   "name": "resumeTask",
   "method": "POST",
   "path": "/channels/{channel}/tasks/{id}/resume",

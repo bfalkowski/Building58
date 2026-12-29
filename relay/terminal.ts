@@ -490,7 +490,9 @@ function start(channel, body, ctx, onExit?, own?): any {
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
     const role = skills.roleOf(body, own, lead);
-    if (!resume) args.push(...skills.modelArgs(role));
+    const deskModel = own && typeof own.model === 'string' && skills.modelOk(own.model) && own.model ? ['--model', own.model] : null;
+    if (deskModel) args.push(...deskModel);
+    else if (!resume) args.push(...skills.modelArgs(role));
     if (own && typeof own.rules === 'string' && own.rules) args.push('--append-system-prompt', own.rules);
     if (role) skills.notice(channel);
     const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
@@ -498,7 +500,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
     args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
-    receipt.begin(sessionId, { role: role || null, model: resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
+    receipt.begin(sessionId, { role: role || null, model: deskModel ? deskModel[1] : resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
     claudeVersion.once().then((v) => { if (v) receipt.version(sessionId, v.version); }, () => {});
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),

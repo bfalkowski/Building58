@@ -129,9 +129,10 @@ const SCHEMAS = {
     createdAt: S(),
     updatedAt: S()
   }, ['id', 'title', 'state'], { description: 'A session\'s token gets only id, state, title, branch and pr.' }),
-  TaskList: okWith({ states: list(S({ enum: STATES })), tasks: list(ref('Task')) }, ['tasks']),
+  TaskList: okWith({ states: list(S({ enum: STATES })), desks: list(S()), tasks: list(ref('Task')) }, ['tasks']),
   TaskOne: okWith({ task: ref('Task') }, ['task']),
   NewTask: obj({ title: S({ minLength: 1, maxLength: 80 }), repo: S(), brief: S(), base: S(), lead: B }, ['title'], { examples: [{ title: 'Fix the flaky test in tasks.test.ts', brief: 'Find why it fails about one run in ten on CI, and fix it.' }] }),
+  TaskDesk: obj({ desk: S() }, ['desk'], { examples: [{ desk: 'docs' }] }),
   TaskMove: obj({ to: S({ enum: STATES }), note: S(), pr: S() }, ['to'], { examples: [{ to: 'in_review', note: 'The PR is open for review.' }] }),
   Session: obj({
     id: S({ pattern: '^[0-9a-f]{12}$' }),
@@ -314,6 +315,7 @@ const REQUESTS = {
   'POST /tickets/{id}/proposal': 'ProposalDecision',
   'POST /tasks': 'NewTask',
   'POST /tasks/{id}/move': 'TaskMove',
+  'POST /tasks/{id}/desk': 'TaskDesk',
   'POST /commands': 'Command',
   'POST /autopilot/verdict': 'Verdict',
   'POST /merge': 'MergeRequest',
@@ -336,6 +338,7 @@ const RESPONSES = {
   'POST /tasks': 'TaskOne',
   'GET /tasks/{id}': 'TaskOne',
   'POST /tasks/{id}/move': 'TaskOne',
+  'POST /tasks/{id}/desk': 'TaskOne',
   'GET /terminals': 'SessionList',
   'GET /terminals/usage': 'ClaudeUsage',
   'POST /terminals/{id}/keys-ticket': 'KeysTicket',
