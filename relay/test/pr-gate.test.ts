@@ -103,7 +103,7 @@ test('a skill call followed at once by an edit of the body is no review, and a c
   commit(0);
   const faked = [callAt(at4s(5, 0)), editAt(at4s(5, 4))].join('\n');
   const reason = refused(run(dir, faked));
-  assert.ok(/no review work|did not review|review work/i.test(reason), reason);
+  assert.strictEqual(reason, gate.NO_WORK);
   assert.ok(reason.includes('Skills run'), 'it tells the Dev not to edit the Skills run line');
   assert.ok(!reason.includes('\n'), 'one line');
   const real = [call(5), tool(5.5, 'r1'), tool(6, 'r2', 'Bash'), tool(7, 'r3'), said(8, 'No findings. The diff reads clean.')].join('\n');
@@ -111,6 +111,7 @@ test('a skill call followed at once by an edit of the body is no review, and a c
   assert.strictEqual(run(dir, [call(5), tool(5.1, 'r1'), tool(5.2, 'r2'), said(5.4, 'No findings.')].join('\n')), '', 'a quick review of a small diff passes');
   refused(run(dir, [call(5), tool(5.1, 'r1'), said(5.2, 'No findings.'), create(5.3, 'c9')].join('\n')));
   refused(run(dir, [call(5), said(5.1, 'No findings.'), tool(5.2, 'r1'), tool(5.3, 'r2')].join('\n')));
+  refused(run(dir, [call(5), tool(5.1, 'r1', 'ToolSearch'), tool(5.2, 'r2', 'Skill'), said(5.3, 'No findings.')].join('\n')));
   refused(run(dir, [call(5), said(8, 'No findings.')].join('\n')));
   refused(run(dir, [call(5), tool(5.5, 'r1'), tool(6, 'r2'), tool(7, 'r3')].join('\n')));
 });

@@ -6,7 +6,7 @@
 // The rule is the one of relay/self-review.ts (check): a call of the pre-PR review skill after the time of the newest commit of
 // the checkout that is not in origin/main. A call before that commit does not count, so a later commit makes the next first
 // gh pr create wait again.
-// A call alone is not a review (ticket 2276): after the call there must be MIN_TOOLS tool calls (a gh pr create is not one) and then one text step (the
+// A call alone is not a review (ticket 2276): after the call there must be MIN_TOOLS tool calls (a gh pr create, Skill or ToolSearch is not one) and then one text step (the
 // findings or "no findings"). A call followed at once by gh pr create is refused with
 // NO_WORK, which tells the Dev not to edit the Skills run line to pass it.
 // Only the first gh pr create of the session waits (skill-steps classify finds the command). Once the transcript holds an
@@ -24,7 +24,8 @@ const GIT_MS = 800;
 const LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+\s*$/m;
 const REASON = 'Run /' + skillSteps.SELF_REVIEW + ' on your diff, fix what it finds, then run gh pr create again.';
 const MIN_TOOLS = 2;
-const NO_WORK = 'The /' + skillSteps.SELF_REVIEW + ' call has no review work after it: read the diff, then write your findings or "no findings", then run gh pr create again. Do not edit the Skills run line to pass this hold.';
+const NOT_WORK = new Set(['Skill', 'ToolSearch']);
+const NO_WORK = 'The /' + skillSteps.SELF_REVIEW + ' call has no review work after it. Read the diff, then write your findings or "no findings", then run gh pr create again. Do not edit the Skills run line to pass this hold.';
 
 function partsOf(e) {
   const c = e && e.message && e.message.content;
@@ -41,7 +42,7 @@ function workAfter(text, from) {
     if (!e || e.type !== 'assistant' || !(at > from)) continue;
     for (const p of partsOf(e)) {
       if (!p) continue;
-      if (p.type === 'tool_use' && !(p.name === 'Bash' && skillSteps.classify('Bash', p.input, '').some((x) => x.k === 'pr'))) tools += 1;
+      if (p.type === 'tool_use' && !NOT_WORK.has(p.name) && !(p.name === 'Bash' && skillSteps.classify('Bash', p.input, '').some((x) => x.k === 'pr'))) tools += 1;
       else if (p.type === 'text' && String(p.text || '').trim() && tools >= MIN_TOOLS) said = true;
     }
   }
