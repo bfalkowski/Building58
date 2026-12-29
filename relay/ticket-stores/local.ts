@@ -11,7 +11,7 @@
 //   list(project)                 every ticket, oldest first
 //   triaged(project)              optional, not a promise: { id, title } of each ticket in Triage, for Needs you
 //   held(project)                 optional, not a promise: { id, title, status, mark, holdReason, holdUntil } of each ticket on hold with a look again day, for Needs you
-//   readyCount(project)           optional, not a promise: how many tickets are in Ready, for Needs you
+//   readyCount(project)           optional, not a promise: how many tickets are in Ready, for Needs you, or null while a store that reads from elsewhere has not listed yet (Metrics keeps no sample then)
 //   get(project, id)              one ticket, or null
 //   create(project, fields)       a new ticket; the store picks its id, which can be any short text
 //   update(project, id, changes)  the changed ticket, or null if there is no such ticket

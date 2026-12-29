@@ -621,7 +621,7 @@ function open(options) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
     held(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.mark === 'hold' && t.holdUntil).map((t) => ({ id: t.id, title: t.title, status: t.status, mark: t.mark, holdReason: t.holdReason, holdUntil: t.holdUntil })); },
-    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
+    readyCount(project) { const c = cacheOf(project); if (!c.listedAt) return null; return [...c.tickets.values()].filter((t) => t.status === 'ready').length; },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
     },

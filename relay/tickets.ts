@@ -339,7 +339,7 @@ const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type 
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
 const holdLookOf = (channel, now) => lookAgainOf(typeof store.held === 'function' ? store.held(channel) : [], now);
-const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : 0);
+const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) ?? 0 : 0);
 const readySampleOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : null);
 const changedWords = (fields) => 'the ' + fields.join(' and the ');
 const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);

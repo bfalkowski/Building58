@@ -530,7 +530,7 @@ function open(options?) {
     },
     triaged(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').map((t) => ({ id: t.id, title: t.title })); },
     held(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.mark === 'hold' && t.holdUntil).map((t) => ({ id: t.id, title: t.title, status: t.status, mark: t.mark, holdReason: t.holdReason, holdUntil: t.holdUntil })); },
-    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
+    readyCount(project) { const c = cacheOf(project); if (!c.listedAt) return null; return [...c.tickets.values()].filter((t) => t.status === 'ready').length; },
     async get(project, id) {
       const key = idOf(project, id);
       if (!key) return null;
