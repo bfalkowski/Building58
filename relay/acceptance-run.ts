@@ -1,6 +1,6 @@
 // One hidden scenario, run by hand (article 4, ticket 1359 part 2). The person starts it on one PR; the relay starts a separate
 // session with role acceptance, in a seat folder of its own. It is not the PR's Dev and not its reviewer: it has no task, no PR
-// of its own and no review to write. Only its brief holds the scenario (relay/acceptance-plan.ts briefOf), typed once to it. It has no receipt, which would keep the text.
+// of its own and no review to write. Only its brief holds the scenario (relay/acceptance-plan.ts briefOf), typed once to it. It has no receipt. The delivery queue (relay/delivery.ts) keeps the typed text in the state folder, outside every checkout, until the runner's first turn ends.
 //   POST /acceptance/run     {scenario, pr}: the person's call (the room page, this computer only). pr is the PR's link.
 //                            404 when the scenario is not kept, 409 while a run is going.
 //   GET  /acceptance/run     the run that is going, or null. It holds no scenario text.
@@ -8,7 +8,7 @@
 //                            keeps status.json (relay/acceptance.ts). The scenario and the PR come from the run, not the report.
 // The comment on the PR holds the status, score, bar and each gate's id with pass or fail, never the scenario text or what the
 // runner saw (relay/acceptance-plan.ts commentOf). When gh cannot post it, nothing is kept, the answer is 502 and the runner may
-// report again. A run reports once, and a second report while the first posts is refused too. The session leaves when its turn ends, as the security officer's does.
+// report again. A run reports once, even when status.json could not be written after the comment posted, and a second report while the first posts is refused too. The session leaves when its turn ends, as the security officer's does.
 import path from 'path';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
@@ -51,8 +51,8 @@ async function report(body, agent) {
   run.posting = true;
   const posted = await door.exec(['pr', 'comment', run.link, '--body-file', '-'], { input: commentOf(status) }).finally(() => { run.posting = false; });
   if (posted.err) return [502, { ok: false, error: 'gh', message: 'gh could not post the score, so nothing was kept: ' + (oneLine(posted.stderr, 200) || 'gh failed') + ' Report again.' }];
-  try { acceptance.keep(status); } catch (e) { return [500, { ok: false, error: 'not_kept', message: 'The score is on the PR, but status.json was not written: ' + oneLine(e.message, 200) }]; }
   run.done = true;
+  try { acceptance.keep(status); } catch (e) { return [500, { ok: false, error: 'not_kept', message: 'The score is on the PR, but status.json was not written: ' + oneLine(e.message, 200) }]; }
   agent.reportedAt = Date.now();
   return [201, { ok: true, status: status.status, score: status.score, comment: oneLine(posted.stdout, 300) }];
 }
