@@ -10,7 +10,7 @@
 // --state merged), the red mains of relay/main-ci.ts with the PR of the failing commit (gh api commits/<sha>/pulls), and the
 // tickets (relay/tickets.ts). A signal older than the moment the switch went on does not count, and each signal counts once. Signals about the same PR within 24 hours count together: only the first lowers.
 // It writes the trust switches one step down, through the brake, at most twice in 24 hours counted together with the manager's
-// brake (the list in relay/manager-watch.ts), and it writes one item for Needs you for each signal, also when a limit or a level
+// brake (the list in relay/manager-watch.ts), and it writes one item for Needs you for each signal, also when a limit, an earlier lowering for the same PR or a level
 // with no rung kept it from lowering. It never raises a level, reverts no PR, reopens or rejects no ticket and stops no session.
 // Answers nothing over HTTP: no session can reach the switch, since Settings is the person's.
 import * as state from './state.ts';
