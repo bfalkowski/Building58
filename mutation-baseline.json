@@ -183,6 +183,10 @@
     "made": 60,
     "caught": 57
   },
+  "relay/spin-plan.ts": {
+    "made": 58,
+    "caught": 55
+  },
   "relay/start-check-plan.ts": {
     "made": 38,
     "caught": 38

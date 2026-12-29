@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import os from 'os';
 import path from 'path';
-import { noteCall, spinOf, keyOf } from '../spin-plan.ts';
+import { noteCall, spinOf, keyOf, wordsOf } from '../spin-plan.ts';
 import { summarize, hashOf } from '../office-hook.ts';
 
 process.env.RELAY_STUCK_FILE = path.join(os.tmpdir(), 'spin-plan-' + process.pid + '.json');
@@ -49,6 +49,17 @@ test('an event with no input hash, or a Pre event, is not a call', () => {
   assert.deepStrictEqual(noteCall([], { hook_event_name: 'PreToolUse', tool_name: 'Bash', input_hash: 'a' }), []);
   assert.strictEqual(keyOf({ agent_id: 'sub' }), 'sub');
   assert.strictEqual(keyOf({}), '');
+});
+
+test('the words name the tool and which rule fired', () => {
+  assert.strictEqual(wordsOf({ why: 'failed', tool: 'Bash' }), 'it ran the same Bash call 3 times in a row and it failed each time.');
+  assert.strictEqual(wordsOf({ why: 'same-result', tool: 'Read' }), 'it ran the same Read call 4 times in a row and got the same result each time.');
+});
+
+test('an empty list and an event with no tool name are not a spin or a call', () => {
+  assert.strictEqual(spinOf([]), null);
+  assert.deepStrictEqual(noteCall([], { hook_event_name: 'PostToolUse', input_hash: 'a' }), []);
+  assert.strictEqual(spinOf(run([post('a', ''), post('a', ''), post('a', ''), post('a', '')])), null);
 });
 
 test('the hook sends hashes of the input and the result, and no text of them', () => {
