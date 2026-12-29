@@ -11,6 +11,11 @@
 // NO_WORK, which tells the Dev not to edit the Skills run line to pass it.
 // Only the first gh pr create of the session waits (skill-steps classify finds the command). Once the transcript holds an
 // earlier one whose answer has a pull request link, a PR is open and nothing is held. A refused one has no link, so it is no PR.
+// A fix after a counted review is free once (ticket 2312): when the newest commit is after a counted review and no gh pr create
+// was answered since that review began, the first gh pr create is let through, so the Dev that obeys "fix what it finds" is not refused for the fix.
+// A create answered since (a refusal) makes the next commit ask for a new review, with AFTER_FIRST, which names the commit and the review time.
+// refusalsOf counts the answered gh pr create calls this hook refused (a tool_result with is_error and one of the messages), for relay/refused.ts:
+// a second refusal with a counted review before it is handed over like a refusal by auto mode.
 // A refusal is one line on stdout as a permissionDecision deny that names the command to run, and the hook exits 0 whatever
 // happens. A transcript or a commit time it cannot read, a command that is not gh pr create, bad input or a git that takes
 // longer than GIT_MS lets the command through.
@@ -23,6 +28,7 @@ import * as skillSteps from './skill-steps.ts';
 const GIT_MS = 800;
 const LINK = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+\s*$/m;
 const REASON = 'Run /' + skillSteps.SELF_REVIEW + ' on your diff, fix what it finds, then run gh pr create again.';
+const AFTER_FIRST = 'Your newest commit is after your review. Review what changed since then, then run gh pr create again.';
 const MIN_TOOLS = 2;
 const NOT_WORK = new Set(['Skill', 'ToolSearch']);
 const NO_WORK = 'The /' + skillSteps.SELF_REVIEW + ' call has no review work after it. Read the diff, then write your findings or "no findings", then run gh pr create again. Do not edit the Skills run line to pass this hold.';
@@ -49,8 +55,40 @@ function workAfter(text, from) {
   return { tools, said };
 }
 
+function countedAfter(transcript, from) {
+  const done = selfReview.callsOf(transcript).filter((c) => c.at > from && (() => { const w = workAfter(transcript, c.at); return w.tools >= MIN_TOOLS && w.said; })());
+  return done.length ? done[done.length - 1].at : 0;
+}
 function reviewed(transcript, commitAt) {
-  return selfReview.callsOf(transcript).some((c) => c.at > commitAt && (() => { const w = workAfter(transcript, c.at); return w.tools >= MIN_TOOLS && w.said; })());
+  return countedAfter(transcript, commitAt) > 0;
+}
+
+function afterReview(commitAt, reviewAt) {
+  return AFTER_FIRST + ' (Newest commit ' + new Date(commitAt).toISOString() + ', review ' + new Date(reviewAt).toISOString() + '.)';
+}
+
+function createsAnswered(text) {
+  const made = new Map<string, number>(), out = [];
+  for (const line of String(text || '').split('\n')) {
+    if (!line.trim()) continue;
+    let e;
+    try { e = JSON.parse(line); } catch (err) { continue; }
+    const at = Date.parse(e && e.timestamp);
+    for (const p of partsOf(e)) {
+      if (!p) continue;
+      if (e.type === 'assistant' && p.type === 'tool_use' && p.name === 'Bash' && skillSteps.classify('Bash', p.input, '').some((x) => x.k === 'pr')) made.set(p.id, at);
+      else if (e.type === 'user' && p.type === 'tool_result' && made.has(p.tool_use_id)) {
+        const body = typeof p.content === 'string' ? p.content : Array.isArray(p.content) ? p.content.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('\n') : '';
+        out.push({ at: Number.isFinite(at) ? at : made.get(p.tool_use_id), startedAt: made.get(p.tool_use_id), error: p.is_error === true, text: body });
+      }
+    }
+  }
+  return out;
+}
+
+const OURS = [AFTER_FIRST, REASON, NO_WORK];
+function refusalsOf(transcript) {
+  return createsAnswered(transcript).filter((c) => c.error && OURS.some((m) => c.text.includes(m.split(' (')[0])));
 }
 
 function prOpenIn(text) {
@@ -71,11 +109,25 @@ function prOpenIn(text) {
   return false;
 }
 
+function deniedBy(transcript, turnAt) {
+  const list = refusalsOf(transcript);
+  if (list.length < 2) return null;
+  const last = list[list.length - 1];
+  const review = countedAfter(transcript, 0);
+  if (last.at < turnAt || review === 0 || review >= last.at) return null;
+  return { tool: 'Bash', command: 'gh pr create', reason: 'The self-review hold refused gh pr create ' + list.length + ' times, after a counted review.', at: last.at };
+}
+
 function decide({ command, transcript, commitAt }) {
   if (!skillSteps.classify('Bash', { command }, '').some((x) => x.k === 'pr')) return { ok: true };
   if (!commitAt || prOpenIn(transcript)) return { ok: true };
   const r = selfReview.check({ calls: selfReview.callsOf(transcript), commitAt, idle: true, record: null, head: null });
-  if (!r.ok) return { ok: false, reason: REASON };
+  if (!r.ok) {
+    const was = countedAfter(transcript, 0);
+    if (!was) return { ok: false, reason: REASON };
+    const since = createsAnswered(transcript).some((c) => c.startedAt >= was);
+    return since ? { ok: false, reason: afterReview(commitAt, was) } : { ok: true };
+  }
   return reviewed(transcript, commitAt) ? { ok: true } : { ok: false, reason: NO_WORK };
 }
 
@@ -117,4 +169,4 @@ if (import.meta.main) {
   process.stdin.on('error', () => process.exit(0));
 }
 
-export { NO_WORK, decide, answer, prOpenIn, hookSettings, merge, REASON };
+export { NO_WORK, AFTER_FIRST, refusalsOf, deniedBy, countedAfter, decide, answer, prOpenIn, hookSettings, merge, REASON };
