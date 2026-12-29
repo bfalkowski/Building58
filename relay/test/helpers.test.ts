@@ -80,3 +80,16 @@ test('a relay ends when the test file that started it is killed with SIGKILL', a
   file.kill('SIGKILL');
   await until(() => started.every((p) => !running(p)), 'the supervisor, relay and session host to end', 150);
 });
+
+// Five files timed out on a CI run of 8 files at once on 2 cores (T-2303): until's 30 second limit was
+// fixed, while the work behind each wait grew with the jobs per core. The run tells each file that ratio as TEST_LOAD.
+test('the limit of until grows with the files running per core, and never shrinks below the default', () => {
+  const { waitTries, loadOf } = require('./helpers.ts');
+  assert.strictEqual(loadOf(8, 2), 4, '8 files on 2 cores is 4 times the load');
+  assert.strictEqual(loadOf(6, 8), 1, 'fewer files than cores is no extra load');
+  assert.strictEqual(loadOf(3, 2), 2, 'a part of a core rounds up');
+  assert.strictEqual(waitTries(300, '4'), 1200);
+  assert.strictEqual(waitTries(undefined, '4'), 1200, 'the default is 300 tries');
+  assert.strictEqual(waitTries(300, undefined), 300);
+  for (const bad of ['0', '-3', 'x', '']) assert.strictEqual(waitTries(300, bad), 300, 'TEST_LOAD ' + JSON.stringify(bad) + ' counts as 1');
+});

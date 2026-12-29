@@ -58,7 +58,10 @@ const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The
 const node = () => onPath('node') || (() => { throw new Error('No node on PATH. This test checks what the room does for a node --test run.'); })();
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
-const until = async (fn, what, tries?) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
+// The run (relay/test/run.js) sets TEST_LOAD to the files it runs per core, rounded up, so the limit grows with the load that slows each wait (T-2303).
+const loadOf = (jobs: number, cores: number) => Math.max(1, Math.ceil(jobs / Math.max(1, cores)));
+const waitTries = (tries: number | undefined, load: string | undefined) => (tries || 300) * Math.max(1, Math.ceil(Number(load)) || 1);
+const until = async (fn, what, tries?) => { for (let i = 0; i < waitTries(tries, process.env.TEST_LOAD); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls on a busy machine do, cannot see that close, and its next fetch goes out on the dead
 // connection and fails with ECONNRESET or "other side closed". The relay closes only an idle connection,
@@ -287,4 +290,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };
+export { loadOf, waitTries, writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };
