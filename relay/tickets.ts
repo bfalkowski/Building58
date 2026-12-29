@@ -43,6 +43,7 @@ import * as ticketMirror from './ticket-mirror.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as ticketCompare from './ticket-compare.ts';
+import * as ticketCutover from './ticket-cutover.ts';
 import * as storeHealth from './store-health.ts';
 import * as kindLabel from './kind-label.ts';
 import { closeComment } from './close-comment.ts';
@@ -162,9 +163,13 @@ function openStore() {
   if (spec === 'jira') return require('./ticket-stores/jira.ts').open();
   return require(spec === 'local' ? './ticket-stores/local.ts' : storeFile(path.resolve(spec))).open();
 }
-const opened = openStore();
-const outbox = jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(opened) : null;
-const store = outbox || opened;
+const firstStore = openStore();
+const secondStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
+const cutover = ticketCutover.open();
+const swapped = secondStore ? cutover.settle(ticketMirror.fileOf()) : false;
+const chosen = swapped ? secondStore : firstStore;
+const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
+const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
@@ -175,9 +180,10 @@ store.update = async (project, id, changes, options?) => {
   return now;
 };
 
-const mirrorStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
+const mirrorStore = secondStore ? (swapped ? firstStore : secondStore) : null;
 const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
 if (mirror) mirror.kick();
+cutover.alias(store);
 const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
 if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view);
 if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.begin();
@@ -1353,6 +1359,20 @@ async function handleProposals(req, res, channel, route, ctx) {
 }
 
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/ticket-mirror/cutover') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person cuts over the ticket mirror.'); return true; }
+    if (!mirror) { ctx.problem(res, 404, 'no_mirror', 'The ticket mirror is off. Set RELAY_TICKET_MIRROR.'); return true; }
+    const sent = (await ctx.readJson(req)) || {};
+    if (typeof sent.swapped !== 'boolean') { ctx.problem(res, 400, 'bad_body', 'Send {"swapped": true} to cut over, or {"swapped": false} to go back.'); return true; }
+    try {
+      const out = await cutover.cutover(sent.swapped, mirror, mirrorCompare);
+      if (out.ok) ctx.send(res, 200, out); else ctx.problem(res, 409, out.error, out.message);
+    } catch (e) { ctx.problem(res, 502, 'compare_failed', 'The compare could not read a store: ' + oneLine(e.message)); }
+    return true;
+  }
   if (rest === '/ticket-mirror/compare') {
     const deny = localOnly(req, ctx.port);
     if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
@@ -1475,5 +1495,5 @@ async function noteAsRelay(channel, id, text) {
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
 const storeName = store.name;
-export { mirror, mirrorCompare, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { mirror, mirrorCompare, cutover, sweepProposals, approveByItself, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

@@ -162,6 +162,13 @@
  },
  {
   "section": "routes",
+  "name": "cutoverTicketMirror",
+  "method": "POST",
+  "path": "/channels/{channel}/ticket-mirror/cutover",
+  "about": "Only the person, from this computer. {\"swapped\": true} makes the ticket mirror the store the room works from and the old store the mirror; {\"swapped\": false} goes back the same way. It runs a compare first and answers { ok, swapped, applied: false }: the stores swap at the next start of the relay, and open tasks keep finding their tickets through the id map. 409 queue_not_empty while a write waits in the mirror's queue; 409 compare_differences or no_compare when the compare finds differences or is not running; 400 bad_body without a boolean swapped; 404 no_mirror while the mirror is off; 502 compare_failed when a store cannot be read."
+ },
+ {
+  "section": "routes",
   "name": "compareTicketMirror",
   "method": "POST",
   "path": "/channels/{channel}/ticket-mirror/compare",

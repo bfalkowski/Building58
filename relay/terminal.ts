@@ -796,6 +796,8 @@ function noteHook(channel, ev) {
   else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
   else if (name === 'Notification' && asksQuestion(ev)) promptLimit.noteWait(t, ev, Date.now());
   if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.waitKind = null;
+  if (name === 'PreToolUse') promptLimit.noteAsk(t, ev);
+  if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.ask = null;
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
   if (t.lead) keepLeadSaved(channel, t);
@@ -981,6 +983,11 @@ function startPrompted(channel, body, ctx) {
 function refusePermission(channel, t) {
   promptLimit.refuse(t, Date.now(), (text) => delivery().save(channel, { key: 'permission-refused ' + t.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 }));
   console.log('A session in ' + t.cwd + ' waited at a permission prompt past the limit, so the relay refused it.');
+}
+
+function answerQuestion(channel, t) {
+  promptLimit.answerFirst(t, Date.now(), (text) => delivery().save(channel, { key: 'question-answered ' + t.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 }));
+  console.log('A session in ' + t.cwd + ' waited at a question past the limit, so the relay took its first option: ' + t.ask.first + '.');
 }
 
 function typeInto(t, data) {
@@ -1175,4 +1182,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { refusePermission, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { refusePermission, answerQuestion, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
