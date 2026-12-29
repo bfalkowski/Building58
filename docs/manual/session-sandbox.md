@@ -47,7 +47,7 @@ This table comes from reading the code and the image, because the session that w
 
 ## What it does not stop
 
-- What a session does with its own checkout, its git folder, and the one token it holds.
+- What a session does with its own checkout, its git folder, and the one token it holds. Files in the session user's own home (`~/.config/gh`, `~/.ssh`) are not closed by this part: part 4 (keys) covers credentials.
 - Anything Claude Code does itself (its Read, Edit and Write tools, which have their own deny rules in `relay/seat-folder.ts`), and its hooks.
 - The room's ticket tool by its full path, which runs outside it.
 - CPU and memory (`docs/manual/session-cgroups.md`), and the cost of a session that uses its whole share.

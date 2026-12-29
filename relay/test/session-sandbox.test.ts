@@ -3,7 +3,8 @@
 // bubblewrap with exactly those lists (a write outside the checkout and a read of the state folder are
 // refused, the same actions inside the checkout work) and is skipped where bubblewrap cannot run, as in a
 // container with no bwrap or a seccomp profile that refuses a user namespace. It must pass on the real server
-// before the setting is turned on. The last test starts a relay with a stand-in bwrap and checks the block reaches the session's --settings only with the setting on.
+// before the setting is turned on. A test before it starts a relay with a stand-in bwrap and checks the block
+// reaches a session's --settings only with the setting on.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

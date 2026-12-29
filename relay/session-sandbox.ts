@@ -36,7 +36,7 @@ function commonGitDir(cwd) {
   try {
     const out = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
     return out ? real(out) : null;
-  } catch (e) { return null; }
+  } catch (e) { console.error('Could not find the git folder of ' + cwd + ', so its session may not commit inside the sandbox: ' + (e.message || e).toString().split('\n')[0]); return null; }
 }
 
 function hostsOf(env) {
@@ -80,4 +80,4 @@ function apply(settings, get, o, run?) {
   return { on: true, why: null };
 }
 
-export { forSession, probe, forgetProbe, apply, commonGitDir };
+export { forSession, probe, forgetProbe, apply };
