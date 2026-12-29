@@ -63,6 +63,7 @@ import * as config from './config.ts';
 import * as exhibitModule from './exhibit.ts';
 import * as reviewHistoryModule from './review-history.ts';
 import * as metricsModule from './metrics.ts';
+import * as findingsPlan from './findings-plan.ts';
 
 const GH_LIMIT = 20000;
 const TICK = 2000;
@@ -152,17 +153,31 @@ function endSession(channel, w, why) {
   stuckLog.clear(channel, 'pr ' + w.pr);
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
-async function touchedOf(task, a, b) {
+function gitOut(task, args) {
+  return new Promise<string | null>((resolve) => execFile('git', ['-C', task.worktree, ...args], { timeout: 10000, maxBuffer: 16 * 1024 * 1024 }, (err, out) => resolve(err ? null : String(out))));
+}
+async function changesOf(task, a, b) {
   if (!task.worktree) return null;
-  return new Promise((resolve) => execFile('git', ['-C', task.worktree, 'diff', '--name-only', a, b], { timeout: 10000 }, (err, out) => resolve(err ? null : String(out).split('\n').filter(Boolean))));
+  const out = await gitOut(task, ['diff', '-U0', '--no-renames', a, b]);
+  return out === null ? null : findingsPlan.hunksOf(out);
+}
+async function lengthOf(task, commit, file) {
+  const out = await gitOut(task, ['show', commit + ':' + file]);
+  return out === null ? null : out.split('\n').length - (out.endsWith('\n') ? 1 : 0);
 }
 async function noteFindings(task, items) {
   try {
     const rounds = reviewHistoryModule.roundsOf(items);
     if (!rounds.length) return;
-    const pairs = new Map<any, any>();
-    for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
-    metricsModule.noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
+    const pairs = new Map<any, any>(), lengths = new Map<any, any>();
+    for (let i = 1; i < rounds.length; i++) {
+      pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await changesOf(task, rounds[i - 1].commit, rounds[i].commit));
+      const named = new Set<string>(findingsPlan.parse(rounds[i - 1].body).findings.filter((f) => f.file && f.line !== null).map((f) => f.file));
+      const own: Record<string, number> = {};
+      if (task.worktree) for (const file of named) { const n = await lengthOf(task, rounds[i - 1].commit, file); if (n !== null) own[file] = n; }
+      lengths.set(rounds[i - 1].commit, own);
+    }
+    metricsModule.noteFindings({ pr: task.pr, ticket: task.ticket, rounds, changesOf: (a, b) => pairs.get(a + ' ' + b) || null, lengthsOf: (commit) => lengths.get(commit) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
   } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
 }
 function reviewerOf(pr, at) {

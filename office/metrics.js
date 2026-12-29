@@ -683,7 +683,7 @@
     series.push({ name: 'rest', vals: f.days.map(function (x) { return Object.keys(x.counts).filter(function (k) { return names.indexOf(k) < 0; }).reduce(function (a, k) { return a + x.counts[k]; }, 0); }) });
     legend(c, series.map(function (x) { return x.name; }));
     stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
-    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
+    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed', 'Unmeasured', 'False alarms of decided (%)'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed, l.unmeasured, l.falseAlarmShare === null ? '' : l.falseAlarmShare]; }));
     table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
   }
   function drawRefused(d) {

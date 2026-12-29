@@ -81,9 +81,10 @@ function rowsOf(input, fromDay, toDay) {
   for (const f of input.findings || []) {
     const r = Number.isFinite(f.at) && f.at >= from ? row(f.at) : null;
     if (!r || !findings.NAMES.includes(f.label)) continue;
-    const l = r.labels[f.label] || (r.labels[f.label] = { fixNow: 0, falseAlarms: 0, missed: 0 });
+    const l = r.labels[f.label] || (r.labels[f.label] = { fixNow: 0, falseAlarms: 0, unmeasured: 0, missed: 0 });
     if (f.weight === 'fix-now') { r.fixNow++; l.fixNow++; if (f.ticket != null && reviewed.has(String(f.ticket))) l.missed++; }
     if (f.state === 'false-alarm') l.falseAlarms++;
+    if (f.state === 'unmeasured') l.unmeasured++;
   }
   for (const j of input.jams || []) {
     const at = Date.parse(j.at), r = Number.isFinite(at) && at >= from ? row(at) : null;
@@ -125,8 +126,8 @@ function weekOf(rows) {
   const prs = sum(rows, 'prs'), per = (n) => (prs ? round1(n / prs) : null);
   const labels: Record<string, any> = {};
   for (const r of rows) for (const [name, l] of Object.entries<any>(r.labels || {})) {
-    const t = labels[name] || (labels[name] = { fixNow: 0, falseAlarms: 0, missed: 0 });
-    t.fixNow += Number(l.fixNow) || 0; t.falseAlarms += Number(l.falseAlarms) || 0; t.missed += Number(l.missed) || 0;
+    const t = labels[name] || (labels[name] = { fixNow: 0, falseAlarms: 0, unmeasured: 0, missed: 0 });
+    t.fixNow += Number(l.fixNow) || 0; t.falseAlarms += Number(l.falseAlarms) || 0; t.unmeasured += Number(l.unmeasured) || 0; t.missed += Number(l.missed) || 0;
   }
   return {
     days: rows.length, prs, labels,
@@ -196,7 +197,7 @@ function view(store, channel, now) {
   });
   const names = findings.NAMES, label = (w, n, k) => (w && w.labels[n] ? w.labels[n][k] : 0);
   const per = (w, n) => (w && w.prs ? round1(label(w, n, 'fixNow') / w.prs) : null);
-  const labels = names.map((n) => ({ label: n, fixNowPerPr: per(windows.thisWeek, n), lastFixNowPerPr: per(windows.lastWeek, n), falseAlarms: label(windows.thisWeek, n, 'falseAlarms'), lastFalseAlarms: label(windows.lastWeek, n, 'falseAlarms'), missedBySelfReview: label(windows.thisWeek, n, 'missed'), lastMissedBySelfReview: label(windows.lastWeek, n, 'missed') }))
+  const labels = names.map((n) => ({ label: n, fixNowPerPr: per(windows.thisWeek, n), lastFixNowPerPr: per(windows.lastWeek, n), falseAlarms: label(windows.thisWeek, n, 'falseAlarms'), lastFalseAlarms: label(windows.lastWeek, n, 'falseAlarms'), unmeasured: label(windows.thisWeek, n, 'unmeasured'), lastUnmeasured: label(windows.lastWeek, n, 'unmeasured'), missedBySelfReview: label(windows.thisWeek, n, 'missed'), lastMissedBySelfReview: label(windows.lastWeek, n, 'missed') }))
     .filter((l) => l.fixNowPerPr || l.lastFixNowPerPr || l.falseAlarms || l.lastFalseAlarms || l.missedBySelfReview || l.lastMissedBySelfReview);
   return { available: keys.length > 0, since: firstDay, daysKept: keys.length, weeks: { thisWeek: windows.thisWeek && { days: windows.thisWeek.days }, lastWeek: windows.lastWeek && { days: windows.lastWeek.days }, firstWeek: windows.firstWeek && { days: windows.firstWeek.days } }, measures, labels };
 }

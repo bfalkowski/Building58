@@ -191,8 +191,9 @@ function noteRounds(store, input) {
     if (!i) return;
     const before = input.rounds[i - 1], open = mine(before).filter((f) => f.state === 'open');
     if (!open.length) return;
-    const touched = input.touchedOf ? input.touchedOf(before.commit, round.commit) : null;
-    findings.resolve(open, read.findings, { answered: before.answers.length > 0, touched });
+    const changes = input.changesOf ? input.changesOf(before.commit, round.commit) : null;
+    const lengths = input.lengthsOf ? input.lengthsOf(before.commit) : null;
+    findings.resolve(open, read.findings, { answered: before.answers.length > 0, changes, lengths });
     if (open.some((f) => f.state !== 'open')) changed = true;
   });
   return changed;
@@ -798,7 +799,7 @@ function csv(data) {
   add('dora', '', 'time_to_restore', 'longest_minutes', d4.enough ? d4.restore.longestMinutes : na);
   for (const d of data.pm.days) for (const s of ['checked', 'held', 'closed', 'merged', 'moved']) add('pm', d.day, '', s, d[s]);
   for (const d of data.pm.checks.days) for (const s of ['byCode', 'toPm']) add('pm_checks', d.day, '', s, d[s]);
-  for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed']) add('review_findings', '', l.label, s, l[s]);
+  for (const l of data.findings.labels) for (const s of ['count', 'fixNow', 'falseAlarms', 'fixed', 'unmeasured']) add('review_findings', '', l.label, s, l[s]);
   for (const f of data.findings.files) add('finding_files', '', f.file, 'count', f.count);
   for (const r of Object.keys(data.spend.roles)) for (const k of ['sessions', 'turns', 'tokens', ...TOKEN_KINDS]) add('tokens_by_role', '', r, k, data.spend.roles[r][k]);
   for (const d of data.spend.days) {
