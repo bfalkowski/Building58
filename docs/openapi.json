@@ -9586,11 +9586,53 @@
                   "points"
                 ],
                 "additionalProperties": true
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "current": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "key": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": true
+                      },
+                      "baseline": {
+                        "type": "object",
+                        "properties": {},
+                        "required": [],
+                        "additionalProperties": true
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": true
+                  },
+                  "others": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {},
+                      "required": [],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "current",
+                  "others"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
               "points",
-              "delay"
+              "delay",
+              "baseline"
             ],
             "additionalProperties": true
           },

@@ -5,7 +5,8 @@
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
 //     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
-//     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key)
+//     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key). The answer's load.baseline is that
+//     baseline's view (current key and the frozen others), which the Metrics page shows as each value's normal range or still learning
 //   the tickets in Ready, one sample for each channel and UTC day (relay/metrics-plan.ts noteReady), read through useReady (relay/worker.ts), the line beside Merged per day
 //   when each review's session started, for the time a PR waited for its review
 //   the processes the relay stopped in done tasks' checkouts (relay/leftovers-watch.ts), each stop with its count
@@ -289,6 +290,7 @@ async function handle(req, res, channel, rest, ctx) {
   const now = Date.now();
   noteProgress(channel, now);
   const data: Record<string, any> = plan.build(inputOf(channel, range, now));
+  data.load.baseline = loadBaseline.view(store.room, store.desks);
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), wip: wipSnapshots.view() });
   data.pauses = incidents.pauseMonths(channel);
