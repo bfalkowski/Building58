@@ -7,7 +7,7 @@
 // board is on, and to Needs you otherwise. A new head starts over. A rerun that gh refuses is kept for that head and not
 // tried again. When no flaky ticket names the test but the newest commit is a merge commit (two parents) and the PR does not change the failing test file, it is rerun once too, with no ticket note. A log that names no test file is checked against the changed test files the ticket names, so a timeout log still gets its rerun. The records are kept in RELAY_FLAKE_FILE
 // (flake-reruns.json in the state folder), so a restart does not rerun a head again.
-// The Dev of a red head is told once for each head, with the PR watch off or on (tell, kept as 'told <pr>' in the same file): at once when
+// The Dev of a red head is told with each failing check's link and log tail (relay/failing-checks.ts) once for each head, with the PR watch off or on (tell, kept as 'told <pr>' in the same file): at once when
 // the head is not a rerun candidate, and for a rerun candidate only after its one rerun is red again or gh refused it, so the rerun
 // comes before the tell. A rerun still red 30 minutes after it (RERUN_WAIT_MS) counts as red again even when no poll saw it run. A tell that expired unread (12 h) is made again for that head. A tell whose delivery ends any way but delivered is cleared, so the head is told again. The sweep re-attaches the callback to a tell still queued after a restart; if the relay was down when it landed, the worst case is one repeat tell after 12 h. Every open task PR is polled by the pipeline (relay/tasks.ts), so the sweep has data for a PR with no review record. A head the review's own pipeline tell already told (relay/reviews.ts) is not told twice. A check that could not be
 // read (gh failed) tells nothing and is read again. See
@@ -21,6 +21,7 @@ import * as chat from './chat.ts';
 import * as gh from './gh.ts';
 import * as jams from './jams.ts';
 import * as pipeline from './pipeline.ts';
+import * as failing from './failing-checks.ts';
 import * as failures from './failures.ts';
 import * as ticketsModule from './tickets.ts';
 import * as terminal from './terminal.ts';
@@ -98,9 +99,9 @@ const KEEP = 12 * 60 * 60 * 1000;
 function ended(key, head) { return (what) => { const next = plan.after(recs[key], head, what); if (next) recs[key] = next; else delete recs[key]; save(); }; }
 function attach(channel, task, sent) {
   const dev = terminal.find(channel, task.owner && task.owner.terminal);
-  if (dev) delivery.save(channel, { key: 'pr-watch ' + task.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: sent.expiresAt, text: plan.redText(task.pr, sent.head), on: ended('told ' + task.pr, sent.head) });
+  if (dev) delivery.save(channel, { key: 'pr-watch ' + task.pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: sent.expiresAt, text: sent.text || plan.redText(task.pr, sent.head), on: ended('told ' + task.pr, sent.head) });
 }
-function tell(channel, task, p) {
+async function tell(channel, task, p) {
   const pr = task.pr, key = 'told ' + pr;
   const queued = delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr);
   if (!p || p.state !== 'red' || plan.told(recs[key], p.head, Date.now(), queued)) return;
@@ -108,8 +109,10 @@ function tell(channel, task, p) {
   if (!(seen && seen.red === p.head)) {
     if (!dev) return;
     const expiresAt = Date.now() + KEEP;
-    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt, text: plan.redText(pr, p.head), on: ended(key, p.head) });
-    recs[key] = { head: p.head, at: new Date().toISOString(), expiresAt, delivered: false };
+    const lines = p.failed && p.failed.length ? await failing.textOf(p.failed, task.repo) : '';
+    const text = plan.redText(pr, p.head, lines);
+    delivery.save(channel, { key: 'pr-watch ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt, text, on: ended(key, p.head) });
+    recs[key] = { head: p.head, at: new Date().toISOString(), expiresAt, delivered: false, text };
     save();
     return;
   }
@@ -125,12 +128,12 @@ async function look(channel, task) {
   else if (sent && sent.delivered === false && delivery.pending(channel).some((d) => d.key === 'pr-watch ' + pr)) attach(channel, task, sent);
   if (call.act === 'forget') { delete recs[pr]; save(); return; }
   if (call.act === 'mark') { rec.seenNotRed = true; save(); settled('flake:seen-not-red'); return; }
-  if (call.act === 'second') { await second(channel, pr, p, rec); tell(channel, task, p); return; }
-  if (call.act === 'tell') { tell(channel, task, p); return; }
+  if (call.act === 'second') { await second(channel, pr, p, rec); await tell(channel, task, p); return; }
+  if (call.act === 'tell') { await tell(channel, task, p); return; }
   if (call.act !== 'check') return;
   const found = await knownTicket(channel, pr, p);
   if (found) await rerun(channel, pr, p, found);
-  else if (found === null) tell(channel, task, p);
+  else if (found === null) await tell(channel, task, p);
 }
 
 let sweeping = false;
