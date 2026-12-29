@@ -8,6 +8,7 @@
 // its ticket only: spendOf adds it to that ticket and takes it out of "no ticket", not to a role, day or total.
 // A room sample row is [at, cpu, memory, limit, delayMs, anon, file, oomKill, max, memoryPressure, cpuPressure, cpus,
 // memoryShare, cpuShare] (989): the last five come from relay/room-pressure.ts, pressure is the share of time work waited,
+// New tickets (1781): newTickets.byRole counts what a Dev, a reviewer, the PM and the manager filed, once each; the person's own tickets and the relay's are not counted (relay/tickets.ts calls noteFiled).
 // and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
