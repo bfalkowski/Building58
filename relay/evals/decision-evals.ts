@@ -5,7 +5,7 @@
 // Each case is asked under the real brief and under the neutral brief, once per model per run. The real brief is built from the room's
 // own code: leadBrief (relay/lead-brief.ts) with the settings the case names, and prBrief (office/reviews.js) for the reviewer. The model
 // gets no tools, so it can only choose from the menu. A run is one `claude -p` call, and the report ends with the number of calls it made.
-// --ask 'cmd' replaces claude with another command that reads the system text in $EVAL_SYSTEM and the question in $EVAL_USER and prints the
+// --ask 'cmd' replaces claude with another command that reads the system text in $EVAL_SYSTEM, the question in $EVAL_USER and the model in $EVAL_MODEL and prints the
 // answer, which is how the tests run it with no model. Run it where claude is logged in. The room never loads this file, and CI does not run it.
 import { spawn } from 'child_process';
 import { leadBrief } from '../lead-brief.ts';
