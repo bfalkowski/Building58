@@ -135,6 +135,16 @@
         li.append(b);
       }
     }
+    if (item.kind === 'setup-merged' && Array.isArray(item.files)) {
+      const more = document.createElement('details');
+      more.className = 'needs-diff';
+      const head = document.createElement('summary');
+      head.textContent = item.files.length + ' file(s) changed';
+      const body = document.createElement('pre');
+      body.textContent = item.files.map((f) => f.file + '\n' + f.diff).join('\n\n');
+      more.append(head, body);
+      li.append(more);
+    }
     if (item.kind === 'workflow-push' && Array.isArray(item.files)) {
       const more = document.createElement('details');
       more.className = 'needs-diff';

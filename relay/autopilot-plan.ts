@@ -13,6 +13,13 @@
 // finding that quotes "verdict fix" earlier does not change it. It must be the one the reviewer kept. When
 // a review does not count, the log line and the channel note say which part failed: no verdict line, a
 // verdict that differs from the one kept, or too few words.
+// Criteria (ticket 2162): when the PR's ticket has acceptance criteria, a merge verdict counts only if the review's "Criteria:" list answers each one
+// (the reviewer reads the ask in office/reviews.js, and this function is the relay's check). A line is "N. met: <test, line or run>", "N. not met: <what is missing>",
+// "N. not proven: <why a review cannot show it>" or "N. later part: <ticket>". A merge verdict does not count when a criterion has no line, a line has no words after
+// its colon, a later part names no ticket, or a criterion is not met (not met is a blocking finding, so the verdict is fix). Not proven does not stop a merge. A fix verdict
+// needs no list. A follow-up review (ctx.earlier, the lists of the earlier reviews that counted, newest first) lists only what was not met or what the new commits touch,
+// and each criterion it leaves out takes its line from the last earlier list that has one; so one the last list marked not met, and this one leaves out, still stops the merge.
+// A PR with no ticket, or a ticket with no criteria (ctx missing or count 0), is checked as before. The fault names the criterion, and takes the path of an empty review.
 // A reviewed, green PR that is BEHIND gets act update: Autopilot merges main into it, never a rebase. GitHub reports BEHIND only when the branch
 // requires up-to-date branches (with the rule off a PR behind main is CLEAN), so BEHIND is the sign and nothing reads the branch protection. The update's merge commit takes the verdict of the old head (relay/main-merge.ts), so the PR waits only for CI on the new head.
 // While one PR updates with main (updateTurnOf), no other PR in the channel is updated or merged, so main holds still for it and its CI run is not wasted.
@@ -33,6 +40,7 @@ import { stateOf, failedOf } from './pipeline.ts';
 import { UNPUSHED } from './merge-hold.ts';
 import * as githubRepoModule from './github-repo.ts';
 import * as setupFiles from './setup-files.ts';
+import * as securityReview from './security-review.ts';
 const PROTECTED = ['CLAUDE.md', 'docs/constitution.md', 'eslint.config.js', 'eslint-local.js'];
 const WORDING_TICKET = 'CLAUDE.md and constitution updates';
 import fs from 'fs';
@@ -55,12 +63,12 @@ function lookOrder(list, tickets, owedAt) {
 
 const baseOf = (task) => (task && task.base) || 'main';
 type Step = { act: string; why?: string; for?: string; reason?: string; [more: string]: any };
-function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?): Step {
+function forPr(pr, files, verdict, rounds, maxRounds, devGone?, exhibit?, noReview?, base?, own?, setup?): Step {
   if (!pr) return { act: 'wait', why: 'GitHub has not answered about the PR yet.' };
   if (pr.state === 'MERGED') return { act: 'done', why: 'The PR merged.' };
   if (pr.state === 'CLOSED') return { act: 'person', reason: 'pr-closed', cond: 'pr-closed', why: 'The PR was closed without merging.' };
   if (!files) return { act: 'wait', why: 'Waiting for the list of files the PR changes.' };
-  const locked = lockedOf(files, own);
+  const locked = lockedOf(files, own, setup);
   if (locked.length) return { act: 'person', reason: 'protected-file', cond: 'protected-file', why: onlyAPerson(locked) };
   const step = forReviewed(pr, verdict, rounds, maxRounds, devGone, exhibit, noReview, base);
   return step.act === 'merge' && emptyBody(pr) ? { act: 'wait', cond: 'body-empty', why: EMPTY_BODY_WHY } : step;
@@ -77,7 +85,12 @@ const emptyBodyTell = (rec, pr) => {
 };
 const bodyBack = (rec, pr) => !!rec.emptyBodyTold && typeof pr.body === 'string' && !emptyBody(pr);
 const nothingMoved = (minutes, why) => 'Nothing moved it for ' + minutes + ' minutes' + (why ? ' (' + why + ')' : '') + '.';
-const lockedOf = (files, own?) => [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+const lockedOf = (files, own?, setup?) => {
+  const base = [...new Set((files || []).filter((f) => PROTECTED.includes(f)).concat(own && setupFiles.gated() ? setupFiles.touches(files) : []))];
+  if (setup === 'cleared') return base.filter((f) => !securityReview.gated(files).includes(f));
+  if (setup === 'held') return [...new Set(base.concat(securityReview.gated(files)))];
+  return base;
+};
 const onlyAPerson = (locked) => 'It changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges' +
   (setupFiles.touches(locked).length ? ', since it changes what the room installs or trusts.' : '.');
 const NEXT = ': start one with Get a review, or merge or close it.';
@@ -326,16 +339,48 @@ function verdictOf(text) {
   const all = [...text.matchAll(new RegExp(VERDICT.source, 'gi'))];
   return all.length ? all[all.length - 1][1].toLowerCase() : null;
 }
-function whyNotReview(body, kind?) {
+const STATUS = /^(?:[-+][ \t]+)?(\d{1,3})[.)][ \t]*(not met|not proven|later part|met)\b[ \t]*:[ \t]*(.*)$/i;
+function criteriaListOf(body) {
+  const list = new Map();
+  let fenced = false, open = false;
+  for (const raw of String(body || '').split(/\r?\n/)) {
+    if (/^ {0,3}(```|~~~)/.test(raw)) { fenced = !fenced; continue; }
+    if (fenced) continue;
+    const line = raw.replace(/[*_`]/g, '').replace(/^[ \t>]+/, '');
+    if (/^#*[ \t]*criteria[ \t]*:?[ \t]*$/i.test(line)) { open = true; continue; }
+    const m = open && line.match(STATUS);
+    if (m) list.set(Number(m[1]), { status: m[2].toLowerCase().replace(/\s+/g, ' '), text: m[3].replace(/[^\p{L}\p{N}]+/gu, ' ').trim() });
+  }
+  return open ? list : null;
+}
+function criteriaFault(text, said, ctx) {
+  const count = ctx && ctx.count;
+  if (said !== 'merge' || !count) return null;
+  const mine = criteriaListOf(text), earlier = (ctx.earlier || []).filter(Boolean);
+  const effective = (n) => (mine && mine.get(n)) || earlier.map((l) => l.get(n)).find(Boolean) || null;
+  const faults = [], missing = [];
+  for (let n = 1; n <= count; n++) {
+    const c = effective(n), own = !!(mine && mine.get(n));
+    if (!c) { missing.push(n); continue; }
+    if (c.status === 'not met') faults.push('criterion ' + n + (own ? ' is marked not met' : ' was marked not met by the last review and this one leaves it out') + ', so the verdict must be fix');
+    else if (c.status === 'met' && !c.text) faults.push('criterion ' + n + ' is met with no test, line or run');
+    else if (c.status === 'not proven' && !c.text) faults.push('criterion ' + n + ' is not proven with no reason');
+    else if (c.status === 'later part' && !/\d/.test(c.text)) faults.push('criterion ' + n + ' is a later part with no ticket');
+  }
+  if (missing.length) faults.unshift((mine ? 'its Criteria list leaves out criterion ' : 'it has no Criteria list, so it leaves out criterion ') + missing.join(', ') + ' of the ticket');
+  return faults.length ? faults.join('; ') : null;
+}
+function whyNotReview(body, kind?, ctx?) {
   const text = String(body || '');
   const said = verdictOf(text);
   if (!said) return 'it has no verdict line';
   if (kind && said !== kind) return 'its verdict says ' + said + ', not the ' + kind + ' that was recorded';
   const checked = text.replace(new RegExp(VERDICT.source, 'gi'), '').replace(/^#{1,6}[ \t]+review of\b.*$/gim, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  return checked.length >= MIN_CHECKED ? null : 'it has too few words on what was checked';
+  if (checked.length < MIN_CHECKED) return 'it has too few words on what was checked';
+  return criteriaFault(text, said, ctx);
 }
 const emptyNote = (number, fault, again) => 'The review of PR ' + number + ' came back empty: ' + (fault || 'it has no verdict line, a verdict that differs from the one recorded, or too few words on what was checked') + ', so it does not count. ' + (again ? 'A new review starts.' : 'The person decides.');
-const countsAsReview = (body, kind?) => whyNotReview(body, kind) === null;
+const countsAsReview = (body, kind?, ctx?) => whyNotReview(body, kind, ctx) === null;
 
 function reviewPostFor(comments, { login, since, commit, kind = undefined }) {
   let found = null, foundAt = -Infinity;
@@ -389,4 +434,4 @@ function waitFrom(rec, kept, run) {
   return e && e.reason ? { reason: e.reason, at: Date.parse(e.at) || 0 } : null;
 }
 
-export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, emptyNote, PROTECTED, WORDING_TICKET };
+export { allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, emptyNote, PROTECTED, WORDING_TICKET };
