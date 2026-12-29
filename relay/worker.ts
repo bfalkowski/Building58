@@ -531,6 +531,7 @@ server.listen(PORT, HOST, async () => {
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
     hookQueue.watch(stateDir(), () => replayHooks(hookQueue.take(stateDir())));
     office.stuck.begin();
+    office.spinWatch.begin();
     office.stuckWatch.begin();
     office.promptLimit.begin({ everyone: office.terminal.everyone, refuse: office.terminal.refusePermission, answer: office.terminal.answerQuestion });
     office.githubPass.begin();

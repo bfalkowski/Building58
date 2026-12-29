@@ -5,13 +5,14 @@
 // loading, and adding a callback here is safe at any time. The module that calls the callbacks reads them here.
 //
 //   list()      many callbacks: hooks.sessionEnd(fn) adds one, hooks.sessionEnd.fns are all of them
+//   hookSeen    fn(channel, t, ev) runs for each hook event a session sent, after the relay has noted it (relay/spin-watch.ts)
 //   sessionCgroup  fn(channel, terminalId, { kind: 'oom', memoryMb } | { kind: 'none', why }) runs when a session was ended for memory, also one the relay learns of late from the host's list, or when it runs with no cgroup (relay/session-cgroup.ts)
 //   slot(def)   one callback: hooks.workOf(fn) sets it, hooks.workOf.fn is it (def until set)
 //   reviewVerdict(fn)  fn(channel, pr, { url, kind, commit, body }) runs once for each counted review verdict (relay/autopilot.ts judgePost)
 //   taskEvents  the events of relay/tasks.ts ('created', 'pr', 'state', 'found'), the same object as tasks.events
 //   deliveryDrop(test)  drops each held delivery whose key passes test, now and from the file relay/delivery.ts loads
 import { EventEmitter } from 'events';
-import type { Fn, List, Slot, OnSession, OnSessionCgroup, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
+import type { HookSeen, Fn, List, Slot, OnSession, OnSessionCgroup, OnSessionEnd, OnSessionMoved, RefreshHold, OnPromptAnswered, OnReviewDone, WorkOf, WorkAdd, UpdateHold, OnPause, OnResume, OnTask, TaskClean, OnTicketFiled, OnRoomMerged, FindTicket, OnReviewSeen, KeyTest, Dropper } from './hook-types.d.ts';
 
 function list<F extends Fn = Fn>(): List<F> {
   const fns: F[] = [];
@@ -23,6 +24,7 @@ function slot<F>(def: F): Slot<F> {
 }
 
 const sessionEnd = list<OnSessionEnd>();
+const hookSeen = list<HookSeen>();
 const sessionCgroup = list<OnSessionCgroup>();
 const sessionMoved = list<OnSessionMoved>();
 const refreshHolds = list<RefreshHold>();
@@ -69,4 +71,4 @@ function deliveryDropper(run: Dropper) {
   for (const test of drops.tests) run(test);
 }
 
-export { list, slot, sessionEnd, sessionCgroup, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewVerdict, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prNamed, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
+export { list, slot, sessionEnd, hookSeen, sessionCgroup, sessionMoved, refreshHolds, sessionNamed, promptAnswered, reviewPosted, reviewDone, reviewVerdict, reviewBack, reviewTurnEnd, workOf, workAdds, updateHold, deliveryStuck, paused, resumed, taskEvents, taskRemoved, taskClean, taskUndo, ticketFiled, ticketDone, roomMerged, findTicket, reviewSeen, prVerdicts, prGates, prHolds, prNamed, prUnlisted, prHandOvers, autopilotView, deliveryDrop, deliveryDropper };
