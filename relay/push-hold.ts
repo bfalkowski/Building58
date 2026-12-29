@@ -16,7 +16,9 @@
 //   through only when every new commit since the reviewed one is a merge whose first parent is the
 //   reviewed commit or another such merge, and whose other parents are on the remote's base branch, or a
 //   commit after such a merge that changes only files a merge in the push changed (the version bump or
-//   test fix the merge forces). A follow-up review of the merge and the fixes is owed as for any push.
+//   test fix the merge forces), or a commit after such a merge that changes only generated files, the ones a
+//   command of the repo writes (relay/generated-files.ts: docs/openapi.json, and tsc-baseline.json when no count
+//   goes up). A follow-up review of the merge and the fixes is owed as for any push.
 //   While the PR's latest pipeline run is red with a check that failed (not only cancelled), there is no mark: a merge verdict on a red PR cannot merge, and
 //   the hold would block the push that fixes it. sync() keeps office-push-hold-lifted.json for the verdict's
 //   commit, so the hold stays off until a newer verdict (the follow-up review's) says merge. A run that is
@@ -24,6 +26,14 @@
 //   A refused push is written to office-refused-pushes.jsonl beside the mark, and a later push that goes
 //   through is noted after it: the relay reads it for the jam log and for Needs you (relay/autopilot.ts,
 //   relay/needs-you.ts), and clears it with the mark.
+//   A second refusal of the same tip goes to the PR's failure channel for the Lead at once (repeated(),
+//   relay/failures.ts pushRefused), so the Dev does not wait for the person.
+//   A refusal records the pushed tip. Needs you shows it with the commits since the reviewed one and their diff stat
+//   (statOf), so the person sees what waits. When the Dev's own reply on the PR (the Dev mark) names a commit that
+//   is in this checkout, is under the refused tip and is not part of the reviewed commit, namedFix() gives its
+//   full sha, and relay/autopilot.ts lifts the hold as Fix it does, so a follow-up review reads it before any
+//   merge. Only a sha git finds in this checkout counts, never the words around it. New work with no such reply
+//   stays refused.
 //   It also goes through when the remote branch has commits the verdict did not read (a push after
 //   the review began), since then a follow-up review is owed anyway. That holds only for commits this
 //   checkout has: a remote commit it has not fetched is refused, with a message to fetch first.
@@ -32,6 +42,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import * as hooks from './push-hold-hooks.ts';
 import { baseRef } from './base-ref.ts';
+import { GENERATED, loweredOnly } from './generated-files.ts';
 
 const MARK = 'office-push-hold.json';
 const REFUSED = 'office-refused-pushes.jsonl';
@@ -102,6 +113,32 @@ function markLiftTold(task) {
   if (lift) fs.writeFileSync(path.join(dir, LIFTED), JSON.stringify(Object.assign(lift, { told: true })) + '\n');
 }
 
+function gitIn(task, args) {
+  const dir = task && task.worktree;
+  if (!dir) return null;
+  try { return execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000 }).trim(); } catch (e) { return null; }
+}
+function statOf(task, from, to) {
+  if (!from || !to) return null;
+  const list = gitIn(task, ['rev-list', '--abbrev-commit', '--max-count=20', to, '--not', from]);
+  if (!list) return null;
+  const commits = list.split('\n').filter(Boolean);
+  const stat = gitIn(task, ['diff', '--shortstat', from, to]) || '';
+  return { commits, stat };
+}
+function namedFix(task, words, reviewed, tip) {
+  if (!reviewed || !tip) return null;
+  for (const word of words) {
+    if (!/^[0-9a-f]{7,40}$/.test(word)) continue;
+    const full = gitIn(task, ['rev-parse', '--verify', '--quiet', word + '^{commit}']);
+    if (!full || full === reviewed) continue;
+    if (gitIn(task, ['merge-base', '--is-ancestor', full, tip]) === null) continue;
+    if (gitIn(task, ['merge-base', '--is-ancestor', full, reviewed]) !== null) continue;
+    return full;
+  }
+  return null;
+}
+
 function refusal(mark, why) {
   return 'The review of ' + mark.commit.slice(0, 7) + ' says merge. Do not push. Reply on the PR, and file a ticket only for a finding that is a real bug or risk outside this PR.' +
     ' Only a merge of ' + mark.base + ' that clears a conflict may be pushed now, and after it only commits that change files the merge changed.' +
@@ -133,10 +170,16 @@ function judge(git, tip, reviewed, base) {
     if (!first || !fresh.has(first)) return bad(sha, 'is new work, not a merge of the base or a fix after one.');
     let files;
     try { files = splitZ(git, ['diff', '--name-only', '-z', first, sha]); } catch (e) { return bad(sha, 'is a commit git could not read.'); }
-    const extra = files.filter((f) => !allowed.has(f));
+    const extra = files.filter((f) => !allowed.has(f) && !generated(git, first, sha, f));
     if (extra.length) return bad(sha, 'changes ' + listOf(extra) + ', which the merge did not change.');
   }
   return null;
+}
+function generated(git, first, sha, file) {
+  const rule = GENERATED[file];
+  if (!rule) return false;
+  if (!rule.loweredOnly) return true;
+  try { return loweredOnly(git(['show', first + ':' + file]), git(['show', sha + ':' + file])); } catch (e) { return false; }
 }
 function isAncestor(git, a, b) {
   try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch (e) { return false; }
@@ -181,6 +224,12 @@ function refusalsOf(task) {
   try { seen = Number(fs.readFileSync(path.join(dir, SEEN), 'utf8')) || 0; } catch (e) { seen = 0; }
   return { list, seen };
 }
+function repeated(list) {
+  const last = list[list.length - 1];
+  if (!last || last.allowed || !last.tip) return null;
+  const same = list.filter((x) => !x.allowed && x.tip === last.tip);
+  return same.length >= 2 ? last : null;
+}
 function markSeen(task, count) {
   const dir = task && task.worktree ? gitDirOf(task.worktree) : null;
   if (dir) fs.writeFileSync(path.join(dir, SEEN), String(count) + '\n');
@@ -209,4 +258,4 @@ if (import.meta.main && process.argv[2] === '--pre-push') {
   });
 }
 
-export { held, untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, markSeen, MARK, REFUSED, SEEN };
+export { statOf, namedFix, held, untoldLift, markLiftTold, RED_CI_TEXT, LIFTED, markOf, sync, gitDirOf, check, prePush, refusal, refusalsOf, repeated, markSeen, MARK, REFUSED, SEEN };

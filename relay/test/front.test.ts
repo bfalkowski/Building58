@@ -93,9 +93,19 @@ test('Today uses the numbers the COO counts, and free desks are 6 minus the work
   assert.strictEqual(F.todayOf(null, 0, []).merged, null);
 });
 
-test('a ticket opens on the Board, or on GitHub for the GitHub store, and a PR on GitHub', () => {
-  assert.strictEqual(F.ticketHref('T-5', 'local', null, 'room'), 'board.html?channel=room&ticket=T-5');
-  assert.strictEqual(F.ticketHref('12', 'github', 'acme/widgets', 'room'), 'https://github.com/acme/widgets/issues/12');
-  assert.strictEqual(F.ticketHref('12', 'github', null, 'room'), 'board.html?channel=room&ticket=12');
+test('a ticket opens at the link its store gave, else on the Board, and a PR on GitHub', () => {
+  assert.strictEqual(F.ticketHref('T-5', null, 'room'), 'board.html?channel=room&ticket=T-5');
+  assert.strictEqual(F.ticketHref('B58-123', null, 'room'), 'board.html?channel=room&ticket=B58-123');
+  assert.strictEqual(F.ticketHref('12', 'https://github.com/acme/widgets/issues/12', 'room'), 'https://github.com/acme/widgets/issues/12');
+  assert.strictEqual(F.ticketHref('B58-123', 'https://acme.atlassian.net/browse/B58-123', 'room'), 'https://acme.atlassian.net/browse/B58-123');
+  assert.strictEqual(F.ticketHref('12', 'javascript:alert(1)', 'room'), 'board.html?channel=room&ticket=12');
   assert.strictEqual(F.repoSlug([null, PR]), 'acme/widgets');
+});
+
+test('the seat line says Spend warning at the warn level and not at the stop level', () => {
+  const row = (level) => ({ terminal: 'l1', name: 'Lee', role: 'Lead', seat: 'lead', desk: desk({}), spendCap: { level, words: '$16.00 of the $20.00 spend cap' } });
+  assert.match(F.seatOf('lead', [row('warn')], [], [], null).doing, /^Spend warning: /);
+  const stopped = F.seatOf('lead', [row('stop')], [], [], null).doing;
+  assert.doesNotMatch(stopped, /Spend warning/);
+  assert.match(stopped, /^Spend cap hit: /);
 });

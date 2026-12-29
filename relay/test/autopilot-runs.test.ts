@@ -116,6 +116,9 @@ test('a record holds only ids, times, verdicts and reason words, and is kept for
   runs.fromTask(r, { history: [{ type: 'briefed', at: at(1), text: 'the whole brief' }, { type: 'pr', pr: PR, at: at(2), body: 'secret body' }] }, false);
   runs.verdict(r, { kind: 'merge', commit: 'c'.repeat(40), at: at(3), sessionId: 'session-id', posted: PR + '#issuecomment-1', token: 'k' });
   runs.hand(r, 'merge-failed', at(4));
+  assert.strictEqual(r.exhibitWaits, 0);
+  runs.exhibitWait(r);
+  assert.strictEqual(r.exhibitWaits, 1, 'each night waited on an inconclusive verdict counts');
   assert.deepStrictEqual(Object.keys(r).sort(), runs.FIELDS.slice().sort());
   assert.deepStrictEqual(Object.keys(r.verdicts[0]).sort(), ['at', 'commit', 'kind']);
   assert.deepStrictEqual(Object.keys(r.handed).sort(), ['at', 'reason']);

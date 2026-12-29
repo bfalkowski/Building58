@@ -107,6 +107,7 @@ test('the floor', async (t) => {
   await t.test('the relay gives each session a person of its own, and GET /terminals returns it', async () => {
     const list = await terminals(), names = list.map((x) => x.who);
     assert.strictEqual(list.length, 7);
+    assert.strictEqual((await floor()).body.behind, null, 'a room that is up to date has no behind line');
     assert.ok(names.every((n) => typeof n === 'string' && n), names.join(', '));
     assert.strictEqual(new Set(names).size, 7, 'nobody twice');
     assert.ok(!names.includes(LEAD_DESK), 'nobody is at the Lead\'s desk while there is no Lead and other desks are free');
@@ -227,6 +228,7 @@ test('the floor names a merge hold for a Dev whose PR is open', async (t) => {
   });
   await t.test('an idle Dev with uncommitted changes holds the merge, and ticket.ts floor says so', async () => {
     require('fs').writeFileSync(path.join(wt, 'fix.txt'), 'not committed\n');
+    execFileSync('git', ['-C', wt, 'add', 'fix.txt']);
     await hook(dev, { hook_event_name: 'Stop' });
     const why = 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.';
     await until(async () => (await rowOf(dev)).mergeHold === why, 'the hold for uncommitted changes');

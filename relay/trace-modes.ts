@@ -4,6 +4,13 @@
 //
 //   collector(clean) -> { feed(entry), result() }, the counts of the lines fed in, as { <key>: number }
 //   KEYS: each count's key and its label on the Metrics page
+//   spins(signatures) -> true when the last WINDOW (10) signatures repeat a pattern of 1 to 3 calls from start to end
+//   A signature is the tool's name and a hash of its input. spinning counts each stretch of tool calls whose last 10
+//   repeat like that once, not each call in it. Nothing stops the session.
+
+import { createHash } from 'node:crypto';
+
+const WINDOW = 10, LONGEST = 3;
 
 const KEYS = {
   npmInstalls: 'npm ci or npm install calls',
@@ -14,7 +21,8 @@ const KEYS = {
   monitorNoSchema: 'Monitor called without its schema',
   wrongToolName: 'Wrong tool name',
   ticketNoPriority: 'ticket.ts refused: no --priority',
-  ticketLongTitle: 'ticket.ts refused: title over the limit'
+  ticketLongTitle: 'ticket.ts refused: title over the limit',
+  spinning: 'Last 10 tool calls repeat a pattern of 1 to 3 calls'
 };
 
 const NPM = /(^|[;&|(\n]\s*)npm\s+(ci|install|i)\b/;
@@ -28,6 +36,17 @@ const WRONG_TOOL = /No such tool available/;
 const NO_PRIORITY = /A Dev gives a priority/;
 const LONG_TITLE = /Keep the title to \d+ characters/;
 
+function signature(name, input) {
+  return name + ':' + createHash('sha1').update(JSON.stringify(input === undefined ? null : input)).digest('hex').slice(0, 12);
+}
+
+function spins(signatures) {
+  if (signatures.length < WINDOW) return false;
+  const last = signatures.slice(-WINDOW);
+  for (let size = 1; size <= LONGEST; size++) if (last.every((s, i) => i < size || s === last[i - size])) return true;
+  return false;
+}
+
 function textOf(content) {
   if (typeof content === 'string') return content;
   return Array.isArray(content) ? content.map((c) => (c && c.type === 'text' ? c.text : '')).join('\n') : '';
@@ -35,7 +54,8 @@ function textOf(content) {
 
 function collector(clean) {
   const counts = Object.fromEntries(Object.keys(KEYS).map((k) => [k, 0]));
-  const pending = new Map();
+  const pending = new Map(), recent = [];
+  let spun = false;
   let turn = null, prompts = 0;
   const closeTurn = () => { if (turn && turn.noAction && !turn.tools) counts.noActionPrompts++; turn = null; };
 
@@ -68,6 +88,11 @@ function collector(clean) {
       for (const p of parts) {
         if (!p || p.type !== 'tool_use') continue;
         if (turn) turn.tools++;
+        recent.push(signature(p.name, p.input));
+        if (recent.length > WINDOW) recent.shift();
+        const now = spins(recent);
+        if (now && !spun) counts.spinning++;
+        spun = now;
         const command = p.input && typeof p.input.command === 'string' ? p.input.command : '';
         pending.set(p.id, { name: p.name, ticket: p.name === 'Bash' && /ticket\.[jt]s/.test(command) });
         if (p.name === 'Bash' && NPM.test(command)) counts.npmInstalls++;
@@ -81,4 +106,4 @@ function collector(clean) {
   return { feed, result: () => { closeTurn(); return Object.assign({}, counts); } };
 }
 
-export { collector, KEYS };
+export { collector, spins, signature, KEYS };

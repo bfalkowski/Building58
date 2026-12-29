@@ -6,6 +6,9 @@
 // card to move, a ticket's chat to tell, or Autopilot to hold. A session's watch ends when the session is
 // stopped, or when gh says the PR is merged or closed.
 //
+// Which comment is news, which author is trusted and which link is settled before it is typed is decided in
+// relay/pr-comments-plan.ts, from data; this file reads gh and types.
+//
 // What it keeps is on the task in tasks.json, as task.reviews, so a restart neither loses nor repeats:
 //   seen      every comment and review it has looked at, by id
 //   own       links to comments the Dev's own session posted, from its hook events
@@ -25,6 +28,9 @@
 //             (5 minutes), did not list it, the PR goes to the person on the stuck list. A
 //             check asked for while one runs waits for it, then runs on its own, since the one under way
 //             may have begun before the post.
+//
+// A Dev reply (the Dev mark, on a self item) that holds words which look like commit shas is passed to Autopilot
+// (hooks.prNamed), which lifts the push hold when one is an unpushed commit of the Dev's checkout (relay/push-hold.ts).
 //
 // Who wrote an item counts. The repo may be public, so any GitHub account may comment, and a room mark is
 // plain text anyone can type. itemsOf() gives each item self, true when it is by the room's own login (the
@@ -57,9 +63,9 @@ import * as chat from './chat.ts';
 import * as stuckLog from './stuck.ts';
 import * as door from './gh.ts';
 import * as config from './config.ts';
-import * as exhibitModule from './exhibit.ts';
 import * as reviewHistoryModule from './review-history.ts';
 import * as metricsModule from './metrics.ts';
+import * as findingsPlan from './findings-plan.ts';
 
 const GH_LIMIT = 20000;
 const TICK = 2000;
@@ -69,12 +75,10 @@ const MIN_UNLISTED_MS = process.env.RELAY_UNLISTED_MIN_MS && Number(process.env.
 const MAX_LINKS = 5;
 const PR_URL = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/;
 const ITEM_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+#(?:issuecomment-|pullrequestreview-|discussion_r)\d+$/;
-const DEV_MARK = '<!-- office:dev -->', TOLD_MARK = '<!-- office:told-dev -->';
 const HOLD_MARK = '<!-- office:hold -->';
-import { MARK as READY_MARK } from './ready-plan.ts';
+import { trustedItem, isNews, inlineSettled, reviewSettled, DEV_MARK, TOLD_MARK } from './pr-comments-plan.ts';
 import * as hooks from './hooks.ts';
 import * as words from './words.ts';
-const EXHIBIT_MARK = exhibitModule.MARK;
 const KEY = (task) => 'review-' + task.id;
 const KEY_ID = /^review-([0-9a-f]{6}|session-[\w-]+)$/;
 const ENDED = 'Review waiting, Dev session has ended';
@@ -96,8 +100,6 @@ async function gh(args, input?) {
   const r = await door.exec(args, { timeout: GH_LIMIT, maxBuffer: 32 * 1024 * 1024, input });
   return r.err ? { failed: r.err.code === 'ENOENT' ? 'gh is not installed' : r.err.killed ? 'gh did not answer in time' : clean(r.stderr, 200) || 'gh failed' } : { out: r.stdout };
 }
-const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-const WORKFLOWS = 'github-actions[bot]';
 const SELF_KEEP = 10 * 60 * 1000;
 let self = { login: null, at: 0 };
 async function selfLogin() {
@@ -121,7 +123,7 @@ async function itemsOf(pr) {
       if (!x || x.id == null) continue;
       const by = x.user && x.user.login ? String(x.user.login).toLowerCase() : null;
       const isSelf = !!me && by === me;
-      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, owner: x.author_association === 'OWNER', trusted: isSelf || by === WORKFLOWS || TRUSTED.includes(x.author_association), at: Date.parse(x.submitted_at || x.created_at) || null });
+      items.push({ id: kind + x.id, kind, url: ITEM_URL.test(String(x.html_url)) ? x.html_url : pr, body: String(x.body || ''), state: x.state || null, by, self: isSelf, owner: x.author_association === 'OWNER', trusted: trustedItem({ self: isSelf, by, association: x.author_association }), at: Date.parse(x.submitted_at || x.created_at) || null });
     }
   }
   return { items };
@@ -133,13 +135,6 @@ async function ownReviewListed(items, sent) {
   const login = await selfLogin();
   return !!login && later.some((i) => i.by === login);
 }
-function isNews(r, item) {
-  if (!item.trusted) return false;
-  if (r.own.includes(item.url)) return false;
-  if (item.body.startsWith(DEV_MARK) || item.body.startsWith(TOLD_MARK) || item.body.startsWith(READY_MARK) || item.body.startsWith(EXHIBIT_MARK)) return false;
-  if (item.kind === 'r' && item.state === 'COMMENTED' && !item.body.trim()) return false;
-  return true;
-}
 async function closed(pr) {
   try { return { closed: (await door.pr(pr)).state !== 'OPEN' }; } catch (e) { return { failed: e instanceof SyntaxError ? 'gh sent something unreadable' : e.message }; }
 }
@@ -149,17 +144,31 @@ function endSession(channel, w, why) {
   stuckLog.clear(channel, 'pr ' + w.pr);
   log('Stopped watching ' + w.pr + ' for ' + whose(w) + ': ' + why + '.');
 }
-async function touchedOf(task, a, b) {
+function gitOut(task, args) {
+  return new Promise<string | null>((resolve) => execFile('git', ['-C', task.worktree, ...args], { timeout: 10000, maxBuffer: 16 * 1024 * 1024 }, (err, out) => resolve(err ? null : String(out))));
+}
+async function changesOf(task, a, b) {
   if (!task.worktree) return null;
-  return new Promise((resolve) => execFile('git', ['-C', task.worktree, 'diff', '--name-only', a, b], { timeout: 10000 }, (err, out) => resolve(err ? null : String(out).split('\n').filter(Boolean))));
+  const out = await gitOut(task, ['diff', '-U0', '--no-renames', a, b]);
+  return out === null ? null : findingsPlan.hunksOf(out);
+}
+async function lengthOf(task, commit, file) {
+  const out = await gitOut(task, ['show', commit + ':' + file]);
+  return out === null ? null : out.split('\n').length - (out.endsWith('\n') ? 1 : 0);
 }
 async function noteFindings(task, items) {
   try {
     const rounds = reviewHistoryModule.roundsOf(items);
     if (!rounds.length) return;
-    const pairs = new Map<any, any>();
-    for (let i = 1; i < rounds.length; i++) pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await touchedOf(task, rounds[i - 1].commit, rounds[i].commit));
-    metricsModule.noteFindings({ pr: task.pr, ticket: task.ticket, rounds, touchedOf: (a, b) => pairs.get(a + ' ' + b) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
+    const pairs = new Map<any, any>(), lengths = new Map<any, any>();
+    for (let i = 1; i < rounds.length; i++) {
+      pairs.set(rounds[i - 1].commit + ' ' + rounds[i].commit, await changesOf(task, rounds[i - 1].commit, rounds[i].commit));
+      const named = new Set<string>(findingsPlan.parse(rounds[i - 1].body).findings.filter((f) => f.file && f.line !== null).map((f) => f.file));
+      const own: Record<string, number> = {};
+      if (task.worktree) for (const file of named) { const n = await lengthOf(task, rounds[i - 1].commit, file); if (n !== null) own[file] = n; }
+      lengths.set(rounds[i - 1].commit, own);
+    }
+    metricsModule.noteFindings({ pr: task.pr, ticket: task.ticket, rounds, changesOf: (a, b) => pairs.get(a + ' ' + b) || null, lengthsOf: (commit) => lengths.get(commit) || null, reviewerOf: (round) => reviewerOf(task.pr, round.at) });
   } catch (e) { log('Could not keep the findings of ' + task.pr + ': ' + e.message); }
 }
 function reviewerOf(pr, at) {
@@ -205,6 +214,7 @@ async function check(channel, task) {
     seen.add(item.id); r.seen.push(item.id);
     words.fromItem(task.pr, item);
     if (item.self && item.body.startsWith(DEV_MARK) && item.body.includes(HOLD_MARK)) held(channel, task, item.url);
+    if (item.self && item.body.startsWith(DEV_MARK) && !task.session) hooks.prNamed.fn(channel, task, [...new Set(item.body.toLowerCase().match(/\b[0-9a-f]{7,40}\b/g) || [])].slice(0, 20), item.url);
     if (!item.trusted) { outside(task, item); continue; }
     if (!isNews(r, item)) continue;
     news.push(item);
@@ -271,7 +281,7 @@ function tell(channel, task, pr, links, opts) {
   if (!before && !task.session) chat.reviewNews(channel, task, added.length);
   queue(channel, task);
 }
-const useVerdicts = hooks.prVerdicts, useGates = hooks.prGates, useHolds = hooks.prHolds, useUnlisted = hooks.prUnlisted, useHandOvers = hooks.prHandOvers;
+const useVerdicts = hooks.prVerdicts, useGates = hooks.prGates, useHolds = hooks.prHolds, useNamed = hooks.prNamed, useUnlisted = hooks.prUnlisted, useHandOvers = hooks.prHandOvers;
 const FOLLOW_UP = 'File a ticket only for a finding that is a real bug or risk outside this PR, with bun ' + path.join(import.meta.dirname, 'ticket.ts') +
   ' create "Title" --body - and a quoted heredoc, naming the PR and the finding. A hand check, where a person runs the real check once, is not a ticket: add it as a note on the one standing ticket "Hand checks" with bun ' + path.join(import.meta.dirname, 'ticket.ts') +
   ' note "Hand checks" --body - and a quoted heredoc, naming the PR and the check. Polish (a space, a long line, a wording nit) is fixed in this PR or dropped, and gets only your reply, never a ticket.';
@@ -304,20 +314,15 @@ async function settledLinks(pr, links) {
     try { threads = r.failed ? null : JSON.parse(r.out).data.repository.pullRequest.reviewThreads; } catch (e) { threads = null; }
     if (!threads || !Array.isArray(threads.nodes)) failed.push(r.failed || 'gh sent something unreadable');
     else {
-      const state = new Map<string, boolean>();
-      for (const t of threads.nodes) for (const c of (t && t.comments && t.comments.nodes) || []) if (c && c.databaseId != null) state.set(String(c.databaseId), !!(t.isResolved || t.isOutdated));
-      for (const l of inline) {
-        const id = l.match(LINK_ID)[2];
-        if (state.has(id) ? state.get(id) : !(threads.pageInfo && threads.pageInfo.hasNextPage)) settled.add(l);
-      }
+      for (const l of inline) if (inlineSettled(threads, l.match(LINK_ID)[2])) settled.add(l);
     }
   }
   for (const l of links) {
     const m = l.match(LINK_ID);
     if (!m || m[1] === 'discussion_r') continue;
     const r = await gh(['api', 'repos/' + owner + '/' + repo + (m[1] === 'issuecomment' ? '/issues/comments/' : '/pulls/' + n + '/reviews/') + m[2]]);
-    if (r.failed) { if (NOT_FOUND.test(r.failed)) settled.add(l); else failed.push(r.failed); continue; }
-    try { if (m[1] === 'pullrequestreview' && JSON.parse(r.out).state === 'DISMISSED') settled.add(l); } catch (e) { failed.push('gh sent something unreadable'); }
+    if (r.failed) { if (reviewSettled({ notFound: NOT_FOUND.test(r.failed) })) settled.add(l); else failed.push(r.failed); continue; }
+    try { if (m[1] === 'pullrequestreview' && reviewSettled({ state: JSON.parse(r.out).state })) settled.add(l); } catch (e) { failed.push('gh sent something unreadable'); }
   }
   return { settled, failed };
 }
@@ -491,4 +496,4 @@ config.every('reviewPollSeconds', poll, 5000);
 setInterval(tick, TICK).unref();
 
 
-export { itemsOf, selfLogin, forgetSelf, DATA, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };
+export { itemsOf, selfLogin, forgetSelf, DATA, noteHook, tell, poll, checkNow, reviewPosted, useVerdicts, useGates, useHolds, useNamed, useUnlisted, useHandOvers, isNews, FIX, DEV_MARK, TOLD_MARK, HOLD_MARK };

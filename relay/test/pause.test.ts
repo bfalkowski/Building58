@@ -21,7 +21,7 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await until(() => { try { return sessionToken(s.sessionId); } catch (e) { return null; } }, 'the token');
   const agent = { 'X-Office-Token': token };
-  for (const [method, p] of [['POST', '/pause'], ['POST', '/resume'], ['GET', '/pause']]) assert.strictEqual((await R.call(method, p, null, agent)).status, 401, method + ' ' + p + ' with a session token');
+  for (const [method, p] of [['POST', '/pause'], ['POST', '/resume'], ['GET', '/pause']]) assert.strictEqual((await R.call(method, p, null, agent)).status, 403, method + ' ' + p + ' with a session token');
   const other = await fetch(R.base + '/pause', { method: 'POST', headers: { Authorization: 'Bearer test-key-for-the-relay-tests', Host: 'example.com', Origin: 'https://evil.example' } });
   assert.strictEqual(other.status, 403, 'a page from another site cannot pause the room');
 
@@ -29,10 +29,10 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
   const r = await R.call('POST', '/pause', { until: until18.toISOString() });
   assert.strictEqual(r.status, 200);
   assert.deepStrictEqual([r.body.paused, r.body.why, r.body.now, r.body.until], [true, 'person', false, until18.toISOString()]);
-  assert.match(r.body.reason, /^Paused by the person at \d\d:\d\d, until (\d{4}-\d\d-\d\d )?\d\d:\d\d\.$/);
+  assert.match(r.body.reason, /^Paused by the person at \d\d:\d\d UTC, until (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC\.$/);
 
   const ap = (await R.call('GET', '/autopilot')).body;
-  assert.match(ap.idle, /^Paused by the person at \d\d:\d\d, until (\d{4}-\d\d-\d\d )?\d\d:\d\d$/);
+  assert.match(ap.idle, /^Paused by the person at \d\d:\d\d UTC, until (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC$/);
   assert.strictEqual(ap.pause.paused, true);
   assert.strictEqual(ap.on, false, 'Autopilot keeps its own on or off');
 
@@ -59,7 +59,7 @@ test('pause and resume: the person only, kept in the state folder, shown in GET 
 
   const jams = (await R.call('GET', '/jams?range=1d')).body.jams.filter((j) => /^pause:/.test(j.fix));
   assert.deepStrictEqual(jams.map((j) => j.kind), ['other', 'other', 'other']);
-  assert.match(jams[0].fix, /^pause: paused by the person until/);
+  assert.match(jams[0].fix, /^pause: paused by the person until (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC$/);
   assert.match(jams[1].fix, /^pause: stopped the working sessions at once/);
   assert.match(jams[2].fix, /^pause: resumed by the person after/);
 });

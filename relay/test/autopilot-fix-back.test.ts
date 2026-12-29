@@ -139,6 +139,7 @@ test('a stale fix verdict, a red newer head and a gone Dev: Autopilot brings the
   const set = (rollup) => {
     const held = JSON.parse(fs.readFileSync(answers, 'utf8'));
     Object.assign(held.prs[PR], { headRefOid: NEWER, statusCheckRollup: rollup });
+    held.logs = { 61: 'browser-test-log-line' };
     writeAnswers(path.dirname(answers), JSON.stringify(held));
   };
   set(GREEN);
@@ -147,14 +148,14 @@ test('a stale fix verdict, a red newer head and a gone Dev: Autopilot brings the
   await until(async () => /follow-up review/.test(await seen()), 'a look at the green newer head', 20).catch(async (e) => { throw new Error(e.message + ' ' + await seen()); });
   assert.strictEqual((await o.tasks())[0].worker, null, 'a green newer head does not bring the Dev back');
   assert.ok(!(await o.ap()).notes.some((n) => /brought it back/.test(n.text)), 'no bring-back note while CI is green');
-  set([{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE' }]);
+  set([{ name: 'browser', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/acme/widgets/actions/runs/61/job/2' }, { name: 'stopped', status: 'COMPLETED', conclusion: 'CANCELLED', detailsUrl: 'https://github.com/acme/widgets/actions/runs/62/job/2' }]);
   const back = await until(async () => { const y = (await o.tasks())[0]; return y.worker && y.worker.terminal !== o.dev.id && y; }, 'the Dev back for the red head');
   assert.ok(back.history.some((h) => h.type === 'resumed' && h.by === 'Autopilot'));
   const notes = (await o.ap()).notes.map((n) => n.text);
   assert.strictEqual(notes.filter((n) => /brought it back for the failed check/.test(n)).length, 1, JSON.stringify(notes));
   assert.ok(!notes.some((n) => /brought it back for the fixes the last review asks for/.test(n)), JSON.stringify(notes));
   await o.say((await o.terminals()).find((y) => y.id === back.worker.terminal), 'Stop');
-  await until(async () => /GOT\[[^\]]*Run gh pr checks/.test(await o.R.screen(back.worker.terminal)), 'the Dev told the check failed').catch(async (e) => { throw new Error(e.message + ' ' + (await o.R.screen(back.worker.terminal)).slice(-600)); });
+  await until(async () => (await o.R.screen(back.worker.terminal)).includes('browser-test-log-line'), 'the Dev told the check failed with its log tail').catch(async (e) => { throw new Error(e.message + ' ' + (await o.R.screen(back.worker.terminal)).slice(-600)); });
   assert.notStrictEqual(back.state, 'waiting_on_you');
 });
 

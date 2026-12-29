@@ -4,6 +4,9 @@
 // The order at start matters, as the tests show: The sweep must run after restoreAll, and works only because terminal.start is synchronous: a restored
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.
+// With the Postgres store, backup.begin starts the daily database dump (relay/backup.ts).
+// At start storeHealth.begin checks pg_dump (relay/backup-tools.ts) and the image version file (relay/image-need.ts) gives Needs you its item.
+// GET /health with the key adds store and ticketStore (relay/store-health.ts): the store in use, the last save, the saves waiting and the last backup.
 // Hooks that queued while the relay was down are replayed after reviews.begin, or reviews would ignore a queued PR or push.
 // Files are served by an allow-list (F8), with no key: the top index.html, the files in a world's folder and in shared/,
 // and the docs in DOCS, each with a type in TYPES. The real path of a file, after symlinks, must stay inside the root and pass the same refusals (no dot folder, relay/ or node_modules), or it gets 404. Anything else, such as a note or an export left in the relay's
@@ -25,6 +28,9 @@ import fs from 'fs';
 import * as api from './api-schemas.ts';
 import * as store from './store.ts';
 import * as state from './state.ts';
+import * as backup from './backup.ts';
+import * as storeHealth from './store-health.ts';
+import { databaseUrl } from './store-start.ts';
 import * as websocket from './websocket.ts';
 import * as roundSeats from './round-seats.ts';
 import { tokenReaches } from './token-routes.ts';
@@ -65,7 +71,7 @@ if (office) {
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
-const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about'].map((k) => office[k]) : [];
+const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'acceptanceRun', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about', 'waitsRoute'].map((k) => office[k]) : [];
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -247,7 +253,7 @@ async function handle(req, res) {
   if (url.pathname === '/health') {
     if (!authorized(req, url)) { send(res, 200, { ok: true }); return; }
     const restore = office && !localOnly(req, PORT) ? { restore: office.sessions.restored } : {};
-    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })) }, restore));
+    send(res, 200, Object.assign({ ok: true, world: ONE ? ONE.dir : null, channels: [...channels.values()].map((c) => ({ channel: c.name, pages: c.pages.length, pagesVisible: visibleCount(c) })), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore() }, restore));
     return;
   }
   const m = url.pathname.match(/^\/channels\/([^/]+)(\/[^?]*)?$/);
@@ -271,13 +277,17 @@ async function handle(req, res) {
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/shadow') { problem(res, 403, 'person_only', 'Only the person turns shadow mode on or off.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/settings') { problem(res, 403, 'person_only', 'Only the person changes the settings, PM trust included.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/advice$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM answers the check of a ticket.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/pause/test-notification') { problem(res, 403, 'person_only', 'Only the person sends a test notification.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/(pause|resume)$/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person pauses or resumes the room, and the manager pauses it while the person allows that.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/pm-approve$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM approves a ticket through this route, and only for the kinds the person lists in The PM may approve.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/proposals(\/|$)/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM reads and decides the proposals. A session proposes a ticket with ticket.ts create.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/rules(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person adds, changes or removes a standing rule. A session can read the list.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/edit$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the person, the PM and the Lead edit a ticket.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && req.method === 'POST' && m[2] === '/merge') { problem(res, 403, 'forbidden', 'Only the person, and the Lead while Let the Lead merge is on, merge through the relay. Every merge passes the same checks as Autopilot\'s.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/propose$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'Only the PM and the Lead propose to replace, merge or close a ticket, or to change its blockers. File a ticket instead.'); return; }
   if (!authorized(req, url) && agent && agent.role === 'pm' && agent.channel === m[1] && /^\/tickets\/[\w-]{1,64}\/(move|start)$/.test(m[2] || '')) { problem(res, 403, 'forbidden', 'The PM does not move or start a ticket, or change its base or kind. It edits the title and body of tickets in Triage or Ready, and with PM trust at Order or above, their priority and place.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.role === 'manager' && agent.channel === m[1]) { problem(res, 403, 'forbidden', 'The manager\'s token reaches only what the watch and the brake need: its notes, lowering the trust level, the jam log, the metrics, filing and noting tickets, and the chat board. It cannot start, move, merge or close work, or change a setting.'); return; }
+  if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/waits') { problem(res, 403, 'person_only', 'Only the person and the manager read the work table.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && m[2] === '/jams') { problem(res, 403, 'person_only', 'Only the person writes or reads the jam log.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && agent.channel === m[1] && /^\/lessons(\/|$)/.test(m[2] || '')) { problem(res, 403, 'person_only', 'Only the person changes a lesson. A Dev, reviewer, PM or Lead can list lessons and post a finding.'); return; }
   if (!authorized(req, url) && !tokenMay && agent && m[2] === '/floor') { problem(res, 401, 'unauthorized', 'Only the Lead can read the floor.'); return; }
@@ -392,12 +402,13 @@ async function handle(req, res) {
 }
 
 import * as hookQueue from './hook-queue.ts';
+import * as hook from './office-hook.ts';
 import { localOnly } from './local-only.ts';
 const stateDir = () => state.dir();
 let hooksOpen = false;
 const earlyHooks: any[] = [];
 function noteHook(name, event) {
-  for (const k of ['terminal', 'tasks', 'prComments', 'huddles', 'reviews', 'coo', 'security', 'chat']) office[k].noteHook(name, event);
+  for (const k of ['terminal', 'tasks', 'prComments', 'huddles', 'reviews', 'coo', 'security', 'acceptanceRun', 'chat']) office[k].noteHook(name, event);
   if (office) office.workflowPush.noteHook(name, event);
 }
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -476,14 +487,27 @@ server.listen(PORT, HOST, async () => {
     sessions.startLead(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.pmSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.managerSeat.begin(LEAD_CHANNEL, { port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
+    office.metrics.useReady(office.tickets.readySampleOf);
     office.metrics.start(LEAD_CHANNEL);
+    office.spendCap.start(LEAD_CHANNEL);
     reviews.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.workflowPush.begin();
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    office.refused.begin({ log });
+    office.idleDev.begin({ log });
+    if (databaseUrl()) backup.begin(databaseUrl());
     office.mechanic.begin({ log });
+    office.ladder.begin({ log });
     office.leftoversWatch.begin({ log });
+    office.wipSnapshots.begin({ log, list: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).filter((t) => t.worktree && t.repo && t.state !== 'done').map((t) => ({ id: t.id, folder: t.worktree, repo: t.repo })) });
+    office.oldCheckouts.begin({
+      log,
+      tasks: () => office.tasks.channels().flatMap((ch) => office.tasks.list(ch)).map((t) => ({ id: t.id, state: t.state, repo: t.repo, worktree: t.worktree, branch: t.branch, pr: t.pr, doneAt: office.oldCheckouts.doneAtOf(t) })),
+      prState: (t) => office.oldCheckouts.prStateOf(t),
+      busy: (folder) => !!(terminal.runningIn(folder) || terminal.leadIn(folder)),
+    });
     office.overlap.begin({ log });
     office.stuckJobs.begin();
     office.managerWatch.begin({ log });
@@ -494,15 +518,23 @@ server.listen(PORT, HOST, async () => {
     office.networkRerun.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
+    office.swarm.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.rollbackSignals.begin();
     office.leadStuck.begin();
     office.needsAlert.begin();
+    office.gates.begin();
+    office.quietRoom.begin();
+    office.storeHealth.begin();
     office.awake.begin({ log });
     hooksOpen = true;
+    try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
     replayHooks(hookQueue.take(stateDir()).concat(earlyHooks.splice(0)).sort((a, b) => a.event.at - b.event.at));
     setTimeout(() => replayHooks(hookQueue.take(stateDir())), 3000).unref();
+    hookQueue.watch(stateDir(), () => replayHooks(hookQueue.take(stateDir())));
     office.stuck.begin();
+    office.spinWatch.begin();
     office.stuckWatch.begin();
+    office.promptLimit.begin({ everyone: office.terminal.everyone, refuse: office.terminal.refusePermission, answer: office.terminal.answerQuestion });
     office.githubPass.begin();
     leadCheck.begin();
     pmSort.begin();
@@ -510,7 +542,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); if (!await store.flushWithin(store.inUse(), 5000)) console.error('The store did not finish its writes (in 5 seconds, or it failed), so the worker exits without them.'); process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
 setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();

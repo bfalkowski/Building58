@@ -5,7 +5,13 @@
 // brackets, as "- [test-timing] fix now, technical: text in a file and line". A finding with no label, or
 // with one that is not in LABELS, counts as other, and the parse says which lines had none or an unknown one.
 // A list line with no label counts only when it says blocking, fix now or follow-up.
+// A finding's file is a path that ends in .ts, .tsx, .mts (so also .d.ts), .js, .json, .html, .css, .md, .py, .yml, .yaml or .sh.
 // resolve(earlier, later, o) says what became of the earlier round's findings, by the rule at DROPPED.
+// A dropped finding ends fixed, false-alarm or unmeasured. Unmeasured means the relay cannot tell: the finding names no file,
+// the changes between the rounds could not be read, or its line is past the end of its file. Counts and rates leave it out.
+// hunksOf(text) reads `git diff -U0 a b` into changes: { files: { path: [[first, last], ...] } }, the old-side lines each hunk
+// touched (an insertion counts as the line it follows). A finding with a file and a line is near a hunk when the line is
+// within NEAR lines of it, either side.
 //
 // A ticket id is the text the ticket store gave and is never read as digits (relay/ticket-stores).
 import { pageScript } from './page-script.ts';
@@ -13,13 +19,13 @@ import { oneLine } from './clean.ts';
 const { LABELS } = pageScript('reviews.js');
 
 const NAMES = LABELS.map((l) => l[0]);
-const MAX_KEPT = 4000, TEXT = 160;
+const MAX_KEPT = 4000, TEXT = 160, NEAR = 3;
 const LINE = /^\s*(?:[-*]|\d+[.)])\s+(?:\*\*)?\s*(?:\[([^\]\n]{1,40})\])?/;
 const LEGACY = /blocking|fix now|follow-up/i;
 const WEIGHT = /\b(fix now|blocking|follow-up|follow up)\b/i;
 const SIDE = /\b(functional|technical)\b/i;
-const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:js|json|html|css|md|py|yml|yaml|sh)):?(\d+)?/;
-const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. Dropped, it is a false alarm when the Dev answered that round and the finding names no file, or a file the new commits left alone. Dropped for a file they changed, or one whose changes the relay could not read, or with no Dev answer, it is fixed.';
+const PLACE = /([\w@.-]+(?:\/[\w@.-]+)*\.(?:json|js|html|css|md|py|yml|yaml|sh|tsx|ts|mts)(?![\w-])):?(\d+)?/;
+const DROPPED = 'A finding is dropped when the next review of the PR does not repeat it, by the same label and file or the same words. A dropped finding that names a file and a line is fixed when the new commits changed lines within ' + NEAR + ' lines of it, and a false alarm when the Dev answered that round and they did not. One that names a file and no line is fixed when the new commits changed the file, and a false alarm when the Dev answered and they left it alone. With no Dev answer it is fixed. It is unmeasured, and left out of every rate, when it names no file, when the relay could not read the changes, or when its line is past the end of its file.';
 
 function finding(line, label, known) {
   const body = line.replace(LINE, '').replace(/^\s*(?:\*\*)?/, '');
@@ -48,12 +54,26 @@ function repeats(a, b) {
   const x = words(a), y = new Set(words(b));
   return x.length > 2 && x.filter((w) => y.has(w)).length / x.length >= 0.6;
 }
+function hunksOf(text) {
+  const files: Record<string, number[][]> = {};
+  let file = null;
+  for (const l of String(text == null ? '' : text).split('\n')) {
+    const d = l.match(/^diff --git a\/(.+) b\/\1$/);
+    if (d) { file = d[1]; files[file] = files[file] || []; continue; }
+    if (l.startsWith('diff --git ')) { file = null; continue; }
+    const h = l.match(/^@@ -(\d+)(?:,(\d+))? /);
+    if (h && file) { const a = Number(h[1]), n = h[2] === undefined ? 1 : Number(h[2]); files[file].push([a, n ? a + n - 1 : a]); }
+  }
+  return { files };
+}
 function resolve(earlier, later, o) {
-  const touched = o && o.touched ? new Set(o.touched) : null, answered = !!(o && o.answered);
+  const changes = o && o.changes ? o.changes : null, lengths = (o && o.lengths) || {}, answered = !!(o && o.answered);
   for (const f of earlier) {
     if (f.state !== 'open') continue;
     if (later.some((g) => repeats(f, g))) continue;
-    const changed = f.file ? !touched || touched.has(f.file) : false;
+    if (!f.file || !changes || (f.line !== null && lengths[f.file] != null && f.line > lengths[f.file])) { f.state = 'unmeasured'; continue; }
+    const hunks = changes.files[f.file];
+    const changed = f.line === null ? !!hunks : !!hunks && hunks.some(([a, b]) => f.line >= a - NEAR && f.line <= b + NEAR);
     f.state = answered && !changed ? 'false-alarm' : 'fixed';
   }
   return earlier;
@@ -71,7 +91,8 @@ function summary(list, from) {
   const mine = list.filter((x) => x.at >= from);
   const labels = NAMES.map((name) => {
     const own = mine.filter((x) => x.label === name);
-    return { label: name, count: own.length, fixNow: own.filter((x) => x.weight === 'fix-now').length, falseAlarms: own.filter((x) => x.state === 'false-alarm').length, fixed: own.filter((x) => x.state === 'fixed').length };
+    const falseAlarms = own.filter((x) => x.state === 'false-alarm').length, fixed = own.filter((x) => x.state === 'fixed').length;
+    return { label: name, count: own.length, fixNow: own.filter((x) => x.weight === 'fix-now').length, falseAlarms, fixed, unmeasured: own.filter((x) => x.state === 'unmeasured').length, falseAlarmShare: falseAlarms + fixed ? Math.round((falseAlarms / (falseAlarms + fixed)) * 1000) / 10 : null };
   });
   const files: Record<string, any> = {};
   for (const x of mine) if (x.file) files[x.file] = (files[x.file] || 0) + 1;
@@ -88,4 +109,4 @@ function top(list, now, days, n) {
   return summary(list, now - days * 86400000).labels.filter((l) => l.count > 0 && l.label !== 'other').sort((a, b) => b.count - a.count || (a.label < b.label ? -1 : 1)).slice(0, n || 5).map((l) => ({ label: l.label, count: l.count }));
 }
 
-export { LABELS, NAMES, DROPPED, MAX_KEPT, parse, resolve, repeats, noteAll, summary, top };
+export { LABELS, NAMES, DROPPED, MAX_KEPT, NEAR, parse, hunksOf, resolve, repeats, noteAll, summary, top };

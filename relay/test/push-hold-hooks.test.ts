@@ -7,6 +7,7 @@ import os from 'os';
 import path from 'path';
 import { spawnSync, execFileSync } from 'child_process';
 import * as hold from '../push-hold.ts';
+import { ensure as hooksEnsure } from '../push-hold-hooks.ts';
 
 const PR = 'https://github.com/acme/widgets/pull/9';
 
@@ -85,7 +86,7 @@ test('a repo whose pre-push already runs the hold is left alone', (t) => {
   t.after(s.done);
   fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.ts --pre-push "$1"\n', { mode: 0o755 });
   s.say('merge', s.commit(s.wt));
-  assert.ok(!fs.existsSync(path.join(hold.gitDirOf(s.wt), 'office-hooks')));
+  assert.ok(!fs.readFileSync(path.join(hold.gitDirOf(s.wt), 'office-hooks', 'pre-push'), 'utf8').includes('push-hold.ts'));
 });
 
 test('syncing again changes nothing', (t) => {
@@ -108,4 +109,83 @@ test('a hook file that was edited is written back at the next sync', (t) => {
   assert.strictEqual(fs.readFileSync(file, 'utf8'), text);
   s.commit(s.wt);
   assert.strictEqual(s.push().ok, false);
+});
+
+function trailerSetup(hooksPath) {
+  const s = setup(hooksPath);
+  const dir = hold.gitDirOf(s.wt);
+  assert.strictEqual(hooksEnsure(s.wt, dir), true);
+  const env = { ...process.env, ROOM_ROLE: 'dev', ROOM_TICKET: '1375', ROOM_SESSION: 'abc-123', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const run = (...a) => spawnSync('git', a, { cwd: s.wt, encoding: 'utf8', env });
+  const body = (rev = 'HEAD') => s.git(s.wt, 'log', '-1', '--format=%B', rev);
+  return { ...s, env, run, body };
+}
+const TRAILERS = ['Room-Role: dev', 'Room-Ticket: 1375', 'Room-Session: abc-123'];
+
+test('a commit gets the three trailers, and a merge, an amend and a rebase do not', (t) => {
+  const s = trailerSetup(null);
+  t.after(s.done);
+  fs.writeFileSync(path.join(s.wt, 'a.txt'), 'one\n');
+  assert.strictEqual(s.run('commit', '-qam', 'one').status, 0);
+  for (const line of TRAILERS) assert.ok(s.body().includes(line), s.body());
+  assert.ok(!s.body().includes('Room-Role: dev\nRoom-Role'), 'once');
+
+  s.git(s.wt, 'checkout', '-q', '-b', 'side', 'main');
+  fs.writeFileSync(path.join(s.wt, 'b.txt'), 'b\n');
+  s.git(s.wt, 'add', '-A');
+  s.git(s.wt, 'commit', '-qm', 'plain');
+  s.git(s.wt, 'checkout', '-q', 'task/x');
+  assert.strictEqual(s.run('merge', '--no-ff', '-m', 'Merge side', 'side').status, 0);
+  assert.ok(!s.body().includes('Room-'), 'merge: ' + s.body());
+
+  assert.strictEqual(s.run('commit', '--amend', '-qm', 'merged again').status, 0);
+  assert.ok(!s.body().includes('Room-'), 'amend: ' + s.body());
+  fs.writeFileSync(path.join(s.wt, 'c.txt'), 'c\n');
+  s.git(s.wt, 'add', '-A');
+  assert.strictEqual(s.run('commit', '-qm', 'three').status, 0);
+  assert.ok(s.body().includes('Room-Role: dev'));
+  assert.strictEqual(s.run('commit', '--amend', '--no-edit', '-q').status, 0);
+  assert.strictEqual(s.body().split('Room-Role').length, 2, 'an amend keeps one set: ' + s.body());
+
+  s.git(s.wt, 'checkout', '-q', 'side');
+  fs.writeFileSync(path.join(s.wt, 'd.txt'), 'd\n');
+  s.git(s.wt, 'add', '-A');
+  s.git(s.wt, 'commit', '-qm', 'side two');
+  s.git(s.wt, 'checkout', '-q', 'task/x');
+  fs.writeFileSync(path.join(s.wt, 'e.txt'), 'e\n');
+  s.git(s.wt, 'add', '-A');
+  s.git(s.wt, 'commit', '-qm', 'plain on task');
+  assert.strictEqual(s.run('rebase', '-q', 'side').status, 0);
+  assert.ok(!s.body().includes('Room-Role: dev\n\nRoom-Role'), 'rebase: ' + s.body());
+});
+
+test('a rebase that rewords and a cherry-pick add no trailers, and a session with no role adds none', (t) => {
+  const s = trailerSetup(null);
+  t.after(s.done);
+  s.git(s.wt, 'checkout', '-q', '-b', 'other', 'main');
+  fs.writeFileSync(path.join(s.wt, 'o.txt'), 'o\n');
+  s.git(s.wt, 'add', '-A');
+  s.git(s.wt, 'commit', '-qm', 'other');
+  const pick = s.git(s.wt, 'rev-parse', 'HEAD');
+  s.git(s.wt, 'checkout', '-q', 'task/x');
+  assert.strictEqual(s.run('cherry-pick', pick).status, 0);
+  assert.ok(!s.body().includes('Room-'), 'cherry-pick: ' + s.body());
+  fs.writeFileSync(path.join(s.wt, 'n.txt'), 'n\n');
+  s.git(s.wt, 'add', '-A');
+  const bare = spawnSync('git', ['commit', '-qm', 'no role'], { cwd: s.wt, encoding: 'utf8', env: { ...s.env, ROOM_ROLE: '' } });
+  assert.strictEqual(bare.status, 0, bare.stderr);
+  assert.ok(!s.body().includes('Room-'), 'no role: ' + s.body());
+});
+
+test('a repo whose pre-push runs the hold still gets the trailers, and its hook runs', (t) => {
+  const s = setup('.githooks');
+  t.after(s.done);
+  fs.writeFileSync(path.join(s.wt, '.githooks', 'pre-push'), '#!/bin/sh\nexec bun relay/push-hold.ts --pre-push "$1"\n', { mode: 0o755 });
+  assert.strictEqual(hooksEnsure(s.wt, hold.gitDirOf(s.wt)), true);
+  assert.ok(!fs.readFileSync(path.join(hold.gitDirOf(s.wt), 'office-hooks', 'pre-push'), 'utf8').includes('push-hold.ts'));
+  fs.writeFileSync(path.join(s.wt, 'a.txt'), 'x\n');
+  const env = { ...process.env, ROOM_ROLE: 'dev', ROOM_TICKET: '7', ROOM_SESSION: 's', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  assert.strictEqual(spawnSync('git', ['commit', '-qam', 'x'], { cwd: s.wt, env }).status, 0);
+  assert.match(s.git(s.wt, 'log', '-1', '--format=%B'), /Room-Ticket: 7/);
+  assert.match(s.logged(), /pre-commit/);
 });

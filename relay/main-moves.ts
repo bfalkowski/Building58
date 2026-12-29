@@ -10,6 +10,7 @@ import * as tasks from './tasks.ts';
 import * as chat from './chat.ts';
 import * as update from './update.ts';
 import * as behind from './relay-behind.ts';
+import * as jamKinds from './jam-kinds.ts';
 const { DIR } = update;
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -39,6 +40,7 @@ async function look() {
     if (!was || was.branch !== now.branch) log('Watching ' + now.branch + ' on origin at ' + now.sha.slice(0, 7) + '.');
     else if (was.sha !== now.sha) chat.announceAll(now.branch + ' moved on origin, from ' + was.sha.slice(0, 7) + ' to ' + now.sha.slice(0, 7) + '.');
     if (now.branch === update.BRANCH) await behind.check(now.sha).catch((e) => log('Could not check whether the relay is behind main: ' + e.message));
+    await jamKinds.promote(update.loaded(), (commit, running) => tasks.git(DIR, ['merge-base', '--is-ancestor', commit, running]).then(() => true, () => false)).catch((e) => log('Could not check which jam kind fixes are live: ' + e.message));
   } finally { looking = false; }
 }
 config.every('mainPollSeconds', look, 5000);

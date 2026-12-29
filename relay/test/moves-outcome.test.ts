@@ -73,7 +73,8 @@ function deps(log, tickets, mergedList, extra?) {
     listAll: async () => tickets,
     measures: (channel, at) => improving.view(s, 'room', at).measures,
     note: async (channel, id, text) => { log.push(['note', id, text]); },
-    announce: (channel, text, id) => { log.push(['announce', id, text]); }
+    announce: (channel, text, id) => { log.push(['announce', id, text]); },
+    file: async () => 'T-0'
   }, extra);
 }
 
@@ -117,8 +118,8 @@ test('a note that throws is not repeated, keeps its outcome, skips the chat line
   assert.ok(saved.posted.noted.n1 && saved.results.noted.n1.outcome === 'no change', 'the outcome of the lost note is kept');
 });
 
-test('listOf names every ticket with a Moves line but a rejected one, newest first, with kept, no change, no number or not yet', () => {
-  const tickets = [ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started'), ticket('7', 'No line.'), ticket('3', 'Moves: fixNowPerPr'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('1', 'Moves: Jams fixed by hand')];
+test('listOf names every ticket with a Moves line but a rejected one, in the store order, the latest first, with kept, no change, no number or not yet', () => {
+  const tickets = [ticket('1', 'Moves: Jams fixed by hand'), ticket('2', 'Moves: Tickets merged', 'rejected'), ticket('3', 'Moves: fixNowPerPr'), ticket('7', 'No line.'), ticket('5', 'Moves: Review rounds per PR'), ticket('9', 'Moves: Tickets merged', 'started')];
   const r = (outcome, was, now) => ({ name: 'N', unit: '%', was, now, outcome, at: '2026-12-20T00:00:00.000Z' });
   const list = plan.listOf({ tickets, results: { 5: r('kept', 3, 1), 3: r(null, null, 2), 1: r('no change', 1, 4) } });
   assert.deepStrictEqual(list.map((x) => [x.ticket, x.outcome]), [['9', 'not yet'], ['5', 'kept'], ['3', 'no number'], ['1', 'no change']]);
@@ -153,4 +154,69 @@ test('a file from before the list, with only posted and no results, loads, is no
   `], { env: Object.assign({}, process.env, { RELAY_MOVES_OUTCOME_FILE: old }), encoding: 'utf8' });
   assert.strictEqual(child.status, 0, child.stderr);
   assert.deepStrictEqual(JSON.parse(child.stdout), [0, [], {}, ['not yet']]);
+});
+
+function filer(log, extra?) {
+  return Object.assign({ file: async (channel, made) => { log.push(made); return 'T-' + log.length; } }, extra);
+}
+const withFile = (log, tickets, list, filedLog, extra?) => deps(log, tickets, list, filer(filedLog, extra));
+
+test('a no change outcome files one Triage ticket that names the ticket, the tile, the two numbers and what it tried; a second read files none', async () => {
+  const log = [], filed = [], tickets = [ticket('f1', 'Why.\nTry a shorter brief.\nMoves: Review rounds per PR')];
+  const d = withFile(log, tickets, [merged('f1', 15)], filed);
+  assert.strictEqual(await outcome.tick('filing', NOW, d), 1);
+  assert.strictEqual(filed.length, 1);
+  assert.match(filed[0].title, /^Ticket f1 did not move "Review rounds per PR"$/);
+  assert.match(filed[0].text, /Ticket f1 \("T f1"\).*week before the merge: 1.*last week: 3.*Try a shorter brief\./s);
+  assert.doesNotMatch(filed[0].text, /^Moves:/m);
+  assert.strictEqual(filed[0].priority, undefined, 'no priority is asked for');
+  assert.notStrictEqual(filed[0].triage, false);
+  assert.strictEqual(await outcome.tick('filing', NOW + 1000, d), 0);
+  assert.strictEqual(filed.length, 1);
+  assert.strictEqual(resultsOfChannel('filing').f1.filed, 'T-1');
+});
+
+const resultsOfChannel = (c) => JSON.parse(fs.readFileSync(file, 'utf8')).results[c];
+
+test('kept and no number file nothing', async () => {
+  const filed = [];
+  const keptRows = Object.assign(week('2026-12-04', { prs: 1, rounds: 3 }), week('2026-12-20', { prs: 1, rounds: 1 }));
+  const s = store(keptRows);
+  const kept = { merged: () => [merged('k', 15)], listAll: async () => [ticket('k', 'Moves: Review rounds per PR')], measures: (c, at) => improving.view(s, 'room', at).measures, note: async () => {}, announce: () => {}, file: async (c, m) => { filed.push(m); return 'x'; } };
+  assert.strictEqual(await outcome.tick('kept', NOW, kept), 1);
+  const none = Object.assign({}, kept, { merged: () => [merged('n', 15)], listAll: async () => [ticket('n', 'Moves: Review rounds per PR')], measures: () => [] });
+  assert.strictEqual(await outcome.tick('nonum', NOW, none), 1);
+  assert.deepStrictEqual(filed, []);
+  assert.strictEqual(resultsOfChannel('kept').k.outcome, 'kept');
+  assert.strictEqual(resultsOfChannel('nonum').n.outcome, null);
+});
+
+test('a filing that fails or times out still posts the outcome, and is tried once more on the next read, then not again', async () => {
+  const log = [], filed = [];
+  let calls = 0;
+  const d = withFile(log, [ticket('r1', 'Moves: Review rounds per PR')], [merged('r1', 15)], filed, {
+    fileTimeoutMs: 20,
+    file: async (channel, made) => { calls++; if (calls === 1) await new Promise(() => {}); filed.push(made); return 'T-9'; }
+  });
+  const quiet = console.error;
+  console.error = () => {};
+  try { assert.strictEqual(await outcome.tick('retry', NOW, d), 1); } finally { console.error = quiet; }
+  assert.deepStrictEqual(log.map((x) => x[0]), ['note', 'announce'], 'the outcome was posted');
+  assert.strictEqual(resultsOfChannel('retry').r1.filed, null);
+  assert.strictEqual(await outcome.tick('retry', NOW + 1000, d), 0);
+  assert.strictEqual(filed.length, 1);
+  assert.strictEqual(resultsOfChannel('retry').r1.filed, 'T-9');
+  assert.strictEqual(await outcome.tick('retry', NOW + 2000, d), 0);
+  assert.strictEqual(calls, 2);
+});
+
+test('an outcome kept before filing existed, with no filed key, is not filed', async () => {
+  const old = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'moves-nofile-')), 'moves-outcome.json');
+  fs.writeFileSync(old, JSON.stringify({ posted: { room: { 1: 'x' } }, results: { room: { 1: { name: 'N', unit: '', was: 1, now: 3, outcome: 'no change', at: 'x' } } } }));
+  const child = require('child_process').spawnSync(process.execPath, ['-e', `
+    const o = require(${JSON.stringify(require.resolve('../moves-outcome-run.ts'))});
+    const d = { merged: () => [], listAll: async () => [], measures: () => [], note: async () => {}, announce: () => {}, file: async () => { process.stdout.write('FILED'); return 'x'; } };
+    o.tick('room', Date.now(), d).then((n) => process.stdout.write('done ' + n));
+  `], { env: Object.assign({}, process.env, { RELAY_MOVES_OUTCOME_FILE: old }), encoding: 'utf8' });
+  assert.strictEqual(child.stdout, 'done 0');
 });

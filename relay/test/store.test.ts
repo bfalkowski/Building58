@@ -211,7 +211,7 @@ test('every state file read in relay/ passes a shape check, except the files tha
 
 test('a store put in use takes the saves and loads of every caller, and use gives back the one it replaced', () => {
   const kept = new Map();
-  const mine: store.Store = { load: (f, empty) => (kept.has(f) ? kept.get(f) : empty), save: (f, v) => { kept.set(f, v); }, write: () => {}, secure: () => {} };
+  const mine: store.Store = { load: (f, empty) => (kept.has(f) ? kept.get(f) : empty), save: (f, v) => { kept.set(f, v); }, write: () => {}, secure: () => {}, read: () => null, append: () => {} };
   const before = store.use(mine);
   try {
     store.save('/nowhere/x.json', { a: 1 });

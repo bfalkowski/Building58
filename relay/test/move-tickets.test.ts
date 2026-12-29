@@ -21,7 +21,7 @@ const t = (id, status, more?) => Object.assign({ id, title: 'Ticket ' + id, body
 
 test('open tickets become issues in order, closed ones are saved, and blockers use the new numbers', async () => {
   const { d, store, issues, base } = setup();
-  const tickets = [t('T-3', 'ready', { blockedBy: ['T-1', 'T-2'] }), t('T-1', 'started'), t('T-2', 'done'), t('T-4', 'rejected'), t('T-5', 'triage', { priority: 'high' })];
+  const tickets = [t('T-1', 'started'), t('T-2', 'done'), t('T-3', 'ready', { blockedBy: ['T-1', 'T-2'] }), t('T-4', 'rejected'), t('T-5', 'triage', { priority: 'high' })];
   const r = await move(Object.assign({ tickets, store }, base));
   assert.deepStrictEqual(r.map, { 'T-1': '1', 'T-3': '2', 'T-5': '3' });
   assert.deepStrictEqual([r.moved, r.closed, r.linked], [3, 2, 1]);

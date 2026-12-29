@@ -1,18 +1,22 @@
-// The manager's lines (office/manager-lines.js) on the room page: the page loads all of them, and a
+// The manager's lines (office/manager-lines.js) on the room page: the page loads all of them (on the page with no scene), and a
 // line as long as the longest one wraps in its bubble instead of being cut off with "...".
 import assert from 'node:assert';
 import test from 'node:test';
 import { office, pageTest, until } from './page.ts';
 
-let o;
-test.before(async () => { o = await office(); });
-test.after(() => o && o.stop());
-const get = () => o;
+let flat, full;
+test.before(async () => { flat = await office({ scene: false }); full = await office(); });
+test.after(async () => { if (flat) await flat.stop(); if (full) await full.stop(); });
 
-pageTest('the manager\'s lines load, and a long line shows in full in a bubble', get, async (p) => {
+pageTest('the page loads all of the manager\'s lines', () => flat, async (p) => {
+  await p.open();
+  assert.strictEqual((await p.page.evaluate(() => window.MANAGER_LINES)).length, 100);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('a long line shows in full in a bubble (the bubble sits in the scene, so the full page)', () => full, async (p) => {
   await p.open();
   const lines = await p.page.evaluate(() => window.MANAGER_LINES);
-  assert.strictEqual(lines.length, 100);
   const longest = lines.reduce((a, b) => (b.length > a.length ? b : a));
   await p.page.evaluate((text) => window.run.say({ who: 'lead', text }), longest);
   await until(p, (text) => [...document.querySelectorAll('.bubble')].some((b) => !b.hidden && b.textContent === text), longest);

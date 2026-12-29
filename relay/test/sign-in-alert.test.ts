@@ -32,6 +32,7 @@ function webhook(status?) {
 mock.timers.enable({ apis: ['Date'], now: Date.now() });
 test.after(() => mock.timers.reset());
 const reset = () => { if (pause.isPaused()) pause.resume('the person', 'c'); mock.timers.tick(11 * 60 * 1000); };
+const resetQuietly = () => { const url = process.env.RELAY_ALERT_URL; delete process.env.RELAY_ALERT_URL; reset(); if (url) process.env.RELAY_ALERT_URL = url; };
 const failNine = () => Array.from({ length: 9 }, (_, i) => pause.fromSignIn('c', 'Dev ' + i));
 
 test('nine failing sessions send one alert with the name, the reason, the time and the link, and no token or key', async (t) => {
@@ -47,7 +48,7 @@ test('nine failing sessions send one alert with the name, the reason, the time a
   assert.strictEqual(a.method, 'POST');
   assert.strictEqual(a.url, '/topic');
   assert.strictEqual(b.room, 'Room C');
-  assert.match(b.what, /Claude rejected the room's sign-in/);
+  assert.strictEqual(b.what, 'sign-in rejected, paused: Run claude setup-token, put it in .env, restart, resume.');
   assert.ok(Date.parse(b.at) >= before - 1000 && Date.parse(b.at) <= Date.now());
   assert.strictEqual(b.link, 'http://localhost:41017');
   assert.match(b.text, /Room C.*sign-in.*localhost:41017/);
@@ -55,9 +56,10 @@ test('nine failing sessions send one alert with the name, the reason, the time a
   assert.ok(!a.text.includes(KEY) && !JSON.stringify(a.headers).includes(KEY), 'a token or key in the alert');
   assert.strictEqual(pause.view().why, 'sign-in');
   pause.resume('the person', 'c');
+  await until(() => hook.got.length === 2, 'the resume push');
   assert.strictEqual(pause.fromSignIn('c', 'Dev 0'), false);
-  assert.strictEqual(hook.got.length, 1, 'the person resumed a moment ago, so a redrawn screen is not a new failure');
-  reset();
+  assert.strictEqual(hook.got.length, 2, 'the person resumed a moment ago, so a redrawn screen is not a new failure');
+  resetQuietly();
   assert.strictEqual(pause.fromSignIn('c', 'Dev 0'), true);
   await until(() => hook.got.length > 1, 'the alert of the next failure');
 });
@@ -104,7 +106,7 @@ test('a webhook that refuses, or is not there, is logged and the room still paus
   const goneUrl = gone.url;
   gone.close();
   for (const url of [refusing.url + '?secret=hunter2', goneUrl + '?secret=hunter2']) {
-    reset();
+    resetQuietly();
     errors.length = 0;
     process.env.RELAY_ALERT_URL = url;
     assert.strictEqual(pause.fromSignIn('c', 'Dev'), true);

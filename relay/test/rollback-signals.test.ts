@@ -1,5 +1,5 @@
 // The rollback signals through a real relay (relay/rollback-signals.ts) and a fake gh: each signal lowers the trust level by one
-// while the switch is on, one Needs you item names it, a third in 24 hours lowers nothing and still goes on Needs you, nothing
+// while the switch is on (once for each PR in 24 hours), one Needs you item names it, a third in 24 hours lowers nothing and still goes on Needs you, nothing
 // changes while the switch is off or for a PR a person merged, and no session's token reaches the switch.
 import test from 'node:test';
 import assert from 'node:assert';
@@ -54,7 +54,7 @@ test('a revert of a PR Autopilot merged lowers the level by one and puts one ite
 });
 
 test('main red on the commit of a PR Autopilot merged, and a reopened ticket, and a bug ticket, each lower the level by one', async (t) => {
-  const W = await room(t, [mergeOf(7, { ticket: 'T-1', doneSeen: '2026-12-16T00:00:00Z' }), mergeOf(8)]);
+  const W = await room(t, [mergeOf(7, { ticket: 'T-1', doneSeen: '2026-12-16T00:00:00Z' }), mergeOf(8), mergeOf(9)]);
   await W.call('POST', '/settings', { values: { rollbackSignals: true } });
   await W.atAutopilot();
   const first = await until(async () => { const l = await W.items(); return l.length && l; }, 'the reopened item');
@@ -69,10 +69,10 @@ test('main red on the commit of a PR Autopilot merged, and a reopened ticket, an
   assert.strictEqual((await W.call('GET', '/manager')).body.lowered.length, 2);
 
   await W.atAutopilot();
-  assert.strictEqual((await W.call('POST', '/tickets', { title: 'Cards vanish', body: 'They vanished after PR #8 merged.', kind: 'bug', repo: W.repo })).status, 201);
+  assert.strictEqual((await W.call('POST', '/tickets', { title: 'Cards vanish', body: 'They vanished after PR #9 merged.', kind: 'bug', repo: W.repo })).status, 201);
   const third = await until(async () => { const l = await W.items(); return l.length === 3 && l; }, 'the bug item');
   const line = third.find((i) => /bug ticket/.test(i.line)).line;
-  assert.match(line, /^Rollback signal: a bug ticket names a PR the room merged \(ticket T-\d+\)\. PR .*pull\/8\. The trust level was lowered 2 times in the last day already, so it stays at 5, Autopilot\./);
+  assert.match(line, /^Rollback signal: a bug ticket names a PR the room merged \(ticket T-\d+\)\. PR .*pull\/9\. The trust level was lowered 2 times in the last day already, so it stays at 5, Autopilot\./);
   assert.strictEqual(await W.autopilotOn(), true, 'the third lowers nothing');
   assert.strictEqual((await W.call('GET', '/manager')).body.lowered.length, 2);
 });
@@ -122,4 +122,23 @@ test('no session\'s token reaches the switch', async (t) => {
     assert.strictEqual((await W.call('POST', '/settings', { values: { rollbackSignals: true } }, token)).status, 403, role);
   }
   assert.strictEqual((await W.call('GET', '/settings')).body.settings.find((s) => s.name === 'rollbackSignals').value, false);
+});
+
+test('a second signal for a PR that already lowered in the last day lowers nothing and still goes on Needs you, and another PR still lowers', async (t) => {
+  const W = await room(t, [mergeOf(7), mergeOf(8)]);
+  await W.call('POST', '/settings', { values: { rollbackSignals: true } });
+  await W.atAutopilot();
+  W.answer({ runs: [{ databaseId: 5, workflowName: 'CI', status: 'completed', conclusion: 'failure', url: 'https://github.com/acme/widgets/actions/runs/5', headSha: SHA, event: 'push', createdAt: LATER }], api: { ['repos/acme/widgets/commits/' + SHA + '/pulls']: [{ number: 8 }] } });
+  await until(async () => (await W.items()).length === 1, 'the red item');
+  assert.strictEqual(await W.autopilotOn(), false, 'the red lowered');
+  await W.atAutopilot();
+  W.answer({ merged: [revert(9, 8)] });
+  const second = await until(async () => { const l = await W.items(); return l.length === 2 && l; }, 'the revert item');
+  assert.match(second.find((i) => /reverted/.test(i.line)).line, /^Rollback signal: a PR the room merged was reverted on main\. PR .*pull\/8\. The trust level was already lowered for this PR in the last day, so it stays at 5, Autopilot\. The rest is yours\./);
+  assert.strictEqual(await W.autopilotOn(), true, 'one incident lowers once');
+  assert.strictEqual((await W.call('GET', '/manager')).body.lowered.length, 1);
+  W.answer({ merged: [revert(9, 8), revert(10, 7)] });
+  await until(async () => (await W.items()).length === 3, 'the item of the other PR');
+  assert.strictEqual(await W.autopilotOn(), false, 'another PR lowers');
+  assert.strictEqual((await W.call('GET', '/manager')).body.lowered.length, 2);
 });

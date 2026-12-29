@@ -12,6 +12,8 @@
 // counted from the time the relay first held that head (rec.selfReview.at) and with no call after the head's commit
 // (overdue). A call made before the hand-over cancels it, since the record is cleared. A call after the hand-over
 // returns the task to its review (calledSince, read by relay/autopilot.ts).
+// groupOf is the one rule for the Metrics tile (the hold above asks a per-head question and takes the same calls as a review): a Dev PR is in 'before' (code-review before the first gh pr create), 'after'
+// (the review ran only once the PR was open, as the hold asks) or 'never', and a task handed over as no-self-review is 'never'.
 // Transcript lines are read for the time, the skill name and the role of the line only; no words are kept.
 import * as skillSteps from './skill-steps.ts';
 
@@ -56,6 +58,12 @@ function overdue({ calls, commitAt, idle, record, head, now, ms = HAND_OVER_MS }
 }
 const calledSince = ({ calls, at, idle }) => check({ calls, commitAt: at, idle, record: null, head: null }).ok;
 
+const groupOf = (x, handed) => {
+  if (x.ticket && handed.has(x.ticket)) return 'never';
+  const s = x.steps || {};
+  return s.review ? 'before' : s.late ? 'after' : 'never';
+};
+
 const typedText =(pr, number) => '/' + SKILL + ' Review your own diff on PR ' + number + ' against the ticket and CODING_STANDARDS.md, fix what it finds, push, and add a Self-review line to the PR body. (' + pr + ')';
 
-export { callsOf, check, overdue, calledSince, typedText, WAITING, SKILL, HAND_OVER_MS };
+export { groupOf, callsOf, check, overdue, calledSince, typedText, WAITING, SKILL, HAND_OVER_MS };

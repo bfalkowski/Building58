@@ -43,11 +43,19 @@
 //              a folder.
 //   status     triage, ready, parked and started are the labels office:triage, office:ready, office:parked, office:started.
 //              done is closed as completed, and rejected is closed as not planned.
+//   kind       the relay's note keeps it. A note with no kind takes it from the label kind:<kind> when the label
+//              names one kind the room knows (docs, tests, bug, feature, jam), so a ticket filed on GitHub has one. Two
+//              kind labels with feature among them make it feature. The label kind:feature always wins, even over a
+//              kind in the note, so a feature waits for the person. The next write keeps the kind in the note, and a write with no kind takes the known kind labels off.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
 //   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
 //              when the write turns an open issue into a closed one, so the issue page links the PR. A write to an issue
 //              that is already closed posts nothing, so a second close does not post twice. A failed post is logged, and the close stands.
+//   one write at a time  update() for one issue waits for the update before it, then reads the issue again; if the issue
+//              already has the title, body, labels and state the write would send, it sends no PATCH (so two closes
+//              of one issue send one, and GitHub's 422 for the second never comes). Updates to different issues run together.
+//              A GitHub error keeps its message, with its resource, field and code, in the log line.
 //   issueUrl   the issue's page on GitHub, read from GitHub each time and never written into the note.
 //   notes      the issue's comments that begin with a note marker the relay signed with the same key: who wrote
 //              the note, and the text after it. A comment without a marker that checks is not a note, so what
@@ -70,11 +78,17 @@
 //
 // A ticket's blockers cost one request each, so the store keeps what it read for each issue and reads
 // them again only when the issue's updated time or GitHub's blocker counts in the list have changed.
-// The first list after the relay starts has none of those copies, so it reads the comments and the blockers of
-// every ticket that has any. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
+// The copies are saved to github-cache.json beside the key (options.cacheFile) after each refresh that changed them, with a hash of the
+// signing key: a file saved under another key is not used. A restart then reads the comments and the blockers only of tickets whose
+// updated time or counts changed since. Only the first start, or one with no saved file, reads the comments and the blockers of
+// every ticket that has any. A read that fails does not stop the others: each one's copy is kept and saved, so the next try reads only the ones that failed. A refresh does that for up to 8 tickets at once (options.readsAtOnce), not one by one, so
 // a cold start of several hundred tickets takes a fraction of the time. The Board is built when all of them are in: until
 // then the room page shows Loading (office/tickets.js), and a read that fails shows its words on the Board (relay/board-push.ts).
 // An update reads them fresh before it writes, so it never changes blockers from an old copy.
+// The built tickets and the since time are saved in the same file, under the same key check, so the first list after a restart asks
+// only for what changed since the saved time and the full list comes after RELAY_TICKET_FULL_READ_MS as usual. A saved ticket is
+// replaced when the list returns it. Comments of closed tickets are still read: they cost one request once, are kept by the
+// stamp above, and a closed ticket's notes show on the Board.
 // What the relay writes is kept the same way, with the time GitHub gave the write.
 //
 // A write to an issue that fails waits before its next try: RELAY_TICKET_RETRY_MS (15 seconds) after the
@@ -91,11 +105,13 @@ import fs from 'fs';
 import path from 'path';
 import * as state from '../state.ts';
 import { settled } from '../settled.ts';
+import * as store from '../store.ts';
 import { likelyTwins } from '../ticket-twins.ts';
 
 const STATUS_LABELS = { triage: 'office:triage', ready: 'office:ready', parked: 'office:parked', started: 'office:started' };
 const PRIORITIES = ['high', 'normal', 'low'];
 const KIND_PREFIX = 'kind:';
+const LABEL_KINDS = ['docs', 'tests', 'bug', 'feature', 'jam'];
 const COLORS = { 'office:triage': 'fbca04', 'office:ready': '0e8a16', 'office:parked': 'bfd4f2', 'office:started': '1d76db', 'office:priority-high': 'd93f0b', 'office:priority-normal': 'c5def5', 'office:priority-low': 'ededed' };
 const MAX_TITLE = 80, MAX_BODY = 8000;
 const LABEL_EXISTS = 422;
@@ -189,7 +205,7 @@ function open(options) {
     let body;
     try { body = JSON.parse(out); } catch (e) { return ''; }
     const list = body && Array.isArray(body.errors) ? body.errors : [];
-    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], 40) : '')).filter(Boolean).join(' ') : ''));
+    const parts = list.slice(0, 5).map((x) => (x && typeof x === 'object' ? ['resource', 'field', 'code', 'message'].map((k) => (typeof x[k] === 'string' ? k + ' ' + oneLine(x[k], k === 'message' ? 200 : 40) : '')).filter(Boolean).join(' ') : ''));
     const said = parts.filter(Boolean).join('; ');
     return said ? ' (' + said + ')' : '';
   }
@@ -252,14 +268,34 @@ function open(options) {
     return { by: oneLine(mark.by, 60), at: c.created_at, text: clean(text).slice(0, MAX_NOTE) };
   }
   const noteReads = new Map();
+  const blockerReads = new Map();
+  const CACHE_FILE = o.cacheFile || path.join(path.dirname(KEY_FILE), 'github-cache.json');
+  const keyId = () => crypto.createHmac('sha256', keyNow()).update('cache').digest('hex').slice(0, 16);
+  let cacheLoaded = false, cacheDirty = false, savedLists: any = {};
+  function loadReads() {
+    if (cacheLoaded) return;
+    cacheLoaded = true;
+    const saved: any = store.load(CACHE_FILE, {}, store.isRecord);
+    if (saved.key !== keyId()) return;
+    if (saved.v === 1 && store.isRecord(saved.lists)) savedLists = saved.lists;
+    for (const [k, v] of Object.entries(saved.notes || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.notes)) noteReads.set(k, v);
+    for (const [k, v] of Object.entries(saved.blockers || {}) as any) if (v && typeof v.stamp === 'string' && Array.isArray(v.blockers)) blockerReads.set(k, v);
+  }
+  function saveReads() {
+    if (!cacheDirty) return;
+    cacheDirty = false;
+    try { store.save(CACHE_FILE, { key: keyId(), v: 1, notes: Object.fromEntries(noteReads), blockers: Object.fromEntries([...blockerReads].filter(([, v]) => v.blockers.length)), lists: Object.assign({}, savedLists, Object.fromEntries([...caches].filter(([, c]: any) => c.repo && c.sinceAt).map(([k, c]: any) => [k, { repo: c.repo, sinceAt: c.sinceAt, tickets: [...c.tickets.values()], unread: [...c.unread] }]))) }, { compact: true }); } catch (e) { console.error('Ticket store (github): could not save the read cache: ' + oneLine(e.message, 200)); }
+  }
   const noteStamp = (issue) => [issue.updated_at, issue.comments].join(' ');
   async function notesOf(repo, issue) {
     if (!issue.comments) return [];
+    loadReads();
     const key = repo + ' #' + issue.number, read = noteReads.get(key);
     if (read && issue.updated_at && read.stamp === noteStamp(issue)) return read.notes.map(copy);
     const pages = await api('GET', '/repos/' + repo + '/issues/' + issue.number + '/comments?per_page=100', null, true);
     const notes = (pages || []).flat().map((c) => noteOfComment(c, issue.number)).filter(Boolean);
     noteReads.set(key, { stamp: noteStamp(issue), notes });
+    cacheDirty = true;
     return notes.map(copy);
   }
 
@@ -273,6 +309,9 @@ function open(options) {
       : (Object.keys(STATUS_LABELS).find((s) => labels.includes(STATUS_LABELS[s])) || 'triage');
     const priority = PRIORITIES.find((p) => labels.includes('office:priority-' + p)) || 'normal';
     const { blockedBy: extra, ...rest } = note;
+    const named = [...new Set(labels.filter((l) => l.startsWith(KIND_PREFIX)).map((l) => l.slice(KIND_PREFIX.length)).filter((k) => LABEL_KINDS.includes(k)))];
+    if (named.includes('feature')) rest.kind = 'feature';
+    else if (!(typeof rest.kind === 'string' && rest.kind) && named.length === 1) rest.kind = named[0];
     if ('repo' in rest) rest.repo = folderOf(rest.repo);
     const text = {
       title: clean(issue.title).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE),
@@ -291,12 +330,18 @@ function open(options) {
     }, fields.length ? { approvedBy: 'none', changedOnGitHub: { fields } } : {});
   }
   const dbIds = new Map();
-  const blockerReads = new Map();
   const stampOf = (issue) => { const s = issue.issue_dependencies_summary || {}; return [issue.updated_at, s.total_blocked_by, s.blocked_by].join(' '); };
-  const remember = (repo, issue, blockers) => { blockerReads.set(repo + ' #' + issue.number, { stamp: stampOf(issue), blockers: blockers.slice() }); return blockers; };
+  const remember = (repo, issue, blockers) => {
+    loadReads();
+    const k = repo + ' #' + issue.number, was = blockerReads.get(k), stamp = stampOf(issue);
+    if (!was || was.stamp !== stamp || was.blockers.join() !== blockers.join()) cacheDirty = true;
+    blockerReads.set(k, { stamp, blockers: blockers.slice() });
+    return blockers;
+  };
   async function blockersOf(repo, issue, fresh?) {
     const s = issue.issue_dependencies_summary;
     if (s && !s.total_blocked_by && !s.blocked_by) return remember(repo, issue, []);
+    loadReads();
     const read = blockerReads.get(repo + ' #' + issue.number);
     if (!fresh && read && issue.updated_at && read.stamp === stampOf(issue)) return read.blockers.slice();
     let list;
@@ -322,7 +367,7 @@ function open(options) {
   }
 
   const caches = new Map();
-  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, readers: 0, control: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
+  const cacheOf = (project) => { if (!caches.has(project)) caches.set(project, { tickets: new Map(), listedAt: 0, repo: null, started: false, sinceAt: null, fullAt: 0, writes: 0, wrote: new Map(), wroteAt: new Map(), refreshing: null, readers: 0, control: null, unread: new Set(), told: false, seen: new Set(), twins: new Map() }); return caches.get(project); };
   const copy = (t) => (t ? JSON.parse(JSON.stringify(t)) : null);
   const shown = (c, t) => (c.twins.has(t.id) ? Object.assign(copy(t), { likely: copy(c.twins.get(t.id)) }) : copy(t));
   const keep = (project, t) => { const c = cacheOf(project); c.seen.add(t.id); c.tickets.set(t.id, t); c.wrote.set(t.id, ++c.writes); c.wroteAt.set(t.id, Date.now()); return shown(c, t); };
@@ -348,7 +393,7 @@ function open(options) {
     const out = new Array(items.length);
     let next = 0, failed = null;
     const lane = async () => {
-      while (!failed && next < items.length) {
+      while (next < items.length) {
         const i = next++;
         try { out[i] = await fn(items[i]); } catch (e) { failed = failed || e; }
       }
@@ -358,13 +403,26 @@ function open(options) {
     return out;
   }
 
+  function restore(project, repo, c) {
+    loadReads();
+    const saved = savedLists[project];
+    if (!saved || saved.repo !== repo || typeof saved.sinceAt !== 'string' || !Array.isArray(saved.tickets)) return;
+    const tickets = saved.tickets.filter((t) => t && typeof t.id === 'string');
+    c.tickets = new Map(tickets.map((t) => [t.id, t]));
+    for (const t of tickets) c.seen.add(t.id);
+    c.unread = new Set((Array.isArray(saved.unread) ? saved.unread : []).map(String));
+    c.sinceAt = saved.sinceAt; c.listedAt = Date.now(); c.fullAt = c.listedAt;
+  }
+
   function begin(project, repo) {
     const c = cacheOf(project);
     c.readers = 0;
+    if (!c.listedAt) restore(project, repo, c);
     c.control = new AbortController();
     const signal = c.control.signal;
     const began = Date.now(), seen = c.writes;
     c.refreshing = (async () => {
+      c.repo = repo;
       const full = !c.listedAt || !c.sinceAt || began - c.fullAt > FULL_EVERY_MS;
       const pages = await api('GET', '/repos/' + repo + '/issues?state=all&sort=created&direction=asc&per_page=100' + (full ? '' : '&since=' + encodeURIComponent(c.sinceAt)), null, true, signal);
       const all = (pages || []).flat();
@@ -377,11 +435,17 @@ function open(options) {
       }
       const built = await atOnce(issues, READ_AT_ONCE, async (issue) => ticketOf(issue, await blockersOf(repo, issue), await notesOf(repo, issue)));
       issues.forEach((issue, i) => fresh.set(String(issue.number), built[i]));
+      if (full) {
+        const listed = new Set(issues.map((i) => repo + ' #' + i.number));
+        for (const reads of [noteReads, blockerReads]) for (const k of [...reads.keys()]) if (k.startsWith(repo + ' #') && !listed.has(k)) { reads.delete(k); cacheDirty = true; }
+      }
       const newest = all.reduce((m, i) => (i.updated_at && i.updated_at > m ? i.updated_at : m), full ? '' : c.sinceAt);
+      if (full || newest !== c.sinceAt) cacheDirty = true;
       c.sinceAt = newest || null;
       if (full) c.fullAt = began;
       for (const [id, n] of c.wrote) if (n > seen && c.tickets.has(id)) fresh.set(id, c.tickets.get(id));
-      warnOfTwins(c, fresh, !c.listedAt);
+      warnOfTwins(c, fresh, !c.started);
+      c.started = true;
       c.tickets = fresh; c.listedAt = began; c.unread = unread;
       if (unread.size && !c.told) {
         c.told = true;
@@ -389,7 +453,7 @@ function open(options) {
       }
       settleAll(project, fresh);
       for (const issue of issues) await baseline(repo, issue);
-    })().finally(() => { c.refreshing = null; });
+    })().finally(() => { c.refreshing = null; saveReads(); });
     return c.refreshing;
   }
 
@@ -449,7 +513,7 @@ function open(options) {
   function shape(ticket, labels, extra, number) {
     const ours = Object.values(STATUS_LABELS).concat(PRIORITIES.map((p) => 'office:priority-' + p));
     const kind = typeof ticket.kind === 'string' && ticket.kind ? ticket.kind : null;
-    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(kind && l.toLowerCase().startsWith(KIND_PREFIX)));
+    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(l.toLowerCase().startsWith(KIND_PREFIX) && (kind || LABEL_KINDS.includes(l.toLowerCase().slice(KIND_PREFIX.length)))));
     if (STATUS_LABELS[ticket.status]) next.push(STATUS_LABELS[ticket.status]);
     next.push('office:priority-' + (PRIORITIES.includes(ticket.priority) ? ticket.priority : 'normal'));
     if (kind) next.push(KIND_PREFIX + kind);
@@ -463,6 +527,7 @@ function open(options) {
     };
   }
   const warned = new Set();
+  const lines = new Map();
   const failed = new Map();
   const failsOf = (project) => { if (!failed.has(project)) failed.set(project, new Map()); return failed.get(project); };
   const whatOf = (changes, n) => (changes.status === 'done' || changes.status === 'rejected' ? 'close' : changes.status ? 'move' : 'update') + ' issue #' + n;
@@ -503,6 +568,7 @@ function open(options) {
 
   return {
     name: 'github',
+    repoOf,
     async list(project, options) {
       const repo = repoOf(project);
       if (!repo) return [];
@@ -556,7 +622,10 @@ function open(options) {
     triaged(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'triage').sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title }));
     },
-    readyCount(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'ready').length; },
+    held(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.mark === 'hold' && t.holdUntil).map((t) => ({ id: t.id, title: t.title, status: t.status, mark: t.mark, holdReason: t.holdReason, holdUntil: t.holdUntil })); },
+    parked(project) { return [...cacheOf(project).tickets.values()].filter((t) => t.status === 'parked' && t.wake).map((t) => ({ id: t.id, title: t.title, status: t.status, parkedReason: t.parkedReason, wake: t.wake })); },
+    statusOf(project, id) { const t = [...cacheOf(project).tickets.values()].find((x) => x.id === id); return t ? t.status : null; },
+    readyCount(project) { const c = cacheOf(project); if (!c.listedAt) return null; return [...c.tickets.values()].filter((t) => t.status === 'ready').length; },
     changedTickets(project) {
       return [...cacheOf(project).tickets.values()].filter((t) => t.changedOnGitHub).sort((a, b) => Number(a.id) - Number(b.id)).map((t) => ({ id: t.id, title: t.title, fields: t.changedOnGitHub.fields.slice() }));
     },
@@ -582,9 +651,21 @@ function open(options) {
     async update(project, id, changes, options?) {
       const repo = repoOf(project);
       if (!repo || !isNumber(id)) return null;
-      return written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote));
+      const key = repo + ' #' + id, behind = lines.get(key) || Promise.resolve();
+      const mine = behind.then(() => written(project, id, changes, () => write(project, repo, id, changes, !!(options && options.person), options && options.closeNote)));
+      const tail = mine.then(() => {}, () => {});
+      lines.set(key, tail);
+      tail.then(() => { if (lines.get(key) === tail) lines.delete(key); });
+      return mine;
     }
   };
+  function sameIssue(issue, patch) {
+    const norm = (v) => (v === null || v === undefined ? '' : v);
+    const closed = patch.state === 'closed';
+    return issue.title === patch.title && norm(issue.body) === norm(patch.body) && issue.state === patch.state
+      && (!closed || issue.state_reason === patch.state_reason)
+      && JSON.stringify(labelNames(issue).map((l) => l.toLowerCase()).sort()) === JSON.stringify(patch.labels.map((l) => l.toLowerCase()).sort());
+  }
 
   async function write(project, repo, id, changes, person, closeNote?) {
     let issue;
@@ -608,8 +689,7 @@ function open(options) {
     const extra = 'blockedBy' in rest ? await setBlockers(repo, issue.number, now, want) : want.filter((b) => !now.includes(Number(b)));
     const patch = shape(ticket, labelNames(issue), extra, issue.number);
     if (foreign) patch.body = (ticket.body ? ticket.body + '\n\n' : '') + foreign;
-    await ensureLabels(repo, ourLabels(patch));
-    const after = await api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch);
+    const after = sameIssue(issue, patch) ? issue : await ensureLabels(repo, ourLabels(patch)).then(() => api('PATCH', '/repos/' + repo + '/issues/' + issue.number, patch));
     cacheOf(project).unread.delete(String(issue.number));
     if (closeNote && issue.state !== 'closed' && after.state === 'closed') {
       try { await api('POST', '/repos/' + repo + '/issues/' + issue.number + '/comments', { body: noHidden(oneLine(closeNote, 800)).replace(MENTION, '@\u200b') }); } catch (e) { console.error('Ticket store (github): issue #' + issue.number + ' closed, but the comment that names its PR was not posted: ' + e.message); }

@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: room
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "room") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "b58.selector" "room" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "b58.labels" (dict "root" . "component" "room") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      {{- include "b58.pullSecrets" . | nindent 6 }}
+      initContainers:
+        {{- include "b58.wait" (dict "root" . "host" "egress" "port" 3128) | nindent 8 }}
+        {{- if .Values.postgres.enabled }}
+        {{- include "b58.wait" (dict "root" . "host" "postgres" "port" 5432) | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: room
+          image: {{ include "b58.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: building58-config
+            - secretRef:
+                name: {{ include "b58.secretName" . }}
+          env:
+            - name: PORT
+              value: {{ .Values.config.ROOM_PORT | toString | quote }}
+            {{- range $k, $v := .Values.room.env }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+            {{- if .Values.postgres.enabled }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "b58.secretName" . }}
+                  key: POSTGRES_PASSWORD
+            - name: RELAY_STORE
+              value: postgres
+            - name: RELAY_DATABASE_URL
+              value: "postgres://{{ .Values.postgres.env.POSTGRES_USER }}:$(POSTGRES_PASSWORD)@postgres:5432/{{ .Values.postgres.env.POSTGRES_DB }}"
+            {{- end }}
+          ports:
+            - name: forward
+              containerPort: 8800
+          resources:
+            {{- toYaml .Values.room.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.room.securityContext | nindent 12 }}
+          startupProbe:
+            exec:
+              command: {{ toJson .Values.room.healthCommand }}
+            {{- toYaml .Values.room.startupProbe | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: {{ toJson .Values.room.healthCommand }}
+            {{- toYaml .Values.room.readinessProbe | nindent 12 }}
+          livenessProbe:
+            exec:
+              command: {{ toJson .Values.room.livenessCommand }}
+            {{- toYaml .Values.room.livenessProbe | nindent 12 }}
+          volumeMounts:
+            - {name: egress, mountPath: /home/node/egress, readOnly: true}
+            - {name: building58, mountPath: /home/node/building58}
+            - {name: state, mountPath: /home/node/.office-world}
+            - {name: claude, mountPath: /home/node/.claude}
+            - {name: repos, mountPath: /home/node/repos}
+      volumes:
+        {{- range $v := list "egress" "building58" "state" "claude" "repos" }}
+        - name: {{ $v }}
+          persistentVolumeClaim:
+            claimName: {{ $v }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: room
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "room") | nindent 4 }}
+spec:
+  selector:
+    {{- include "b58.selector" "room" | nindent 4 }}
+  ports:
+    - name: forward
+      port: 8800
+      targetPort: forward

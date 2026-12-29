@@ -100,7 +100,7 @@ test('every desk is taken and nothing is Autopilot\'s to stop: it waits, then st
   assert.strictEqual((await o.started(next)).by, 'Autopilot');
   a = await o.ap();
   assert.strictEqual(a.on, true);
-  assert.strictEqual(a.idle, null, 'the wait is over');
+  await until(async () => !/^Waiting for a free desk/.test((await o.ap()).idle || ''), 'the wait for a desk to be over');
 });
 
 // Only a full Floor is a wait. A start that fails for any other reason turns Autopilot off, as before.
@@ -181,7 +181,7 @@ test('the WIP limit is full with a task Autopilot did not start: it waits, then 
   assert.ok(!(await o.R.call('GET', '/tasks')).body.tasks.some((x) => x.ticket === next.id), 'nothing started past the limit');
   assert.strictEqual((await o.R.call('POST', '/tasks/' + theirs.id + '/move', { to: 'done' })).status, 200);
   assert.strictEqual((await o.started(next)).by, 'Autopilot');
-  assert.strictEqual((await o.ap()).idle, null, 'the wait is over');
+  await until(async () => !/WIP limit/.test((await o.ap()).idle || ''), 'the wait for the WIP limit to be over');
 });
 
 // The WIP limit can fill while Autopilot frees a desk: it stops its own Done Dev and waits for it to
@@ -201,13 +201,12 @@ test('a task fills the WIP limit while Autopilot frees a desk: it waits, then st
   await until(async () => (await o.ap()).notes.some((x) => /^Stopped .* to free a desk/.test(x.text)), 'Autopilot to stop its Done Dev', 400);
   assert.strictEqual((await o.R.call('POST', '/tasks/' + theirs.id + '/move', { to: 'building' })).status, 200);
   await until(async () => /^Waiting for room under the WIP limit/.test((await o.ap()).idle || '') || (await o.ap()).on === false, 'Autopilot to wait or give up');
-  let a = await o.ap();
+  const a = await o.ap();
   assert.strictEqual(a.on, true, 'Autopilot stayed on: ' + JSON.stringify(a.notes.slice(-3)));
   assert.ok(!a.notes.some((x) => /Could not start|turned itself off|did not end within/.test(x.text)), JSON.stringify(a.notes));
   assert.ok(!(await o.terminals()).some((x) => x.id === mine.id && x.running), 'its own Done Dev was stopped');
   assert.ok(!(await o.R.call('GET', '/tasks')).body.tasks.some((x) => x.ticket === next.id), 'nothing started past the limit');
   assert.strictEqual((await o.R.call('POST', '/tasks/' + theirs.id + '/move', { to: 'done' })).status, 200);
   assert.strictEqual((await o.started(next)).by, 'Autopilot');
-  a = await o.ap();
-  assert.strictEqual(a.idle, null, 'the wait is over');
+  await until(async () => !/WIP limit/.test((await o.ap()).idle || ''), 'the wait for the WIP limit to be over');
 });

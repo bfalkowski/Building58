@@ -1,7 +1,7 @@
 // The egress proxy: the room's only way out (compose.yaml). The room is on a network with no other route, and its
 // tools read HTTPS_PROXY (the relay's own Node requests too, with NODE_USE_ENV_PROXY). It tunnels
 // a CONNECT to a host on the list in relay/egress-hosts.json, port 443 only, plus the host of RELAY_ACCESS_TEAM
-// in remote mode. It answers any other request with 405, since sessions need only HTTPS.
+// in remote mode, plus the one host of RELAY_JIRA_URL (an https address; nothing wider, no wildcard). It answers any other request with 405, since sessions need only HTTPS.
 //
 // EGRESS_MODE is enforce (the default) or log. In enforce mode a host off the list gets 403 and each refusal is
 // logged. In log mode a host off the list is still tunneled, and its first connection is logged as "would
@@ -16,6 +16,10 @@
 // Each line goes to stdout and, with EGRESS_LOG set, is appended to that file. The room's
 // forwarder (relay/container-forward.ts) follows the file and prints its lines in the relay's log
 // (relay/egress-tail.ts). Past EGRESS_LOG_MAX bytes (1 MiB) the file is moved to <file>.1 and a new one starts.
+// A refusal answers 403 with one line, as the status text and the body: "Egress refused <host>:443: ..." with the reason. A tool
+// that prints the proxy's answer shows it to the session that was refused; one that keeps only the code does not. Each log line starts with the date and
+// time (UTC), so relay/egress-refused.ts can count a week of refusals for Health. EGRESS_MODE is the person's setting on the
+// server: the room never changes it.
 // EGRESS_PORT sets the port (3128). The list is read once at start, so a change to it needs a new image.
 // The one list is relay/egress-hosts.json: to allow a host, add its name there and rebuild (docker compose up -d --build).
 import fs from 'fs';
@@ -24,6 +28,7 @@ import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import { oneLine } from './clean.ts';
+import { jiraHost } from './jira-settings.ts';
 
 const LIST = path.join(import.meta.dirname, 'egress-hosts.json');
 const PORT_ALLOWED = 443;
@@ -55,7 +60,8 @@ function loadHosts(env, file?) {
   const list = JSON.parse(fs.readFileSync(file || LIST, 'utf8'));
   if (!Array.isArray(list) || !list.every((h) => typeof h === 'string' && /^[a-z0-9.-]+$/.test(h))) throw new Error('The list of hosts must be a JSON array of host names.');
   const team = hostOf(env && env.RELAY_ACCESS_TEAM);
-  return new Set(list.concat(/^[a-z0-9.-]+$/.test(team) ? [team] : []));
+  const jira = jiraHost(env && env.RELAY_JIRA_URL);
+  return new Set(list.concat(/^[a-z0-9.-]+$/.test(team) ? [team] : [], jira ? [jira] : []));
 }
 
 function target(authority) {
@@ -77,13 +83,14 @@ function createProxy(options) {
   const lookup = options.lookup || lookupAll;
   const seen = new Set<any>();
   const say = (text) => {
-    const line = new Date().toISOString().slice(11, 19) + ' Egress: ' + text;
+    const line = new Date().toISOString().slice(0, 19) + ' Egress: ' + text;
     console.log(line);
     if (options.write) options.write(line);
   };
   const refuse = (client, name, why) => {
     say('refused ' + oneLine(name, 120) + (why ? ' (' + why + ')' : ''));
-    client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+    const words = 'Egress refused ' + oneLine(name, 120).replace(/[^\x20-\x7e]/g, '') + (why ? ': ' + why : ': the host is not on the list in relay/egress-hosts.json. Ask the person to add it.');
+    client.end('HTTP/1.1 403 ' + words + '\r\nContent-Type: text/plain\r\nContent-Length: ' + (words.length + 1) + '\r\nConnection: close\r\n\r\n' + words + '\n');
   };
   const server = http.createServer((req, res) => {
     res.writeHead(405, { Allow: 'CONNECT' });

@@ -3,10 +3,12 @@
 // config.ts checks the Models and skills settings with it, and relay/skills.ts builds the briefs on it.
 // A name with no plugin is a repo skill: Settings shows it installed only when this room's own checkout has it under
 // .claude/skills, and otherwise as "repo skill, not found in this checkout" (state(), office/terminal.js).
+// aboutOf(role, steps) lists the skills of the steps as Settings holds them (relay/config.ts passes them), and the defaults when it is given none.
 // What is installed comes from Claude Code's own files, read and never written (see relay/skills.ts).
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import * as pluginsModule from './plugins.ts';
 
 const ROLES = ['lead', 'dev', 'reviewer', 'pm', 'manager', 'coo', 'security'];
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9.[\]-]{0,63}$/;
@@ -91,8 +93,8 @@ function skillOf(dir) {
 
 let cache = { key: null, skills: new Map(), plugins: new Map() };
 function installed() {
-  const dir = claudeDir(), list = path.join(dir, 'plugins', 'installed_plugins.json'), settings = path.join(dir, 'settings.json');
-  const key = dir + ' ' + mtime(list) + ' ' + mtime(settings);
+  const dir = claudeDir(), list = path.join(pluginsModule.pluginsDir(process.env), 'installed_plugins.json'), settings = path.join(dir, 'settings.json');
+  const key = list + ' ' + mtime(list) + ' ' + mtime(settings);
   if (cache.key === key) return cache;
   const skills = new Map(), plugins = new Map();
   const all = (readJson(list) || {}).plugins || {};
@@ -117,7 +119,7 @@ const state = (n) => {
   const repo = !n.includes(':'), s = repo ? roomSkills().find((x) => x.name === n) : installed().skills.get(n);
   return { name: n, installed: !!s, manual: !!(s && s.manual), repo };
 };
-const aboutOf = (role) => (v) => ({ skills: (names(v) || []).map(state), coded: coded(role).map(state) });
+const aboutOf = (role, steps?) => (v) => ({ skills: (names(v) || []).map(state), coded: (Array.isArray(steps) ? steps.filter((st) => !st.optional).map((st) => st.skill) : coded(role)).map(state) });
 const aboutSteps = (v) => ({ skills: (stepsOk(v) ? v : []).map((st) => state(st.skill)) });
 
 export { ROLES, MODEL, SKILL, MAX_SKILLS, MAX_SKILLS_TEXT, RETRO, STEPS, stepsDefault, stepsOk, whysOk, MAX_WHY, coded, modelOk, names, skillsOk, migrate, claudeDir, readJson, mtime, skillDirs, skillOf, installed, state, aboutOf, aboutSteps };

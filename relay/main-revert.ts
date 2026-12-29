@@ -1,15 +1,18 @@
+// The temporary worktree folder goes to the repo's owner (relay/git-temp.ts), so git, which runs as that user in the container, can write it.
 // The revert of the merge that turned main red. While the person has turned on Revert the merge that turned main red (Settings,
 // off by default: it opens a change by itself, article 5), each pass looks at each red main that relay/main-ci.ts shows. It reads
 // the newest push runs of the failing workflow once for each red run (gh run list), and names the culprit: the oldest failing
 // run after the last run that passed, and the merge commit it ran on (gh api commits). When main has been red for
-// revertRedMainMinutes (30) since that run, and no open task PR whose ticket fixes the red (relay/main-red-plan.ts fixes) has a
+// revertRedMainMinutes (60) since that run, and no open task PR whose ticket fixes the red (relay/main-red-plan.ts fixes) has a
 // green pipeline, and the merge changes none of CLAUDE.md, docs/constitution.md and .github/workflows, it makes a worktree
 // of origin/<base>, runs git revert -m 1 there, pushes the branch revert-<pr>-<run>, opens the PR as the App with the run, the
 // failing checks and the reverted PR in its body, and files the ticket "Re-land <title>", priority high (relay/main-revert-plan.ts).
 // A merge with a protected file, or a revert that conflicts, is told once on the chat board and left to the person. Each culprit
 // is kept in RELAY_MAIN_REVERT_FILE (main-revert.json in the state folder, the newest 200) before anything is made, so a second
 // look at the same red run, a later red run of the same break, or a restart opens no second revert. A step that fails after
-// the PR exists is retried for the ticket only. The revert PR is reviewed and merged by Autopilot while its switch is on (relay/autopilot.ts lookAtRevert, the rule in
+// the PR exists is retried for the ticket only. A record that a restart finds still started, with no PR, means the relay stopped
+// while it opened the revert: the next sweep marks it skipped and tells the person once, so the break is not left unannounced.
+// The revert PR is reviewed and merged by Autopilot while its switch is on (relay/autopilot.ts lookAtRevert, the rule in
 // relay/main-revert-plan.ts mergeStep), and rec.top and rec.base keep the checkout and branch it reads main from.
 import fs from 'fs';
 import os from 'os';
@@ -26,6 +29,7 @@ import * as redPlan from './main-red-plan.ts';
 import * as plan from './main-revert-plan.ts';
 import * as ticketsModule from './tickets.ts';
 import { oneLine } from './clean.ts';
+import { handOver } from './git-temp.ts';
 import { git } from './ref-mend.ts';
 import { serial } from './repo-lock.ts';
 
@@ -39,6 +43,17 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Main revert: could not save: ' + e.message); }
 }
 const keyOf = (channel, sha) => channel + '\n' + sha;
+const interrupted = new Set(Object.keys(recs).filter((k) => recs[k].started && !recs[k].pr));
+function settleInterrupted() {
+  for (const k of interrupted) {
+    const rec = recs[k];
+    if (!rec || !rec.started || rec.pr) continue;
+    const what = rec.culprit.pr ? 'PR #' + rec.culprit.pr : String(rec.culprit.sha).slice(0, 8);
+    delete rec.started; rec.skipped = 'The relay stopped while it opened the revert of ' + what + '.'; save();
+    chat.announce(rec.channel, 'Main is red and the relay stopped while it opened a revert of ' + what + '. Look for an open revert PR on GitHub. The relay opens no second revert, so it is left to the person.');
+  }
+  interrupted.clear();
+}
 const tickets = () => ticketsModule;
 const FIELDS = 'databaseId,workflowName,status,conclusion,url,headSha,event,createdAt';
 
@@ -82,6 +97,7 @@ async function openRevert(top, repo, base, got, red, passed, checks) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'main-revert-'));
   const gone = () => fs.rmSync(folder, { recursive: true, force: true });
   try {
+    handOver(folder, top);
     await serial(top, async () => {
       await git(top, ['fetch', 'origin', base]);
       await git(top, ['worktree', 'add', '--detach', folder, 'origin/' + base]);
@@ -136,7 +152,7 @@ async function look(channel, main) {
       chat.announce(channel, 'Main is red and the relay could not revert PR #' + got.culprit.pr + ' cleanly. It is left to the person.');
       return;
     }
-    rec.pr = made.url; rec.top = main.repo; rec.base = main.branch; save();
+    rec.pr = made.url; rec.top = main.repo; rec.base = main.branch; rec.red = red.url; save();
     await ticketFor(channel, rec, main, red);
   } catch (e) {
     failedAt.set(key, Date.now());
@@ -148,13 +164,22 @@ async function look(channel, main) {
 
 let sweeping = false;
 async function sweep() {
+  settleInterrupted();
   if (sweeping || gh.paused() || !config.get('revertRedMain')) return;
   sweeping = true;
   try { for (const channel of tasks.channels()) for (const main of mainCi.redOf(channel)) await look(channel, main); } finally { sweeping = false; }
+}
+
+function needsOf(channel) {
+  const red = mainCi.redOf(channel);
+  return Object.values<any>(recs).filter((r) => r.channel === channel && r.pr && r.red && red.some((m) => m.run && m.run.url === r.red)).map((r) => {
+    const what = r.culprit.pr ? 'PR #' + r.culprit.pr : String(r.culprit.sha).slice(0, 8);
+    return { url: r.red, line: 'Main stayed red, so the relay opened ' + r.pr + ', a revert of ' + what + (r.ticket ? ' (ticket ' + r.ticket + ' re-lands it fixed)' : '') + '. Review and merge it. ' + r.red };
+  });
 }
 
 const recOf = (channel, sha) => recs[keyOf(channel, sha)] || null;
 const opened = (channel) => Object.values<any>(recs).filter((r) => r.channel === channel && r.pr && r.top && r.base);
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-export { begin, sweep, recOf, opened };
+export { begin, sweep, recOf, opened, needsOf };

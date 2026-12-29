@@ -31,7 +31,7 @@
         ['Host', w.host || (w.container ? 'a container cannot see its host: set ROOM_HOST in .env to name it' : 'not known')],
         ['Processor', or(w.platform) + ' ' + or(w.arch) + ', ' + or(w.cpusSeen) + ' cores seen'],
         ['Limits', w.container ? or(w.memoryGb, 'no') + ' GB memory, ' + or(w.cpus, 'no') + ' CPUs' : 'none: not in a container']
-      ].concat((w.repos || []).map((x) => ['Repo ' + x.name, x.dir])) },
+      ].concat((w.repos || []).flatMap((x) => [['Repo ' + x.name, x.dir], ['Setup file of ' + x.name, x.setupFile ? x.setupFile : 'none: no room-setup.json, so a new checkout gets node_modules linked and a stub .env']])) },
       { group: 'Identity', rows: [
         ['GitHub', id.github ? id.github.login + (id.github.kind === 'app' ? ', the room\'s GitHub App' : ', a person\'s login') : 'not signed in'],
         ['Claude sign-in', id.claude === 'oauth' ? 'a sign-in token (OAuth)' : id.claude === 'api' ? 'an API key' : 'Claude Code\'s own login']

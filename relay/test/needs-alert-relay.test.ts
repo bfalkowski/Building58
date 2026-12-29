@@ -27,8 +27,8 @@ test('a high item on a real relay, with the page closed, sends two pushes', asyn
   const items = (await R.call('GET', '/needs-you')).body.items;
   assert.deepStrictEqual(items.map((i) => i.kind + '/' + i.severity), ['oom/high']);
   await until(() => got.length >= 2, 'the second push');
-  assert.match(got[0], /^Needs you: The system killed a program/);
-  assert.match(got[1], /^Still on Needs you: The system killed a program/);
+  assert.match(got[0], /^out of memory: Open the room and look at Needs you\./);
+  assert.match(got[1], /^out of memory: Still waiting/);
   await until(() => Object.values<any>(JSON.parse(fs.readFileSync(kept, 'utf8'))).every((x) => x.sent === 2), 'the relay to keep that it sent two');
   assert.strictEqual(got.length, 2);
 });

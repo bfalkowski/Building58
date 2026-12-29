@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 pageTest('a wrong key in the address is named under the room bar, and Update is hidden', () => o, async (p) => {

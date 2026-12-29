@@ -19,7 +19,10 @@
 //     RELAY_TOLD_HOLD_MS, the time delivery itself gives a note to start a turn before it types another.
 //   - Does its checkout hold uncommitted changes, or commits that are on no remote? Then the PR does
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
-//     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
+//     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. So is any untracked file: only
+//     tracked changes, staged or not, count as uncommitted work (2116), because a scratch file such as .reply.md is
+//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, and Autopilot
+//     tells the Dev to delete them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.ts) does not hand a task over for commits that are not pushed until they
 //     have been there GRACE_MS, 5 minutes, since it first saw them (leftOutStep in relay/autopilot-plan.ts),
@@ -61,11 +64,19 @@ function unsavedWork(dir, head = null) {
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
     icloudCopies.note(dir, [...copies]);
-    if (changedPaths(raw('status', '--porcelain', '-z', '--untracked-files=all')).some((c) => c.code !== '??' || !copies.has(c.file))) return 'its checkout has uncommitted changes';
+    if (changedPaths(raw('--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=no')).length) return 'its checkout has uncommitted changes';
     if (head && onPrHead(git, head)) return null;
     const n = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes'));
     return n ? 'its checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'is' : 'are') + ' not pushed' : null;
   } catch (e) { return 'git could not say whether its checkout has work that is not pushed'; }
+}
+
+function scratchIn(dir) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  try {
+    const copies = new Set(icloudCopies.copiesIn(dir));
+    return changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
+  } catch (e) { return []; }
 }
 
 const UNPUSHED = /commits? that (?:is|are) not pushed/;
@@ -125,4 +136,4 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   return null;
 }
 
-export { holdOf, unsavedWork, unpushedIn, changesWorkflows, UNPUSHED };
+export { holdOf, unsavedWork, scratchIn, unpushedIn, changesWorkflows, UNPUSHED };

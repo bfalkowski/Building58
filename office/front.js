@@ -112,7 +112,7 @@
     const seat = {
       kind, role: row.role, row, name: row.name, terminal: row.terminal, reason, state: reason ? reason.kind : '',
       dot: reason && reason.kind === 'stuck' ? 'err' : doing === 'working' ? 'work' : doing === 'waiting' || (reason && reason.kind === 'wait') ? 'wait' : 'idle',
-      doing: cut((d.doing && d.doing.words ? sentence(d.doing.words) : 'Idle') + (row.title && row.title !== row.role ? '. ' + row.title : ''), 140),
+      doing: cut((row.spendCap && row.spendCap.words ? (row.spendCap.level === 'stop' ? 'Spend cap hit: ' : 'Spend warning: ') + row.spendCap.words + '. ' : '') + (d.doing && d.doing.words ? sentence(d.doing.words) : 'Idle') + (row.title && row.title !== row.role ? '. ' + row.title : ''), 140),
       next: d.next ? d.next.text : '', proposal: proposals.length ? 'Proposal: ' + proposals[0] + (proposals.length > 1 ? ' (+' + (proposals.length - 1) + ' more)' : '') : ''
     };
     if (kind === 'manager') {
@@ -154,8 +154,8 @@
     for (const u of urls || []) { const m = SLUG.exec(String(u || '')); if (m) return m[1]; }
     return null;
   }
-  function ticketHref(id, store, slug, channel) {
-    if (store === 'github' && slug && /^\d+$/.test(String(id))) return 'https://github.com/' + slug + '/issues/' + id;
+  function ticketHref(id, url, channel) {
+    if (/^https:\/\//.test(String(url || ''))) return url;
     return 'board.html?channel=' + encodeURIComponent(channel) + '&ticket=' + encodeURIComponent(id);
   }
 

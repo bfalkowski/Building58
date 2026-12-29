@@ -5,7 +5,7 @@ import test from 'node:test';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
@@ -27,4 +27,18 @@ pageTest('the About this room tab shows each group, and the copied text has the 
   for (const g of groups) assert.ok(copied.includes('\n' + g + '\n'), 'the copied text has ' + g);
   assert.ok(!copied.includes('test-key-for-the-relay-tests'), 'the relay key is not in the copied text');
   assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the About tab shows each repo\'s setup file, or says it has none', get, async (p) => {
+  await p.open();
+  const rows = await p.page.evaluate(() => {
+    const lines = (window as any).OfficeAbout.lines({ where: { repos: [
+      { name: 'o/With', dir: '/r/With', setupFile: '{\n  "cleanup": "make down"\n}' },
+      { name: 'o/Without', dir: '/r/Without', setupFile: null }
+    ] } });
+    return lines.find((g) => g.group === 'Where it runs').rows.filter((r) => /^Setup file/.test(r[0]));
+  });
+  assert.deepStrictEqual(rows[0], ['Setup file of o/With', '{\n  "cleanup": "make down"\n}']);
+  assert.strictEqual(rows[1][0], 'Setup file of o/Without');
+  assert.match(rows[1][1], /^none: no room-setup\.json/);
 });

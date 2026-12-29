@@ -30,7 +30,7 @@ const BEFORE = [merged(8, 100, 2), merged(9, 120, 1), merged(10, 90, 0), merged(
 const INPUT = {
   now: NOW, range: '30d', runs: [], hands: [], events: [], reviews: [],
   tasks: THIS.concat(BEFORE),
-  findings: [finding(1, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'fix-now', 'false-alarm'), finding(9, 'test-weak', 'fix-now'), finding(9, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(13.5, 'test-weak', 'fix-now')],
+  findings: [finding(1, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'fix-now', 'false-alarm'), finding(9, 'test-weak', 'fix-now'), finding(9, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(10, 'test-weak', 'fix-now'), finding(13.5, 'test-weak', 'fix-now'), finding(2, 'test-weak', 'follow-up', 'unmeasured')],
   jams: [jam(1, 'person'), jam(9, 'person'), jam(9, 'person'), jam(9, 'person'), jam(3, 'autopilot')],
   reds: [red(10), red(9), red(1)]
 };
@@ -51,9 +51,11 @@ test('week by week: this week, last week and the first week, each measure with i
   assert.deepStrictEqual([by('firstTryShare').last, by('firstTryShare').now], [25, 67]);
   assert.strictEqual(by('firstTryShare').verdict, 'better', 'a higher share of first tries is better');
   assert.strictEqual(by('merged').verdict, 'worse', 'fewer tickets merged is worse');
-  assert.deepStrictEqual([by('jamsByHand').last, by('jamsByHand').now], [3, 1], 'a jam the Autopilot fixed is not fixed by hand');
-  assert.deepStrictEqual([by('mainRed').last, by('mainRed').now], [2, 1]);
-  assert.deepStrictEqual(v.labels.map((l) => [l.label, l.fixNowPerPr, l.falseAlarms]), [['test-weak', 0.7, 1]]);
+  assert.deepStrictEqual([by('jamsByHand').countNow, by('mainRed').countNow], [1, 1], 'a jam the Autopilot fixed is not fixed by hand');
+  assert.deepStrictEqual([by('jamsByHand').last, by('jamsByHand').now], [null, null], 'a week of fewer than 5 merges has no rate');
+  assert.strictEqual(by('jamsByHand').line, 'Jams fixed by hand: not enough to compare, fewer than 5 merged tickets a week ago.');
+  assert.strictEqual(by('jamsByHand').arrow, '');
+  assert.deepStrictEqual(v.labels.map((l) => [l.label, l.fixNowPerPr, l.falseAlarms, l.unmeasured]), [['test-weak', 0.7, 1, 1]]);
 });
 
 test('the first week recorded stays the baseline, and a day that has closed does not change', () => {
@@ -99,7 +101,7 @@ test('the numbers file outlives a restart: the card on the new relay still has t
   const dir = path.join(home, '.office-world');
   fs.mkdirSync(dir, { recursive: true });
   const now = Date.now(), at = (d) => iso(now - d * DAY);
-  const task = { id: 'a1', ticket: 'T-1', title: 'x', state: 'done', pr: 'https://github.com/o/r/pull/1', createdAt: at(2.1), history: [{ at: at(2.1), type: 'created' }, { at: at(2), type: 'merged', pr: 'https://github.com/o/r/pull/1' }] };
+  const task = { id: 'a1', ticket: 'T-1', title: 'x', state: 'done', pr: 'https://github.com/o/r/pull/1', createdAt: at(4.1), history: [{ at: at(4.1), type: 'created' }, { at: at(4), type: 'merged', pr: 'https://github.com/o/r/pull/1' }] };
   fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({ t: [task] }));
   const R = await relay({}, home);
   t.after(async () => { await R.kill(); await R.remove(); });
@@ -173,4 +175,42 @@ test('self-review: PRs with no self-review, and fix-now findings on tickets whos
   const v = plan.view(store, 't', NOW), row = Object.values<any>(store.days.t).find((r) => r.selfPrs);
   assert.deepStrictEqual([row.selfPrs, row.selfMissed], [3, 2], 'a handed-over ticket counts as a miss, a session with no PR is not counted');
   assert.strictEqual(v.labels.find((l) => l.label === 'test-weak').missedBySelfReview, 1, 'only the finding on ticket A, whose self-review ran');
+});
+
+test('a ticket merged with no PR leaves the build and review minutes alone, and a ticket with a PR is counted', () => {
+  const withPr = merged(0.2, 60, 0), noPr = Object.assign(merged(0.3, 30, 0), { pr: null });
+  noPr.history = noPr.history.map((h) => (h.type === 'merged' ? { ...h, pr: null } : h));
+  const day = (tasks) => Object.values(plan.rowsOf(Object.assign({}, INPUT, { tasks }), '2026-12-03', '2026-12-03'))[0] as any;
+  const both = day([withPr, noPr]), only = day([withPr]);
+  assert.strictEqual(both.merged, 2);
+  assert.strictEqual(both.build.length, only.build.length, 'no build minutes for the ticket with no PR');
+  assert.strictEqual(both.review.length, only.review.length);
+  assert.strictEqual(only.build.length, 1, 'the ticket with a PR is counted');
+});
+
+function weeks(last, now) {
+  const store = plan.blank(), rows: Record<string, any> = {};
+  const fill = (agoFrom, w) => { for (let i = 0; i < 7; i++) rows[iso(ago(agoFrom + i)).slice(0, 10)] = { ...Object.fromEntries(Object.entries(w).map(([k, v]) => [k, i === 0 ? v : 0])), minutes: [], build: [], review: [], labels: {} }; };
+  fill(7, last); fill(0, now);
+  store.days.t = rows;
+  return plan.view(store, 't', NOW).measures.reduce((o, m) => Object.assign(o, { [m.key]: m }), {} as Record<string, any>);
+}
+
+test('the self-review number is a share: more PRs with the same share is no change, a lower share is better', () => {
+  const same = weeks({ selfPrs: 50, selfMissed: 40, merged: 10 }, { selfPrs: 100, selfMissed: 80, merged: 10 }).selfReviewMisses;
+  assert.deepStrictEqual([same.last, same.now, same.verdict, same.arrow], [80, 80, 'same', '→']);
+  assert.strictEqual(same.line, 'PRs with no self-review: 80% of Dev sessions that opened a PR a week ago, 80% of Dev sessions that opened a PR now, no change.');
+  assert.strictEqual(same.raw, 'a week ago 40 of 50 Dev sessions that opened a PR, now 80 of 100 Dev sessions that opened a PR', 'the count is shown beside and not judged');
+  const better = weeks({ selfPrs: 50, selfMissed: 40, merged: 10 }, { selfPrs: 100, selfMissed: 60, merged: 10 }).selfReviewMisses;
+  assert.deepStrictEqual([better.now, better.verdict, better.arrow, better.countNow], [60, 'better', '↓', 60], 'the count went up and the share went down');
+});
+
+test('jams by hand and red runs on main are rates for each 10 merges, and a week with too few says not enough to compare', () => {
+  const m = weeks({ merged: 10, jams: 2, reds: 1, selfPrs: 5 }, { merged: 20, jams: 4, reds: 4, selfPrs: 5 });
+  assert.deepStrictEqual([m.jamsByHand.last, m.jamsByHand.now, m.jamsByHand.verdict], [2, 2, 'same']);
+  assert.deepStrictEqual([m.mainRed.last, m.mainRed.now, m.mainRed.verdict], [1, 2, 'worse']);
+  const few = weeks({ selfPrs: 2, selfMissed: 1, merged: 2, jams: 1 }, { selfPrs: 100, selfMissed: 80, merged: 20 });
+  assert.deepStrictEqual([few.selfReviewMisses.verdict, few.selfReviewMisses.arrow, few.jamsByHand.arrow], ['unknown', '', '']);
+  assert.strictEqual(few.selfReviewMisses.line, 'PRs with no self-review: not enough to compare, fewer than 5 Dev sessions that opened a PR a week ago.');
+  assert.strictEqual(few.selfReviewMisses.sinceFirst, 'unknown');
 });

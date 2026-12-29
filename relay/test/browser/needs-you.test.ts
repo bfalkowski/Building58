@@ -6,7 +6,7 @@ import { makeRepo, sleep } from '../helpers.ts';
 import { office, pageTest } from './page.ts';
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 
 pageTest('Needs you shows the count and the list, and opens the session', () => o, async (p) => {

@@ -194,9 +194,9 @@ test('desks and room load come in buckets of 5 minutes for a day, an hour for 7 
 
 test('PM verdicts show once they exist', () => {
   assert.strictEqual(plan.build(INPUT).pm.available, false);
-  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), checked: 3, held: 1, closed: 1, merged: 0, moved: 1, hoursSaved: 5 }] });
+  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), checked: 3, held: 1, closed: 1, merged: 0, moved: 1 }] });
   assert.strictEqual(d.pm.available, true);
-  assert.deepStrictEqual(d.pm.days[7], { day: iso(NOW).slice(0, 10), checked: 3, held: 1, closed: 1, merged: 0, moved: 1, hoursSaved: 5 });
+  assert.deepStrictEqual(d.pm.days[7], { day: iso(NOW).slice(0, 10), checked: 3, held: 1, closed: 1, merged: 0, moved: 1 });
 });
 
 test('an empty room answers zeros and no data, not an error', () => {
@@ -289,15 +289,6 @@ test('Metrics counts Skill calls by role from session logs, in the answer and th
   assert.ok(csv.includes('skill_calls,,dev,calls,2') && csv.includes('skill_calls,,reviewer,sessions,2'), 'the CSV has a row for each role');
   assert.deepStrictEqual(plan.build({ now: NOW, range: '7d' }).skills.roles.dev, { sessions: 0, calls: 0 });
   assert.strictEqual(plan.shape({ skills: 'x' }).skills.length, 0);
-});
-
-test('Metrics shows the last PM-brief eval report as information, and says so when there is none', () => {
-  const report = { brief: 'x', judged: { on: '2026-11-29', passed: 0, total: 3, score: 12, tests: [] } };
-  const d = plan.build({ ...INPUT, briefEval: report });
-  assert.deepStrictEqual(d.briefEval, { available: true, on: '2026-11-29', passed: 0, total: 3, score: 12 });
-  assert.deepStrictEqual(plan.build({ ...INPUT }).briefEval, { available: false });
-  assert.deepStrictEqual(plan.build({ ...INPUT, briefEval: { brief: 'x' } }).briefEval, { available: false });
-  assert.match(plan.csv(d), /pm_brief_eval,2026-11-29,,score,12/);
 });
 
 test('a cleaned-up task still counts its wait on you and its fixing time, from its run record', () => {
@@ -423,9 +414,11 @@ test('New tickets per merged PR counts what sessions filed in the range, and a r
   assert.strictEqual(plan.noteFiled(store, 'pm', ago(3)), true);
   assert.strictEqual(plan.noteFiled(store, 'dev', ago(24 * 20)), true, 'older than the range, kept but not counted');
   assert.strictEqual(plan.noteFiled(store, 'Bad Role', ago(1)), false, 'a role is a short lowercase word');
+  assert.strictEqual(plan.noteFiled(store, 'lead', ago(1)), false, 'a Lead is not one of the four roles, so the role table sums to the total');
   assert.strictEqual(plan.noteFiled(store, 'dev', NaN), false);
   const built = plan.build({ ...INPUT, filed: store.filed, range: '7d' });
   assert.strictEqual(built.newTickets.total, 2);
+  assert.deepStrictEqual(built.newTickets.byRole, [{ role: 'dev', count: 1 }, { role: 'reviewer', count: 0 }, { role: 'pm', count: 1 }, { role: 'manager', count: 0 }]);
   assert.strictEqual(built.newTickets.merged, built.merged.days.reduce((a, d) => a + d.autopilot + d.person, 0));
   assert.ok(built.newTickets.merged > 0);
   assert.strictEqual(built.newTickets.perMergedPr, Math.round((2 / built.newTickets.merged) * 10) / 10);
@@ -438,10 +431,98 @@ test('New tickets per merged PR counts what sessions filed in the range, and a r
 
 test('checks before a start count those the relay answered by code against those sent to the PM, by day and in all', () => {
   const none = plan.build(INPUT).pm;
-  assert.deepStrictEqual([none.available, none.checks.byCode, none.checks.toPm], [false, 0, 0]);
-  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), byCode: 1 }, { at: ago(1), byCode: 1 }, { at: ago(1), toPm: 1 }] }).pm;
+  assert.deepStrictEqual([none.available, none.checks.byCode, none.checks.toPm, none.checks.unanswered], [false, 0, 0, 0]);
+  const d = plan.build({ ...INPUT, pm: [{ at: ago(1), byCode: 1 }, { at: ago(1), byCode: 1 }, { at: ago(1), toPm: 1 }, { at: ago(1), unanswered: 1 }] }).pm;
   assert.strictEqual(d.available, true);
-  assert.deepStrictEqual([d.checks.byCode, d.checks.toPm], [2, 1]);
-  assert.deepStrictEqual(d.checks.days[7], { day: iso(NOW).slice(0, 10), byCode: 2, toPm: 1 });
+  assert.deepStrictEqual([d.checks.byCode, d.checks.toPm, d.checks.unanswered], [2, 1, 1]);
+  assert.deepStrictEqual(d.checks.days[7], { day: iso(NOW).slice(0, 10), byCode: 2, toPm: 1, unanswered: 1 });
   assert.deepStrictEqual(d.days[7].checked, 0, 'the verdict counts are unchanged');
+});
+
+test('zero target: a quiet period of 40 minutes with work counts 40, one with no approved work counts 0', () => {
+  const T = Date.parse('2026-11-24T10:00:00.000Z');
+  const store = plan.blank();
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 70 * 60000, T - 40 * 60000, T, true), true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 200 * 60000, T - 170 * 60000, T - 100 * 60000, false), true);
+  const built = plan.build({ ...INPUT, quiet: store.quiet });
+  assert.strictEqual(built.numbers.quietMinutes, 40);
+  assert.strictEqual(built.zero.target, 0);
+  assert.strictEqual(built.zero.quietMinutes, 40);
+  assert.strictEqual(built.zero.days.find((d) => d.day === '2026-11-24').quietMinutes, 40);
+  assert.strictEqual(plan.build({ ...INPUT, quiet: store.quiet.filter((x) => !x.work) }).numbers.quietMinutes, 0, 'no approved work, no minutes');
+  assert.ok(plan.csv(built).includes('zero_target,2026-11-24,,quiet_minutes,40'));
+});
+
+test('zero target: a period grows in place, splits at midnight and keeps one row after a second note', () => {
+  const T = Date.parse('2026-11-24T00:20:00.000Z');
+  const store = plan.blank();
+  plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T - 30 * 60000, true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T, true), true);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T - 90 * 60000, T - 60 * 60000, T, true), false, 'the same minute is not a change');
+  assert.strictEqual(store.quiet.length, 1);
+  assert.strictEqual(plan.noteQuiet(store, 'c', T, T + 1, T, true), false, 'a period cannot end before it starts');
+  const z = plan.build({ now: T, range: '7d', quiet: store.quiet }).zero;
+  assert.deepStrictEqual(z.days.slice(-2).map((d) => [d.day, d.quietMinutes]), [['2026-11-23', 40], ['2026-11-24', 20]]);
+  assert.strictEqual(z.quietMinutes, 60);
+});
+
+test('zero target: the jams fixed by hand are counted by day, and the relay\'s own and the Lead\'s are not', () => {
+  const jams = [{ at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'you' }, { at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'the relay' }, { at: iso(ago(1)), kind: 'push-refused', fix: 'x', by: 'Lead' }];
+  const z = plan.build({ ...INPUT, jams }).zero;
+  assert.strictEqual(z.jamsFixedByHand, 1);
+  assert.strictEqual(z.days.reduce((a, d) => a + d.jamsFixedByHand, 0), 1);
+  assert.strictEqual(plan.build({ ...INPUT, jams }).numbers.jamsFixedByHand, z.jamsFixedByHand);
+});
+
+test('briefs: the size of each Dev brief delivered in the range, its median and its largest, and one outside the range or with no size stays out', () => {
+  const briefed = (at, bytes) => ({ at: iso(at), type: 'briefed', bytes });
+  const tasks = [
+    task('a1', 'T-1', 30, [briefed(ago(3), 4000), briefed(ago(2), 6000)]),
+    task('b2', 'T-2', 30, [briefed(ago(1), 5000), { at: iso(ago(1)), type: 'note', note: 'The brief was not delivered in a day.' }, { at: iso(ago(1)), type: 'briefed' }]),
+    task('c3', 'T-3', 400, [briefed(NOW - 40 * DAY, 99999)])
+  ];
+  const b = plan.build({ ...INPUT, tasks }).briefs;
+  assert.deepStrictEqual(b, { count: 3, medianBytes: 5000, largestBytes: 6000, largestTicket: 'T-1' });
+  assert.deepStrictEqual(plan.build({ ...INPUT, tasks: [] }).briefs, { count: 0, medianBytes: null, largestBytes: null, largestTicket: null });
+});
+
+test('Proposals by outcome and source counts each decision once, from made-up decisions (ticket 1651)', () => {
+  const store = plan.blank();
+  for (const [outcome, source, h] of [['filed-ready', 'dev', 2], ['filed-ready', 'dev', 3], ['filed-triage', 'reviewer', 4], ['noted', 'lead', 5], ['dropped', 'dev', 6], ['dropped', 'reviewer', 24 * 20]]) assert.strictEqual(plan.noteProposal(store, outcome, source, ago(h)), true);
+  assert.strictEqual(plan.noteProposal(store, 'merged', 'dev', ago(1)), false, 'an outcome of the four');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'relay', ago(1)), false, 'the relay is not a source');
+  assert.strictEqual(plan.noteProposal(store, 'dropped', 'dev', NaN), false);
+  const built = plan.build({ now: NOW, range: '7d', proposals: store.proposals }).proposals;
+  assert.strictEqual(built.total, 5, 'older than the range is not counted');
+  assert.deepStrictEqual(built.outcomes.map((o) => [o.outcome, o.count]), [['filed-ready', 2], ['filed-triage', 1], ['noted', 1], ['dropped', 1]]);
+  assert.deepStrictEqual(built.outcomes[0].bySource, [{ source: 'dev', count: 2 }, { source: 'reviewer', count: 0 }, { source: 'lead', count: 0 }]);
+  assert.deepStrictEqual(built.sources, [{ source: 'dev', count: 3 }, { source: 'reviewer', count: 1 }, { source: 'lead', count: 1 }]);
+  assert.strictEqual(plan.build({ now: NOW, range: '7d' }).proposals.total, 0);
+  assert.ok(plan.csv(plan.build({ now: NOW, range: '7d', proposals: store.proposals })).includes('proposals'));
+});
+
+test('the Ready count is kept once a day for each channel and read back in order, with a null where a day has no sample (ticket 1550)', () => {
+  const store = plan.blank();
+  const day = (n) => NOW - n * 24 * HOUR;
+  assert.strictEqual(plan.noteReady(store, 't', 5, day(3)), true);
+  assert.strictEqual(plan.noteReady(store, 't', 9, day(3) + HOUR), false, 'a second sample on the same UTC day is refused');
+  assert.strictEqual(plan.noteReady(store, 'other', 2, day(3)), true, 'another channel has its own sample');
+  assert.strictEqual(plan.noteReady(store, 't', 8, day(1)), true);
+  assert.strictEqual(plan.noteReady(store, 't', 7, day(2)), true, 'a sample out of order is kept');
+  assert.strictEqual(plan.noteReady(store, 't', -1, NOW), false);
+  assert.strictEqual(plan.noteReady(store, 't', 1.5, NOW), false);
+  assert.strictEqual(plan.noteReady(store, 't', null, NOW), false, 'a store that is not ready gives no sample, so no false 0 is kept for the day');
+  assert.strictEqual(plan.noteReady(store, 't', 1, NaN), false);
+  assert.strictEqual(plan.noteReady(store, '', 1, NOW), false);
+  const built = plan.build({ ...INPUT, ready: store.ready, channel: 't', range: '7d' });
+  const got = built.ready.days.filter((d) => d.ready !== null);
+  assert.deepStrictEqual(got.map((d) => d.ready), [5, 7, 8], 'in day order, this channel only');
+  assert.ok(built.ready.days.some((d) => d.ready === null), 'a day with no sample has null');
+  assert.deepStrictEqual(built.ready.days.map((d) => d.merged), built.merged.days.map((d) => d.autopilot + d.person), 'beside the merges of the same days');
+  assert.strictEqual(plan.csv(built).split('\n').filter((l) => l.startsWith('ready_tickets,')).length, 3);
+  const kept = plan.shape(JSON.parse(JSON.stringify(store)));
+  assert.strictEqual(kept.ready.length, 4);
+  assert.deepStrictEqual(plan.shape({}).ready, []);
+  plan.prune(store, NOW + 100 * 24 * HOUR);
+  assert.strictEqual(store.ready.length, 0, 'older than 90 days is dropped');
 });

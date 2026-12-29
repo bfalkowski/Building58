@@ -1,6 +1,6 @@
 // What each number on the Metrics page (office/metrics.html) means: the text behind the info icon on a dial, a
 // card and a tile. INFO is the one table. Its key is 'dial:<key>' for a dial (the keys of ZONES in
-// office/metrics-dials.js), 'card:<id>' for a card (the id of its section, chart-<id>) and 'tile:<title>' for a
+// office/metrics-dials.js), 'card:<id>' for a card (the id of its section, chart-<id>), 'notice:<id>' for a notice and 'tile:<title>' for a
 // tile (the title it shows). Each entry has the four FIELDS, each a sentence or two of plain words:
 //   measures  what the number is
 //   counted   where it comes from and the rule that counts it (hooks, transcripts, GitHub, the state files)
@@ -17,8 +17,8 @@
 
   const INFO = {
     'dial:merges': {
-      measures: 'How many PRs were merged today (UTC), by Autopilot or by a person, against the Merges a day setting.',
-      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR merged today counts once. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes, while this dial also counts the ones a person made.',
+      measures: 'How many PRs Autopilot merged today (UTC), against the Merges a day setting. Merges by a person are not counted.',
+      counted: 'From the tasks and Autopilot run records in the state folder: each ticket whose PR Autopilot merged today counts once. A merge by a person does not count. The cap is the Merges a day setting (Autopilot tab), which limits only the merges Autopilot makes.',
       good: 'Under 75% of the cap is green, from 75% is amber, from 92% is red. The scale runs from 0 to the cap. A day with 0 is fine when nothing was ready.',
       bad: 'Near the cap, Autopilot stops for the day and ready PRs wait for you or for tomorrow. Merge them yourself, or raise Merges a day in Settings if the room is healthy.'
     },
@@ -102,6 +102,12 @@
       good: 'Close to 0 hours. A short stall now and then is normal.',
       bad: 'Open Stalls by kind. The top bar is the bug to fix next: file a ticket for it, or use the fix the jam log names.'
     },
+    'tile:Quiet minutes': {
+      measures: 'Minutes the room was quiet while work was available.',
+      counted: 'From the quiet periods the relay keeps in its store (relay/quiet-room.ts), from the first quiet minute, only while an approved ticket or an open PR waited.',
+      good: '0 is the target.',
+      bad: 'Open Needs you and the Zero target card to see which day it was.'
+    },
     'tile:Jams fixed by hand': {
       measures: 'How many jams a person had to fix by hand.',
       counted: 'From the jam log in the state folder: each entry in the range of a known jam kind, not a pause note, and not written by Autopilot, the Lead, the room or the relay.',
@@ -120,11 +126,11 @@
       good: 'Higher is better. There is no fixed limit.',
       bad: 'Open Waits on you and Stalls by kind to see where a person was needed.'
     },
-    'tile:Skill calls': {
+    'tile:Skills used': {
       measures: 'How many skills the sessions of each role used, and in how many sessions.',
-      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, calls in sessions, for example dev 6 in 36.',
-      good: 'Each Dev and reviewer session should use the skills its brief names, so calls near the number of skills asked, per session.',
-      bad: 'A role with far fewer calls than sessions is skipping its skills. Read Skill calls by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
+      counted: 'From the transcript of each session, read by the relay. A skill counts once per session when the session called it with the Skill tool, read its whole SKILL.md, or named it on a "Skills run:" line. The skill that the relay types in as a session\'s first message is not counted here; Skills typed in counts it. The line under the number reads role, skills used in sessions, for example dev 6 in 36 means 6 skills used across 36 sessions.',
+      good: 'Each Dev and reviewer session should use the skills its brief names, so skills used near the number of skills asked, per session.',
+      bad: 'A role with far fewer skills used than sessions is skipping its skills. Read Skills used by name for which one, and fix the brief or the extra skills setting of that role in Settings.'
     },
     'tile:Skills typed in': {
       measures: 'In how many sessions of each role the relay typed in a skill as the first message.',
@@ -144,9 +150,9 @@
       good: 'Every step of a role shows a count above zero.',
       bad: 'A step with typed 0 and ran 0 is never done. Type it in, or fix the brief at that step.'
     },
-    'tile:Skill calls by name': {
+    'tile:Skills used by name': {
       measures: 'Which skills each role used, and how many times.',
-      counted: 'The same count as Skill calls, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
+      counted: 'The same count as Skills used, kept by role and skill name: a skill counts once per session when called with the Skill tool, read in whole, or named on a "Skills run:" line.',
       good: 'The skills a role\'s brief names show up often under that role.',
       bad: 'A skill that the brief names and that never shows is not being run. Fix the brief or the role\'s skills in Settings.'
     },
@@ -157,16 +163,16 @@
       bad: 'Every change to the page or the relay should be seen running before the PR. If the share is low, fix the Dev brief, and file a ticket naming the sessions that skipped it.'
     },
     'tile:PRs with no self-review': {
-      measures: 'The share of Dev sessions that opened a PR without first running the code-review skill on their own diff.',
-      counted: 'From each Dev transcript, for the sessions that ran gh pr create: the session had a self-review when it called code-review, read its whole SKILL.md, started it with an Agent call, or the relay typed it as the first message, before the first gh pr create. A session that opened no PR is not counted. A session counts once, even if it opened more than one PR. A session whose task Autopilot handed to you with the reason no-self-review, after 30 minutes with no code-review call, counts as without one.',
+      measures: 'The share of Dev sessions that opened a PR and never ran the code-review skill on their own diff, with the sessions that did split into before the PR and after the relay asked.',
+      counted: 'From each Dev transcript, for sessions that ran gh pr create, in three groups from one rule that the review hold shares. Before the PR: code-review ran before the first gh pr create. After the relay asked: it ran only after the PR was open. Never: it did not run, or Autopilot handed the task to you as no-self-review. The number is the share in never.',
       good: 'Close to 0%, and 0% is the target.',
       bad: 'The Dev brief asks for code-review before the PR (relay/skills.ts). If the share is high, the brief is not followed: check the Dev\'s skills in Settings and file a ticket with the sessions.'
     },
-    'tile:PM-brief eval': {
-      measures: 'The score of the last check of the PM brief, run by a person.',
-      counted: 'From relay/pm-brief-eval.json, written when someone runs the eval by hand. The tile shows passed of total, the score and the date. It does not update by itself.',
-      good: 'All checks passed, and a date that is recent.',
-      bad: 'Run the eval again after a change to the PM brief, and fix the brief where a check fails.'
+    'tile:Dev brief size': {
+      measures: 'How big the brief typed into a Dev session is: its rules plus its text, with the lessons and skills in it.',
+      counted: 'From the briefed entry in each task\'s history, which holds the brief\'s size in bytes when the brief was delivered. The big number is the median of the briefs delivered in the range, and the line under it gives the largest and its ticket. A brief that was not delivered has no size and is not counted.',
+      good: 'Steady from week to week. A brief that grows slowly is the room asking more of each Dev.',
+      bad: 'A median that keeps rising means rules, lessons or skills are piling into the brief. Open Settings, trim the lessons or the extra skills, or file a ticket for the largest brief.'
     },
     'tile:Tokens per merged ticket': {
       measures: 'How many tokens the room used for each ticket it merged.',
@@ -175,6 +181,12 @@
       bad: 'Open Tokens by role and Tokens per merged ticket, by day to see the day or role that grew, and look for sessions that reread a big context.'
     },
 
+    'card:lessons': {
+      measures: 'How many lessons the room keeps: the open ones, the open ones that have a check ticket, and the ones retired because their check merged.',
+      counted: 'Read from the relay with GET /lessons when the page opens, not by range. Open means not retired. With a check ticket means open and naming the ticket for its relay check. Retired by a merged check means retired with the reason check merged in ticket N. A lesson the person retired by hand is in none of them.',
+      good: 'Few open lessons, most of them with a check ticket, and the retired count growing as checks merge. A lesson is a stopgap until its check merges.',
+      bad: 'Many open lessons with no check ticket mean the same mistakes wait on words in a brief. Ask the PM for a ticket that fixes the cause of the oldest ones, or mark a lesson the relay cannot check.'
+    },
     'card:this-room': {
       measures: 'What this room runs right now: its code and image, and the Bun, Node, Claude Code and plugin versions. It is not a measure over time, but the context for the charts below.',
       counted: 'Read from the relay with GET /about each time the page opens: git in the relay folder and in the image\'s own copy of the code, the version of each program, and plugins.json. Settings, About this room, shows the rest: limits, identity, uptime and safety.',
@@ -183,21 +195,27 @@
     },
     'card:tokens-cache': {
       measures: 'The share of the input each kind of session read from the cache, one dial or bar for each role.',
-      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns.',
+      counted: 'The same count as the Cache hit dial: cache reads over input, cache writes and cache reads, from the session transcripts of the range, for each role that has turns. The tokens of a session\'s subagents count under that session, so under its role.',
       good: '85% or more for each role.',
       bad: 'A role under 60% pays for its context again and again. Find the sessions of that role that start often, and file a ticket for the cause.'
     },
     'card:merged': {
-      measures: 'How many tickets were merged each day, and how many of those a person had to merge.',
-      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise.',
+      measures: 'How many tickets were merged each day, and how many of those a person had to merge. The Ready line under the bars is how many approved tickets waited in Ready that day.',
+      counted: 'From the tasks and Autopilot run records: each ticket counts on the UTC day its PR merged, as By Autopilot when Autopilot merged it and By you otherwise. The Ready line is one sample a day, the count of tickets in Ready the first time the relay looked on that UTC day (relay/metrics-plan.ts, noteReady). A day the relay did not run has no point. See docs/manual/ready-line.md.',
       good: 'Tall bars of Autopilot and little of By you. The cap is the Merges a day setting.',
-      bad: 'Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
+      bad: 'A Ready line that climbs while the bars stay flat means approved work grows faster than the room finishes it: check the Tickets at once and Merges a day settings. Much By you means PRs wait for a person. Open Waits on you for why, and look at the Lead and Autopilot settings.'
     },
     'card:new-tickets': {
       measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
       counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
       good: 'Well under one new ticket for each merged PR, and flat.',
       bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
+    },
+    'card:proposals': {
+      measures: 'What the PM did with each proposal of a Dev, a reviewer or the Lead, and who proposed it.',
+      counted: 'Each time a proposal is decided (relay/proposals.ts), the relay adds one for its outcome and its source on that day: Filed to Ready, Filed to Triage, Noted (added to a ticket) or Dropped. It counts when decided, so old decisions stay counted. Proposals the relay makes itself are not counted.',
+      good: 'Most proposals filed, few dropped.',
+      bad: 'Many dropped or noted proposals from one source are noise the PM had to read. Look at what that source proposes and fix its brief.'
     },
     'card:per-ticket': {
       measures: 'How long each merged ticket took, split into where the time went.',
@@ -235,6 +253,12 @@
       good: 'The kinds you used to fix by hand show counts here, and Needs you has no worker line.',
       bad: 'A kind with no count while Stalls by kind shows it fixed by hand: the worker is off or broken. Check its switch in Settings and its log.'
     },
+    'card:came-back': {
+      measures: 'The jams of a kind you marked fixed, so the fix did not hold.',
+      counted: 'From the jam log: each jam in the chosen range flagged came back, with its kind, the ticket or PR and the time. A jam of a kind that is open, handled, by design or fixed but not live is not flagged, so it is not listed.',
+      good: 'The card is empty: a fixed kind stays fixed.',
+      bad: 'A row means a fix did not hold. Reopen its ticket or file a new one, and set the kind to open in Settings under Advanced until it is fixed again.'
+    },
     'card:waits': {
       measures: 'How often the room waited for a person, and why.',
       counted: 'From the COO\'s questions and from the task history: each move into Waiting on you counts once on its day, with the reason Merge, Review rounds, Protected file, Question or Other. A wait that Autopilot took back by itself is left out. The tooltip adds how long.',
@@ -244,7 +268,7 @@
 
     'card:improving': {
       measures: 'Whether the room is getting better: ten numbers (tickets merged, minutes to merge, review rounds per PR, fix-now findings per PR, merged on the first try, jams fixed by hand, times main went red, minutes building, minutes in review, PRs with no self-review), this week against the week before and the first week recorded.',
-      counted: 'From a row the relay keeps for each UTC day (relay/improving-plan.ts), never pruned, so a day recorded before a number existed has none of it. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs that took 1 review round. In review is the wait for a review plus the review. PRs with no self-review counts Dev PRs opened with no code-review run first. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
+      counted: 'From a row kept for each UTC day, never pruned. A week is the last 7 days. Counts show only when the week has all 7 days kept. First try is the share of merged PRs with 1 review round. PRs with no self-review is the share of Dev sessions that opened a PR with no code-review run first. Jams and red runs are for each 10 merges. A rate needs 5 or more the week before, else not enough to compare. The count beside it is never judged. Missed by self-review counts fix-now findings on a ticket whose Dev ran it.',
       good: 'Each tile reads better. Three have a target and a Moves line to copy: review rounds per PR at 1.3 or fewer (it was 2.1), merged on the first try over 60% (it was about 34%), and minutes in review at or under minutes building.',
       bad: 'Pick the tile that reads worse. Open its card (Review rounds per PR, Review findings by label, Stalls by kind) to find the cause, and file a ticket for it with a Moves line naming the tile.'
     },
@@ -262,7 +286,7 @@
     },
     'card:traces': {
       measures: 'How many Dev sessions made each known mistake, per day.',
-      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep and tickets refused for no priority. A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
+      counted: 'From each Dev session transcript (relay/trace-modes.ts), counted with plain patterns, for example npm install calls, package not found, blocked sleep, tickets refused for no priority and spinning (the last 10 tool calls repeat a pattern of 1 to 3 calls). A row is the share of that day\'s Dev sessions, by the day the session started, that had the mistake at least once. A daily pass reads sessions finished before the room saw them. Only counts are kept, never the text.',
       good: 'Every row at 0% or falling. A fix should show as a drop.',
       bad: 'A row that stays up is a mistake the brief does not stop. Fix the brief, or file a ticket for a check in the relay that blocks it.'
     },
@@ -272,9 +296,15 @@
       good: 'The same ranges as the DORA dials: Updates over 3 a day, lead time under 8 hours, failures under 15%, restore under 15 minutes.',
       bad: 'Read the Slowest PRs and the failure kinds on the tiles. Fix the cause of a red main first, then the slow PRs.'
     },
+    'card:red-weeks': {
+      measures: 'How often main went red in each of the last 4 weeks, and how many of those reds were a timeout in a test the merged PR did not touch.',
+      counted: 'From the red record of main\'s CI (relay/updates.ts), the same reds the Improving card counts. A red counts in the week it started. When a red starts, the relay reads the failed log of that run: it is a timeout when the log says a test timed out and no failing test file is among the files the merged commit changed. A red not read yet counts as red, not as a timeout.',
+      good: 'Few reds, and no timeouts. Zero timeouts in untouched tests means no red came from a flaky or slow test.',
+      bad: 'Many timeouts in untouched tests point at a slow or flaky test, not at the PR. File a flaky ticket for the test, and fix its cause. Reds that are not timeouts came from a PR; look at its review.'
+    },
     'card:findings': {
       measures: 'What reviewers found in PRs, by label, with the share to fix now and the false alarms.',
-      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each list line with a label in square brackets counts once, on the day of the review. Fix now is the share not marked follow-up. A finding is a false alarm or fixed when the next review does not repeat it, by the rule in the relay. The chart shows the top 5 labels and the rest, and the tables the files named most.',
+      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each labelled list line counts once, on the day of the review. Fix now is the share not marked follow-up. A finding the next review drops is fixed when new commits changed lines within 3 of the one it names, a false alarm when the Dev answered and they did not, and unmeasured when the relay cannot tell. Unmeasured is left out of the false alarm share.',
       good: 'Few findings per PR, a falling fix-now share, and few false alarms.',
       bad: 'Take the top label and fix its cause in the Dev brief or with a check in the lint rules. Many false alarms mean the reviewer brief is too strict.'
     },
@@ -284,11 +314,29 @@
       good: 'None in the range, which is the usual case.',
       bad: 'Each one is a finding no session could file. Clear Triage, or merge the PR with too many tickets, and ask the session to file the finding again.'
     },
+    'card:zero': {
+      measures: 'The two numbers the room is held to, each with a target of 0: minutes the room was quiet while work was available, and jams fixed by hand.',
+      counted: 'Quiet minutes come from the quiet-room watch (relay/quiet-room.ts): each period is kept in the metrics store, counted from its first quiet minute, and only when an approved ticket or an open PR was waiting. A period with no approved work counts 0. Jams fixed by hand are the jam log\'s jams not signed by Autopilot, the Lead, the room or the relay. Times are UTC.',
+      good: 'Both at 0 every day.',
+      bad: 'Quiet minutes mean work waited while nothing moved: open Needs you. A jam fixed by hand is a failure the room has no rule for: the manager files a ticket for its kind.'
+    },
+    'card:head-to-head': {
+      measures: 'Two runs of one ticket side by side, each with its own skill set.',
+      counted: 'From the two tasks of a head-to-head, their posted review verdicts and the findings kept for their PRs (relay/head-to-head-compare.ts). Per run: review rounds until the merge verdict, the fix-now findings in each round, minutes from the start to that verdict, the CI result, and the last verdict with its findings. It shows a column for each run only when both runs have ended, and says which run has not when one has not. It gives no score and no winner.',
+      good: 'Both columns filled in, so you can read the two runs next to each other.',
+      bad: 'You pick the winner. Fewer rounds and less time are facts, not a verdict. Tokens, diff size, tests added and skill calls are not counted yet.'
+    },
     'card:leftovers': {
       measures: 'How many processes a test run left running in the checkout of a done task.',
       counted: 'From the relay\'s sweep (relay/leftovers-watch.ts): when a task is done, and every 10 minutes, it stops the processes still running in done checkouts and adds the count to the day. The chart shows the processes stopped, not those still running.',
       good: 'None, or a few. The relay stops them, but they hold memory until then.',
       bad: 'A test or script that leaves a server running is a bug. Find the test that does it and file a ticket to stop it at the end.'
+    },
+    'card:github': {
+      measures: 'How many requests the relay sent to GitHub in each hour, by kind: list, comments, read, write and merge.',
+      counted: 'Each request the relay sends through its one door to GitHub (relay/gh.ts) adds one to its hour and kind. A list is a read of many items (pull requests, files, checks), comments is a read of comments, read is any other read of one item, write is a comment, label, edit or other change, and merge is a merge. The free rate limit read is not counted. The counts are kept in the metrics file, so a restart does not lose them.',
+      good: 'Well under 5000 requests an hour for the whole account, which every room on it shares, and most of them lists or reads that the cache answers. A steady low count with a few writes and merges.',
+      bad: 'An hour near 5000, or a count of lists and reads far above writes, means a timer reads too often: the relay slows down and then stops reading. Find the kind that climbs and file a ticket for the timer behind it.'
     },
     'card:desks': {
       measures: 'What the desks were doing over the range: working, idle, waiting on you, stuck or free.',
@@ -310,7 +358,7 @@
     },
     'card:memory': {
       measures: 'How much memory the room holds, against the most it may use.',
-      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon). The shade above it is the file cache, which the system frees when programs need room. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
+      counted: 'From the container\'s memory files (cgroup), or the host when there is none, sampled every 5 minutes and averaged in each bucket. The line is program memory (anon), never the file cache, which the system frees when programs need room and the table shows apart. The limit is the container limit, or the host memory. A red mark is a bucket where the count of killed programs went up.',
       good: 'Program memory well under the limit and no red mark. A full file cache is normal.',
       bad: 'A red mark means the system killed a program. Find what grew in Processes on the Health floor, and stop it, or lower the number of sessions.'
     },
@@ -327,10 +375,112 @@
       bad: 'A worker with many is acting where it should not. Read its lines, and file a ticket for the check that would have stopped the action.'
     },
     'card:pm': {
-      measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved), and the hours of building it saved.',
-      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. Today nothing writes a verdict. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
-      good: 'Many checked, and hours saved above zero.',
-      bad: 'If the card stays empty, the PM verdicts are not being kept: this is a known gap and has its own ticket.'
+      measures: 'How many tickets the PM checked, what it did with them (held, closed, merged, moved).',
+      counted: 'From the PM\'s verdicts that the relay keeps (notePm in relay/metrics.ts), added up by day. One verdict is kept for each answer the PM gives to a check (relay/pm-check.ts): checked, plus moved, held, closed or merged by what came of it. Nothing measures hours saved, so it is not shown. The line above the chart counts the checks before a start: those the relay answered itself (done on main, or a duplicate, relay/pm-check-plan.ts) against those it sent to the PM (noteCheckBy in relay/metrics.ts).',
+      good: 'Many checked, with holds, closes and merges for tickets that were not needed.',
+      bad: 'If the card stays empty while Autopilot runs, the PM is not being asked, or PM trust is Off.'
+    },
+    'card:health-memory': {
+      measures: 'How much memory the programs in the container hold over time, against the most the container may use, and the peak since it started.',
+      counted: 'From a sample every 30 seconds of the container\'s memory files (relay/room-health.ts, relay/health-plan.ts), kept for 14 days. The line is program memory (anon), not the file cache, averaged in each bucket of the range. The peak is the highest the container has held. A red mark is an hour in which the count of killed programs rose.',
+      good: 'Program memory well under the limit, with no red mark. A full file cache is normal and is not drawn.',
+      bad: 'A red mark means the system killed a program for lack of memory. Open Processes to see what holds the most, stop it, or run fewer sessions. A line near the limit for 5 minutes at 85% or more also raises an item on Needs you.'
+    },
+    'card:health-events': {
+      measures: 'How often the container hit its memory limit, and how many programs the system killed, in each hour.',
+      counted: 'From the same 30 second samples (relay/health-plan.ts): the memory.events counters max (limit hits) and oom_kill (kills) of the container. Each rise of a counter is added to the hour it happened in. A counter that goes down means the container restarted, and the new value counts as new events.',
+      good: 'No bars. A hit alone is not a kill, because the system first frees cache, but a run of hits is a warning.',
+      bad: 'A kill means a program died for lack of memory, so find what grew in Processes and stop it. Repeated hits with no kill mean the limit is close: run fewer sessions or raise the container limit.'
+    },
+    'card:health-processes': {
+      measures: 'The most processes of each kind running in each period: Claude sessions, Chrome, and node processes in a task checkout.',
+      counted: 'From the 30 second samples of the process list (relay/room-procs.ts, relay/health-plan.ts). Each bucket shows the highest count seen in it. The table adds how many node processes belong to a done task, which the relay stops, and the groups that hold the most memory in the latest sample.',
+      good: 'Claude sessions near the number of desks at work, and no node processes in a done task.',
+      bad: 'Node processes in a done task are leftovers: see Processes left in done tasks and file a ticket for the test that leaves them. Many Chrome processes mean browser tests that never closed. Stop the group at the top of the memory table.'
+    },
+    'card:health-uptime': {
+      measures: 'When the container, the session host and the relay last started, and whether the session host and the relay agree. Also the store the room saves to, when it last wrote a save, the saves waiting, and for postgres the last backup.',
+      counted: 'From /proc and the session host\'s own answer (relay/room-host.ts, relay/uptime-plan.ts), read when the relay samples. Reloads are the times the relay started inside the same container. Sessions held is what the host has live, against what the relay thinks it has. Zombies are ended children nobody collected. Restore is what the last start brought back.',
+      good: 'Held equals the relay\'s count, no zombies, the socket answers, and restore ends with none failed.',
+      bad: 'A held count that differs from the relay\'s means a session is lost or unknown: look at Needs you. A socket that does not answer or a failed restore needs the session host restarted. Many reloads point to a relay that crashes.'
+    },
+    'card:health-restarts': {
+      measures: 'Each time the container started again, and the cause when the relay can tell.',
+      counted: 'From the run record kept with the Health samples (relay/uptime-plan.ts). A boot time more than 2 minutes from the kept one is a restart. Out of memory: programs were killed within 10 minutes of the last reading, or memory was at 95% of the limit or more. A restart or a new image: the relay was told to stop. Unknown: anything else. The last 20 are kept.',
+      good: 'No rows, or only restarts you asked for. The first run on a computer is not a restart.',
+      bad: 'Out of memory means the room ran too many programs: see Memory used and Processes. Unknown means a crash or a power cut, so check the container log and the host.'
+    },
+    'card:health-pauses': {
+      measures: 'How many times the manager paused the room in each month, how many of those were judged needed, and how long the room stood paused.',
+      counted: 'From the manager pauses kept as incidents for 90 days (relay/incidents.ts, relay/pause-months-plan.ts). A pause counts in the month it started, in UTC. The verdict is the person\'s answer to "Was this pause needed?", else the manager\'s retro, else no answer. Time paused is the minutes between the pause and the resume, and a pause still on adds none.',
+      good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
+      bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
+    },
+    'card:usd-day': {
+      measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',
+      counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf, and relay/prices.ts for the price table). A session counts on the day it was first seen, priced by the model of each turn. The merged count is the PRs merged that day. A day with no merge has no value. A plan with a flat fee is not a bill.',
+      good: 'A steady line over the days. The room has set no target in dollars.',
+      bad: 'A spike is a day of big sessions or of few merges. Open Biggest sessions for the session that cost the most, and Tokens by role for the role. An unpriced model shows as unpriced: update the price table.'
+    },
+    'card:usd-roles': {
+      measures: 'What each kind of session spent on the PRs merged in the range, divided by those PRs, estimated at API prices.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the cost of each role on the tickets whose PR merged in the range, divided by the number of those PRs. The table also shows all that role spent in the range, merged or not. A PM check is added to its ticket and the PM role. A plan with a flat fee is not a bill.',
+      good: 'Most of the dollars on the Dev and reviewer sessions that make the merges.',
+      bad: 'A big Lead, PM or manager share means those sessions run more than the work needs: see What wakes the Lead and the PM. A big Dev share on few merges means rework: look at Review rounds per PR.'
+    },
+    'card:tokens-day': {
+      measures: 'All the tokens the room used each day, divided by the tickets merged that day.',
+      counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf), read from the session transcripts and their subagents. Input, cache writes, cache reads and output add up. A session counts on the day it was first seen. The merged count is the tickets merged that day. A day with no merge has no value.',
+      good: 'A steady line. The room has set no target.',
+      bad: 'A spike is a day when sessions reread a big context or merged little. Look at Cache writes by role and Biggest sessions for the cause, and shorten the context of the sessions that run long.'
+    },
+    'card:tokens-roles': {
+      measures: 'All the tokens each kind of session used in the range, and how many sessions that was.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): per role, the sum of input, cache writes, cache reads and output of each session first seen in the range, with subagents counted under their session. A PM check is kept out of this card and put on its ticket.',
+      good: 'Most tokens on the Dev and reviewer sessions that make the merges, and few on the Lead, PM and manager.',
+      bad: 'A large Lead, PM or manager bar means they wake too often or on too big a context: read What wakes the Lead and the PM. A large Dev bar is a few long sessions: see Biggest sessions.'
+    },
+    'card:tokens-writes': {
+      measures: 'The tokens each kind of session wrote to the cache each day.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the cache write tokens of each session, added to the day it was first seen, split by role. A write costs more than a read, so many writes mean the cache was gone.',
+      good: 'Low, steady writes. A session that keeps its context warm writes each part once.',
+      bad: 'A tall day is a session that came back after the cache ran out and wrote its whole context again. Find it in Biggest sessions, and keep it from going idle, or end it and start a fresh one.'
+    },
+    'card:tokens-role-day': {
+      measures: 'All the tokens each kind of session used each day.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): the input, cache write, cache read and output tokens of each session, added to the day it was first seen, split by role. Subagents count under their session.',
+      good: 'The Dev and reviewer bands tall on the days that merge, and the Lead, PM and manager bands thin.',
+      bad: 'A tall band on a day with no merge is spend with nothing to show. Open Biggest sessions for that range, and Tokens by role for the role that grew.'
+    },
+    'card:tokens-biggest': {
+      measures: 'The sessions that used the most tokens in the range.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): each session first seen in the range, with its role, ticket, turns and tokens by kind, sorted by total tokens. The tokens of a session\'s subagents count under that session, not as their own rows. The top 5 are shown.',
+      good: 'No one session far above the rest.',
+      bad: 'A giant session kept going and reread a big context each turn. Open its ticket to see why it ran long, and end such a session early, or split the work into smaller tickets.'
+    },
+    'card:tokens-none': {
+      measures: 'The tokens of sessions that had no ticket, such as the Lead, the PM and the manager between tickets, by kind.',
+      counted: 'From the same spend rows (relay/metrics-plan.ts, spendOf): sessions first seen in the range with no ticket, added by kind. A PM check is taken out of this sum, because it belongs to its ticket. The table gives the share of all tokens.',
+      good: 'A small share of all tokens. Most of the spend should sit under a ticket.',
+      bad: 'A large share means the standing sessions work a lot with no ticket. Read What wakes the Lead and the PM for what wakes them, and cut what sends those prompts.'
+    },
+    'card:dial-guide': {
+      measures: 'What each dial reads and where its Good, Watch and Act zones start.',
+      counted: 'From the one limits table in office/metrics-dials.js (ZONES), which the dials and the tests also use. Each row gives the dial, what it reads, and its limits in the dial\'s own unit. The cache hit dial of the Tokens floor is one extra row, for each role.',
+      good: 'It is a guide, not a number. Read it beside a dial whose zone you do not know.',
+      bad: 'If a limit looks wrong for your room, it is changed in office/metrics-dials.js and its test, in a pull request. A dial in Act is the one to open first.'
+    },
+    'notice:stall': {
+      measures: 'The kind of stall that lost the most hours in the range.',
+      counted: 'From the first row of Stalls by kind (relay/metrics-plan.ts): the kinds are sorted by the hours of stalls the room detected plus those fixed by hand, then by how many times. The line shows those hours and times together.',
+      good: 'No stalls in the range, or a short top stall.',
+      bad: 'It is the bug to fix next. Open Stalls by kind for the split between detected and by hand, and file a ticket or follow the fix named in its jam.'
+    },
+    'notice:waits': {
+      measures: 'How often the room waited for you in the range, the hours that took, and the reason that came up most.',
+      counted: 'From the Waits on you card (relay/metrics-plan.ts): the waits of each day in the range added up, with their minutes. Most often is the reason with the most waits: Merge, Review rounds, Protected file, Question or Other.',
+      good: 'The room did not wait for you, or only a few waits.',
+      bad: 'Answer or merge what waits. If one reason repeats, look for the setting or the brief behind it, for example the rounds limit for Review rounds.'
     }
   };
 

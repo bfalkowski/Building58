@@ -132,7 +132,7 @@ function entryView(channel, e) {
   out.session = e.sessionId ? sessionView(channel, e.sessionId, e.cwd) : null;
   return out;
 }
-const CHANGES = ['moved', 'edited'];
+const CHANGES = ['moved', 'edited', 'renewed'];
 function advice(channel, ticket) {
   const list = entriesOf(channel, ticket.id, ticket.createdAt);
   const last = list.map((e, i) => [e, i]).filter(([e]) => e.stage === 'pm-advice').pop();
@@ -140,6 +140,9 @@ function advice(channel, ticket) {
   const [e, i] = last, after = list.slice(i + 1);
   if (after.some((x) => CHANGES.includes(x.stage))) return null;
   return { answer: e.answer, of: e.of || null, why: e.why, rung: e.rung, at: e.at, proposed: after.some((x) => x.stage === 'proposal') };
+}
+function answeredOf(channel, ticket) {
+  return [...new Set<string>(entriesOf(channel, ticket.id, ticket.createdAt).filter((e) => e.stage === 'pm-advice' && e.of).map((e) => String(e.of)))];
 }
 function changedSince(channel, ticket, at) {
   return entriesOf(channel, ticket.id, ticket.createdAt).some((x) => CHANGES.includes(x.stage) && x.at > at);
@@ -171,4 +174,4 @@ function allOf(channel) {
   return Object.entries<any>(chOf(channel).tickets).map(([key, entries]) => ({ id: key.slice(0, key.indexOf(' ')), entries }));
 }
 
-export { add, allOf, devSessions, view, advice, changedSince, roleOf, ticketOfPr, FILE };
+export { add, allOf, devSessions, view, advice, answeredOf, changedSince, roleOf, ticketOfPr, FILE };

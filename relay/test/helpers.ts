@@ -1,6 +1,7 @@
 // A real relay with a fake `claude` and its own home folder, so your settings, tasks and sessions
 // are not touched. writeWhole swaps a file in whole, so a reader sees the old file or the new one, never half.
 // editFakeGitHub changes the fake GitHub's state.json while holding the fake's lock, so no edit is lost.
+// until(fn, what) waits for the event up to 30 seconds times TEST_LOAD, which relay/test/run.js sets to the files it runs per core, rounded up, so a loaded run waits longer (loadOf, waitTries; T-2303).
 // R.settled(what) waits for the relay's next finished step of that name (relay/settled.ts), so a test does not poll; see relay/test/settled.test.ts.
 // R.settled(what, { fresh: true }) ignores steps that finished before the call. R.settledUntil(what, check, label) checks, and after each finished step of that name checks again.
 import { createRequire } from 'node:module';
@@ -10,6 +11,10 @@ import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
+
+const QUIET_HOST = fs.mkdtempSync(path.join(os.tmpdir(), 'quiet-host-'));
+fs.writeFileSync(QUIET_HOST + '/meminfo', 'MemTotal: 67108864 kB\nMemAvailable: 67108864 kB\n');
+fs.writeFileSync(QUIET_HOST + '/loadavg', '0.00 0.00 0.00 1/100 1\n');
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
 function writeWhole(file, text) {
@@ -54,7 +59,9 @@ const bun = () => onPath('bun') || (() => { throw new Error('No bun on PATH. The
 const node = () => onPath('node') || (() => { throw new Error('No node on PATH. This test checks what the room does for a node --test run.'); })();
 // It waits for the event, so a longer limit costs a passing test nothing. 10 seconds was not enough on a machine
 // running several test suites at once (T-154), so the default is 30.
-const until = async (fn, what, tries?) => { for (let i = 0; i < (tries || 300); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
+const loadOf = (jobs: number, cores: number) => Math.max(1, Math.ceil(jobs / Math.max(1, cores)));
+const waitTries = (tries: number | undefined, load: string | undefined) => (tries || 300) * Math.max(1, Math.ceil(Number(load)) || 1);
+const until = async (fn, what, tries?) => { for (let i = 0; i < waitTries(tries, process.env.TEST_LOAD); i++) { const v = await fn(); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for ' + what); };
 // The relay closes a kept-alive connection after 5 idle seconds. A test that blocks for longer, as a few
 // execFileSync calls on a busy machine do, cannot see that close, and its next fetch goes out on the dead
 // connection and fails with ECONNRESET or "other side closed". The relay closes only an idle connection,
@@ -74,6 +81,8 @@ const removeDir = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRet
 function makeRepo(home, name?) {
   const repo = path.join(home, name || 'repo');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  execFileSync('git', ['config', 'user.name', 't'], { cwd: repo });
+  execFileSync('git', ['config', 'user.email', 't@t'], { cwd: repo });
   fs.writeFileSync(path.join(repo, 'a.txt'), 'hi\n');
   execFileSync('git', ['add', 'a.txt'], { cwd: repo });
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'], { cwd: repo });
@@ -124,7 +133,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   const base = 'http://127.0.0.1:' + port + '/channels/t';  // not localhost: fetch can try ::1 and stop there
   // Tests that restart a relay check what Bring back does, so the next relay brings nothing back by
   // itself unless a test asks with RELAY_RESUME: '1' (relay/test/restart.test.ts). Nor does it start its own
-  // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.ts), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.ts). Nothing asks gh about
+  // Lead on the room's channel unless a test asks with RELAY_LEAD: '1' (relay/test/lead-at-start.test.ts), nor its PM unless a test asks with RELAY_PM_SEAT: '1' (relay/test/pm-seat.test.ts). A session files a ticket itself, not as a proposal to the PM, unless a test asks with RELAY_PROPOSALS: '1' (relay/test/proposals.test.ts). Nothing asks gh about
   // PR comments unless a test sets RELAY_REVIEW_POLL_SECONDS (relay/test/pr-comments.test.ts), nor about
   // PR states for the chat board unless a test sets RELAY_CHAT_POLL_SECONDS (relay/test/chat.test.ts), nor git
   // about origin's main unless a test sets RELAY_MAIN_POLL_SECONDS (relay/test/main-moves.test.ts), nor about
@@ -139,7 +148,7 @@ async function relayOn(port, home, extraEnv, existingHome, options) {
   // anything else fails the test.
   // HOST is set here, so a HOST of your own (0.0.0.0, say) cannot move it off the address the test checks.
   // Nor does the room of the shell that runs the test reach the relay: see withoutRoom.
-  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
+  const env = { ...withoutRoom(shellOptions(process.env)), HOME: home, HOST: '127.0.0.1', PORT: String(port), RELAY_KEY: 'test-key-for-the-relay-tests', RELAY_TERMINAL: '1', RELAY_RESUME: '0', RELAY_START_CHECK_REMOTE: '0', RELAY_HOST_PROC_DIR: QUIET_HOST, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', RELAY_LEAD: '0', RELAY_PM_SEAT: '0', RELAY_PROPOSALS: '0', RELAY_MANAGER_SEAT: '0', RELAY_ROLLBACK: '0', RELAY_REVIEW_POLL_SECONDS: '0', RELAY_CHAT_POLL_SECONDS: '0', RELAY_MAIN_POLL_SECONDS: '0', RELAY_MAIN_CI_POLL_SECONDS: '0', RELAY_PIPELINE_POLL_SECONDS: '0', RELAY_GH_FRESH_MS: '0', RELAY_LEAD_CHECK_MS: '0', RELAY_TOLD_CHECK_MS: '3600000', RELAY_TOLD_HOLD_MS: '1', CLAUDE_CMD: path.join(import.meta.dirname, 'fake-claude.sh'), RELAY_NEEDS_SKILLS: '0', RELAY_NEEDS_PUSH: '0', RELAY_TEST_SETTLED: '1', RELAY_EXIT_WITH_STDIN: '1', ...(extraEnv || {}) };
   let output = '', stopping = false;
   let lineBuffer = '';
   const happened = new Map<string, number>(), taken = new Map<string, number>(), waiting: { what: string, wake: () => void }[] = [];
@@ -281,4 +290,4 @@ function writeAnswers(dir, json) {
   fs.writeFileSync(next, json);
   fs.renameSync(next, path.join(dir, 'answers.json'));
 }
-export { writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };
+export { loadOf, waitTries, writeWhole, editFakeGitHub, writeAnswers, pushHead, relay, skillsHome, withoutRoom, makeRepo, removeDir, sleep, until, sessionToken, sessionTokens, bun, node, runAsync, ROOT };

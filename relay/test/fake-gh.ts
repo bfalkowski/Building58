@@ -19,18 +19,22 @@
 //   { "runs": [...] }                     what `gh run list` prints. Without it, `gh run list` prints [].
 //   { "merged": [...] }                 what `gh pr list --state merged` prints. Without it, [].
 //   { "lists": { "<branch>": [...] } }  what `gh pr list --head <branch>` prints. Anything else is [].
-//   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone)
+//   { "gatePrView": "/a/file" }           `gh pr view` waits until the file exists (it gives up and answers if the file's folder is gone),
+//                                          and writes the file's name + '.held' when it starts to wait, so a test knows a look is held and does not count calls
+//   { "failPrView": "message" }         `gh pr view` fails with that message, after any gate. A call that began before it was written still answers.
 //   { "gatePrViewOf": { "<PR link>": "/a/file" } }  the same, for `gh pr view` of that PR only
 //   { "pages": { "repos/o/r/issues/7/comments": [[...], [...]] } }  with -i, one page each, with an Etag and a Link rel=next; If-None-Match of the Etag gets 304 (exit 1 with "exit304": true).
 //                                          Each `gh api -i` call appends its path, page and If-None-Match to etags.log.
+//   { "rateHeaders": { "limit": 5000, "remaining": 4, "reset": 1700000000000 } }  adds X-RateLimit-* headers to each -i page (reset in milliseconds).
 // `gh api <route> -X PUT ...` appends its arguments to put.log, before it answers as any other `gh api` (failApi works on it).
 // `gh pr comment <link> --body-file -` appends its link and body to posted.log, and prints a comment link.
 //   { "logs": { "<run id>": "text" } }  what `gh run view <id> --log-failed` prints. Anything else is empty.
 //   { "jobs": { "<run id>": "text" } }  what `gh run view <id> --json jobs` prints. Anything else is empty.
 // `gh run rerun <id> ...` appends its arguments to rerun.log, or fails with answers.failRerun[<id>].
 // `gh pr create ... --body-file -` appends its arguments and its body to created.log, one entry between lines of ---, and prints the link
-// https://github.com/acme/widgets/pull/<100 + the entries so far>.
-// `gh pr merge <link> --merge` appends `<link> --merge` to merged.log.
+// https://github.com/acme/widgets/pull/<100 + the entries so far>, or fails with answers.failCreate.
+// `gh pr merge <link> --merge` appends `<link> --merge` to merged.log. With "gateMerge": "/a/file" it then waits until the file exists
+// (it gives up if the file's folder is gone), so a test can hold several merges at once.
 // `gh pr edit <link> ...` appends its arguments to edited.log, and adds or removes the label on that PR in answers.json. With "labels": [...] in answers.json, adding a
 // label not in the list fails as gh does, and `gh label create <name>` adds it to the list, or fails with "failLabel".
 import fs from 'fs';
@@ -76,7 +80,7 @@ if (verb === 'api') {
     const etag = '"' + createHash('md5').update(body).digest('hex') + '"';
     fs.appendFileSync(path.join(dir, 'etags.log'), at + ' page ' + page + ' ' + (process.argv.find((a) => a.startsWith('If-None-Match')) || 'none') + '\n');
     if (process.argv.includes('If-None-Match: ' + etag)) { process.stdout.write('HTTP/2.0 304 Not Modified\nEtag: ' + etag + '\n\n'); process.exit(answers.exit304 ? 1 : 0); }
-    process.stdout.write('HTTP/2.0 200 OK\nEtag: ' + etag + '\n' + (all && page < all.length ? 'Link: <x?page=' + (page + 1) + '>; rel="next"\n' : '') + '\n' + body);
+    process.stdout.write('HTTP/2.0 200 OK\nEtag: ' + etag + '\n' + (answers.rateHeaders ? 'X-RateLimit-Limit: ' + answers.rateHeaders.limit + '\nX-RateLimit-Remaining: ' + answers.rateHeaders.remaining + '\nX-RateLimit-Reset: ' + Math.floor(answers.rateHeaders.reset / 1000) + '\n' : '') + (all && page < all.length ? 'Link: <x?page=' + (page + 1) + '>; rel="next"\n' : '') + '\n' + body);
     process.exit(0);
   }
   console.log(JSON.stringify(process.argv.includes('--slurp') ? [own(value) || []] : value || {}));
@@ -89,8 +93,10 @@ if (verb === 'pr' && (sub === 'view' || sub === 'list') && process.argv.includes
 }
 if (verb === 'pr' && sub === 'view' && answers.gatePrView) {
   const gate = answers.gatePrView;
+  if (fs.existsSync(path.dirname(gate))) fs.writeFileSync(gate + '.held', '');
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
+if (verb === 'pr' && sub === 'view' && answers.failPrView) { console.error(answers.failPrView); process.exit(1); }
 if (verb === 'pr' && sub === 'view' && (answers.gatePrViewOf || {})[process.argv[4]]) {
   const gate = answers.gatePrViewOf[process.argv[4]];
   while (!fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
@@ -118,9 +124,12 @@ if (verb === 'pr' && sub === 'list') {  // prints answers.lists[<--head branch>]
 }
 if (verb === 'pr' && sub === 'merge') {  // appends its arguments to merged.log
   fs.appendFileSync(path.join(dir, 'merged.log'), process.argv.slice(4).join(' ') + '\n');
+  const gate = answers.gateMerge;
+  while (gate && !fs.existsSync(gate) && fs.existsSync(path.dirname(gate))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   process.exit(0);
 }
 if (verb === 'pr' && sub === 'create') {
+  if (answers.failCreate) { console.error(answers.failCreate); process.exit(1); }
   const log = path.join(dir, 'created.log');
   const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n---\n').length - 1 : 0;
   fs.appendFileSync(log, process.argv.slice(4).join(' ') + '\n' + fs.readFileSync(0, 'utf8') + '\n---\n');

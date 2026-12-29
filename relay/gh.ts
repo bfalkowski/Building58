@@ -5,12 +5,20 @@
 //   - one PR lookup is shared: the checks that want a PR's state ask pr(), which asks gh once for every field
 //     any of them wants, and keeps the answer for a few seconds, or for minutes while the PR waits on the person;
 //   - the relay backs off as the hour's calls run out: it reads gh api rate_limit (which costs no call) every
-//     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, polls less often below half, a quarter and a tenth left, and stops polling below 100 until the reset.
+//     minute, for core and GraphQL (gh pr view spends GraphQL), whichever is lower, and reads X-RateLimit-Remaining, -Limit and -Reset
+//     from each page of a list it asks for (pages, gh api -i), whichever is lower. It polls less often below half, a quarter and a tenth left.
+//   - the request budget (T-1951 part 2): under 20 percent of the limit left, until the reset, exec sends only writes (a merge, a comment, a label,
+//     a post) and the reads that ask for the reserve (opts.reserve, Autopilot's fresh read before a merge), and paused() is true, so the timers
+//     make no background read. At 0 left, exec sends no request at all (but the free rate_limit read) until the reset time, and there is no retry:
+//     a refused call fails at once with a line saying when it starts again, and the first call at or after the reset goes out. At 0 the relay makes
+//     one push through relay/alert.ts for that window (the reset time names the window; a restart may make it once more), and limitOf() gives the
+//     Needs you item (relay/needs-you.ts), which is gone at the reset. The push module of 1927 replaces alert.ts when it lands.
 //   - a read of a list (pages) sends the ETag it last got for that URL and page as If-None-Match, and keeps the body: GitHub answers 304 with no body, a 304 costs no
 //     call against the limit, and the kept body is read again. The cache is keyed by command, full URL and page, holds at most 300 pages and 24 MB, and drops a page after an hour.
 // A call a person or a session asked for (a merge, a comment, a label) always goes through, and so does Autopilot's fresh read of a PR just before it merges (pr with reserve: true), which spends the last calls.
 import { execFile } from 'child_process';
 import fs from 'fs';
+import * as alert from './alert.ts';
 
 const GH = process.env.GH_CMD || 'gh';
 const FIELDS = 'state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,mergedAt,body';
@@ -25,9 +33,13 @@ const calls = [];
 let made = 0;
 const prOf = (args) => (args.join(' ').match(/(?:\/pull\/|\bpulls?\/|\bpr \w+ )(\d+)/) || [])[1] || null;
 const kindOf = (args) => (args[0] === 'api' ? 'api ' + String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').replace(/^\//, '').replace(/^repos\/[^/]+\/[^/]+\//, '').replace(/\d+/g, 'N').split('?')[0] : args.slice(0, 2).join(' '));
+const taps = [];
+const tap = (fn) => { taps.push(fn); };
 function count(args) {
   const at = Date.now();
   made++;
+  const sort = sortOf(args);
+  for (const fn of taps) { try { fn(sort, at); } catch (e) { console.error('A GitHub call counter failed: ' + e.message); } }
   calls.push({ at, kind: kindOf(args), pr: prOf(args) });
   while (calls.length && calls[0].at < at - KEEP_MS) calls.shift();
 }
@@ -51,7 +63,33 @@ function dropAfterWrite(args) {
   flights.delete(args[2]);
   kept.clear();
 }
-function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal }: Record<string, any> = {}): Promise<any> {
+const WRITE_VERBS = ['merge', 'close', 'reopen', 'comment', 'edit', 'ready', 'review', 'create', 'delete', 'lock', 'unlock', 'rerun', 'cancel', 'run', 'set', 'add', 'remove'];
+const isWrite = (args) => (args[0] === 'api'
+  ? (args[1] === 'graphql' ? args.some((a) => /^(query|q)=\s*mutation\b/.test(a)) : args.some((a, i) => (/^(-X|--method)$/i.test(a) && !/^get$/i.test(args[i + 1] || '')) || (i > 0 && /^(--input|-f|-F|--field|--raw-field)$/.test(a))))
+  : WRITE_VERBS.includes(args[1]));
+const SORTS = ['list', 'comments', 'read', 'write', 'merge'];
+function sortOf(args) {
+  const route = args[0] === 'api' ? String(args.find((a, i) => i > 0 && !a.startsWith('-') && !/^(--method|-X|--input|-f|-F|-H|--jq|-q)$/.test(args[i - 1])) || '').split('?')[0].replace(/\/+$/, '') : '';
+  if (args[0] === 'pr' && args[1] === 'merge') return 'merge';
+  if (args[0] === 'api' && isWrite(args) && /\/merge$/.test(route)) return 'merge';
+  if (isWrite(args)) return 'write';
+  if (args.includes('--comments') || /\/comments\b/.test(route)) return 'comments';
+  if (args[1] === 'list') return 'list';
+  if (args[0] === 'api' && args[1] !== 'graphql') { const last = route.split('/').pop() || ''; return /^(\d+|[0-9a-f]{40}|rate_limit)$/.test(last) ? 'read' : 'list'; }
+  return 'read';
+}
+const hhmm = (at) => new Date(at).toISOString().slice(11, 16) + 'Z';
+function stopped(args, reserve) {
+  if (args[0] === 'api' && args[1] === 'rate_limit') return '';
+  const reset = budget.reset;
+  if (budget.remaining === null || !budget.limit || !reset || Date.now() >= reset) return '';
+  if (budget.remaining <= 0) return 'GitHub\'s request limit is used up, so the relay sends no request until ' + hhmm(reset);
+  if (budget.remaining / budget.limit < LOW_SHARE && !reserve && !isWrite(args)) return 'GitHub\'s request limit is under ' + LOW_SHARE * 100 + ' percent, so the relay sends only writes until ' + hhmm(reset);
+  return '';
+}
+function exec(args, { cwd, timeout = 30000, maxBuffer = 16 * 1024 * 1024, input, quiet, cmd, signal, reserve }: Record<string, any> = {}): Promise<any> {
+  const why = stopped(args, reserve);
+  if (why) { announce(); return Promise.resolve({ err: Object.assign(new Error(why), { code: 'RATE_BUDGET' }), stdout: '', stderr: why }); }
   if (!quiet) count(args);
   return new Promise((resolve) => {
     const child = execFile(cmd || GH, args, { cwd: cwd && fs.existsSync(cwd) ? cwd : undefined, timeout, maxBuffer, signal, env: Object.assign({}, process.env, { GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' }) }, (err, stdout, stderr) => { dropAfterWrite(args); resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }); });
@@ -65,14 +103,35 @@ async function run(args, opts?): Promise<any> {
   return r.stdout;
 }
 
+const LOW_SHARE = 0.2;
 const budget = { remaining: null, limit: null, reset: null };
+let announced = null;
+function limitOf(now = Date.now()) {
+  return budget.remaining !== null && budget.remaining <= 0 && budget.reset && now < budget.reset ? { reset: budget.reset } : null;
+}
+const limitPush = (reset) => ({ title: 'GitHub limit hit', body: 'Nothing to do: the relay starts again by itself at ' + hhmm(reset) + '.' });
+function announce() {
+  const at = limitOf();
+  if (!at || announced === at.reset) return;
+  announced = at.reset;
+  const m = limitPush(at.reset);
+  alert.send(m.body, undefined, { title: m.title }).catch(() => false);
+}
+function readHeaders(head) {
+  const remaining = Number(head['x-ratelimit-remaining']), limit = Number(head['x-ratelimit-limit']), reset = Number(head['x-ratelimit-reset']) * 1000;
+  if (head['x-ratelimit-remaining'] === undefined || !Number.isFinite(remaining) || !(limit > 0) || !Number.isFinite(reset)) return;
+  const live = budget.remaining !== null && budget.reset && Date.now() < budget.reset;
+  if (live && remaining / limit > budget.remaining / budget.limit) return;
+  Object.assign(budget, { remaining, limit, reset });
+  announce();
+}
 async function readLimit() {
   const r = await exec(['api', 'rate_limit'], { timeout: 10000, quiet: true });
   if (r.err) return;
   try {
     const res = JSON.parse(r.stdout).resources;
     const tight = ['core', 'graphql'].map((k) => res[k]).filter((x) => x && Number.isFinite(x.remaining) && x.limit > 0).sort((a, b) => a.remaining / a.limit - b.remaining / b.limit)[0];
-    if (tight) Object.assign(budget, { remaining: tight.remaining, limit: tight.limit, reset: tight.reset * 1000 });
+    if (tight) { Object.assign(budget, { remaining: tight.remaining, limit: tight.limit, reset: tight.reset * 1000 }); announce(); }
   } catch (e) { return; }
 }
 function spacing() {
@@ -82,7 +141,7 @@ function spacing() {
   return share >= 0.5 ? 1 : share >= 0.25 ? 2 : share >= 0.1 ? 4 : 8;
 }
 function paused() {
-  return budget.remaining !== null && budget.remaining < 100 && !!budget.reset && Date.now() < budget.reset;
+  return budget.remaining !== null && !!budget.limit && budget.remaining / budget.limit < LOW_SHARE && !!budget.reset && Date.now() < budget.reset;
 }
 const budgetNote = () => (budget.remaining === null ? '' : ' ' + budget.remaining + ' of ' + budget.limit + ' calls left' + (spacing() > 1 ? ', polling ' + spacing() + ' times slower' : '') + (paused() ? ', paused until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z' : '') + '.');
 
@@ -100,7 +159,7 @@ function pr(link, cwd?, opts?) {
   if (have && !o.fresh && (age < freshMs(link) || (have.until && now < have.until) || paused())) return Promise.resolve(have.value);
   if (held) return Promise.reject(new Error('GitHub\'s hourly limit is nearly used up, so the relay waits until ' + new Date(budget.reset).toISOString().slice(11, 16) + 'Z'));
   if (flights.has(link) && !o.fresh) return flights.get(link);
-  const p = run(['pr', 'view', link, '--json', FIELDS], { cwd, timeout: 30000 }).then((out) => {
+  const p = run(['pr', 'view', link, '--json', FIELDS], { cwd, timeout: 30000, reserve: !!(o.fresh && o.reserve) }).then((out) => {
     const value = JSON.parse(out);
     if (flights.get(link) === p) views.set(link, { at: Date.now(), value });
     return value;
@@ -136,6 +195,10 @@ async function files(link, head, cwd?) {
   return list;
 }
 
+async function diff(link, cwd?) {
+  return run(['pr', 'diff', link], { cwd });
+}
+
 const ETAG_MAX = 300, ETAG_BYTES = 24 * 1024 * 1024, ETAG_KEEP_MS = 60 * 60 * 1000, MAX_PAGES = 100;
 const etags = new Map();
 let etagBytes = 0, notModified = 0;
@@ -169,6 +232,7 @@ async function pages(route, opts: Record<string, any> = {}): Promise<any> {
     const known = etags.get(key);
     const r = await exec(['api', '-i', ...(known ? ['-H', 'If-None-Match: ' + known.etag] : []), url], opts);
     const got = headOf(r.stdout);
+    readHeaders(got.head);
     let body, next;
     if (got.status === 304 && known) {
       notModified++;
@@ -202,4 +266,4 @@ if (process.env.RELAY_GH_BUDGET !== 'off') {
 
 const notModifiedCount = () => notModified;
 const madeCount = () => made;
-export { madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, usage, spacing, paused, waiting, onPerson, readLimit, budget, FIELDS };
+export { sortOf, SORTS, tap, madeCount as made, notModifiedCount as notModified, pages, seed, due, count, exec, run, said, pr, shared, forget, files, diff, usage, spacing, paused, waiting, onPerson, readLimit, budget, limitOf, limitPush, FIELDS };

@@ -47,7 +47,9 @@ const TESTS: Record<string, string[]> = {
   'manager-jams-plan': ['manager-jams'],
   'manager-retro-plan': ['manager-retro'],
   'moves-outcome-plan': ['moves-outcome'],
+  'pause-months-plan': ['pause-months'],
   'ready-plan': ['ready'],
+  'rework-plan': ['rework'],
   'uptime-plan': ['room-uptime'],
 };
 const SWAPS: Record<number, string> = {

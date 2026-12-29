@@ -5,7 +5,7 @@
 // log gets a jam passed to the person. An item the Lead acts on (a jam written with by: Lead and the same PR or
 // ticket) is cleared: its jam carries since, the time it was first seen. An item the Lead stops naming for
 // GONE_MS leaves the list, and if it was never acted on and never passed on, the jam log gets a jam seen and never
-// acted on. The Metrics page's Lead section counts those (relay/metrics-plan.ts). The list is kept in memory, so
+// acted on. triedOf gives the Lead's last reason for each item, which Needs you shows as what the Lead tried. The Metrics page's Lead section counts those (relay/metrics-plan.ts). The list is kept in memory, so
 // a restart empties it.
 import { oneLine } from './clean.ts';
 import { localOnly } from './local-only.ts';
@@ -13,10 +13,9 @@ import * as config from './config.ts';
 import * as jams from './jams.ts';
 import { JAM_KINDS } from './metrics-plan.ts';
 import * as failuresModule from './failures.ts';
+import { PASSES, GONE_MS } from './stuck-rules.ts';
 
 const PASS_MS = Number(process.env.RELAY_STUCK_PASS_MS) >= 0 && process.env.RELAY_STUCK_PASS_MS !== undefined ? Number(process.env.RELAY_STUCK_PASS_MS) : 2 * 60 * 1000;
-const GONE_MS = 60 * 60 * 1000;
-const PASSES = 3;
 const MAX_ITEMS = 100;
 const store = new Map();
 const items = (channel) => store.get(channel) || store.set(channel, new Map()).get(channel);
@@ -74,6 +73,8 @@ function sweep() {
 }
 const passedOf = (channel) => [...items(channel).values()].filter((x) => x.passed).map((x) => ({ item: x.item, why: x.why, passes: x.passes, kind: x.kind }));
 
+const triedOf = (channel) => Object.fromEntries([...items(channel).values()].map((x) => [x.item, x.why]));
+
 async function handle(req, res, channel, rest, ctx) {
   if (rest !== '/stuck') return false;
   const deny = localOnly(req, ctx.port);
@@ -87,4 +88,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 function begin() { setInterval(sweep, 60 * 1000).unref(); }
 
-export { handle, report, acted, firstSeen, passedOf, sweep, begin, PASSES };
+export { handle, report, acted, firstSeen, passedOf, triedOf, sweep, begin, PASSES };

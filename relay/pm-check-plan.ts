@@ -3,12 +3,16 @@
 // plan() answers one of:
 //   { do: 'hold', answer, action, ids, why }   a clear answer: the relay holds the ticket with the evidence and the PM is not asked.
 //                                              answer is not-needed (action close) or duplicate (action merge, ids the ticket to keep).
+//                                              proposeOnly is true for a done twin: done work cannot hold new work, so the relay only proposes it to the
+//                                              person, at every PM trust level, and never carries it out.
 //   { do: 'ask-pm', facts }                    nothing clear: the PM is asked, and facts is one line of what the relay searched, for the brief.
 // Done on main: a merged pull request names the ticket (a "Ticket: #id" line in its body, "id:" at the start of its title,
 // or a closing keyword before #id), or a commit on main starts its subject with "id:". Only pull requests and commits dated
 // after the ticket was filed count. Duplicate: relay/filing-plan.ts closeTo() (the title match of ticket filing, with a
 // "(part N of M)" suffix cut) against the open and recently done tickets of the same repo, when the other ticket is older, or
-// started or done, and neither waits for the other. Below the Hold rung the PM only advises, so nothing is held.
+// started or done, and neither waits for the other, and the new ticket's body does not name the other by number (a "Follow-up of N"
+// is never merged into N, nor into any ticket the body names). Below the Hold rung the PM only advises, so nothing is held.
+// A twin the PM already answered for this ticket (a pm-advice naming it with --of) is settled: it is never proposed again, and another twin still is.
 // A read that failed (null) is said in the facts line, and never counts as an answer.
 import { closeTo } from './filing-plan.ts';
 import { oneLine } from './clean.ts';
@@ -38,15 +42,18 @@ function doneOnMain(ticket, merged, log) {
   return commit ? { how: 'commit ' + String(commit.sha).slice(0, 10) + ' on main: "' + oneLine(commit.subject, 80) + '"' } : null;
 }
 
-function twinOf(ticket, tickets, now) {
+const namesByNumber = (body, id) => new RegExp('(?<![\\w.-])#?' + escape(id) + '(?![\\w-])').test(String(body || ''));
+
+function twinOf(ticket, tickets, now, settled: string[] = []) {
   const mine = Object.assign({}, ticket, { title: stripPart(ticket.title) });
   let best = null;
   for (const t of tickets || []) {
-    if (t.id === ticket.id || t.repo !== ticket.repo) continue;
+    if (t.id === ticket.id || t.repo !== ticket.repo || settled.includes(t.id)) continue;
     const recent = t.status === 'done' && now - Date.parse(t.createdAt) <= RECENT_DAYS * DAY;
     if (!CODE_OPEN.includes(t.status) && !recent) continue;
     if ((ticket.blockedBy || []).includes(t.id) || (t.blockedBy || []).includes(ticket.id)) continue;
     const older = !ticket.createdAt || !t.createdAt || Date.parse(t.createdAt) < Date.parse(ticket.createdAt);
+    if (namesByNumber(ticket.body, t.id)) continue;
     if (!older && t.status !== 'started' && t.status !== 'done') continue;
     const score = closeTo(mine, Object.assign({}, t, { title: stripPart(t.title) }));
     if (score !== null && (!best || score > best.score)) best = { score, t };
@@ -54,14 +61,14 @@ function twinOf(ticket, tickets, now) {
   return best && best.t;
 }
 
-function plan({ ticket, rung, merged, log, tickets, now }: { ticket: any; rung: number; merged: any[] | null; log: any[] | null; tickets: any[]; now: number }) {
+function plan({ ticket, rung, merged, log, tickets, now, settled = [] }: { ticket: any; rung: number; merged: any[] | null; log: any[] | null; tickets: any[]; now: number; settled?: string[] }) {
   const searched = merged === null && log === null ? 'The relay could not search merged pull requests or the log of main for ' + ticket.id + '.'
     : 'The relay searched ' + (merged === null ? 'no pull requests (the read failed)' : 'the merged pull requests') + ' and ' + (log === null ? 'no log of main (the read failed)' : 'the log of main') + ' for ' + ticket.id + ' ("Ticket: #' + ticket.id + '", "' + ticket.id + ':", closing keywords): nothing names it.';
-  const twin = twinOf(ticket, tickets, now);
+  const twin = twinOf(ticket, tickets, now, settled);
   const done = doneOnMain(ticket, merged, log);
   if (rung >= HOLD_RUNG) {
     if (done) return { do: 'hold', answer: 'not-needed', action: 'close', ids: [], why: oneLine('Already on main, found by the relay with no PM turn: ' + done.how + '.', 400) };
-    if (twin) return { do: 'hold', answer: 'duplicate', action: 'merge', ids: [twin.id], why: oneLine('Same work as ' + twin.id + ' (' + twin.status + '), found by the relay with no PM turn: "' + oneLine(twin.title, 80) + '" matches "' + oneLine(ticket.title, 80) + '".', 400) };
+    if (twin) return { do: 'hold', answer: 'duplicate', action: 'merge', ids: [twin.id], proposeOnly: twin.status === 'done', why: oneLine('Same work as ' + twin.id + ' (' + twin.status + '), found by the relay with no PM turn: "' + oneLine(twin.title, 80) + '" matches "' + oneLine(ticket.title, 80) + '".', 400) };
   }
   const facts = [done ? 'The relay found it may be done: ' + done.how + '.' : searched, twin ? 'Its title is close to ' + twin.id + ' (' + twin.status + '): "' + oneLine(twin.title, 80) + '".' : 'No open or recently done ticket has a close title.'].join(' ');
   return { do: 'ask-pm', facts };

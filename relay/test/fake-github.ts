@@ -96,6 +96,7 @@ function handle() {
     issue.updated_at = now(); return view(issue);
   }
   if (method === 'PATCH') {
+    if (input.state === 'closed' && issue.state === 'closed' && fs.existsSync(path.join(dir, 'refuse-repeat-close'))) { status = 422; return 'Validation Failed'; }
     takeRace(issue, 'before');
     for (const k of ['title', 'body', 'state']) if (input[k] !== undefined) issue[k] = input[k];
     if (input.labels) issue.labels = label(input.labels);

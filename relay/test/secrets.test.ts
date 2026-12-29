@@ -11,8 +11,12 @@ const HOOKS = path.resolve(import.meta.dirname, '..', '..', '.githooks');
 const AWS = 'AKIA' + 'ABCDEFGHIJKLMNOP';
 const GITHUB = 'ghp' + '_' + 'a'.repeat(36);
 const CLAUDE = 'sk' + '-ant-' + 'a'.repeat(30);
+const ATLASSIAN = 'ATATT' + '3xFfGF0' + 'a'.repeat(40);
 const PEM = '-----BEGIN RSA ' + 'PRIVATE KEY-----';
 const ROOMKEY = '3f9a' + 'c27d41be86a05c9d1e72';
+const DBWORD = 'correct' + '-horse-battery';
+const PGPW = ['POSTGRES', 'PASSWORD'].join('_');
+const PGURL = ['RELAY_DATABASE', 'URL'].join('_');
 const WORD = 'hunter2' + 'hunter2';
 
 function attempt(file, text) {
@@ -34,6 +38,7 @@ const stopped = {
   'an AWS key': ['a.js', 'const k = "' + AWS + '";\n'],
   'a GitHub token': ['a.md', 'token ' + GITHUB + '\n'],
   'an Anthropic key': ['a.sh', 'export KEY=' + CLAUDE + '\n'],
+  'an Atlassian API token': ['a.md', 'RELAY_JIRA_TOKEN=' + ATLASSIAN + '\n'],
   'a private key': ['a.txt', PEM + '\n'],
   'a quoted password': ['a.js', 'const password = "' + WORD + '";\n'],
   'an unquoted password in config': ['a.yml', 'db_password: ' + WORD + '1!\n'],
@@ -51,6 +56,10 @@ const stopped = {
   'RELAY_KEY set to a backtick value': ['a.md', 'RELAY_KEY=`' + ROOMKEY + '`\n'],
   'a key field in JSON': ['a.json', '{ "key": "' + ROOMKEY + '" }\n'],
   'a key field in code': ['a.js', "const cfg = { key: '" + ROOMKEY + "' };\n"],
+  'a database connection string with a short password': ['a.env.md', PGURL + '=postgres://building58:pw@postgres:5432/building58\n'],
+  'the database password in .env style': ['a.md', PGPW + '=' + DBWORD + '\n'],
+  'the database password in YAML': ['a.yml', '    ' + PGPW + ': "' + DBWORD + '"\n'],
+  'a database password that starts like a placeholder word': ['a.md', PGPW + '=testing-' + DBWORD + '\n'],
   'a .env file': ['.env', 'A=1\n'],
   'a nested key file': ['deploy/server.pem', 'x\n'],
   'an .envrc': ['.envrc', 'export A=1\n']
@@ -70,6 +79,8 @@ const allowed = {
   'key fields that are not room keys': ['a.js', "save({ key: 'review-limit', key: 'one shared secret', key: 'workflow-push ' + t, key: 'abcdefghijklmnopqrst' });\n"],
   'YAML placeholders': ['a.yml', 'RELAY_KEY: <your relay key>\nRELAY_KEY: ${RELAY_KEY}\nrelay_key: pick-a-key\nRELAY_KEY:\n'],
   'capital and spaced placeholders': ['a.md', 'http://x/?KEY=<your key>\nkey = "test-key-for-the-relay-tests"\nconst o = { key: `review-limit` };\n'],
+  'database placeholders': ['a.yml', [PGPW + ': ${' + PGPW + ':?Set it in .env}', PGPW + '=', PGPW + '=<your password>', PGURL + '=postgres://USER@HOST:5432/building58', PGURL + '=postgres://USER:${PW}@HOST/db'].join('\n') + '\n'],
+  'a database test password': ['a.md', PGPW + '=test-password\n'],
   'a .env.example': ['.env.example', 'A=\n'],
   'an .envrc.example': ['.envrc.example', 'export A=\n']
 };
@@ -131,6 +142,17 @@ test('--diff passes once a later commit takes the secret out, and says the key i
   try {
     assert.strictEqual(scan(b.repo, '--diff', b.shas[0]).ok, true);
     assert.match(scan(b.repo, '--diff', b.shas[0], b.shas[1]).err, /history/);
+  } finally { b.done(); }
+});
+
+test('--history names history-allowed.txt and its line format for a false alarm, and does not say to edit the line', () => {
+  const b = branch([{ 'a.js': 'const k = "' + AWS + '";\n' }, { 'a.js': 'x\n' }]);
+  try {
+    const r = scan(b.repo, '--history');
+    assert.strictEqual(r.ok, false);
+    assert.match(r.err, /\.githooks\/history-allowed\.txt/);
+    assert.match(r.err, /first 10 characters of the commit, a space, file:line/);
+    assert.ok(!r.err.includes('secret-check: allow'));
   } finally { b.done(); }
 });
 

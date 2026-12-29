@@ -187,10 +187,10 @@ test('by label, a long Triage or Ready column folds into one group per label, A 
   assert.deepStrictEqual(groupsOf('ready', cards).map((x) => x.label), ['Normal'], 'by priority unless asked');
 });
 
-test('issueLinkOf gives a GitHub issue link as Issue #n, and nothing for any other address', () => {
+test('issueLinkOf gives a GitHub issue link as Issue #n, another store\'s https link as Ticket id, and nothing for any other address', () => {
   const m = model();
   assert.deepStrictEqual(m.issueLinkOf({ issueUrl: 'https://github.com/o/r/issues/12' }), { url: 'https://github.com/o/r/issues/12', text: 'Issue #12' });
   assert.strictEqual(m.issueLinkOf({}), null);
   assert.strictEqual(m.issueLinkOf({ issueUrl: 'javascript:alert(1)' }), null);
-  assert.strictEqual(m.issueLinkOf({ issueUrl: 'https://example.com/o/r/issues/1' }), null);
+  assert.deepStrictEqual(m.issueLinkOf({ id: 'B58-123', issueUrl: 'https://acme.atlassian.net/browse/B58-123' }), { url: 'https://acme.atlassian.net/browse/B58-123', text: 'Ticket B58-123' });
 });

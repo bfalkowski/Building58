@@ -6,7 +6,7 @@
 // edits not yet committed count. It skips binary files. A secret already on main, or one from before
 // the check existed, is found. CI's Secret scan job runs it.
 // With --history, it reads every line any commit on any branch ever added, so a key that was committed and
-// later removed is found. The weekly security scan runs it (the Security scan workflow).
+// later removed is found. The weekly security scan runs it (.github/workflows/security.yml).
 // It never prints the value it found, so the secret does not end up in a terminal or a log.
 // A false alarm: put "secret-check: allow" on that line. Skip it once: git commit --no-verify.
 import fs from 'fs';
@@ -18,9 +18,12 @@ const RULES = [
   ['an AWS access key', /\b(AKIA|ASIA)[0-9A-Z]{16}\b/],
   ['a GitHub token', /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b/],
   ['an Anthropic or OpenAI key', /\bsk-[A-Za-z0-9_-]{20,}/],
+  ['an Atlassian API token', /\bATATT[A-Za-z0-9_=-]{20,}/],
   ['a Slack token', /\bxox[abeprs]-[A-Za-z0-9-]{10,}/],
   ['a Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
   ['a Stripe key', /\b[sr]k_live_[0-9A-Za-z]{16,}/],
+  ['a database connection string with a password', /\bRELAY_DATABASE_URL["']?\s*[=:]\s*["'`]?[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"$<{]+@/i],
+  ['the database password', /\bPOSTGRES_PASSWORD["']?\s*[=:]\s*["'`]?(?![\s"'`$<{?]|(?:pick-a-|your[-_]|my[-_]|(?:test|fake|dummy|example|changeme|placeholder)(?![a-z0-9]))|\*)[^\s"'`]/i],
   ['a password in a URL', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:[^\s/@'"$<{]{3,}@[^\s/]/i]
 ];
 // NAME = "value" or NAME=value. The value is judged by looksReal, since most of these in code are not secrets.
@@ -140,7 +143,7 @@ function main() {
       console.error('Commits in this repo\'s history add what looks like a secret:\n');
       for (const f of found) console.error('  ' + f);
       console.error('\nReplace the key at its source: it stays in the history after a new commit takes it out.');
-      console.error('A false alarm? Add "secret-check: allow" to that line. (' + path.basename(import.meta.filename) + ' --history)');
+      console.error('A false alarm? A past commit cannot change, so add a line to .githooks/history-allowed.txt: the first 10 characters of the commit, a space, file:line.');
       process.exit(1);
     }
     console.log('Secret scan: no secrets in the history.');
@@ -195,4 +198,4 @@ function main() {
   }
 }
 if (import.meta.main) main();
-export { checkLine, tracked };
+export { checkLine, tracked, FILES };

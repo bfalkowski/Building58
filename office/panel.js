@@ -1,6 +1,7 @@
 // The busy count beside the scene, the feed of what happened, and the controls under the scene. Which
 // session is picked for the Claude Code panel is kept here (office:pick). The seats and the workers row
-// are office/front-view.js. Uses the public API in window.run.
+// are office/front-view.js. Uses the public API in window.run. Until the feed has its first line, it shows Loading
+// (shared/loading.js). When the room cannot start, the feed says so and what to do.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -8,6 +9,7 @@
   const feed = $('feed'), busyEl = $('busy'), hudBusy = $('hud-busy');
   if (!run) {
     busyEl.textContent = 'unavailable';
+    window.Loading.fail(feed, 'The room did not start, so there is no activity to show. Reload the page. If this stays, open the browser console and read the first error.');
     document.querySelectorAll('.toolbar button:not(#radio-btn, #radio-next), .toolbar select').forEach((b) => { b.toggleAttribute('disabled', true); });
     return;
   }
@@ -36,7 +38,9 @@
   }
 
   let count = 0;
+  window.Loading.show(feed);
   function add(text, cls, clock) {
+    window.Loading.hide(feed);
     const li = document.createElement('li'); if (cls) li.className = cls;
     const t = document.createElement('span'); t.className = 't'; t.textContent = (clock || '').replace(' ', '');
     const m = document.createElement('span'); m.textContent = text;

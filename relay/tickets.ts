@@ -6,15 +6,37 @@
 // See relay/test/main-red-rule.test.ts.
 // A second exception, The PM may approve (setting pmMayApprove, empty by default): the standing PM moves a Triage ticket of a listed kind
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
+// startByAssignee (a Jira store with RELAY_JIRA_ROOM_USER set, relay/jira-assign.ts) moves a ticket a person assigned to the room's user to Ready, approvedVia assignee, with a note.
+// approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket. renewApproval gives a low ticket whose approval is over 14 days old a fresh one (approvedVia auto) after the PM check said start (relay/autopilot.ts renewOld).
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
+//
+// A hold the person sets has a reason and a look again day (holdReason, holdUntil, relay/ticket-hold.ts): a day with none given is 7 days on, and on that day Needs you gets one item (hold-look). The standing PM may clear a hold, with a why, only from that day on (the edit route with mark null alone). A ticket marked container (the person only) is an epic: heldBack says so, and no start, Autopilot's or the person's, takes it.
+//
+// A ticket that holds (a proposal waits for the person, or the person marked it hold) has a row in the work table (relay/waits.ts): the ticket store's update writes or drops it in the same save, and the first list of a channel adds the rows of holds found at start.
+//
+// A session's create is not a filing: for a Dev, a reviewer or the Lead, file() adds a proposal to relay/proposals.ts and answers 202 with
+// "Proposed to the PM as P<n>". The PM decides it through POST /proposals/{id} (decideProposal): file (Ready for a kind The PM may approve allows,
+// Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
+// Not proposed: the person's own create, the PM's, the manager's, the relay's, a jam, and a ticket the red-main rule files. RELAY_PROPOSALS=0 turns it off for the tests.
+// A proposal the PM leaves past its limit is filed in Triage by the relay (sweepProposals). // Each new proposal wakes the PM, and relay/proposal-wait.ts puts one with no decision on Needs you after 30 minutes.
+// See relay/test/proposals.test.ts.
 //
 // Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
 // and blockers, still blocks what waits for it, and nothing starts it: the start routes take a Ready ticket only. Only the person
 // parks a ticket or takes it out (to triage, ready or rejected); a session's token gets 403. See relay/test/parked.test.ts.
+// The person may park it with a wake condition (wake: { kind, target }, a date, a PR merging, a run passing or a ticket closing): when it is met, Needs you gets one item and the ticket stays Parked. See relay/wake.ts and relay/test/wake-route.test.ts.
 //
 // In the GitHub store a started ticket has builtFrom: { at, changed }, the time of the text its Dev was briefed
 // with and which of title and body the issue has changed since. POST /tickets/{id}/send-change (the person only)
 // reads the issue again, keeps that text as the one built from, and saves a message with it for the Dev's session.
+//
+// The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
+//
+// With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
+// Jira comments for evidence (when the PR opens and at each reviewed head), each review verdict (hooks.reviewVerdict) and the CI line at the merge are sent by the same commentOnJira (ticket 2257, part 2).
+// With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts) and puts the PR on the issue as a remote link (relay/jira-links.ts), and also while Jira is the mirror (RELAY_TICKET_MIRROR=jira), through the mirror queue.
+// A started ticket with a Jira key (the id with the Jira store, the mirror's id with the mirror) gets the key in its branch name and at the start of its PR title (relay/jira-key.ts, ticket 2258 part 2); with none, as before.
+// With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
 // Where tickets are kept is up to the store: see relay/ticket-stores/local.ts. RELAY_TICKET_STORE may still name a
 // store by its .js name from before the move to TypeScript: when that file is gone and a .ts file is beside it,
@@ -22,6 +44,17 @@
 // The store is loaded with createRequire, not import, because it is a file named at run time and the relay needs it
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
+import * as ticketMirror from './ticket-mirror.ts';
+import * as jiraKeys from './jira-key.ts';
+import * as jiraStart from './jira-start.ts';
+import * as jiraOutbox from './jira-outbox.ts';
+import * as jiraComments from './jira-comments.ts';
+import * as jiraLinks from './jira-links.ts';
+import * as jiraAttachments from './jira-attachments.ts';
+import * as jiraBoard from './jira-board.ts';
+import * as ticketCompare from './ticket-compare.ts';
+import * as ticketCutover from './ticket-cutover.ts';
+import * as storeHealth from './store-health.ts';
 import * as kindLabel from './kind-label.ts';
 import { closeComment } from './close-comment.ts';
 import { createRequire } from 'node:module';
@@ -39,8 +72,11 @@ import * as history from './ticket-history.ts';
 import * as config from './config.ts';
 import * as pmNotes from './pm-notes.ts';
 import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
+import * as wakeModule from './wake.ts';
+import { wakeFrom } from './wake.ts';
+import { holdFrom, lookAgainOf, pmMayClear, containerWhy } from './ticket-hold.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
-import { heldBack, approvalOld, proposalWords } from './autopilot-plan.ts';
+import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
@@ -49,14 +85,24 @@ import * as askSession from './ask-session.ts';
 import * as metrics from './metrics.ts';
 import * as trust from './pm-trust.ts';
 import * as pmApproveModule from './pm-approve.ts';
+import * as autoApprove from './auto-approve.ts';
+import * as blockers from './blockers.ts';
+import * as jiraAssign from './jira-assign.ts';
 import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
 import * as replacedMarks from './replaced-marks.ts';
+import * as waits from './waits.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as proposals from './proposals.ts';
+import * as waitLadder from './wait-ladder.ts';
+import * as proposalWait from './proposal-wait.ts';
 import * as mainCi from './main-ci.ts';
+import * as pipeline from './pipeline.ts';
+import * as followPlan from './ticket-follow-plan.ts';
+import { settled } from './settled.ts';
 import * as needsYouModule from './needs-you.ts';
 import * as mainRedModule from './main-red.ts';
 import * as metricsModule from './metrics.ts';
@@ -65,10 +111,18 @@ import * as failuresModule from './failures.ts';
 import * as jamsModule from './jams.ts';
 import * as skillsModule from './skills.ts';
 import * as rulesModule from './rules.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import * as receipt from './receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as chatModule from './chat.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
+import * as headToHead from './head-to-head.ts';
 import * as words from './words.ts';
+import { isTicketId } from './ticket-id.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
 const PRIORITIES = ['high', 'normal', 'low'];
@@ -127,16 +181,62 @@ const storeFile = (file) => (file.endsWith('.js') && !fs.existsSync(file) && fs.
 
 function openStore() {
   const spec = process.env.RELAY_TICKET_STORE || 'local';
+  if (spec === 'jira') return require('./ticket-stores/jira.ts').open();
   return require(spec === 'local' ? './ticket-stores/local.ts' : storeFile(path.resolve(spec))).open();
 }
-const store = openStore();
+const firstStore = openStore();
+const secondStore = ticketMirror.open(process.env.RELAY_TICKET_MIRROR, { load: require, resolve: (p) => storeFile(path.resolve(p)) });
+const cutover = ticketCutover.open();
+const swapped = secondStore ? cutover.settle(ticketMirror.fileOf()) : false;
+const chosen = swapped ? secondStore : firstStore;
+const outbox = !swapped && jiraStart.isJira(process.env.RELAY_TICKET_STORE) ? jiraOutbox.wrap(chosen) : null;
+const store = outbox || chosen;
+if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
+function commentOnJira(sink) {
+  const links = jiraLinks.create({ sink });
+  const attachments = jiraAttachments.create({ sink });
+  const comments = jiraComments.create({ store: sink, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
+  const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
+  const prOf = async (task) => {
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '')) return null;
+    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup,title,state,headRefName,mergeCommit,files'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
+  };
+  const link = async (channel, task) => {
+    const pr = await prOf(task);
+    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
+  };
+  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) { await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); await attachments.observe(channel, task, { body: pr.body }); } };
+  const merged = async (channel, task) => {
+    const pr = await prOf(task);
+    if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
+  };
+  hooks.taskEvents.on('created', comment('created'));
+  hooks.taskEvents.on('pr', (channel, task) => { comment('pr')(channel, task); link(channel, task).catch(() => {}); evidence(channel, task).catch(() => {}); });
+  hooks.taskEvents.on('state', (channel, task) => { comment('state')(channel, task); if (task.pr) link(channel, task).catch(() => {}); if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) merged(channel, task).catch(() => {}); });
+  hooks.reviewVerdict((channel, pr, v) => {
+    const task = tasks.list(channel).find((x) => x.pr === pr);
+    if (!task) return;
+    evidence(channel, task, v.commit).then(() => comments.review(channel, task, v)).catch(() => {});
+  });
+}
+if (outbox) commentOnJira(store);
 const updateOf = store.update.bind(store);
 store.update = async (project, id, changes, options?) => {
   const closeNote = closeComment(changes, options && options.pr, Date.now());
   const now = await updateOf(project, id, changes, closeNote ? Object.assign({}, options, { closeNote }) : options);
+  if (now && changes && ('proposal' in changes || 'mark' in changes || changes.status)) waits.syncTicket(project, now);
   if (now && changes && changes.status === 'done' && now.status === 'done' && now.closedAs !== 'replaced') for (const fn of hooks.ticketDone.fns) { try { fn(project, now, null, Date.now()); } catch (e) { console.error('A ticket done callback failed: ' + e.message); } }
   return now;
 };
+
+const mirrorStore = secondStore ? (swapped ? firstStore : secondStore) : null;
+const mirror = mirrorStore ? ticketMirror.attach(store, mirrorStore) : null;
+if (mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR)) commentOnJira({ addNote: async (channel, id, note) => { mirror.comment(channel, id, note); }, putLink: async (channel, id, link) => { mirror.link(channel, id, link); }, putAttachment: async (channel, id, file) => { mirror.attachment(channel, id, file); } });
+if (mirror) mirror.kick();
+cutover.alias(store);
+const mirrorCompare = mirror ? ticketCompare.create(store, mirrorStore, mirror) : null;
+if (mirrorCompare) storeHealth.setMirror(mirrorCompare.view, mirror.trouble);
+if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.begin();
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
@@ -152,28 +252,72 @@ async function partsOwed(channel, task, ticket) {
     if (text === null) return null;
     prTexts.set(link, text);
   }
-  const line = parts.owed(ticket, await store.list(channel), prTexts.get(link));
-  if (line) partsHeld.set(key, line); else partsHeld.delete(key);
+  const all = await store.list(channel), text = prTexts.get(link);
+  const line = parts.owed(ticket, all, text);
+  if (line) { partsHeld.set(key, line); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else { partsHeld.delete(key); dropAsk(channel, ticket); }
   return line;
 }
-const closeStatus = async (channel, task, ticket) => (task.state === 'done' && !(await partsOwed(channel, task, ticket)) ? 'done' : 'started');
+const PARTS_FROM = { role: 'relay', sessionId: null };
+const partsTitle = (ticket, m) => 'File the missing later parts of ' + ticket.id + (m ? ' (part ' + m.n + ' of ' + m.of + ')' : '');
+function dropAsk(channel, ticket) {
+  for (const p of proposals.waiting(channel)) if (p.source === 'relay' && p.title.startsWith(partsTitle(ticket, null) + ' (')) proposals.decide(channel, p.id, { outcome: 'dropped', why: 'The later parts of ' + ticket.id + ' are on the Board now.' });
+}
+function askForParts(channel, ticket, m) {
+  if (!m || !proposals.enabled()) return;
+  const title = partsTitle(ticket, m);
+  if (proposals.decidedOf(channel).some((p) => p.title === title)) return;
+  const text = ticket.id + ' "' + oneLine(ticket.title, 80) + '" merged as part ' + m.n + ' of ' + m.of + ', and ' + m.short + ' of the ' + m.need + ' later parts is not a ticket on the Board. The code is on main, so the tickets it blocks already start. File each missing part as a ticket blocked by the part before it, and ' + ticket.id + ' closes.';
+  addProposal(channel, { title, text, priority: ticket.priority || 'normal', repo: ticket.repo, base: ticket.base, blockedBy: [ticket.id], shapes: [], kind: null, labels: [], fromPr: null }, PARTS_FROM);
+}
+const onJira = [firstStore, secondStore].some((s) => s && s.name === 'jira');
+const boardOf = (channel, task): { stage?: string | null; worker?: string | null } => (onJira ? jiraBoard.changeOf(task, terminal.all(channel)) : {});
+const boardSent = new Map();
+const boardKey = (channel, task) => channel + '/' + task.ticket + ' ' + task.ticketAt;
+async function boardSync(channel, task) {
+  if (!onJira || !task || !task.ticket || task.state === 'done') return;
+  const change = jiraBoard.changeOf(task, terminal.all(channel)), key = boardKey(channel, task), text = JSON.stringify(change);
+  if (!change.worker || boardSent.get(key) === text) return;
+  boardSent.set(key, text);
+  try {
+    const t = await store.get(channel, task.ticket);
+    if (!t || t.createdAt !== task.ticketAt || t.status !== 'started') { boardSent.delete(key); return; }
+    await store.update(channel, t.id, change);
+  } catch (e) { boardSent.delete(key); if (!e.waits) console.error('Ticket store (' + store.name + ') could not show who works on ' + task.ticket + ': ' + e.message); }
+}
+hooks.sessionNamed((channel, t) => {
+  const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : (t.reviewOf || t.role === 'reviewer') && (t.reviewOf || t.pr) ? tasks.list(channel).find((x) => x.pr && x.pr === (t.reviewOf || t.pr)) : null;
+  boardSync(channel, task);
+});
+const closeChange = async (channel, task, ticket) => {
+  const owes = task.state === 'done' ? await partsOwed(channel, task, ticket) : null;
+  return { status: task.state === 'done' && !owes ? 'done' : 'started', codeOnMain: task.state === 'done' && !!owes, ...boardOf(channel, task) };
+};
 
 hooks.taskEvents.on('state', async (channel, task) => {
   if (!task.ticket) return;
+  if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) {
+    for (const side of headToHead.pairOf(tasks.list(channel), task)) if (side !== task && side.state !== 'done') tasks.setState(channel, side, 'done', 'relay', 'The other side of the head-to-head merged, so this side is closed.');
+  }
   try {
     const t = await store.get(channel, task.ticket);
-    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) await store.update(channel, t.id, { status: await closeStatus(channel, task, t) }, { pr: task.pr });
+    if (t && t.createdAt === task.ticketAt && !(task.state === 'done' && notNeededOf(t))) {
+      const change = await closeChange(channel, task, t);
+      await store.update(channel, t.id, change, { pr: task.pr });
+      if (onJira) boardSent.set(boardKey(channel, task), JSON.stringify({ stage: change.stage, worker: change.worker }));
+    }
   } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + '): ' + e.message); }
 });
 
 hooks.taskClean(async (channel, task) => {
   if (!task.ticket) return;
-  const t = await store.get(channel, task.ticket);
-  const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
-  if (!t || t.createdAt !== task.ticketAt || notNeededOf(t)) return;
-  await store.update(channel, t.id, { status: 'done' }, { pr: task.pr });
-  if (!prs.length) return;
-  try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
+  try {
+    const t = await store.get(channel, task.ticket);
+    const prs = [...new Set((task.history || []).filter((h) => h.type === 'pr' && h.pr).map((h) => h.pr).concat(task.pr ? [task.pr] : []))];
+    if (!t || t.createdAt !== task.ticketAt || notNeededOf(t)) return;
+    await store.update(channel, t.id, { status: 'done' }, { pr: task.pr });
+    if (!prs.length) return;
+    try { await store.update(channel, t.id, { taskPrs: prs }); } catch (e) { console.error('Ticket store (' + store.name + ') could not keep the PRs of its task on ' + t.id + ', so Merged elsewhere will not refuse them: ' + e.message); }
+  } finally { settled('ticket:cleaned:' + task.ticket); }
 });
 
 hooks.taskUndo(async (channel, task) => {
@@ -196,11 +340,20 @@ function inTurn(channel, fn) {
 const clean = (v) => noHidden(keepLines(v)).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
-const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']);
+const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']).filter((id) => !all.find((x) => x.id === id).codeOnMain);
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
-const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : 0);
+const wakeFacts = (channel) => ({
+  pr: (pr) => { const owned = tasks.list(channel).filter((x) => x.pr === pr); if (chat.prMerged(channel, pr) || owned.some((x) => tasks.prMerged(channel, x))) return 'met'; const p = pipeline.of(pr); if (p && p.prState === 'MERGED') return 'met'; return p || chat.prClosed(channel, pr) || owned.length ? 'not-met' : null; },
+  run: (id) => mainCi.runOf(id),
+  ticket: (id) => { const s = typeof store.statusOf === 'function' ? store.statusOf(channel, id) : null; return s === null || s === undefined ? null : s === 'done' || s === 'rejected' ? 'met' : 'not-met'; }
+});
+const wakeStateOf = (channel, ticket, now) => (ticket.status === 'parked' && ticket.wake ? wakeModule.stateOf(ticket.wake, wakeFacts(channel), now) : null);
+const wakeItemsOf = (channel, now) => wakeModule.itemsOf(typeof store.parked === 'function' ? store.parked(channel) : [], wakeFacts(channel), now);
+const holdLookOf = (channel, now) => lookAgainOf(typeof store.held === 'function' ? store.held(channel) : [], now);
+const readyCountOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) ?? 0 : 0);
+const readySampleOf = (channel) => (typeof store.readyCount === 'function' ? store.readyCount(channel) : null);
 const changedWords = (fields) => 'the ' + fields.join(' and the ');
 const changedLine = (t) => (t.changedOnGitHub ? 'Changed on GitHub after you approved it: ' + changedWords(t.changedOnGitHub.fields) + '. Approve the new text, or reject it.' : null);
 const builtFromOf = (t) => (t.status === 'started' && t.builtFrom && t.builtFrom.at ? { at: t.builtFrom.at, changed: t.changedSinceStart ? t.changedSinceStart.fields.slice() : [] } : null);
@@ -210,24 +363,31 @@ const needsYouOf = (channel) => needsYouModule.boardOf(channel, Date.now());
 async function view(channel, ticket, all, needs?) {
   const task = tasks.ofTicket(channel, ticket);
   const { assignee, history: steps } = history.view(channel, ticket, task);
+  const sideBySide = task && task.headToHead ? (await metricsModule.headToHeadOf(channel, ticket))[0] : undefined;
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && ticket.approvedVia === 'PM' ? 'PM' : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { wakeState: wakeStateOf(channel, ticket, Date.now()), writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
     if (t.status !== 'started' && t.status !== 'done') continue;
     const task = tasks.ofTicket(channel, t);
-    const should = task && (task.state === 'done' && !notNeededOf(t) ? (t.status === 'started' ? await closeStatus(channel, task, t) : 'done') : 'started');
-    if (!should || should === t.status) continue;
-    try { Object.assign(t, await store.update(channel, t.id, { status: should }, { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
+    const done = !!task && task.state === 'done' && !notNeededOf(t) && t.status === 'started';
+    const change = done ? await closeChange(channel, task, t) : null;
+    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: !!change && change.status === 'started' });
+    if (!should || (should === t.status && !(change && !!change.codeOnMain !== !!t.codeOnMain))) continue;
+    try { Object.assign(t, await store.update(channel, t.id, Object.assign({ status: should }, change ? { codeOnMain: change.codeOnMain } : {}), { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
   return list;
 }
-const unmarked = new Set();
+const unmarked = new Set(), heldSeen = new Set();
 async function listAll(channel, options?) {
   let list = await store.list(channel, options);
+  if (!heldSeen.has(channel) && !options) {
+    heldSeen.add(channel);
+    waits.reconcileKind(channel, 'ticket', list.map((t) => ({ t, h: waits.ticketHold(t) })).filter((x) => x.h).map(({ t, h }) => ({ id: String(t.id), state: 'held', code: h.code, reason: h.reason })));
+  }
   if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
     if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel, options); }
   } else unmarked.add(channel);
@@ -295,7 +455,7 @@ async function closeAlert(channel, id, why) {
 }
 const MANAGER = { role: 'manager', cwd: '' };
 const noteAsManager = (channel, id, text) => addNote(channel, { id }, { text }, MANAGER);
-async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels }: Record<string, any>, agent) {
+async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, fromPr: givenPr, direct, counted }: Record<string, any>, agent) {
   const all = await listAll(channel);
   const { kind, error } = kindFrom(askedKind, all, agent);
   if (error) return error;
@@ -336,7 +496,8 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   const approvedOnes = agent ? shapes.filter((id) => all.find((t) => t.id === id).status !== 'triage') : [];
   if (approvedOnes.length) return [403, { ok: false, error: 'bad_shapes', message: 'A session names only tickets in Triage with --shapes. ' + approvedOnes.join(', ') + ' left Triage, so only the person can make ' + (approvedOnes.length > 1 ? 'them' : 'it') + ' wait for a design ticket.' }];
-  const fromPr = prOfAgent(channel, agent);
+  const fromPr = givenPr !== undefined ? givenPr : prOfAgent(channel, agent);
+  if (!direct && proposes(agent) && !redTest && kind !== JAM) return addProposal(channel, { title, text, priority, repo, base, blockedBy, shapes, kind, labels, fromPr }, agent);
   const sourceLabel = filingPlan.labelOf(source);
   const allLabels = sourceLabel && !labels.includes(sourceLabel) ? labels.concat(sourceLabel) : labels;
   if (agent && !redTest && all.filter((t) => t.status === 'triage').length >= MAX_TRIAGE) {
@@ -344,7 +505,12 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   }
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
-  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  const origin = fromPr ? tasks.list(channel).find((x) => x.ticket && typeof x.pr === 'string' && x.pr.toLowerCase() === String(fromPr).toLowerCase()) : null;
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  if (!isTicketId(ticket.id)) {
+    await store.update(channel, ticket.id, { status: 'rejected' }).catch(() => null);
+    return [502, { ok: false, error: 'bad_id', message: 'The ticket store gave the new ticket the id ' + JSON.stringify(String(ticket.id).slice(0, 80)) + ', which is not safe in a route or a branch name (letters, digits, dashes and underscores, 64 at most, a letter or digit first). The ticket is rejected.' }];
+  }
   history.add(channel, ticket, { stage: 'filed', by: ticket.createdBy }, agent || null);
   if (redTest) {
     try { await appendNote(channel, ticket.id, RELAYER, redTest.note); } catch (e) {
@@ -353,7 +519,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
     }
   }
   filed(channel, ticket, agent, ticket.createdAt);
-  if (agent) metricsModule.noteFiled(isDev(agent) ? 'dev' : String(agent.role || 'lead'));
+  if (agent && !counted && source !== 'relay') metricsModule.noteFiled(source);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
 function redMainTest(channel, t) {
@@ -375,6 +541,15 @@ function refused(channel, agent, title, limit, out) {
   console.log('Ticket refused by ' + limit + ' from ' + oneLine(agentName(agent), 60) + ': ' + oneLine(title, 120));
   metricsModule.noteRefused(limit);
   return [429, out];
+}
+const proposes = (agent) => proposals.enabled() && !!agent && !['pm', 'coo', 'security', 'manager', 'relay'].includes(agent.role);
+function addProposal(channel, fields, agent) {
+  const made = proposals.add(channel, Object.assign({}, fields, { by: agentName(agent), source: sourceOf(agent), terminal: agent.id || null, sessionId: agent.sessionId || null }));
+  if (made.full) return [429, { ok: false, error: 'proposals_full', message: 'The PM has ' + made.full + ' proposals to decide. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' }];
+  const p = made.proposal;
+  if (!made.again) metricsModule.noteFiled(sourceOf(agent));
+  if (!made.again) chatModule.announce(channel, '@PM A session proposed a ticket, ' + p.id + (p.fromPr ? ', and the review of ' + p.fromPr + ' waits on it, so decide it now' : '') + '. Run ticket.ts proposals, then decide each one with ticket.ts decide.');
+  return [202, { ok: true, proposed: true, again: !!made.again, proposal: proposals.view(p), message: 'Proposed to the PM as ' + p.id + '; it will be filed, added to a ticket or dropped, with a reason.' }];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
 
@@ -416,8 +591,11 @@ async function move(channel, ticket, body, agent) {
     if (owner) return [409, { ok: false, error: 'pr_taken', message: pr + ' is already the PR of ' + owner + ', so it cannot mark ' + now.id + ' done. Give the PR that delivered ' + now.id + '.' }];
     const reason = to === 'parked' ? oneLine(body.reason, MAX_REASON) : '';
     if (to === 'parked' && !reason) return [400, { ok: false, error: 'bad_reason', message: 'To park a ticket, say why it waits, in "reason".' }];
+    const woken = to === 'parked' ? wakeFrom(body) : { wake: null };
+    if (!woken.error && woken.wake && woken.wake.kind === 'ticket' && woken.wake.target === now.id) return [400, { ok: false, error: 'bad_wake', message: 'A ticket cannot wait for itself.' }];
+    if (woken.error) return [400, { ok: false, error: woken.error.code, message: woken.error.message }];
     const keepsApproval = to === 'parked' || (now.status === 'parked' && to === 'ready');
-    const changes = Object.assign({ status: to }, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason } : now.status === 'parked' ? { parkedReason: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
+    const changes = Object.assign({ status: to }, now.codeOnMain ? { codeOnMain: false } : {}, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason, wake: woken.wake } : now.status === 'parked' ? { parkedReason: null, wake: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
     const moved = await store.update(channel, now.id, changes, { person: !agent });
     if (!agent && to === 'rejected' && typeof body.reason === 'string') words.record('reject', now.id, body.reason);
     if (to === 'done' || to === 'rejected') chat.deleteTicketRoom(channel, now.id, now.createdAt, to === 'done' ? 'the ticket moved to Done' : 'the ticket was rejected');
@@ -624,6 +802,15 @@ async function propose(channel, ticket, body, agent) {
     return [200, { ok: true, message, ticket: await view(channel, changed, all.map((t) => (t.id === now.id ? changed : t))) }];
   });
 }
+async function parkAsRelay(channel, id, reason) {
+  const ticket = (await listAll(channel)).find((t) => t.id === String(id));
+  if (!ticket || !['triage', 'ready'].includes(ticket.status)) return { ok: false };
+  const [code] = await move(channel, ticket, { to: 'parked', reason }, null);
+  if (code !== 200) return { ok: false };
+  await addNote(channel, ticket, { text: 'The relay parked this ticket: ' + reason }, RELAYER);
+  return { ok: true };
+}
+
 async function holdByRelay(channel, ticket, hold) {
   const made = await inTurn(channel, async () => {
     const all = await listAll(channel);
@@ -639,7 +826,7 @@ async function holdByRelay(channel, ticket, hold) {
   });
   if (!made) return { ok: false, did: null };
   await addNote(channel, made, { text: 'The relay checked this before the PM and holds it: ' + hold.why + ' A proposal to ' + proposalWords(hold, made.id) + ' waits for the person.' }, RELAYER);
-  if (trust.level() < trust.MERGE) return { ok: true, did: 'proposed' };
+  if (trust.level() < trust.MERGE || hold.proposeOnly) return { ok: true, did: 'proposed' };
   const decided = await decide(channel, made, { decision: 'approve' }, 'relay');
   if (!decided[1].ok) return { ok: true, did: 'proposed' };
   await addNote(channel, made, { text: 'PM trust is Close and merge, so the relay carried it out. To bring it back, move it to Triage.' }, RELAYER);
@@ -688,6 +875,7 @@ async function carryOut(channel, ticket) {
   const note = await addNote(channel, ticket, { text: 'Let the Lead unstick the board is on, and both tickets are linked to one failure channel, so the relay merged this one into ' + (decided[1].ticket.closedFor || []).join(', ') + '. To bring it back, move it to Triage.' }, RELAYER);
   return [200, Object.assign({ ok: true, message: 'Merged ' + ticket.id + ' into ' + (decided[1].ticket.closedFor || []).join(', ') + '.' }, note[1].ok ? { ticket: note[1].ticket } : { ticket: decided[1].ticket })];
 }
+const OPEN_STATUS = ['triage', 'ready', 'started'];
 const RELAYER = { role: 'relay', who: 'the relay', sessionId: 'relay' };
 async function closeForFailure(channel, ids, pr, others, key) {
   const n = (link) => '#' + String(link).split('/').pop();
@@ -704,7 +892,7 @@ async function closeForFailure(channel, ids, pr, others, key) {
   }
   changed(channel);
 }
-const ADVICE_WORDS = { start: 'start', first: 'another first', 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
+const ADVICE_WORDS = { start: 'start', first: 'another first', 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until another is done' };
 const HOLDS = { 'not-needed': 'close', duplicate: 'merge', 'part-of': 'merge' };
 function adviceFrom(body): any {
   const bad = (message) => ({ error: [400, { ok: false, error: 'bad_advice', message }] });
@@ -759,9 +947,19 @@ function advise(channel, ticket, body, agent) {
         await addNote(channel, now, { text: 'PM trust is Close and merge, so the PM ' + carried + ': ' + advice.why + ' To bring it back, move it to Triage.' }, agent);
       }
     }
+    if (advice.answer === 'later' && rung >= trust.HOLD) {
+      const problem = proposalProblem(now, { action: 'blockers', ids: [advice.of], why: advice.why }, await listAll(channel));
+      if (problem) {
+        pmCheck.answered(channel, now.id, advice, 'advised');
+        return [409, { ok: false, error: 'bad_advice', message: 'Your advice is on the ticket, but ' + now.id + ' cannot wait for ' + advice.of + ': ' + problem }];
+      }
+      await store.update(channel, now.id, { blockedBy: [...new Set((now.blockedBy || []).concat(advice.of))] });
+      await addNote(channel, now, { text: 'The relay recorded this ticket as blocked by ' + advice.of + ', so it starts by itself when ' + advice.of + ' is done. Not rejected.' }, RELAYER);
+      did = 'blocked';
+    }
     pmCheck.answered(channel, now.id, advice, did);
     const fresh = await listAll(channel);
-    const words = did === 'advised' ? 'Advice saved on ' + now.id + '.' : did === 'proposed' ? 'Advice saved on ' + now.id + ', and a proposal waits for the person, so it does not start.' : 'Advice saved on ' + now.id + ', and the relay carried it out.';
+    const words = did === 'blocked' ? 'Advice saved on ' + now.id + ', and it is blocked by ' + advice.of + ' now: it starts by itself when ' + advice.of + ' is done.' : did === 'advised' ? 'Advice saved on ' + now.id + '.' : did === 'proposed' ? 'Advice saved on ' + now.id + ', and a proposal waits for the person, so it does not start.' : 'Advice saved on ' + now.id + ', and the relay carried it out.';
     return [200, { ok: true, did, answer: advice.answer, message: words, ticket: await view(channel, fresh.find((t) => t.id === now.id) || now, fresh) }];
   });
 }
@@ -802,8 +1000,8 @@ async function writeRanks(channel, all, writes, markId, mark) {
   }
 }
 
+const unsettled = blockers.unsettled;
 const personApproved = (t) => ('approvedBy' in t ? t.approvedBy === 'you' : t.createdBy === 'you');
-const unsettled = (t, all) => (t.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return !b || b.status !== 'done'; });
 const leadStarting = new Set();
 const running = (channel, task) => { const w = terminal.find(channel, task.owner && task.owner.terminal); return !!(w && !w.exited); };
 const unbriefedLeadTask = (channel) => tasks.list(channel).find((x) => x.by === 'Lead' && !x.briefed && running(channel, x)) || null;
@@ -818,7 +1016,7 @@ function leadMayStart(channel, ticket, all, agent) {
   const held = heldBack(ticket, all);
   if (held) return [409, { ok: false, error: 'held_back', message: ticket.id + ': ' + held + ' Only the person starts it.' }];
   const doubtful = unsettled(ticket, all);
-  if (doubtful.length) return [409, { ok: false, error: 'blocker_not_done', message: doubtful.join(', ') + ' was rejected or is not on the Board, so a person decides whether ' + ticket.id + ' still goes ahead.' }];
+  if (doubtful.length) return [409, { ok: false, error: 'blocker_not_done', message: doubtful.join(', ') + ' is not on the Board, so a person decides whether ' + ticket.id + ' still goes ahead.' }];
   const unbriefed = unbriefedLeadTask(channel);
   if (unbriefed) return [409, { ok: false, error: 'one_at_a_time', message: 'The worker on ' + (unbriefed.ticket || 'task ' + unbriefed.id) + ' has not picked up its brief yet. Start the next one after it has.' }];
   const over = tasks.leadRefusal(channel, agent);
@@ -841,10 +1039,23 @@ async function start(channel, ticket, body, ctx) {
   leadStarting.add(channel);
   try { return await startTicket(channel, ticket, body, ctx, agent); } finally { leadStarting.delete(channel); }
 }
+const jiraKeyOf = (channel, id) => jiraKeys.keyOf({ id, jiraStore: store.name === 'jira', mirrorId: mirror && !swapped && jiraStart.isJira(process.env.RELAY_TICKET_MIRROR) ? mirror.mirrorId(channel, id) : null });
+const taskBody = (channel, ticket, by) => ({ title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, jiraKey: jiraKeyOf(channel, ticket.id), kind: ticket.kind, by, approved: personApproved(ticket) });
+const pairSide = (p, n) => headToHead.sideOf(p, n);
 async function startTicket(channel, ticket, body, ctx, agent?, by?) {
   const key = channel + '/' + ticket.id;
+  let pair = null, trial = null;
+  if (body.headToHead !== undefined) {
+    if (agent) return [403, { ok: false, error: 'forbidden', message: 'Only the person starts a head-to-head: it costs two Devs and two reviews for one ticket.' }];
+    const p = headToHead.plan(body.headToHead);
+    if (!p.ok) return [p.status, { ok: false, error: p.error, message: p.message }];
+    if (p.role === 'reviewer') trial = headToHead.trialOf(p);
+    else if (tasks.building(channel) + 2 > tasks.wipLimit()) return [409, { ok: false, error: 'wip_limit', message: 'A head-to-head starts two Devs, and the WIP limit of ' + tasks.wipLimit() + ' leaves room for fewer. Finish a task first, or raise the limit in Settings.' }];
+    else pair = p;
+  }
   if (tasks.ofTicket(channel, ticket)) return [409, { ok: false, error: 'started', message: 'This ticket already has a task.' }];
   if (ticket.status !== 'ready' && ticket.status !== 'started') return [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + ticket.status + '.' }];
+  if (ticket.container === true) return [409, { ok: false, error: 'container', message: ticket.id + ': ' + containerWhy }];
   if (!ticket.repo) return [409, { ok: false, error: 'no_repo', message: 'This ticket names no repo to work in.' }];
   if (starting.has(key)) return [409, { ok: false, error: 'started', message: 'This ticket is already starting.' }];
   starting.add(key);
@@ -854,6 +1065,7 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       const live = typeof store.get === 'function' ? await store.get(channel, ticket.id, { fresh: true }) : null;
       const list = (await listAll(channel)).map((t) => (live && t.id === live.id ? live : t));
       const now = list.find((t) => t.id === ticket.id) || ticket;
+      if (!isTicketId(now.id)) return [list, now, [409, { ok: false, error: 'bad_id', message: 'The id ' + JSON.stringify(String(now.id).slice(0, 80)) + ' is not safe in a branch name or a route, so this ticket does not start.' }]];
       if (now.status !== 'ready' && now.status !== 'started') return [list, now, [409, { ok: false, error: 'not_ready', message: 'Only a Ready ticket can start. This one is ' + now.status + '.' }]];
       const open = waitingFor(now, list);
       if (open.length) return [list, now, [409, { ok: false, error: 'blocked', message: 'Waiting for ' + open.join(', ') + '.' }]];
@@ -864,13 +1076,25 @@ async function startTicket(channel, ticket, body, ctx, agent?, by?) {
       return [list, now, null];
     });
     if (refused) return refused;
-    const [status, out] = await tasks.create(channel, { title: ticket.title, brief: notes.withNotes(ticket.body, ticket.notes) + (store.name === 'github' ? '\n\n' + notes.COMMENTS : ''), repo: ticket.repo, base: ticket.base, ticket: ticket.id, ticketAt: ticket.createdAt, kind: ticket.kind, by: by || (agent ? 'Lead' : 'you'), lead: agent || undefined, cols: body.cols, rows: body.rows }, ctx);
+    const settledNote = blockers.startNote(ticket, all);
+    const made = (extra) => tasks.create(channel, { ...taskBody(channel, ticket, by || (agent ? 'Lead' : 'you')), lead: agent || undefined, cols: body.cols, rows: body.rows, ...extra }, ctx);
+    let [status, out] = await made(pair ? { skillSet: pair.sets[0], headToHead: pairSide(pair, 0) } : trial ? { reviewTrial: trial } : {});
+    let second = null;
+    if (pair && status < 400) {
+      [status, second] = await made({ skillSet: pair.sets[1], headToHead: pairSide(pair, 1) });
+      if (status >= 400) {
+        const first = tasks.list(channel).find((t) => t.id === out.task.id);
+        await tasks.abandon(channel, first).catch((e) => ctx.log('Could not take back the first head-to-head task ' + first.id + ': ' + e.message));
+        out = { ...second, message: 'The second Dev did not start, so the first was taken back: ' + second.message };
+      }
+    }
     if (status >= 400) {
       const baseGone = out.error === 'no_base' && ticket.base;
       await store.update(channel, ticket.id, { status: baseGone ? 'ready' : ticket.status });
       return [status, baseGone ? { ...out, message: out.message + ' Change this ticket\'s base on the Board, then press Start again.' } : out];
     }
-    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task }];
+    if (settledNote) await addNote(channel, ticket, { text: settledNote }, RELAYER);
+    return [200, { ok: true, ticket: await view(channel, await store.get(channel, ticket.id), all), task: out.task, ...(second ? { tasks: [out.task, second.task] } : {}) }];
   } finally { starting.delete(key); }
 }
 
@@ -907,19 +1131,29 @@ async function askPm(channel, body, ctx) {
   if (bad) return [bad, ground];
   const { top, base, repo } = ground;
   const pmSkills = skillsModule, first = pmSkills.slash('pm', pmSkills.TO_TICKETS);
-  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: pmSkills.brief('pm', { started: first }) + rulesModule.brief() };
+  const sink: Piece[] = [], kept = keeper(sink);
+  const lessonHolder: { lessonBriefs?: any[] } = {};
+  const lessons = lessonsModule.blockFor('pm', lessonHolder, { repo: githubOf(repo), text: idea }, sink);
+  const keep = (t) => { if (t && lessonHolder.lessonBriefs) t.lessonBriefs = (t.lessonBriefs || []).concat(lessonHolder.lessonBriefs).slice(-20); };
+  const args = { idea, mayOrder: trust.may(trust.ORDER), notes: pmNotes.brief(repo), cli: CLI, skills: kept('skills', pmSkills.brief('pm', { started: first })) + kept('rules', rulesModule.brief()), lessons, sink };
   const seat = terminal.all(channel).find((t) => t.role === 'pm' && t.standing && !t.exited && !t.stopped);
   if (seat) {
     ideaSeq += 1;
     const key = 'idea ' + seat.id + ' ' + ideaSeq;
     const lost = (why) => { const said = 'The standing PM did not get the idea "' + idea.slice(0, 60) + '": ' + why + '.'; ctx.log(said); chatModule.announce(channel, said); };
     owedIdeas.set(key, { channel, terminal: seat.id, lost });
-    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text: pmSkills.startWith(first, ideaForSeat({ ...args, repo })), on: (what, why) => { if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
+    const text = pmSkills.startWith(first, ideaForSeat({ ...args, repo }));
+    keep(seat);
+    seatReceipt.record(seat.sessionId, 'pm', sink);
+    delivery.save(channel, { key, terminal: seat.id, sessionId: seat.sessionId, text, on: (what, why) => { receipt.delivered(seat.sessionId, what === 'delivered', why); if (owedIdeas.delete(key) && what !== 'delivered') lost(why || what); } });
     return [201, { ok: true, terminal: seat.id }];
   }
   const [status, started] = await checkouts.forPm(channel, { top, base, title: 'PM: ' + idea.slice(0, 70), cols: body.cols, rows: body.rows }, ctx);
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, pmSkills.startWith(first, pmBrief(args)), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  const typed = pmSkills.startWith(first, pmBrief(args));
+  keep(terminal.all(channel).find((t) => t.id === started.id));
+  seatReceipt.record(started.sessionId, 'pm', sink, { repo: started.cwd });
+  delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
 }
 
@@ -935,14 +1169,20 @@ async function seatPm(channel, from, ctx) {
     notes = pmNotes.brief(ground.repo);
   }
   if (status >= 400) return [status, started];
-  delivery.promptOnce(channel, started.id, pmStanding(notes), (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); });
+  const sink: Piece[] = [];
+  const typed = pmStanding(notes, sink, { holder: terminal.all(channel).find((t) => t.id === started.id), repo: githubOf(bad ? from : ground.repo) });
+  seatReceipt.record(started.sessionId, 'pm', sink);
+  delivery.promptOnce(channel, started.id, typed, seatReceipt.done(started.sessionId, (problem) => { if (problem) ctx.log('The PM was not briefed: ' + problem); }));
   return [201, { ok: true, terminal: started.id }];
 }
-const pmStanding = (notes) => standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: skillsModule.brief('pm') + rulesModule.brief() });
+const pmStanding = (notes, sink?: Piece[], seat?: { holder: any; repo: string | null }) => { const kept = keeper(sink); return standingBrief({ mayOrder: trust.may(trust.ORDER), notes, cli: CLI, skills: kept('skills', skillsModule.brief('pm')) + kept('rules', rulesModule.brief()), lessons: lessonsModule.blockFor('pm', seat ? seat.holder : null, { repo: seat ? seat.repo : null }, sink), sink }); };
 async function briefPmAgain(channel, t) {
   const [bad, ground] = await pmGround(t.from || t.cwd);
   if (bad) console.error('The PM is briefed again without its notes file, since its repo could not be read: ' + ground.message);
-  delivery.promptOnce(channel, t.id, pmStanding(bad ? '' : pmNotes.brief(ground.repo)), (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); });
+  const sink: Piece[] = [];
+  const typed = pmStanding(bad ? '' : pmNotes.brief(ground.repo), sink, { holder: t, repo: githubOf(bad ? (t.from || t.cwd) : ground.repo) });
+  seatReceipt.record(t.sessionId, 'pm', sink);
+  delivery.promptOnce(channel, t.id, typed, seatReceipt.done(t.sessionId, (problem) => { if (problem) console.error('The PM was not briefed again after its refresh: ' + problem); }));
 }
 hooks.sessionMoved((channel, t, was) => {
   if (t.role !== 'pm' || !t.standing || !t.refresh || t.sessionId === was) return;
@@ -956,7 +1196,7 @@ function approveReady(channel, body) {
   return inTurn(channel, async () => {
     const all = await store.list(channel), approved = [];
     const wanted = (t) => t.status === 'ready' && (!personApproved(t) || approvalOld(t)) && !starting.has(channel + '/' + t.id) && (!ids || ids.includes(t.id));
-    for (const t of all.filter(wanted)) { await store.update(channel, t.id, Object.assign({ approvedBy: 'you' }, personApproved(t) ? { approvedAt: new Date().toISOString() } : {}), { person: true }); history.add(channel, t, { stage: 'approved', by: 'you' }); approved.push(t.id); }
+    for (const t of all.filter(wanted)) { await store.update(channel, t.id, Object.assign({ approvedBy: 'you' }, personApproved(t) ? { approvedAt: new Date().toISOString() } : {}), { person: true }); history.add(channel, t, { stage: personApproved(t) ? 'renewed' : 'approved', by: 'you' }); approved.push(t.id); }
     return [200, { ok: true, approved }];
   });
 }
@@ -973,12 +1213,25 @@ const onFiled = hooks.ticketFiled;
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'shapes', 'base'];
-const PERSON_ONLY = ['kind', 'labels', 'mark', 'shapes', 'base'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
+const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
+const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
+function pmKindOff(channel, agent, now, kind) {
+  const no = (message) => [403, { ok: false, error: 'forbidden', message }];
+  if (!trust.may(trust.MERGE)) return no('The person has not let the PM set a kind. They raise PM trust to Close and merge in Settings. Until then, the person sets it.');
+  if (pmCheck.seat(channel) !== agent) return no('Another PM is running, and only the standing PM, or else the newest running PM, may set a kind.');
+  if (now.status !== 'triage') return no('The PM sets a kind only on a ticket in Triage. ' + now.id + ' is ' + now.status + '.');
+  if (now.kind) return no(now.id + ' already has kind ' + now.kind + '. Only the person changes it.');
+  if (!kind || kind === JAM) return no(kind ? 'The PM does not give kind jam: it changes the priority. The person does.' : 'The PM gives a kind and does not clear one.');
+  return null;
+}
+const clearsHold = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'mark' && (body.mark === null || body.mark === '');
 async function edit(channel, ticket, body, agent) {
   const asked = EDITABLE.filter((k) => body[k] !== undefined);
   if (!asked.length) return [400, { ok: false, error: 'bad_param', message: 'Give at least one of ' + EDITABLE.map((k) => '"' + k + '"').join(', ') + '.' }];
-  const theirs = agent ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
+  const pmClears = clearsHold(body, agent);
+  const pmKind = setsKind(body, agent);
+  const theirs = agent && !pmClears && !pmKind ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
   const want: Record<string, any> = {};
@@ -1015,17 +1268,43 @@ async function edit(channel, ticket, body, agent) {
     if (body.priority !== undefined && !open) return notReady(agent, 'priority', state);
     if (body.kind !== undefined && !open) return notReady(agent, 'kind', state);
     if (body.base !== undefined && !open) return notReady(agent, 'base', state);
+    if (pmClears && now.mark === 'hold') {
+      if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may clear a hold.' }];
+      const no = pmMayClear(now, Date.now());
+      if (no) return [403, { ok: false, error: 'forbidden', message: no }];
+      if (!oneLine(body.why, MAX_WHY)) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why the reason for the hold is gone, in one line of up to ' + MAX_WHY + ' characters.' }];
+    }
+    if ((body.holdReason !== undefined || body.holdUntil !== undefined) && body.mark !== 'hold' && now.mark !== 'hold') return [409, { ok: false, error: 'not_on_hold', message: 'holdReason and holdUntil go with mark "hold". This ticket is not on hold.' }];
+    if (body.container !== undefined && body.container !== true && body.container !== false && body.container !== null) return [400, { ok: false, error: 'bad_container', message: 'container is true, or false to clear it.' }];
+    if (body.container === true && (starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now))) return [409, { ok: false, error: 'started', message: now.id + ' is starting or has a task, so it is work and not a container.' }];
+    if (body.container === true && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked a container. This one is ' + state + '.' }];
     if (want.mark && !open) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be marked. This one is ' + state + '.' }];
     if (body.shapes !== undefined && !['triage', 'ready', 'started'].includes(now.status)) return [409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage, Ready or Started can change what it shapes. This one is ' + now.status + '.' }];
-    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, null); if (r.error) return r.error; want.kind = r.kind; }
+    if (body.kind !== undefined) { const r = kindFrom(body.kind, all, pmKind ? agent : null); if (r.error) return r.error; want.kind = r.kind; }
+    if (pmKind) { const off = pmKindOff(channel, agent, now, want.kind); if (off) return off; if (!oneLine(body.why, MAX_WHY)) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why this kind, in one line of up to ' + MAX_WHY + ' characters.' }]; }
     if (body.labels !== undefined) { const r = labelsFrom(body.labels, all, null); if (r.error) return r.error; want.labels = r.labels; }
     if (body.shapes !== undefined) { const r = shapesFrom(body.shapes, all, now.id); if (r.error) return r.error; want.shapes = r.shapes; }
+    if (body.wake !== undefined) {
+      if (now.status !== 'parked') return [409, { ok: false, error: 'not_parked', message: 'A wake condition goes with Parked. This ticket is ' + state + '.' }];
+      const w = wakeFrom(body);
+      if (w.error) return [400, { ok: false, error: w.error.code, message: w.error.message }];
+      if (w.wake && w.wake.kind === 'ticket' && w.wake.target === now.id) return [400, { ok: false, error: 'bad_wake', message: 'A ticket cannot wait for itself.' }];
+      want.wake = w.wake;
+    }
+    const settingHold = body.mark === 'hold' && now.mark !== 'hold';
+    if (settingHold || (now.mark === 'hold' && want.mark !== null && (body.holdReason !== undefined || body.holdUntil !== undefined))) {
+      const h = holdFrom({ holdReason: body.holdReason !== undefined ? body.holdReason : now.holdReason, holdUntil: body.holdUntil }, Date.now());
+      if (h.error) return [400, { ok: false, error: h.error.code, message: h.error.message }];
+      want.holdReason = h.reason;
+      want.holdUntil = settingHold || body.holdUntil !== undefined ? h.until : now.holdUntil;
+    }
+    if (body.container !== undefined) want.container = body.container === true;
     const kindNow = want.kind !== undefined ? want.kind : now.kind;
     if (kindNow === JAM) {
       if (want.priority !== undefined && want.priority !== 'high') return [409, { ok: false, error: 'jam_priority', message: 'A jam ticket stays high priority: stuck work holds other PRs. Close it, or leave its priority.' }];
       if (want.priority === undefined && want.kind === JAM && now.kind !== JAM && (now.priority || 'normal') !== 'high') want.priority = 'high';
     }
-    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
+    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'container' ? now.container === true : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
     const what = Object.keys(want).filter((k) => had(k) !== (Array.isArray(want[k]) ? want[k].join(',') : want[k]));
     if (!what.length) return [200, { ok: true, unchanged: true, edited: [], ticket: await view(channel, now, all) }];
     const title = want.title !== undefined ? want.title : now.title, base = want.base !== undefined ? want.base : now.base;
@@ -1035,13 +1314,31 @@ async function edit(channel, ticket, body, agent) {
     }
     const changes: Record<string, any> = {};
     for (const k of what) changes[k] = want[k];
+    if (want.mark === null && now.mark === 'hold') Object.assign(changes, { holdReason: null, holdUntil: null });
     const others = all.filter((t) => t.id !== now.id);
     if (what.includes('priority')) Object.assign(changes, { rank: want.kind === JAM ? firstRank(others, want.priority, Date.now()) : lastRank(others, want.priority, Date.now()) }, setBy(agent, 'priority'));
     else if (what.includes('kind') && want.kind === JAM && (now.priority || 'normal') === 'high') changes.rank = firstRank(others, 'high', Date.now());
     const approvalTaken = !!agent && now.status === 'ready' && personApproved(now) && (what.includes('title') || what.includes('body'));
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;
+    if (pmKind && what.includes('kind')) changes.kindBy = 'PM';
     const edited = await store.update(channel, now.id, changes);
+    if (pmKind && what.includes('kind')) {
+      try {
+        await appendNote(channel, now.id, agent, 'PM trust is Close and merge, so the PM set the kind to ' + want.kind + '. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { kind: now.kind || null, kindBy: null });
+        throw e;
+      }
+    }
+    if (pmClears && what.includes('mark')) {
+      try {
+        await appendNote(channel, now.id, agent, 'The PM cleared the hold: its look again date, ' + now.holdUntil + ', has come and the reason is gone. Why: ' + oneLine(body.why, MAX_WHY));
+      } catch (e) {
+        await store.update(channel, now.id, { mark: 'hold', holdReason: now.holdReason, holdUntil: now.holdUntil });
+        throw e;
+      }
+    }
     if (what.includes('title') && chat.roomOf(channel, edited.id)) chat.openTicketRoom(channel, chatOf(edited));
     if (what.includes('kind')) filed(channel, edited, null, new Date().toISOString());
     if (what.some((k) => ['title', 'body', 'priority'].includes(k))) history.add(channel, now, { stage: 'edited', by: !agent ? 'you' : agent.lead ? 'Lead' : 'PM', what: what.filter((k) => ['title', 'body', 'priority'].includes(k)) }, agent || null);
@@ -1060,19 +1357,187 @@ async function pmApprove(channel, ticket, body, agent) {
     const now = all.find((t) => t.id === ticket.id) || ticket;
     const no = starting.has(channel + '/' + now.id) ? now.id + ' is starting.' : tasks.ofTicket(channel, now) ? now.id + ' has a task.' : pmApproveModule.refusal(now);
     if (no) return [403, { ok: false, error: 'forbidden', message: no }];
-    const approved = await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'PM' }, { person: true });
-    try {
-      await appendNote(channel, now.id, agent, 'Approved by the PM, kind ' + now.kind + '. Why it is needed: ' + why + ' Checked: not already done on ' + (now.base || 'main') + ', not a duplicate, not part of another ticket. The person can send it back to Triage.');
-    } catch (e) {
-      await store.update(channel, now.id, { status: 'triage', approvedBy: 'none', approvedVia: null }, { person: true });
-      throw e;
-    }
-    history.add(channel, now, { stage: 'approved', by: 'PM' }, agent);
+    const approved = await approveAsPm(channel, now, why, agent);
     return [200, { ok: true, ticket: await view(channel, approved, all.map((t) => (t.id === now.id ? approved : t))) }];
   });
 }
+async function approveAsPm(channel, now, why, agent) {
+  const approved = await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'PM' }, { person: true });
+  try {
+    await appendNote(channel, now.id, agent, 'Approved by the PM, kind ' + now.kind + '. Why it is needed: ' + why + ' Checked: not already done on ' + (now.base || 'main') + ', not a duplicate, not part of another ticket. The person can send it back to Triage.');
+  } catch (e) {
+    await store.update(channel, now.id, { status: 'triage', approvedBy: 'none', approvedVia: null }, { person: true });
+    throw e;
+  }
+  history.add(channel, now, { stage: 'approved', by: 'PM' }, agent);
+  return approved;
+}
+
+function githubLogins(channel) {
+  const repo = store.repoOf ? store.repoOf(channel) : null, logins = repo ? [String(repo).split('/')[0]] : [];
+  try {
+    const hosts = fs.readFileSync(path.join(process.env.GH_CONFIG_DIR || path.join(process.env.HOME || '', '.config', 'gh'), 'hosts.yml'), 'utf8');
+    const user = /^\s*user:\s*(\S+)\s*$/m.exec(hosts);
+    if (user && /\[bot\]$/.test(user[1])) logins.push(user[1]);
+  } catch (e) { return logins; }
+  return logins;
+}
+async function approveByItself(channel, only = null) {
+  const done = [];
+  const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
+  for (const first of autoApprove.eligible((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts)) {
+    await inTurn(channel, async () => {
+      const fresh = await listAll(channel);
+      const now = fresh.find((t) => t.id === first.id);
+      if (!now || autoApprove.refusal(now, { ...opts, all: fresh }) || starting.has(channel + '/' + now.id) || tasks.ofTicket(channel, now)) return;
+      await store.update(channel, now.id, { status: 'ready', approvedBy: 'you', approvedVia: 'auto', autoApprovedAt: new Date().toISOString() }, { person: true });
+      history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
+      done.push(now.id);
+    });
+  }
+  return done;
+}
+
+async function leftOutByItself(channel, only = null) {
+  const opts = { logins: githubLogins(channel), standing: STANDING.map((s) => s.asked) };
+  return autoApprove.leftOut((await listAll(channel)).filter((t) => allowedByOnly(t, only)), opts);
+}
+
+async function renewApproval(channel, id) {
+  return inTurn(channel, async () => {
+    const now = (await listAll(channel)).find((t) => t.id === id);
+    if (!now || !approvalOld(now) || starting.has(channel + '/' + id) || tasks.ofTicket(channel, now)) return false;
+    await store.update(channel, id, { approvedBy: 'you', approvedVia: 'auto', approvedAt: new Date().toISOString() }, { person: true });
+    history.add(channel, now, { stage: 'renewed', by: 'Autopilot' });
+    return true;
+  });
+}
+
+const proposalOf = (p) => '"' + oneLine(p.title, 80) + '"';
+function tellProposer(channel, p, text) {
+  if (!p.terminal && !p.sessionId) return;
+  delivery.save(channel, { key: 'proposal ' + p.id, terminal: p.terminal, sessionId: p.sessionId, text: oneLine('Your proposal ' + p.id + ' ' + proposalOf(p) + ' was decided by the PM. ' + text, 1200) });
+}
+const deciding = new Set();
+async function decideProposal(channel, p, body, agent) {
+  if (!agent || agent.role !== 'pm') return [403, { ok: false, error: 'forbidden', message: 'Only the PM decides a proposal.' }];
+  if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may decide a proposal.' }];
+  if (p.decided) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already: ' + p.decided.outcome + '.' }];
+  const what = String(body.decision || '');
+  if (!['file', 'note', 'drop'].includes(what)) return [400, { ok: false, error: 'bad_decision', message: 'Say "decision": file, note or drop.' }];
+  const why = oneLine(body.why, MAX_WHY);
+  if (!why) return [400, { ok: false, error: 'bad_why', message: 'Say in "why" why you ' + what + ' it, in one line of up to ' + MAX_WHY + ' characters.' }];
+  if (what === 'file' && body.checked !== true) return [400, { ok: false, error: 'not_checked', message: 'Send "checked": true only after you checked that the proposal is not already done on main, not a duplicate and not part of another ticket.' }];
+  const target = what === 'note' ? String(body.ticket || '').trim() : '';
+  if (what === 'note' && !target) return [400, { ok: false, error: 'bad_ticket', message: 'Name the ticket to add the note to in "ticket".' }];
+  const key = channel + '/' + p.id;
+  if (deciding.has(key)) return [409, { ok: false, error: 'busy', message: p.id + ' is being decided.' }];
+  deciding.add(key);
+  try {
+    let outcome, ticketId = null, said;
+    if (what === 'drop') { outcome = 'dropped'; said = 'It was dropped. Why: ' + why; }
+    else if (what === 'note') {
+      const on = await store.get(channel, target);
+      if (!on) return [404, { ok: false, error: 'no_ticket', message: 'No ticket ' + target + ' on this channel.' }];
+      const added = await addNote(channel, on, { text: 'Proposed by ' + p.by + ' as ' + p.id + ', and added here by the PM. Why: ' + why + '\n\n' + p.title + '\n\n' + p.text }, agent);
+      if (!added[1].ok) return added;
+      outcome = 'noted'; ticketId = on.id; said = 'It was added as a note on ' + on.id + '. Why: ' + why;
+    } else {
+      const made = await inTurn(channel, async () => {
+        const filed = await file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true, counted: true }, agent);
+        if (filed[0] !== 201) return filed[0] === 200 && filed[1].duplicate ? [409, { ok: false, error: 'duplicate', ticket: filed[1].ticket.id, message: 'Ticket ' + filed[1].ticket.id + ' has this title already. Add the proposal to it as a note, or drop it.' }] : filed;
+        const all = await listAll(channel), now = all.find((t) => t.id === filed[1].ticket.id) || filed[1].ticket;
+        let ready = false;
+        try {
+          await appendNote(channel, now.id, agent, 'Proposed by ' + p.by + ' as ' + p.id + ', filed by the PM. Why: ' + why);
+          ready = pmApproveModule.refusal(now) === null;
+          if (ready) await approveAsPm(channel, now, why, agent);
+        } catch (e) { ready = false; console.error('Ticket ' + now.id + ' was filed from ' + p.id + ' but the note or the approval failed, so it waits in Triage: ' + e.message); }
+        return [201, { ok: true, ready, ticket: await view(channel, now, all) }];
+      });
+      if (made[0] !== 201) return made;
+      outcome = made[1].ready ? 'filed-ready' : 'filed-triage'; ticketId = made[1].ticket.id;
+      said = 'It was filed as ' + ticketId + ', in ' + (made[1].ready ? 'Ready' : 'Triage') + '. Why: ' + why;
+    }
+    const done = proposals.decide(channel, p.id, { outcome, why, ticket: ticketId });
+    if (!done) return [409, { ok: false, error: 'decided', message: p.id + ' was decided already.' }];
+    metricsModule.noteProposal(outcome, p.source);
+    try { tellProposer(channel, p, said); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
+    return [200, { ok: true, proposal: proposals.view(done), message: p.id + ': ' + outcome + (ticketId ? ' ' + ticketId : '') + '.' }];
+  } finally { deciding.delete(key); }
+}
+
+async function sweepProposals(channel, now = Date.now()) {
+  for (const p of proposals.waiting(channel)) {
+    const step = waitLadder.stepOf('proposal', { since: p.at, now, askedAt: p.askedAt, defaultAt: p.defaultAt }, { proposalMs: proposalWait.limit() });
+    if (step.step === 'ask-session') {
+      proposals.mark(channel, p.id, { askedAt: now });
+      chatModule.announce(channel, '@PM ' + p.id + ' waited past its limit. Decide it now: if you do not, the relay files it in Triage for the person.');
+    } else if (step.step === 'relay-default') {
+      const key = channel + '/' + p.id;
+      if (deciding.has(key)) continue;
+      deciding.add(key);
+      try {
+        const made = await inTurn(channel, () => file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true, counted: true }, RELAYER));
+        if (made[0] !== 201) { proposals.mark(channel, p.id, { defaultAt: now }); continue; }
+        const why = 'The PM did not decide it in time, so the relay filed it in Triage.';
+        const done = proposals.decide(channel, p.id, { outcome: 'filed-triage', why, ticket: made[1].ticket.id });
+        if (done) metricsModule.noteProposal('filed-triage', p.source);
+        if (done) try { tellProposer(channel, p, 'It was filed as ' + made[1].ticket.id + ', in Triage. Why: ' + why); } catch (e) { console.error('The proposer of ' + p.id + ' was not told: ' + e.message); }
+      } catch (e) { console.error('Could not file ' + p.id + ' in Triage: ' + e.message); } finally { deciding.delete(key); }
+    }
+  }
+}
+
+async function handleProposals(req, res, channel, route, ctx) {
+  const deny = localOnly(req, ctx.port);
+  if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+  if (req.method === 'GET' && !route[1]) {
+    if (ctx.agent && ctx.agent.role !== 'pm') { ctx.problem(res, 403, 'forbidden', 'Only the PM and the person read the proposals.'); return true; }
+    ctx.send(res, 200, { ok: true, proposals: proposals.waiting(channel).map(proposals.view) });
+    return true;
+  }
+  if (req.method !== 'POST' || !route[1]) { ctx.problem(res, 404, 'not_found', 'Unknown proposal route.'); return true; }
+  const p = proposals.get(channel, route[1]);
+  if (!p) { ctx.problem(res, 404, 'no_proposal', 'No such proposal on this channel.'); return true; }
+  const body = (await ctx.readJson(req)) || {};
+  let out;
+  try { out = await decideProposal(channel, p, body, ctx.agent); } catch (e) {
+    ctx.log('Proposal ' + p.id + ': ' + (e && e.message));
+    ctx.problem(res, 502, 'store', 'The ticket store did not answer: ' + (e && e.message));
+    return true;
+  }
+  if (out[1].ok) { ctx.log('The PM decided ' + out[1].message); changed(channel); }
+  ctx.send(res, out[0], out[1]);
+  return true;
+}
 
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/ticket-mirror/cutover') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person cuts over the ticket mirror.'); return true; }
+    if (!mirror) { ctx.problem(res, 404, 'no_mirror', 'The ticket mirror is off. Set RELAY_TICKET_MIRROR.'); return true; }
+    const sent = (await ctx.readJson(req)) || {};
+    if (typeof sent.swapped !== 'boolean') { ctx.problem(res, 400, 'bad_body', 'Send {"swapped": true} to cut over, or {"swapped": false} to go back.'); return true; }
+    try {
+      const out = await cutover.cutover(sent.swapped, mirror, mirrorCompare);
+      if (out.ok) ctx.send(res, 200, out); else ctx.problem(res, 409, out.error, out.message);
+    } catch (e) { ctx.problem(res, 502, 'compare_failed', 'The compare could not read a store: ' + oneLine(e.message)); }
+    return true;
+  }
+  if (rest === '/ticket-mirror/compare') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person compares the ticket mirror.'); return true; }
+    if (!mirrorCompare) { ctx.problem(res, 404, 'no_mirror', 'The ticket mirror is off. Set RELAY_TICKET_MIRROR.'); return true; }
+    try { ctx.send(res, 200, { ok: true, ...(await mirrorCompare.run()) }); } catch (e) { ctx.problem(res, 502, 'compare_failed', 'The compare could not read a store: ' + oneLine(e.message)); }
+    return true;
+  }
+  const proposalRoute = rest.match(/^\/proposals(?:\/([\w-]{1,64}))?$/);
+  if (proposalRoute) return handleProposals(req, res, channel, proposalRoute, ctx);
   const route = rest.match(/^\/tickets(?:\/(ask|approve-ready)|\/([\w-]{1,64})\/(move|start|order|edit|propose|proposal|note|ask|advice|pm-approve|send-change)|\/([\w-]{1,64}))?$/);
   if (!route) { if (!/^\/tickets(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown ticket route.'); return true; }
   const deny = localOnly(req, ctx.port);
@@ -1175,6 +1640,7 @@ function sendChange(channel, ticket) {
 
 const startingNow = (channel) => leadStarting.has(channel) || [...starting].some((k) => k.startsWith(channel + '/'));
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
+const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { ...taskBody(channel, ticket, by), swarm: { n, of } }, ctx);
 
 const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 
@@ -1182,6 +1648,24 @@ async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);
   return ticket ? addNote(channel, ticket, { text }, RELAYER) : null;
 }
+async function raiseByRelay(channel, id) {
+  return inTurn(channel, async () => {
+    const all = await listAll(channel);
+    const now = all.find((t) => t.id === id);
+    if (!now || !OPEN_STATUS.includes(now.status) || (now.priority || 'normal') === 'high') return false;
+    if (now.orderedBy === 'you' && now.orderedWhat === 'priority') return false;
+    await store.update(channel, now.id, { priority: 'high', rank: lastRank(all.filter((t) => t.id !== now.id), 'high', Date.now()) });
+    history.add(channel, now, { stage: 'edited', by: 'relay', what: ['priority'] });
+    return true;
+  });
+}
 const storeName = store.name;
-export { holdByRelay, storeFile, storeName, noteAsRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, readyCountOf, unreadNotes, board, onChange, onFiled, startBy, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+async function startByAssignee(channel) {
+  const room = String(process.env.RELAY_JIRA_ROOM_USER || '').trim();
+  if (!room || typeof store.changes !== 'function') return [];
+  const me = await store.account(channel);
+  const changes = await store.changes(channel, undefined, room);
+  return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
+}
+export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, wakeItemsOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

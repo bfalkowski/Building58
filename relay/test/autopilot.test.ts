@@ -1284,6 +1284,49 @@ test('a merge verdict on its head merges although the Dev is running a job', asy
   assert.ok((await R.call('GET', '/floor')).body.sessions.find((s) => s.terminal === dev.id), 'the Dev is still there');
 });
 
+async function verdictAtChangesRequested(t, kind) {
+  const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_AUTOPILOT_STALL_MS: '600000' });
+  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const task = async () => (await R.call('GET', '/tasks')).body.tasks[0];
+  const ticket = (await R.call('POST', '/tickets', { title: 'Make a.txt say hello', repo })).body.ticket;
+  await R.call('POST', '/autopilot', { on: true, only: ticket.id });
+  const x = await until(task, 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'hello\n');
+  sh(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'hello');
+  pushPr(wt, origin);
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } }, api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }] } }));
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  await until(async () => (await R.screen(dev.id)).includes('❯'), 'the Dev\'s prompt');
+  await say(dev, 'UserPromptSubmit');
+  await say(dev, 'Stop');
+  const r = (await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) })).body;
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  await R.call('POST', '/tasks/' + x.id + '/move', { to: 'changes_requested' });
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind }, token)).status, 200);
+  await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r, 'Stop');
+  return { task, x };
+}
+test('a merge verdict on a task at changes_requested moves it to in_review at once, and a fix verdict leaves it', async (t) => {
+  const merge = await verdictAtChangesRequested(t, 'merge');
+  const moved = (y) => y.history.some((h) => h.type === 'moved' && h.from === 'changes_requested' && h.to === 'in_review' && h.by === 'Autopilot');
+  await until(async () => moved(await merge.task()), 'the move back to in_review');
+  const fix = await verdictAtChangesRequested(t, 'fix');
+  const y = await until(async () => { const z = await fix.task(); return z.state === 'waiting_on_you' && z; }, 'the fix verdict to be acted on');
+  assert.notStrictEqual(y.state, 'in_review');
+  assert.ok(!moved(y), 'a fix verdict does not move it');
+});
+
 const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 async function handOverRig(t) {
   const ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-gh-'));

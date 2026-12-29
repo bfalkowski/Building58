@@ -33,6 +33,7 @@
     switch (x.stage) {
       case 'filed': return 'Filed by ' + byText(x);
       case 'approved': return 'Approved by ' + byText(x);
+      case 'renewed': return 'Approved again by ' + byText(x);
       case 'started': return 'Started by ' + byText(x);
       case 'dev': return 'Dev: ' + (x.name || 'no name recorded');
       case 'reviewer': return 'Reviewer: ' + (x.name || 'no name recorded') + (x.by === 'you' ? ', started by you' : x.by ? ', ' + (BY[x.by] || x.by) : '');

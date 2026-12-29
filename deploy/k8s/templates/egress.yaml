@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: egress
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "egress") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "b58.selector" "egress" | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "b58.labels" (dict "root" . "component" "egress") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      {{- include "b58.pullSecrets" . | nindent 6 }}
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+        - name: own-log
+          image: {{ include "b58.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [chown, "1000:1000", /home/node/egress]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 0
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN]
+          volumeMounts:
+            - {name: egress, mountPath: /home/node/egress}
+      containers:
+        - name: egress
+          image: {{ include "b58.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/usr/bin/tini, --, bun, /opt/building58/relay/egress-proxy.ts]
+          env:
+            - name: EGRESS_MODE
+              valueFrom:
+                configMapKeyRef: {name: building58-config, key: EGRESS_MODE}
+            - name: RELAY_ACCESS_TEAM
+              valueFrom:
+                configMapKeyRef: {name: building58-config, key: RELAY_ACCESS_TEAM}
+            - name: RELAY_JIRA_URL
+              valueFrom:
+                configMapKeyRef: {name: building58-config, key: RELAY_JIRA_URL}
+            {{- range $k, $v := .Values.egress.env }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+          ports:
+            - name: proxy
+              containerPort: 3128
+          securityContext:
+            {{- toYaml .Values.egress.securityContext | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.egress.readinessProbe | nindent 12 }}
+          volumeMounts:
+            - {name: egress, mountPath: /home/node/egress}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: egress
+          persistentVolumeClaim:
+            claimName: egress
+        {{- include "b58.tmp" . | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: egress
+  labels:
+    {{- include "b58.labels" (dict "root" . "component" "egress") | nindent 4 }}
+spec:
+  selector:
+    {{- include "b58.selector" "egress" | nindent 4 }}
+  ports:
+    - name: proxy
+      port: 3128
+      targetPort: proxy

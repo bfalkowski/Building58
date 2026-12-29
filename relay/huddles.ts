@@ -3,6 +3,7 @@
 // choice: only idle sessions get a question, through relay/delivery.ts, and anyone who has not answered
 // when the time is up is reported as not answering, so a huddle always finishes. What needs the person, and
 // the count in the headline, come from the Needs you list (relay/needs-you-plan.ts), so they agree with it.
+// Who a row waits on, why a PR is left to the person and a session's status are decided in relay/huddle-plan.ts.
 //
 //
 // Like the terminal, this answers only the room page on this machine, while RELAY_TERMINAL=1.
@@ -12,7 +13,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import * as terminal from './terminal.ts';
 import * as tasks from './tasks.ts';
-import { lookOf } from './ci-conclusion.ts';
+import { pipelineOf, decisionOf, statusOf, waitingOn } from './huddle-plan.ts';
 import * as delivery from './delivery.ts';
 import { livenessOf } from './liveness.ts';
 import * as autopilotModule from './autopilot.ts';
@@ -42,14 +43,13 @@ function run(cmd, args, cwd, timeout): Promise<any> {
   });
 }
 async function gitState(cwd) {
-  const r = await run('git', ['status', '--porcelain', '--branch'], cwd, GIT_LIMIT);
+  const r = await run('git', ['--no-optional-locks', 'status', '--porcelain', '--branch'], cwd, GIT_LIMIT);
   if (r.err) return null;
   const [head, ...files] = r.stdout.split('\n').filter(Boolean);
   const [branch, upstream] = head.replace(/^## (No commits yet on )?/, '').split(' [')[0].split('...');
   const ahead = (head.match(/ahead (\d+)/) || [])[1];
   return { branch: branch.startsWith('HEAD ') ? null : branch, pushed: !!upstream, changed: files.length, ahead: Number(ahead) || 0 };
 }
-const pipelineOf = (checks) => { const look = lookOf(checks); return look === 'cancelled' ? 'failing' : look; };
 const NO_PR = /no pull requests found|no git remotes|none of the git remotes|not a git repository|no default remote/i;
 async function prOf(cwd, known) {
   if (!fs.existsSync(cwd)) return { failed: 'its folder is gone' };
@@ -71,54 +71,7 @@ async function prLook(cwd, known) {
   } catch (e) { return { failed: 'gh sent something unreadable' }; }
 }
 
-const RULES = ['CLAUDE.md', 'docs/constitution.md'];
-function decisionOf(p) {
-  if (pipelineOf(p.statusCheckRollup) !== 'passing') return 'its pipeline has not reported';
-  if (p.baseRefName !== 'main') return 'its base is ' + (clean(p.baseRefName, 60) || 'unknown') + ', not main';
-  if (p.mergeable !== 'MERGEABLE') return p.mergeable === 'CONFLICTING' ? 'it conflicts with main' : 'GitHub has not said it merges cleanly';
-  if (!Array.isArray(p.files)) return 'gh did not list its files';
-  if (Number.isInteger(p.changedFiles) && p.files.length < p.changedFiles) return 'gh listed only ' + p.files.length + ' of its ' + p.changedFiles + ' files';
-  const files = p.files.map((f) => f && f.path);
-  const rules = RULES.filter((r) => files.includes(r));
-  if (rules.length) return 'it changes ' + rules.join(' and ') + ', which only you merge';
-  return null;
-}
-
-function statusOf(t) {
-  if (t.state === 'working' || t.state === 'waiting') return t.state;
-  if (!t.spoke) return 'new';
-  return t.hooked ? 'finished' : 'unknown';
-}
 const STATUS_WORDS = { working: 'working', waiting: 'waiting on you', finished: 'finished its turn', new: 'not started', unknown: 'state unknown, no hooks heard', gone: 'session gone' };
-
-function waitingOn(row, prs): any {
-  const pr = row.pr && !row.pr.failed ? row.pr : null;
-  if (row.status === 'gone') {
-    if (pr && pr.state === 'MERGED') return { on: 'you to move its task to Done' };
-    if (pr && pr.state === 'CLOSED') return { on: 'you' };
-    return { on: 'you to bring it back' };
-  }
-  if (row.workflowPush) return { on: 'you: push the workflow file' };
-  if (row.status === 'waiting') return { on: 'you: ' + (row.message || 'needs your OK') };
-  if (row.taskState === 'waiting_on_you' && !(pr && ['failing', 'running'].includes(pr.pipeline))) return { on: 'you' };
-  if (row.live === 'quiet') return { on: 'nobody knows' };
-  if (row.live === 'stuck') return { on: 'you to look at its session' };
-  if (row.status !== 'finished' && row.status !== 'unknown') return { on: row.status === 'new' ? 'its first prompt' : 'nothing' };
-  if (pr && pr.state === 'MERGED') return { on: 'nothing, its PR is merged' };
-  if (pr) {
-    const worked = prs.worked.has(pr.url), on = (who) => ({ on: worked ? 'whoever is working on its PR' : who });
-    if (pr.state === 'CLOSED') return on('you, its PR is closed');
-    if (pr.pipeline === 'failing') return on('someone to fix the pipeline');
-    if (pr.review === 'CHANGES_REQUESTED') return on('someone to make the changes');
-    if (pr.pipeline === 'running') return { on: 'the pipeline' };
-    const passed = pr.review === 'APPROVED' ? 'approved' : prs.mergeVerdict(pr) ? 'reviewed' : null;
-    if (passed && prs.leadMerges && !pr.decision) return on('the Lead to merge, under the merge rung');
-    if (passed) return Object.assign(on('you to merge'), { mergeWhy: worked ? null : passed + ' and ready for you to merge' + (prs.leadMerges && pr.decision ? ', since ' + pr.decision : '') });
-    return { on: pr.comments ? 'you to read its review and merge, or a fix' : 'a review' };
-  }
-  if (row.pr && row.pr.failed) return { on: 'unknown, gh did not answer' };
-  return { on: 'a prompt' };
-}
 function mergeVerdictOn(channel, pr) {
   const v = pr.head ? autopilotModule.verdictOf(channel, pr.url) : null;
   return !!(v && v.posted && v.kind === 'merge' && v.commit === pr.head);

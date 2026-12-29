@@ -39,9 +39,25 @@
     "made": 59,
     "caught": 36
   },
+  "relay/gates-plan.ts": {
+    "made": 78,
+    "caught": 78
+  },
   "relay/health-plan.ts": {
     "made": 166,
     "caught": 113
+  },
+  "relay/host-load-plan.ts": {
+    "made": 39,
+    "caught": 33
+  },
+  "relay/huddle-plan.ts": {
+    "made": 160,
+    "caught": 159
+  },
+  "relay/idle-dev-plan.ts": {
+    "made": 67,
+    "caught": 63
   },
   "relay/improving-plan.ts": {
     "made": 260,
@@ -54,6 +70,10 @@
   "relay/leftovers-plan.ts": {
     "made": 34,
     "caught": 31
+  },
+  "relay/load-baseline-plan.ts": {
+    "made": 113,
+    "caught": 85
   },
   "relay/main-red-plan.ts": {
     "made": 75,
@@ -70,10 +90,6 @@
   "relay/manager-retro-plan.ts": {
     "made": 236,
     "caught": 124
-  },
-  "relay/manager-watch-plan.ts": {
-    "made": 209,
-    "caught": 169
   },
   "relay/mechanic-plan.ts": {
     "made": 142,
@@ -99,6 +115,14 @@
     "made": 43,
     "caught": 36
   },
+  "relay/no-pr-hold-plan.ts": {
+    "made": 70,
+    "caught": 53
+  },
+  "relay/notification-plan.ts": {
+    "made": 14,
+    "caught": 14
+  },
   "relay/old-relays-plan.ts": {
     "made": 94,
     "caught": 86
@@ -107,9 +131,17 @@
     "made": 61,
     "caught": 57
   },
+  "relay/pause-months-plan.ts": {
+    "made": 22,
+    "caught": 18
+  },
   "relay/pause-plan.ts": {
     "made": 196,
     "caught": 131
+  },
+  "relay/person-slot-plan.ts": {
+    "made": 58,
+    "caught": 53
   },
   "relay/pm-check-plan.ts": {
     "made": 148,
@@ -119,13 +151,45 @@
     "made": 33,
     "caught": 33
   },
+  "relay/pm-trust-plan.ts": {
+    "made": 16,
+    "caught": 15
+  },
+  "relay/pr-comments-plan.ts": {
+    "made": 49,
+    "caught": 49
+  },
+  "relay/pr-open-plan.ts": {
+    "made": 50,
+    "caught": 50
+  },
   "relay/pr-watch-plan.ts": {
     "made": 219,
     "caught": 158
   },
+  "relay/quiet-room-plan.ts": {
+    "made": 87,
+    "caught": 87
+  },
   "relay/ready-plan.ts": {
     "made": 96,
     "caught": 57
+  },
+  "relay/red-weeks-plan.ts": {
+    "made": 40,
+    "caught": 35
+  },
+  "relay/refused-plan.ts": {
+    "made": 53,
+    "caught": 46
+  },
+  "relay/review-wait-plan.ts": {
+    "made": 32,
+    "caught": 25
+  },
+  "relay/rework-plan.ts": {
+    "made": 85,
+    "caught": 74
   },
   "relay/rollback-signals-plan.ts": {
     "made": 75,
@@ -134,6 +198,30 @@
   "relay/shadow-plan.ts": {
     "made": 107,
     "caught": 92
+  },
+  "relay/spend-cap-plan.ts": {
+    "made": 60,
+    "caught": 57
+  },
+  "relay/spin-plan.ts": {
+    "made": 58,
+    "caught": 55
+  },
+  "relay/start-check-plan.ts": {
+    "made": 38,
+    "caught": 38
+  },
+  "relay/store-health-plan.ts": {
+    "made": 102,
+    "caught": 100
+  },
+  "relay/swarm-plan.ts": {
+    "made": 34,
+    "caught": 34
+  },
+  "relay/ticket-follow-plan.ts": {
+    "made": 19,
+    "caught": 19
   },
   "relay/trust-brake-plan.ts": {
     "made": 24,

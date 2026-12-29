@@ -1,0 +1,1 @@
+{ "version": 1, "reason": "the daily database backup runs pg_dump, which the image gets from postgresql-client-17" }

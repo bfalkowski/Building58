@@ -4,6 +4,7 @@
 //
 // A session gets the relay's own environment, which is the person's, with these taken out:
 //   the relay's key and settings, and the alert address (a webhook address can be a secret), so a session cannot act as the relay or as the person's room page, and
+//   the database's connection string and password (the postgres store, relay/store-start.ts), so no session can reach the database, and
 //   the GitHub App's private key in a container, so a session gets only the App's one-hour token
 //   the variables of a Claude Code session that started the relay. A child session saves no
 //   conversation, so it could never be brought back.
@@ -34,7 +35,8 @@ import * as ghRoles from './gh-roles.ts';
 const GATE = path.join(import.meta.dirname, 'test', 'slot-gate.js');
 
 const RELAY = ['RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PRIVATE_KEY', 'RELAY_TICKET_KEY', 'RELAY_TERMINAL', 'RELAY_KEY_RANDOM',
-  'RELAY_WORKER', 'RELAY_SUPERVISED', 'RELAY_HOST_SOCKET', 'RELAY_ALERT_URL'];
+  'RELAY_WORKER', 'RELAY_SUPERVISED', 'RELAY_HOST_SOCKET', 'RELAY_ALERT_URL', 'NTFY_URL', 'NTFY_TOPIC', 'NTFY_TOKEN',
+  'RELAY_DATABASE_URL', 'POSTGRES_PASSWORD'];
 const INHERITED = ['CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT', 'AI_AGENT', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_SESSION_ID',
   'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN'];
 const REMOVED = RELAY.concat(INHERITED);

@@ -37,11 +37,13 @@
 //   stopped is still ending: the one relay/stop-verdict.ts forReview picks. It says so in the news, and
 //   Autopilot puts it on the PR's line. When it may stop none, the wait is a deadlock that Needs you names.
 //
+// A reviewer refused by auto mode (relay/refused.ts, reviewRefused) is stopped and one fresh review of the same head is queued, not counted; a second refusal on the same head sets the PR's failed mark with the command and the reason, except a second refusal at ticket.ts verdict (ticket 2355): that queues one more review whose brief says to run the verdict command as a line of its own (pending.alone, ALONE), and a third sets the failed mark.
+//
 // Every review that starts, first, follow-up or Get a review, is told to the PR's Dev as a saved message:
 // the PR, the commit the reviewer reads, and the reviewer's name. The relay names each session as it
 // starts it (relay/seats.ts). With no roster there is no name, and the message says A reviewer.
 //
-// While Use lessons is on, each reviewer's prompt, first, follow-up or the Lead's, ends with the lessons block for the
+// While Use lessons is on, each reviewer's prompt, first, follow-up or the Lead's, ends with (in a follow-up, after the history) the lessons block for the
 // reviewer role and the PR's repo (relay/lessons.ts), and the lesson ids that went in are kept on the PR's task
 // (task.lessonBriefs) once the reviewer has started. Get a review from the page builds its prompt in the page and
 // carries no block.
@@ -77,10 +79,12 @@
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
+// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 8000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
 // That follow-up is also asked for by the relay mechanic (oweAnswer, relay/mechanic.ts) when the Dev answered with a description edit or a
 // marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
 // review limit, and at the limit hands the PR to the person like oweReply does.
 // Like the terminal, the routes answer only the room page and its sessions on this machine, while RELAY_TERMINAL=1.
+// A red pipeline's message to the Dev names each failing check with its link and log tail (relay/failing-checks.ts), and goes again when the set of failing checks changes.
 import { pageScript } from './page-script.ts';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -89,6 +93,7 @@ import * as pause from './pause.ts';
 import { livenessOf } from './liveness.ts';
 import { samePr } from './desk.ts';
 import * as tasks from './tasks.ts';
+import * as headToHead from './head-to-head.ts';
 import * as checkouts from './checkouts.ts';
 import * as delivery from './delivery.ts';
 import { claim } from './lockfile.ts';
@@ -101,6 +106,7 @@ import * as floorModule from './floor.ts';
 const { PR_URL, prBrief, followBrief, followUps, followUpOwed } = pageScript('reviews.js');
 import * as config from './config.ts';
 import * as pipeline from './pipeline.ts';
+import * as failing from './failing-checks.ts';
 import * as mainMerge from './main-merge.ts';
 import * as selfReview from './self-review.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -146,7 +152,7 @@ function say(channel, text, state?, id?) {
   if (ctx) ctx.log(text);
 }
 
-const isReviewer = (t) => t.role === 'reviewer' || !!t.reviewOf;
+const isReviewer = (t) => !headToHead.isInfo(t) && (t.role === 'reviewer' || !!t.reviewOf);
 function sessionOf(channel, ev) {
   const sid = String(ev.session_id || '');
   return terminal.all(channel).find((t) => (ev.terminal && t.id === ev.terminal) || (sid && t.sessionId.startsWith(sid))) || null;
@@ -181,14 +187,20 @@ async function startReview(channel, body) {
   } finally { starting.delete(key); }
 }
 const startedNews = (channel, out, what) => say(channel, 'A reviewer is starting ' + what + '. Click them to watch.', 'wait', out.id);
+async function startTrial(channel, pr, held, lessons) {
+  const task = tasks.list(channel).find((t) => t.pr === pr);
+  if (!headToHead.isTrial(task)) return;
+  const out = await startReview(channel, headToHead.trialBody(task, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids }));
+  say(channel, out.ok ? 'A second reviewer, for information only, is reading PR ' + number(pr) + '. Its verdict does not count.' : 'The second reviewer of PR ' + number(pr) + ' did not start, so only the counted review runs: ' + (out.message || 'no reason given') + '.', out.ok ? 'wait' : 'off', out.id);
+}
 async function firstReview(channel, pr, held) {
   const c = chOf(channel);
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text });
+  const out = await startReview(channel, { from: held.from, pr, prompt: headToHead.blindFor(tasks.list(channel).find((t) => t.pr === pr)) + prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
-  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
+  if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); await startTrial(channel, pr, held, lessons); return; }
   const rec = c.prs[pr];
   if (!rec) return;
   rec.count = Math.max(0, rec.count - 1);
@@ -219,14 +231,25 @@ async function history(channel, pr, used) {
     return reviewHistory.text(got.items, { earlier: await reviewHistory.earlierOf(tasks.list(channel).find((t) => t.pr === pr), pr, door.pr), budget: Math.min(5500, 7800 - used) });
   } catch (e) { return ''; }
 }
-async function replyBrief(pr) {
+const REPLY_MAX = 3000;
+const ALONE = ' Auto mode refused the reviewer before you at the verdict command, twice. Run the verdict command (verdict merge or verdict fix) as the only command of its line, with nothing before it and nothing after it: no cd, no &&, no ; and no gh call on that line. Then post your review comment as a separate command.';
+async function replyBrief(pr, others = 0) {
   let reply = '';
   try {
     const got = await prComments.itemsOf(pr);
     const mine = got.failed ? [] : got.items.filter((i) => i.self && i.body.startsWith(prComments.DEV_MARK)).sort((a, b) => (a.at || 0) - (b.at || 0));
-    if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 3000);
+    if (mine.length) reply = keepLines(mine[mine.length - 1].body.replace(prComments.DEV_MARK, '').trim(), 100000);
   } catch (e) { reply = ''; }
-  return prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA + (reply ? ' The Dev\'s reply:\n' + reply : '');
+  const head = prBrief(pr) + ' The review of this commit asked for fixes. Its Dev answered with a reply or a new PR description and pushed no new commit, so read the same commit again (gh pr view ' + pr + ' shows the description). Check the Dev\'s reply (gh pr view ' + pr + ' --comments): if it fixes a finding that is not in the code, such as the PR description, say whether that finding is now fixed; if it gives a reason a finding is not a bug, say whether the reason holds. A finding the reply does not answer keeps its kind.' + prComments.DATA;
+  if (!reply) return head;
+  const lead = ' The Dev\'s reply:\n', cut = '\n[The reply was cut. Read it in full with gh pr view ' + pr + ' --comments.]';
+  const room = Math.min(REPLY_MAX, terminal.MAX_PROMPT - head.length - others - lead.length);
+  if (reply.length <= room) return head + lead + reply;
+  if (room < cut.length + 100) {
+    const gone = ' The Dev\'s reply is not shown here. Read it with gh pr view ' + pr + ' --comments.';
+    return head.length + gone.length + others <= terminal.MAX_PROMPT ? head + gone : head;
+  }
+  return head + lead + reply.slice(0, room - cut.length).trimEnd() + cut;
 }
 async function followUp(channel, pr, from) {
   const rec = recOf(channel, pr), p = rec.pending;
@@ -238,10 +261,12 @@ async function followUp(channel, pr, from) {
   let base, prompt;
   const lessons = lessonsFor(channel, pr);
   try {
-    base = (p.same ? await replyBrief(pr) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + hooks.autopilotView.fn.ask(channel) + hooks.autopilotView.fn.gateNote(channel, pr) + lessons.text;
-    prompt = base + await history(channel, pr, base.length - lessons.text.length);
+    const extra = hooks.autopilotView.fn.ask(channel) + (p.alone ? ALONE : '') + hooks.autopilotView.fn.gateNote(channel, pr);
+    base = (p.same ? await replyBrief(pr, extra.length + lessons.text.length) : followBrief(pr, hooks.autopilotView.fn.since(channel, pr))) + extra;
+    prompt = base + await history(channel, pr, base.length + lessons.text.length) + lessons.text;
+    if (prompt.length > terminal.MAX_PROMPT) prompt = base + lessons.text;
   } finally { briefing.delete(key); }
-  const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
+  const out = await startReview(channel, { from, pr, prompt, lessons: lessons.ids, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
   if (out.ok && !out.unchanged) { startedNews(channel, out, 'a follow-up review of PR ' + number(pr)); return; }
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
@@ -294,12 +319,12 @@ function passes(channel, pr, rec, held, lastHead) {
   if (g.gone) { gone(channel, pr, rec, g.why); return false; }
   if (g.go) {
     if (rec.conflictAt) { rec.conflictAt = null; delivery.drop(channel, 'conflict ' + pr); save(); }
-    if (rec.red) { rec.red = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
+    if (rec.red) { rec.red = null; rec.redSet = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
     if (g.why) say(channel, 'PR ' + number(pr) + ': ' + g.why);
     return !selfReviewHolds(channel, pr, rec, held, p.head);
   }
   if (g.conflict) { if (rec.conflictAt !== p.head) conflicted(channel, pr, rec, held, p.head); return false; }
-  if (g.red && rec.red !== p.head) failed(channel, pr, rec, held, p.head);
+  if (g.red && (rec.red !== p.head || failing.unseen(rec, 'redSet', p.head, p.failed))) failed(channel, pr, rec, held, p.head, p.failed);
   return false;
 }
 const ownCommits = new Map(), lookups = new Map(), transcripts = new Map();
@@ -363,13 +388,16 @@ function gone(channel, pr, rec, why) {
   save();
   say(channel, 'No review of PR ' + number(pr) + ': ' + why);
 }
-function failed(channel, pr, rec, held, head) {
-  rec.red = head; save();
+function failed(channel, pr, rec, held, head, checks: any[] = []) {
+  rec.red = head; failing.unseen(rec, 'redSet', head, checks); save();
   const dev = held.dev && terminal.find(channel, held.dev);
   const after = ' The review starts once a push turns it green.';
   if (!dev) { say(channel, 'The pipeline failed on PR ' + number(pr) + ', so no review started, and nobody could be told: its Dev\'s session has ended.' + after, 'off'); return; }
-  delivery.save(channel, { key: 'pipeline ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP,
-    text: 'The pipeline failed on ' + pr + ', so its review has not started. Run gh pr checks ' + pr + ' to see which check failed, fix it on your branch and push. The review starts once the checks pass.' });
+  const head0 = 'The pipeline failed on ' + pr + ', so its review has not started.';
+  const tail0 = 'Fix it on your branch and push. The review starts once the checks pass.';
+  const send = (text) => delivery.save(channel, { key: 'pipeline ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP, text });
+  if (checks.length) failing.textOf(checks, held.from || dev.cwd).then((lines) => send(head0 + ' The failing checks:\n' + lines + '\n' + tail0));
+  else send(head0 + ' Run gh pr checks ' + pr + ' to see which check failed. ' + tail0);
   say(channel, 'The pipeline failed on PR ' + number(pr) + ', so no review started. Its Dev was told.' + after, 'off', dev.id);
 }
 function conflicted(channel, pr, rec, held, head) {
@@ -396,7 +424,7 @@ function queueFirst(channel, pr, from, t, at = Date.now()) {
   if (pipeline.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
 }
 const startingIn = (channel) => startingOf(channel).length;
-const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.WORKER_DESKS;
+const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.workerDesks();
 const byWait = ([, a], [, b]) => ((a.first && a.first.at) || 0) - ((b.first && b.first.at) || 0);
 function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
@@ -424,7 +452,7 @@ function deskQueue(channel) {
 }
 function deskTurn(channel, pr, r) {
   if (!deskWaitOf(r)) return true;
-  const free = terminal.WORKER_DESKS - terminal.workersOf(channel) - startingIn(channel);
+  const free = terminal.workerDesks() - terminal.workersOf(channel) - startingIn(channel);
   const i = deskQueue(channel).indexOf(pr);
   return i < 0 || i < free;
 }
@@ -434,6 +462,10 @@ function waiting(channel) {
   const at = (r) => ((r.first || r.pending).at || 0);
   return Object.entries(c.prs).filter(([pr, r]) => (r.first || r.pending) && !r.why && !r.failed && !r.waits && !starting.has(channel + ' ' + pr))
     .sort(([, a], [, b]) => at(a) - at(b)).map(([pr]) => pr);
+}
+function canStartNow(channel, pr) {
+  const r = recOf(channel, pr);
+  return !r || r.first || !r.pending ? true : followUpReady(channel, pr, r);
 }
 const startingOf = (channel) => [...starting].filter((k) => k.startsWith(channel + ' ')).map((k) => k.slice(channel.length + 1));
 const unposted = (channel, pr) => terminal.all(channel).some((t) => !t.exited && isReviewer(t) && samePr(t.reviewOf || t.pr, pr) && !t.posted);
@@ -640,7 +672,7 @@ async function leadReview(channel, body, agent) {
   delete rec.first; rec.pending = null; rec.why = null;
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, by: 'Lead' });
+  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids, by: 'Lead' });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (!out.ok) {
     if (fresh && !rec.head && c.prs[pr] === rec) delete c.prs[pr];
@@ -816,6 +848,29 @@ function reviewEmpty(channel, pr, fault = null) {
   return true;
 }
 
+const refusedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return r ? { head: r.head || null, refused: r.refused || null } : null; };
+function reviewRefused(channel, pr, move) {
+  const rec = recOf(channel, pr);
+  if (!rec) return false;
+  rec.refused = move.refused;
+  const dev = devOf(channel, pr), from = (dev && dev.cwd) || rec.from;
+  if (move.act === 'hand' || !from) {
+    rec.failed = oneLine(move.why || 'Auto mode refused its reviewer, and the relay has nothing to start a new review from. Press Get a review on its session.', 300);
+    rec.pending = null;
+    save();
+    say(channel, 'The reviewer of PR ' + number(pr) + ' was refused by auto mode. ' + rec.failed, 'off');
+    return false;
+  }
+  const queued = !rec.first && !rec.pending;
+  if (queued) rec.pending = { from, dev: dev ? dev.id : null, session: dev ? dev.sessionId : null, at: Date.now(), tries: 0, watch: true, again: true, ...(move.refused.alone ? { alone: true } : {}) };
+  if (!queued && rec.pending && move.refused.alone) rec.pending.alone = true;
+  rec.why = null;
+  save();
+  if (!queued) { say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A review already waits to start.', 'wait'); return true; }
+  say(channel, 'Auto mode refused the reviewer of PR ' + number(pr) + '. A new review of the same commit starts.', 'wait');
+  return true;
+}
+
 const failedOf = (channel, pr) => { const r = pr && recOf(channel, pr); return (r && r.failed) || null; };
 
 function setSwitch(channel, k, on) {
@@ -836,4 +891,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

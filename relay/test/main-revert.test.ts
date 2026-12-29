@@ -18,12 +18,12 @@ const LOG = '✖ ' + TEST + ' (30001.2ms)\n    at relay/test/browser/lobby.test.
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 const run = (o?) => Object.assign({ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'success', url: RUN(1), headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }, o);
 
-async function room(t, settings?) {
+async function room(t, settings?, env?) {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-revert-'));
   const answers: Record<string, any> = { runs: [], logs: {} };
   const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
   answer({});
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' });
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1', ...env });
   t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
   const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
   sh(R.home, 'init', '-q', '--bare', origin);
@@ -45,13 +45,13 @@ async function room(t, settings?) {
   await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const created = () => { const f = path.join(ghDir, 'created.log'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n---\n').filter(Boolean) : []; };
-  const asked = () => fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
+  const asked = () => !fs.existsSync(path.join(ghDir, 'calls.log')) ? 0 : fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
   const tickets = async () => (await R.call('GET', '/tickets')).body.tickets;
-  return { R, answer, repo, origin, sha, failed, created, asked, tickets };
+  return { R, answer, repo, origin, sha, failed, created, asked, tickets, ghDir };
 }
 
 test('main red past the wait with no fix: one revert PR and one Re-land ticket, and a second check opens no second', async (t) => {
-  const { answer, origin, sha, failed, created, asked, tickets } = await room(t, { revertRedMain: true });
+  const { R, answer, origin, sha, failed, created, asked, tickets } = await room(t, { revertRedMain: true });
   const relanding = await until(async () => (await tickets()).find((x) => x.title === 'Re-land 1256: Add the lobby cards'), 'the Re-land ticket');
   assert.deepStrictEqual([relanding.priority, relanding.kind], ['high', 'bug']);
   for (const s of [TEST, RUN(42), 'pull/101', '#7']) assert.ok(relanding.body.includes(s), s);
@@ -66,6 +66,10 @@ test('main red past the wait with no fix: one revert PR and one Re-land ticket, 
   assert.strictEqual(sh(origin, 'rev-parse', 'main'), sha, 'main is not touched');
   assert.strictEqual((await tickets()).filter((x) => x.title.startsWith('Re-land')).length, 1);
 
+  const items = (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'main-fix');
+  assert.strictEqual(items.length, 1, 'Needs you says so once');
+  assert.ok(/the relay opened .*a revert of PR #7/.test(items[0].line), items[0].line);
+
   const before = asked();
   answer({ runs: [failed(43, '2026-11-20T12:00:00Z'), failed(42, '2026-11-20T11:00:00Z'), run()] });
   await until(() => asked() > before, 'a look at the later red run');
@@ -74,8 +78,8 @@ test('main red past the wait with no fix: one revert PR and one Re-land ticket, 
 });
 
 test('the setting is off by default: a red main is looked at and nothing is reverted', async (t) => {
-  const { tickets, created, asked } = await room(t);
-  await until(async () => (await tickets()).find((x) => x.title.startsWith('Main is red on')), 'the relay\'s own red-main ticket');
+  const { created, asked, ghDir } = await room(t);
+  await until(() => fs.existsSync(path.join(ghDir, 'rerun.log')), 'the one rerun of the red run');
   assert.strictEqual(created().length, 0);
   assert.strictEqual(asked(), 0);
 });
@@ -91,4 +95,18 @@ test('a merge that changes a workflow file is left to the person: no revert, one
   await until(() => asked() > before, 'a look at the later red run');
   assert.strictEqual(created().length, 0);
   assert.strictEqual(((await R.call('GET', '/chat/office')).body.posts || []).filter((m) => /workflows\/ci\.yml/.test(m.text || '')).length, 1, 'told once');
+});
+
+test('1627: a record a restart finds still started, with no PR, is told to the person once and is not reverted again', async (t) => {
+  const seed = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-revert-seed-')), 'main-revert.json');
+  t.after(() => removeDir(path.dirname(seed)));
+  const channel = 't';
+  fs.writeFileSync(seed, JSON.stringify({ [channel + '\n' + 'f'.repeat(40)]: { channel, culprit: { sha: 'f'.repeat(40), pr: '7', title: 'x', parents: 2, at: '2026-11-20T11:00:00Z' }, started: true, at: '2026-11-20T11:30:00Z' } }));
+  const { R } = await room(t, { revertRedMain: true }, { RELAY_MAIN_REVERT_FILE: seed });
+  const line = await until(async () => ((await R.call('GET', '/chat/office')).body.posts || []).map((m) => m.text).find((x) => /stopped while it opened a revert of PR #7/.test(x || '')), 'the chat line');
+  assert.ok(/left to the person/.test(line), line);
+  const kept = JSON.parse(fs.readFileSync(seed, 'utf8'));
+  const rec = kept[channel + '\n' + 'f'.repeat(40)];
+  assert.ok(rec.skipped && !rec.started, JSON.stringify(rec));
+  assert.strictEqual(((await R.call('GET', '/chat/office')).body.posts || []).filter((m) => /stopped while it opened a revert/.test(m.text || '')).length, 1, 'told once');
 });

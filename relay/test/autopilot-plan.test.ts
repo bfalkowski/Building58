@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed } from '../autopilot-plan.ts';
+import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed, renewal } from '../autopilot-plan.ts';
 import * as plan from '../autopilot-plan.ts';
 
 const HEAD = 'a'.repeat(40);
@@ -259,6 +259,31 @@ test('level 6: with Exhibit read, a merge also needs meets_policy at the head', 
   assert.strictEqual(forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2, false, null).why, 'Waiting for CI.', 'CI is asked first');
 });
 
+test('level 6: inconclusive waits for the next night, then goes to the person; needs_person goes at once', () => {
+  const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
+  const short = HEAD.slice(0, 7);
+  const { waitsForExhibit, inconclusiveNights } = require('../autopilot-plan.ts');
+  const first = at({ verdict: 'inconclusive', commit: short, nights: 1 });
+  assert.deepStrictEqual([first.act, first.cond], ['wait', 'exhibit']);
+  assert.match(first.why, /next nightly run/);
+  assert.strictEqual(waitsForExhibit(first.why), true);
+  const second = at({ verdict: 'inconclusive', commit: short, nights: 2 });
+  assert.deepStrictEqual([second.act, second.reason], ['person', 'exhibit']);
+  assert.strictEqual(waitsForExhibit(second.why), false);
+  assert.strictEqual(at({ verdict: 'inconclusive', commit: short }).act, 'person', 'no count means no safe wait');
+  assert.strictEqual(at({ verdict: 'needs_person', commit: short, nights: 1 }).act, 'person');
+  const rec: any = {};
+  const day1 = inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25');
+  assert.deepStrictEqual([day1.exhibit.nights, day1.fresh], [1, true]);
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-25').exhibit.nights, 1, 'the same day counts once');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: short }, '2026-12-26').exhibit.nights, 2);
+  const timed: any = {};
+  const run = (ranAt, day) => inconclusiveNights(timed, { verdict: 'inconclusive', commit: short, ranAt }, day).exhibit.nights;
+  assert.deepStrictEqual([run('t1', 'd1'), run('t1', 'd2'), run('t2', 'd3')], [1, 1, 2], 'the same stored run read on two days is one night');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'inconclusive', commit: 'bbbbbbb' }, '2026-12-27').exhibit.nights, 1, 'a new head starts over');
+  assert.strictEqual(inconclusiveNights(rec, { verdict: 'needs_person', commit: short }, '2026-12-28').exhibit.nights, undefined);
+});
+
 test('level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one', () => {
   const at = (ex) => forPr(pr(), FILES, merge, 1, 2, false, ex);
   const short = HEAD.slice(0, 7);
@@ -424,6 +449,22 @@ test('a low ticket approved over 14 days ago waits for a fresh yes (T-1737)', ()
   assert.strictEqual(heldBack(ready('T-2', 'low', 13), [], NOW), null);
 });
 
+test('a stale low ticket gets a fresh approval only after the PM says start (2117 part 3)', () => {
+  const NOW = Date.parse('2026-12-17T12:00:00Z');
+  const ago = (days) => new Date(NOW - days * 86400000).toISOString();
+  const ticket = (priority, days) => ({ id: 'T-1', status: 'ready', repo: '/r', createdBy: 'you', approvedBy: 'you', priority, createdAt: ago(60), approvedAt: ago(days) });
+  const said = (answer, at = ago(0)) => ({ answer, at });
+  const run = (t, advice, on = true) => renewal({ ticket: t, advice, on, now: NOW });
+  assert.strictEqual(run(ticket('low', 15), said('start')).renew, true, 'allow: low, 15 days, PM says needed');
+  assert.strictEqual(run(ticket('normal', 15), said('start')).renew, false, 'refuse: normal');
+  assert.strictEqual(run(ticket('high', 15), said('start')).renew, false, 'refuse: high');
+  assert.strictEqual(run(ticket('low', 13), said('start')).renew, false, 'refuse: under 14 days');
+  assert.strictEqual(run(ticket('low', 15), said('not-needed')).renew, false, 'refuse: PM says not needed');
+  assert.strictEqual(run(ticket('low', 15), null).renew, false, 'refuse: no PM answer');
+  assert.strictEqual(run(ticket('low', 15), said('start', ago(20))).renew, false, 'refuse: the answer is older than the approval');
+  assert.strictEqual(run(ticket('low', 15), said('start'), false).renew, false, 'refuse: setting off');
+});
+
 test('news for a Dev that is not running brings it back from any wait, and never from a hand-over (ticket 1736)', () => {
   const pending = pr({ statusCheckRollup: [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: null }] });
   const waits = forPr(pending, FILES, merge, 1, 3, true);
@@ -441,4 +482,39 @@ test('news for a Dev that is not running brings it back from any wait, and never
   assert.strictEqual(plan.newsBack(locked, { devGone: true, news: true }), locked, 'a protected file stays with the person');
   const body = { act: 'wait', cond: 'body-empty', why: 'x' };
   assert.strictEqual(plan.newsBack(body, { devGone: true, news: true }), body, 'the empty description is told to a Dev by tellEmptyBody');
+});
+
+test('waitFrom reads the hand-over reason and time from the PR record, else from the run entry, else nothing', () => {
+  const rec = { handedOverAt: '2026-12-21T10:00:00.000Z' };
+  assert.deepStrictEqual(plan.waitFrom(rec, 'rounds', { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'rounds', at: Date.parse(rec.handedOverAt) });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { handed: { reason: 'stalled', at: '2026-12-21T09:00:00.000Z' } }), { reason: 'stalled', at: Date.parse('2026-12-21T09:00:00.000Z') });
+  assert.deepStrictEqual(plan.waitFrom(undefined, null, { blocked: { reason: 'silent', at: '2026-12-21T08:00:00.000Z' } }), { reason: 'silent', at: Date.parse('2026-12-21T08:00:00.000Z') });
+  assert.strictEqual(plan.waitFrom(rec, null, { handed: { at: '2026-12-21T09:00:00.000Z' } }), null);
+  assert.strictEqual(plan.waitFrom(undefined, null, null), null);
+});
+
+test('a merge verdict on a task at changes_requested moves it to in_review; a fix verdict and a protected file do not', () => {
+  const cr = { state: 'changes_requested' };
+  const step = (v, files?) => forPr(pr(), files === undefined ? FILES : files, v, 1, 2);
+  assert.strictEqual(plan.movesToReview(cr, step(merge)), true);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ mergeStateStatus: 'BEHIND' }), FILES, merge, 1, 2)), true);
+  assert.strictEqual(plan.movesToReview(cr, step({ ...merge, kind: 'fix' })), false);
+  assert.strictEqual(plan.movesToReview(cr, step(merge, ['CLAUDE.md'])), false);
+  assert.strictEqual(plan.movesToReview(cr, forPr(pr({ statusCheckRollup: [] }), FILES, merge, 1, 2)), false);
+  assert.strictEqual(plan.movesToReview({ state: 'in_review' }, step(merge)), false);
+});
+
+test('a PR that deletes a test file is not handed to the person for that alone (1893)', () => {
+  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/x.js', 'relay/test/figures.test.ts']), 'merge');
+  assert.strictEqual(act(pr(), merge, 1, 2, ['relay/test/browser/page.test.ts']), 'merge');
+  assert.strictEqual(act(pr(), merge, 1, 2, ['CLAUDE.md', 'relay/test/figures.test.ts']), 'person', 'the protected files still go to the person');
+});
+
+test('a merged ticket that stays open for a missing part frees the tickets it blocks', () => {
+  const mk = (blocker) => [blocker, { id: 'B', status: 'ready', repo: 'r', approvedBy: 'you', blockedBy: ['A'] }];
+  const open = mk({ id: 'A', status: 'started' });
+  assert.strictEqual(plan.canStart(open[1], open), false);
+  const merged = mk({ id: 'A', status: 'started', codeOnMain: true });
+  assert.strictEqual(plan.canStart(merged[1], merged), true);
+  assert.strictEqual(plan.nextTicket(merged, () => false, null).id, 'B');
 });

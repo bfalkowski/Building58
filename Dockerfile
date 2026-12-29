@@ -2,6 +2,7 @@
 #
 # The image holds the tools. The volumes hold what must survive a rebuild: the Building58 folder
 # (the relay updates itself there), the state folder, Claude Code's folder and the repos.
+# postgresql-client-17 gives pg_dump and pg_restore at the version of the postgres service, for the daily backup (relay/backup.ts).
 # The room runs on Bun, and Claude Code is its own native build, so the image has no Node and no npm: the
 # repos the sessions work on (Building58 and Exhibit) run on Bun too. The base is plain Debian. The user is
 # still called node, with uid 1000, because the volumes, docker/start.sh and setup.sh's helper name
@@ -21,8 +22,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git gnupg procps python3 tini \
  && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+ && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql-archive-keyring.gpg \
+ && echo "deb [signed-by=/usr/share/keyrings/postgresql-archive-keyring.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
- && apt-get install -y --no-install-recommends gh \
+ && apt-get install -y --no-install-recommends gh postgresql-client-17 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 node \
  && useradd --uid 1000 --gid node --create-home --shell /bin/bash node \
@@ -60,6 +63,14 @@ ENV DISABLE_AUTOUPDATER=1 DISABLE_UPDATES=1
 # Claude Code keeps all of its files, .claude.json too, in the claude volume.
 ENV CLAUDE_CONFIG_DIR=/home/node/.claude
 
+# The plugins plugins.json pins, in a folder outside the claude volume: Claude Code loads plugins from
+# CLAUDE_CODE_PLUGIN_CACHE_DIR, so the image decides which plugin code every session runs. Root owns the folder and
+# nobody else can write it. The build fails when a marketplace serves another commit than the pin (relay/install-plugins.ts).
+ENV CLAUDE_CODE_PLUGIN_CACHE_DIR=/opt/claude-plugins
+COPY plugins.json /opt/plugins-pin/plugins.json
+COPY relay/plugins.ts relay/install-plugins.ts /opt/plugins-pin/relay/
+RUN bun /opt/plugins-pin/relay/install-plugins.ts && rm -rf /opt/plugins-pin && chmod -R go-w,a+rX /opt/claude-plugins
+
 # The code the first start copies into the Building58 volume, with its git history, so Update works there.
 COPY --chown=node:node . /opt/building58
 COPY docker/start.sh /usr/local/bin/building58
@@ -78,6 +89,8 @@ RUN cd /opt/building58 && bun install --frozen-lockfile --production && rm -rf /
 # docker/start.sh starts as root, sets who owns what, and runs the room as node.
 USER root
 WORKDIR /home/node
+# The image's own version: docker/image-needs.json names the smallest the code needs (relay/image-need.ts). Raise both together.
+ENV IMAGE_VERSION=1
 ENV HOST=127.0.0.1 PORT=8787 FORWARD_PORT=8800 RELAY_TERMINAL=1
 EXPOSE 8800
 

@@ -12,7 +12,7 @@
 #      the helper runs github-app.ts, or github-app.js in an image from before the move. It listens on 127.0.0.1 at
 #      SETUP_APP_PORT, 47123 unless you set it.
 #   4. ROOM_REPOS: the repos the room works on, as owner/name.
-#   5. ROOM_PLUGINS: whether to install the plugins the briefs use (plugins.json), only on a yes.
+#   5. ROOM_PLUGINS: whether to turn on the plugins the briefs use (plugins.json, held in the image), only on a yes.
 set -eu
 cd "$(dirname "$0")"
 ENV=.env
@@ -131,13 +131,13 @@ if [ -z "$(get ROOM_PLUGINS)" ]; then
   say "The room's briefs name skills from these Claude Code plugins: $plugins"
   say "A plugin is code that every session runs, at the versions pinned in plugins.json. Without them, the briefs go out with no skills."
   if [ -t 0 ]; then
-    printf '%s ' "Install them in the room at each start (ROOM_PLUGINS)? [y/N]" >&2; read -r answer || answer=""
+    printf '%s ' "Turn them on in the room at each start (ROOM_PLUGINS)? [y/N]" >&2; read -r answer || answer=""
     case "$answer" in
       y|Y|yes|YES) put ROOM_PLUGINS "$plugins"; say "Saved ROOM_PLUGINS in $ENV." ;;
-      *) put ROOM_PLUGINS none; say "No plugins. Needs you will list the commands to install them. To change this, edit ROOM_PLUGINS in $ENV." ;;
+      *) put ROOM_PLUGINS none; say "No plugins are turned on. Needs you will list the commands to install them. To change this, edit ROOM_PLUGINS in $ENV." ;;
     esac
   else
-    say "No terminal to ask in, so no plugins are installed. Set ROOM_PLUGINS in $ENV to install them."
+    say "No terminal to ask in, so no plugins are turned on. Set ROOM_PLUGINS in $ENV to turn them on."
   fi
 fi
 

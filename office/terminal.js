@@ -269,7 +269,7 @@
     { n: 5, name: 'Autopilot', rung: 'rungs 3 and 4, run by the relay', want: { auto: true, again: true, board: true, stops: true, merge: false, starts: false, autopilot: true, exhibit: false },
       what: 'The relay does the full loop itself. It starts each approved Ready ticket, reviews each push, sends findings to the Dev, and merges when the review says merge and all checks pass. It needs no Lead. Only the relay starts and merges work. A Lead keeps three rights: stop a session the Floor calls safe to stop, move a task to Done once its PR has merged, and ask the relay to review a task\'s PR. You approve tickets and do the work it puts in Waiting on you.' },
     { n: 6, name: 'Autopilot with evidence', rung: 'level 5 with one more check', want: { auto: true, again: true, board: true, stops: true, merge: false, starts: false, autopilot: true, exhibit: true },
-      what: 'Level 5, and the relay also merges only when the nightly Exhibit run has stored meets_policy for the PR\'s head commit. It waits for that verdict without handing the PR over, and gives you the PR when Exhibit says needs_person or error. Exhibit must run on the repo\'s PRs, or nothing merges. You approve tickets and do the work it puts in Waiting on you.' }
+      what: 'Level 5, and the relay also merges only when the nightly Exhibit run has stored meets_policy for the PR\'s head commit. It waits for that verdict without handing the PR over, and gives you the PR when Exhibit says needs_person or error, or stays inconclusive for two nights. Exhibit must run on the repo\'s PRs, or nothing merges. You approve tickets and do the work it puts in Waiting on you.' }
   ];
   const wantOf = (L) => (L.n >= 5 && !boardTerm ? Object.assign({}, L.want, { board: false }) : L.want);
   const trust = { reviews: null, autopilot: null, settings: null, pick: null, busy: false };
@@ -329,6 +329,28 @@
     return (have.length ? ' · installed: ' + have.map((s) => s.name).join(', ') : '') + (missing.length ? ' · missing: ' + missing.map((s) => s.repo ? notFound(s) : s.name).join(', ') + ' (the brief leaves them out)' : '') +
       (manual.length ? ' · read from its file: ' + manual.map((s) => s.name).join(', ') : '');
   }
+  const stepState = (k) => !k ? '' : !k.installed ? 'left out of the brief: ' + (k.repo ? 'repo skill, not found in this checkout' : 'not installed here') : k.manual ? 'read from its file' : 'installed';
+  function drawSteps(c, x) {
+    if (c.steps.contains(document.activeElement)) return;
+    const who = x.label.replace(': skill steps', '');
+    const field = (label, value, i, key, cls) => {
+      const input = document.createElement('input');
+      input.type = 'text'; input.className = cls; input.spellcheck = false; input.autocomplete = 'off'; input.value = value || '';
+      input.setAttribute('aria-label', who + ': step ' + (i + 1) + ' ' + label);
+      input.addEventListener('change', () => { const now = JSON.parse(JSON.stringify(settingOf(x.name))); now[i][key] = input.value.trim(); saveSettings({ values: { [x.name]: now } }); });
+      input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
+      return input;
+    };
+    c.steps.replaceChildren(...(x.value || []).map((st, i) => {
+      const li = document.createElement('div'), k = (x.skills || [])[i], head = document.createElement('small'), state = document.createElement('small');
+      li.className = 'set-step'; li.dataset.left = k && !k.installed ? 'true' : 'false';
+      head.textContent = (st.start ? 'Starts the session' : 'Step ' + (i + 1)) + (st.optional ? ' (only when also an extra skill)' : '') + ': ';
+      state.className = 'set-step-state'; state.textContent = stepState(k);
+      li.append(head, field('skill', st.skill, i, 'skill', 'set-text'), ' ', state, document.createElement('br'),
+        'when ', field('when', st.when, i, 'when', 'set-text'), ' why ', field('why', st.why, i, 'why', 'set-text'));
+      return li;
+    }));
+  }
   function fromText(x) { return x.from === 'page' ? 'set here' + (x.env ? ' (replaces ' + x.env + ')' : '') : x.from === 'env' ? 'from ' + x.env + ' at startup' : 'default'; }
   function settingControl(x) {
     const input = document.createElement('input'), label = document.createElement('label'), from = document.createElement('small'), reset = document.createElement('button');
@@ -356,6 +378,13 @@
       label.append(x.label + ' ', input, ' ' + x.unit);
     }
     from.className = 'set-from';
+    if (x.kind === 'steps') {
+      const steps = document.createElement('div');
+      steps.className = 'set-steps'; steps.setAttribute('role', 'group'); steps.setAttribute('aria-label', x.label);
+      settingInputs.set(x.name, { input: steps, from, reset, steps });
+      label.append(x.label);
+      return [label, steps, from, reset];
+    }
     settingInputs.set(x.name, { input, from, reset });
     if (x.kind !== 'skills') return [label, from, reset];
     const coded = document.createElement('ul');
@@ -375,7 +404,7 @@
       for (const m of ['opus', 'sonnet', 'haiku']) { const o = document.createElement('option'); o.value = m; models.append(o); }
       $('set-cfg-roles').append(models);
       for (const x of r.settings) {
-        if (!$('set-cfg-' + x.tab) || x.kind === 'steps' || x.kind === 'whys') continue;
+        if (!$('set-cfg-' + x.tab) || x.kind === 'whys') continue;
         const made = settingRow('set-cfg-' + x.tab, settingControl(x), x.what);
         settingInputs.get(x.name).row = made.row;
       }
@@ -383,9 +412,10 @@
     for (const x of r.settings) {
       const c = settingInputs.get(x.name);
       if (!c) continue;
-      if (x.kind === 'bool') c.input.checked = !!x.value;
+      if (c.steps) drawSteps(c, x);
+      else if (x.kind === 'bool') c.input.checked = !!x.value;
       else if (document.activeElement !== c.input) c.input.value = String(x.value);
-      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
+      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' || x.kind === 'steps' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
       if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.installed ? k.name + (k.manual ? ' (read from its file)' : '') : k.repo ? notFound(k) : k.name + ' (missing, the brief leaves it out)'; return li; }));

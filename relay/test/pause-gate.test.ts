@@ -66,7 +66,7 @@ test('a timed pause resumes by itself at its time, and the person can resume ear
   const soon = Date.now() + 700;
   assert.strictEqual(pause.pause({ until: soon }, 'c').status, 200);
   assert.strictEqual(pause.view().until, new Date(soon).toISOString());
-  assert.match(pause.idleLine(), /^Paused by the person at \d\d:\d\d, until \d\d:\d\d$/);
+  assert.match(pause.idleLine(), /^Paused by the person at \d\d:\d\d UTC, until (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC$/);
   await until(() => !pause.isPaused(), 'the pause to end by itself');
   assert.strictEqual(pause.pause({ until: Date.now() + 3600000 }, 'c').status, 200);
   assert.strictEqual(pause.resume('the person', 'c').status, 200);
@@ -83,7 +83,7 @@ test('a usage-limit message pauses the room until its reset time, and says why',
   const fresh = require('../pause.ts');
   assert.strictEqual(fresh.fromUsageLimit('c', at, 'Ada'), true);
   assert.strictEqual(fresh.view().why, 'usage-limit');
-  assert.match(fresh.view().reason, /^Paused because Claude's usage limit was reached at \d\d:\d\d\. It resumes by itself at \d\d:\d\d\.$/);
+  assert.match(fresh.view().reason, /^Paused because Claude's usage limit was reached at \d\d:\d\d UTC\. It resumes by itself at (\d{4}-\d\d-\d\d )?\d\d:\d\d UTC\.$/);
   assert.strictEqual(fresh.fromUsageLimit('c', at + 5000, 'Bo'), false, 'already paused');
   await until(() => !fresh.isPaused(), 'the reset time');
   const early = Date.now() + 5000;

@@ -15,9 +15,9 @@
 //   none     there is no such run yet
 //   unknown  gh did not answer, or sent something unreadable
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
-// Lead's Floor shows it (relay/floor.ts), and Autopilot starts no new ticket on that base branch (relay/autopilot.ts), except the one that fixes the red (relay/main-red.ts).
+// Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
-// last answer (relay/gh.ts). A run that is still going changes nothing, so main stays red until a run passes.
+// last answer (relay/gh.ts). It also keeps whether each finished run in that answer passed (runOf), for the wake condition of a parked ticket (relay/wake.ts). A run that is still going changes nothing, so main stays red until a run passes.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -46,6 +46,20 @@ function stateOf(runs) {
   return { state: 'red', run: { at: oneLine(failed.createdAt, 40), workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: oneLine(failed.conclusion, 40).toLowerCase() } };
 }
 
+const RUNS_KEPT = 500;
+const runs = new Map();
+function remember(list) {
+  if (!Array.isArray(list)) return;
+  for (const r of list) {
+    if (!r || !r.databaseId || up(r.status) !== 'COMPLETED') continue;
+    const id = String(r.databaseId);
+    runs.delete(id);
+    runs.set(id, classifyWord(r.conclusion) === 'pass' ? 'met' : 'not-met');
+  }
+  while (runs.size > RUNS_KEPT) runs.delete(runs.keys().next().value);
+}
+const runOf = (id) => runs.get(String(id)) || null;
+
 const keyOf = (repo, branch) => repo + '\n' + branch;
 const seen = new Map();
 const wanted = new Map();
@@ -57,7 +71,7 @@ const on = () => config.get('mainCiPollSeconds') > 0;
 async function list(repo, branch) {
   const r = await door.exec(['run', 'list', '--branch', branch, '--event', 'push', '--limit', '20', '--json', FIELDS], { cwd: repo && fs.existsSync(repo) ? repo : os.homedir(), timeout: 20000 });
   if (r.err) return { state: 'unknown', error: door.said(r).slice(0, 160) };
-  try { return stateOf(JSON.parse(r.stdout)); } catch (e) { return { state: 'unknown', error: 'gh sent something unreadable' }; }
+  try { const parsed = JSON.parse(r.stdout); remember(parsed); return stateOf(parsed); } catch (e) { return { state: 'unknown', error: 'gh sent something unreadable' }; }
 }
 const asking = new Map();
 function ask(repo, branch) {
@@ -137,4 +151,4 @@ function redOf(channel) {
 
 const latest = (repo, branch) => seen.get(keyOf(repo, branch)) || null;
 
-export { stateOf, check, poll, redOf, latest };
+export { stateOf, check, poll, redOf, latest, runOf, remember };

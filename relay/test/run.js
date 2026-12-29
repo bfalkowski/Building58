@@ -12,11 +12,13 @@
 // the file's whole group at once, so no Chromium outlives its file (T-1226). That also ends what a file
 // left behind in its group before the held-output check below can see it. Only a process in a group of
 // its own still fails that check.
+// Each file is told TEST_LOAD, the files run per core rounded up, and until (relay/test/helpers.ts) lengthens its limit by it, and so do the per-test timeout and the file's time limit (T-2303).
 // Browser files share the room's 4 browser slots (relay/test/browser/budget.js), which run.js tells each
 // file about as BROWSER_SLOTS. In the room a run of only browser files uses 3 files at a time, not 6,
 // unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
 // says so in its output, and its time limit does not run while it waits, and starts over when it takes
 // the slot, so a busy room never fails a file for its wait.
+// With TEST_CLOCK_SHIFT_DAYS set, the real clock of each file reads that many days ahead (relay/test/clock-shift.js, ticket 2027).
 // Each file runs as bun test <file>, one file to a process, so the file's own process is the child here.
 // A runner of many files waits for every process that holds its child's output, so a file that left one running
 // in a group of its own (as the session host is) never ended, and its time limit stopped only the
@@ -36,15 +38,19 @@
 // turns the limit off, and a value that is not a whole number counts as the default. Test files of
 // other repos that sessions of the room run take the same slots, through relay/test/slot-gate.js. Each file runs with
 // TEST_SLOTS=0, so a run inside a test never waits behind its own parent. TEST_SLOTS_DIR moves the slots' folder, for the runner's own tests.
+// When every file is done, the run lists the processes that still carry its TEST_RUN_ID (relay/test/leaks.ts): a relay or other child a
+// test left running, even in a group of its own. It stops them, prints them and fails the run (ticket 2163).
 // The files keep node:test's test() and node:assert, which bun test runs. bun test ends a file when its tests end,
 // even with a child it started still running, and this run then stops what was left in the file's group.
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { slots, sizeOf } from './slots.js';
-import { withoutRoom, bun } from './helpers.ts';
+import { withoutRoom, bun, loadOf } from './helpers.ts';
 import * as browserSlots from './browser/budget.js';
+import { survivors } from './leaks.ts';
 
 const RUNNER = process.versions.bun ? process.execPath : bun();
 const asked = process.argv.slice(2);
@@ -54,8 +60,10 @@ const files = asked.length ? asked.map((f) => path.resolve(f)).flatMap((f) => (f
 const everyBrowser = files.every((f) => path.dirname(f) === path.join(import.meta.dirname, 'browser'));
 const BROWSER_SLOTS = browserSlots.sizeOf(process.env);
 const JOBS = browserSlots.jobsOf(process.env, everyBrowser);
-const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600);
+const LOAD = loadOf(JOBS, os.availableParallelism());
+const LIMIT = Math.max(1, Number(process.env.TEST_FILE_SECONDS) || 600 * LOAD);
 const HELD_SECONDS = 5;
+const RUN_ID = process.pid + '-' + crypto.randomBytes(4).toString('hex');
 const SLOTS = sizeOf(process.env.TEST_SLOTS);
 const pool = SLOTS ? slots({ dir: process.env.TEST_SLOTS_DIR || undefined, size: SLOTS }) : null;
 // Playwright looks for its browser under HOME, so the browser tests are told where it is under yours.
@@ -80,7 +88,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), file], { env: { ...env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=' + 120000 * LOAD, '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, TEST_RUN_ID: RUN_ID, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', TEST_LOAD: String(LOAD), BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });
@@ -133,6 +141,12 @@ function runOne(file) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(JOBS, files.length) }, worker));
+  const left = survivors(RUN_ID);
+  if (left.length) {
+    for (const x of left) { try { process.kill(x.pid, 'SIGKILL'); } catch (e) { /* gone */ } }
+    process.stdout.write('\n# LEAK: ' + left.length + ' process' + (left.length === 1 ? '' : 'es') + ' a test started still ran when the run ended, and were stopped: ' + left.map((x) => x.pid + ' ' + x.command).join('; ') + '\n');
+    failed.push('leaked processes');
+  }
   console.log('\n# ' + files.length + ' test files, ' + (files.length - failed.length) + ' passed' + (failed.length ? ', failed: ' + failed.join(', ') : ''));
   process.exitCode = failed.length ? 1 : 0;
 })();

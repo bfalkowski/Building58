@@ -12,7 +12,17 @@
 // ticket done on main, and is it a duplicate. A clear answer comes back as { hold }, which Autopilot carries out through
 // relay/tickets.ts holdByRelay with no PM turn (heldByCode counts it as answered by code, and holdFailed sends the ticket to
 // the PM when the hold was refused). Otherwise what the relay searched goes into the brief (code), and the PM is counted as asked.
+// Each answer the PM gives is kept as a verdict for the PM card on Metrics (notePm in relay/metrics.ts): one checked, plus moved for "first", held for a proposal or a block, closed or merged when the relay carried it out. Hours saved has no source, so it is not kept.
+// A check the PM did not answer in time is counted as unanswered, and Metrics shows them a day.
+// After two in a row the PM is silent. The relay then tests that the PM's terminal takes input (notSafeToType in relay/terminal.ts).
+// It stops a PM that does not, and relay/pm-seat.ts starts it fresh. It does this once, when the second check goes unanswered.
+// While the PM is silent a new check is still saved for it, but the answer is go at once, with no wait.
+// Any answer from the PM ends the silence.
+// A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
+import * as waits from './waits.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
@@ -33,6 +43,9 @@ const CLI = path.join(import.meta.dirname, 'ticket.ts');
 
 const MAX_CHAIN = 3;
 const HOLDING = ['not-needed', 'duplicate', 'part-of'];
+const SILENT_AFTER = 2;
+const DEAD = ['no_hooks', 'no_prompt', 'menu', 'trust'];
+const misses = new Map<string, number>();
 const asked = new Map<any, any>();
 const chains = new Map<any, any>();
 const preferred = new Map<any, any>();
@@ -54,6 +67,15 @@ const sink = { note: (...args: any[]) => (metrics.noteCheck as any)(...args) };
 function onCheckSpend(fn) { sink.note = fn || ((...args: any[]) => (metrics.noteCheck as any)(...args)); }
 const tally = { note: (who: string) => (metrics.noteCheckBy as any)(who) };
 function onTally(fn) { tally.note = fn || ((who: string) => (metrics.noteCheckBy as any)(who)); }
+const verdicts = { note: (channel: string, v: any) => (metrics.notePm as any)(channel, v) };
+function onVerdict(fn?) { verdicts.note = fn ? (channel, v) => fn(v) : (channel, v) => (metrics.notePm as any)(channel, v); }
+const CARRIED = { 'not-needed': 'closed', duplicate: 'merged', 'part-of': 'merged' };
+function verdictOf(answer, did) {
+  const v = { checked: 1, held: 0, closed: 0, merged: 0, moved: answer.answer === 'first' ? 1 : 0 };
+  if (did === 'proposed' || did === 'blocked') v.held = 1;
+  if (did === 'carried out' && CARRIED[answer.answer]) v[CARRIED[answer.answer]] = 1;
+  return v;
+}
 function totals(pm) {
   const file = pm && pm.sessionId && seatSteps.fileOf(pm.cwd, pm.sessionId, process.env.CLAUDE_CONFIG_DIR);
   if (!file) return null;
@@ -66,8 +88,19 @@ function charge(id, base) {
   const span = metricsPlan.spanOf(base, now);
   sink.note(id, base.session + ':check:' + id, Date.now(), span.tokens, span.models);
 }
+const silent = (channel) => (misses.get(channel) || 0) >= SILENT_AFTER;
+function missed(channel, pm): string {
+  misses.set(channel, (misses.get(channel) || 0) + 1);
+  tally.note('unanswered');
+  if (!silent(channel) || !pm) return '';
+  const problem = terminal.notSafeToType(pm);
+  if (!problem || !DEAD.includes(problem)) return ' Its terminal is not dead (' + (problem || 'ready') + ').';
+  terminal.stop(pm);
+  return ' Its terminal did not take input (' + problem + '), so it is brought back fresh.';
+}
 const give = (channel, id) => {
   asked.delete(keyOf(channel, id));
+  waits.release(channel, 'pm-check', id);
   delivery.drop(channel, deliveryKey(id));
   if (preferred.get(channel) === id) preferred.delete(channel);
 };
@@ -85,7 +118,7 @@ function codeCheck(channel, ticket, all, rung): Answer | null {
   code.look(ticket);
   const got = code.facts(ticket, Date.now(), CODE_LIMIT_MS);
   if (!got) return { wait: 'Checking ' + ticket.id + ' against main, the merged pull requests and the Board before the PM sees it.' };
-  const decision = codePlan.plan({ ticket, rung: codeSkipped.has(key) ? 0 : rung, merged: got.merged, log: got.log, tickets: all, now: Date.now() });
+  const decision = codePlan.plan({ ticket, rung: codeSkipped.has(key) ? 0 : rung, merged: got.merged, log: got.log, tickets: all, settled: history.answeredOf(channel, ticket), now: Date.now() });
   if (decision.do === 'hold') return { hold: decision };
   codeFacts.set(key, decision.facts);
   return null;
@@ -122,16 +155,24 @@ function consult(channel, ticket, all): Answer {
     if (p) give(channel, id);
     return GO('No PM is running, so nobody checked ' + id + ' before it started.');
   }
+  if (!p && prs.pending()) return { wait: 'Reading the pull requests before the PM checks ' + id + '.' };
   if (!p) {
     p = { askedAt: Date.now(), answer: null, base: totals(pm) };
     asked.set(key, p);
-    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null })), expiresAt: p.askedAt + limitMs() });
+    waits.hold(channel, { kind: 'pm-check', id }, 'asked', 'pm-check', 'The PM is asked to check ' + id + ' before it starts, and the ticket does not start until it answers or the limit passes.', { at: p.askedAt, lookAt: p.askedAt + limitMs() });
+    delivery.save(channel, { key: deliveryKey(id), terminal: pm.id, sessionId: pm.sessionId, text: skills.startWith(skills.start('pm'), checkBrief({ ticket, all, rung, cli: CLI, minutes: minutes(), prs: prs.lines(), history: historyLine(channel, ticket), code: codeFacts.get(key) || null, lessons: lessonsModule.blockFor('pm', pm, { repo: githubOf(ticket.repo), title: ticket.title, text: ticket.body }) })), expiresAt: p.askedAt + limitMs() });
     tally.note('pm');
   }
   const left = p.askedAt + limitMs() - Date.now();
   if (left <= 0) {
     give(channel, id);
-    return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.');
+    const step = silent(channel) ? '' : missed(channel, pm);
+    return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.' + step);
+  }
+  if (silent(channel)) {
+    asked.delete(key);
+    waits.release(channel, 'pm-check', id);
+    return GO('The PM has not answered the last ' + misses.get(channel) + ' checks, so ' + id + ' does not wait for it.');
   }
   return { wait: 'Waiting for the PM to check ' + id + ' before it starts: it gives up in ' + Math.ceil(left / 60000) + ' min.' };
 }
@@ -153,8 +194,10 @@ function decide(channel, id, answer, rung, all): Answer {
   return GO();
 }
 
-const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket' };
+const WORDS = { 'not-needed': 'not needed', duplicate: 'a duplicate', 'part-of': 'part of another ticket', later: 'not startable until the ticket named is done' };
 function answered(channel, id, answer, did) {
+  misses.delete(channel);
+  verdicts.note(channel, verdictOf(answer, did));
   const p = asked.get(keyOf(channel, id));
   if (p && p.base) { charge(id, p.base); p.base = null; }
   if (did === 'advised') {
@@ -175,8 +218,9 @@ const takeHeld = (channel) => { const said = held.get(channel) || []; held.delet
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
 const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
-const forget = () => { codeFacts.clear(); codeSkipped.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
+const forget = () => { for (const k of asked.keys()) { const at = String(k).indexOf('/'); waits.release(String(k).slice(0, at), 'pm-check', String(k).slice(at + 1)); } codeFacts.clear(); codeSkipped.clear(); misses.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
 
+for (const r of waits.list()) if (r.item.kind === 'pm-check') waits.release(r.channel, 'pm-check', r.item.id);
 hooks.refreshHolds((t) => t.role === 'pm' && waiting(t.channel));
 
-export { onCheckSpend, onTally, heldByCode, holdFailed, consult, answered, takeHeld, prefer, clearPrefer, waiting, seat, forget };
+export { onCheckSpend, onTally, onVerdict, heldByCode, holdFailed, consult, answered, takeHeld, silent, prefer, clearPrefer, waiting, seat, forget };

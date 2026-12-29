@@ -12,17 +12,22 @@ const NEVER_NAMES = /docs\/constitution\.md|CLAUDE\.md|\.github\/workflows|\bset
 const kindsOf = (value) => String(value || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
 const listed = () => kindsOf(config.get('pmMayApprove'));
 
+function neverText(ticket) {
+  if (ticket.createdBy === 'Manager' || (Array.isArray(ticket.labels) && ticket.labels.includes('manager'))) return 'A manager proposal stays for the person to approve.';
+  if (ticket.textEditedByAgent) return 'A session edited the text of ' + ticket.id + ' after it was filed, so the person approves it.';
+  const named = NEVER_NAMES.exec(String(ticket.title || '') + '\n' + String(ticket.body || ''));
+  if (named) return 'The ticket names ' + named[0] + ', so the person approves it.';
+  if (ticket.kindBy === 'PM') return 'The PM set the kind of ' + ticket.id + ', so the person approves it.';
+  if (ticket.proposal) return 'A proposal waits on ' + ticket.id + ', so the person decides.';
+  return null;
+}
+
 function refusal(ticket, kinds = listed()) {
   if (!kinds.length) return 'The person has not let the PM approve any kind. They list kinds in The PM may approve in Settings. Until then, the person approves.';
   if (ticket.status !== 'triage') return ticket.id + ' is ' + ticket.status + '. The PM approves only a ticket in Triage.';
   if (NEVER_KIND.includes(ticket.kind)) return 'The person approves every ticket of kind ' + ticket.kind + '.';
   if (!ticket.kind || !kinds.includes(ticket.kind)) return 'The person has not let the PM approve ' + (ticket.kind ? 'kind ' + ticket.kind : 'a ticket with no kind') + '. The PM may approve: ' + kinds.join(', ') + '.';
-  if (ticket.createdBy === 'Manager' || (Array.isArray(ticket.labels) && ticket.labels.includes('manager'))) return 'A manager proposal stays for the person to approve.';
-  if (ticket.textEditedByAgent) return 'A session edited the text of ' + ticket.id + ' after it was filed, so the person approves it.';
-  const named = NEVER_NAMES.exec(String(ticket.title || '') + '\n' + String(ticket.body || ''));
-  if (named) return 'The ticket names ' + named[0] + ', so the person approves it.';
-  if (ticket.proposal) return 'A proposal waits on ' + ticket.id + ', so the person decides.';
-  return null;
+  return neverText(ticket);
 }
 
-export { NEVER_KIND, NEVER_NAMES, kindsOf, listed, refusal };
+export { NEVER_KIND, NEVER_NAMES, kindsOf, listed, refusal, neverText };

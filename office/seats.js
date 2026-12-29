@@ -1,6 +1,9 @@
 // What a session's job does to its title. A plain function, so the tests can run it. Also loaded by
 // relay/test/seats.test.ts with pageScript (relay/page-script.ts). Who sits where is the relay's (relay/seats.ts): the page
 // draws the person GET /terminals gives each session.
+// noDesk (list, known) counts the running sessions of GET /terminals that the roster has no person for, which
+// happens when ROOM_DESKS is more than the roster's people. They show on the Floor and in Metrics but get
+// no figure, so the page says so: { count, text } with text empty when every session has a desk.
 (function () {
   'use strict';
   function noteWork(S, t, setTitle) {
@@ -24,6 +27,10 @@
     const full = String(w.label).replace(/^reviewing\s+/, '').replace(/\s+·\s+/, ' ').replace(/\s+/g, ' ').trim(), chars = Array.from(full);
     return { role: '', what: chars.length > WHAT ? chars.slice(0, WHAT - 1).join('').trimEnd() + '…' : full, full };
   }
-  const api = { noteWork, titleBeside, shortTag };
+  function noDesk(list, known) {
+    const count = Array.isArray(list) ? list.filter((t) => t && t.id && t.sessionId && t.running !== false && !known.has(t.seat)).length : 0;
+    return { count, text: count ? count + (count === 1 ? ' more session has' : ' more sessions have') + ' no desk in this view. The Floor lists them.' : '' };
+  }
+  const api = { noteWork, titleBeside, shortTag, noDesk };
   window.OfficeSeats = api;
 })();

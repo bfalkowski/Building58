@@ -28,8 +28,8 @@ test('a task\'s PR gets its ticket\'s kind label once the task links the PR, and
   const none = await open({ title: 'Plain' }, 'https://github.com/acme/widgets/pull/8');
   await until(async () => (await R.call('GET', '/tasks/' + none.id)).body.task.pr, 'the task with no kind to link its PR');
   await open({ title: 'Fix it', kind: 'bug' }, PR);
-  await until(() => edited().includes(PR + ' --add-label kind:bug'), 'the PR to get its kind label');
-  assert.deepStrictEqual(edited().trim().split('\n'), [PR + ' --add-label kind:bug'], 'the earlier ticket, with no kind, added no label');
+  await until(() => edited().includes(PR + ' --add-label bug'), 'the PR to get its kind and bug labels');
+  assert.deepStrictEqual(edited().trim().split('\n'), [PR + ' --add-label kind:bug', PR + ' --add-label bug'], 'the earlier ticket, with no kind, added no label');
 });
 
 function direct() {
@@ -52,14 +52,15 @@ function runOnPr(ghDir) {
 test('a missing kind label is created in the PR\'s repo, then the PR is labeled', (t) => {
   const { ghDir, answers, log } = direct();
   t.after(() => removeDir(ghDir));
-  answers({ labels: ['bug'], prs: { [PR]: { labels: [] } } });
+  answers({ labels: [], prs: { [PR]: { labels: [] } } });
   const r = runOnPr(ghDir);
   assert.strictEqual(r.stderr, '');
   const calls = log('calls.log');
-  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit']);
+  assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'pr edit', 'label create', 'pr edit']);
   assert.match(calls[1], /^label create kind:bug --repo acme\/widgets --color c5def5 /);
-  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug']);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8')).prs[PR].labels, [{ name: 'kind:bug' }]);
+  assert.match(calls[4], /^label create bug --repo acme\/widgets --color d73a4a /);
+  assert.deepStrictEqual(log('edited.log'), [PR + ' --add-label kind:bug', PR + ' --add-label bug']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(ghDir, 'answers.json'), 'utf8')).prs[PR].labels, [{ name: 'kind:bug' }, { name: 'bug' }]);
 });
 
 test('a label that cannot be created is logged, and nothing else stops', (t) => {
@@ -69,6 +70,7 @@ test('a label that cannot be created is logged, and nothing else stops', (t) => 
   const r = runOnPr(ghDir);
   assert.strictEqual(r.status, 0);
   assert.match(r.stderr, /Could not label .*pull\/7 with kind:bug: label denied/);
-  assert.deepStrictEqual(log('calls.log').map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create'], 'no retry after a failed create');
+  assert.deepStrictEqual(log('calls.log').map((c) => c.split(' ').slice(0, 2).join(' ')), ['pr edit', 'label create', 'pr edit', 'label create'], 'no retry after a failed create');
+  assert.match(r.stderr, /pull\/7 with bug: label denied/, 'the bug label is tried too');
   assert.deepStrictEqual(log('edited.log'), []);
 });

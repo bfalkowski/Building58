@@ -1,6 +1,7 @@
 // The Metrics page (office/metrics.html): asks GET /metrics of the relay for 1, 7 or 30 days and draws each
 // chart as plain SVG, with its own legend, a Table of the same numbers, and a number on hover. A chart with
-// no data says "No data yet".
+// no data says "No data yet". Until the first answer comes, the page says Loading (shared/loading.js); when the first
+// answer is a failure, #status says so, with what to do.
 // The page has two looks, kept by office/metrics-look.js as data-look on <html>. Plain is every card in one
 // grid. Lobby (the start) draws the same cards, with the same ids, questions, tooltips and Table buttons, in
 // the building of office/metrics-dials.js: a board of flip letters, 8 dials, the review rounds as an
@@ -10,6 +11,7 @@
 // both looks, each with a Good looks like line. Two cards above them show dollars per merged PR, by role and by day
 // (usd-roles, usd-day). Every token card counts a session's subagent transcripts under the session. The dollar cards are each labeled "estimated at API prices": a plan with a flat fee is not a bill. A figure of a model not in the
 // price table is marked as a guess, and a session with no model reads "unpriced", never $0 (shared/prices.js, 1354).
+// The Jams that came back card (came-back) lists the jams the jam log flagged cameBack in the chosen range, read with GET /jams, with the kind, the ticket or PR and the time.
 // Each card, dial and tile carries data-info-id, and when office/metrics-info.js has a text for that key it also has an
 // info icon: a button that opens one shared panel (role dialog, aria-describedby from the button) with what the
 // number measures, how it is counted, a good value and what to do. A click on the icon, or Enter or Space on it, opens
@@ -232,11 +234,15 @@
     });
     hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); hideTip(); });
   }
-  function lineChart(c, xs, vals, max, fmt, name, color) {
+  function lineChart(c, xs, vals, max, fmt, name, color, target) {
     var W = chartWidth.get(c), H = 150, L = 44, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
+    if (typeof target === 'number') {
+      el('line', { x1: L, x2: W, y1: y(target), y2: y(target), stroke: '#d33', 'stroke-width': 1.5, 'stroke-dasharray': '5 3', class: 'target' }, svg);
+      el('text', { x: W - 4, y: y(target) - 4, 'text-anchor': 'end', class: 'target-label' }, svg).textContent = 'target ' + fmt(target);
+    }
     el('polyline', { points: vals.map(function (v, i) { return x(i) + ',' + y(v); }).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': name }, svg);
     var every = Math.ceil(n / Math.max(3, Math.floor((W - L) / 70)));
     xs.forEach(function (lab, i) { if (i % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = lab; });
@@ -257,8 +263,7 @@
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
     var y = axis(svg, W, H, L, B, T, max, 2, fmt);
-    var top = pts.map(function (p, i) { return x(i) + ',' + y(p.memoryMb); }), base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
-    el('polygon', { points: top.concat(base.slice().reverse()).join(' '), fill: SERIES[2], opacity: 0.25, class: 'mark', 'data-series': 'File cache' }, svg);
+    var base = pts.map(function (p, i) { return x(i) + ',' + y(mainOf(p)); });
     el('polyline', { points: pts.map(function (p, i) { return x(i) + ',' + y(p.limitMb); }).join(' '), fill: 'none', stroke: 'var(--pane-strong)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, svg);
     el('polyline', { points: base.join(' '), fill: 'none', stroke: SERIES[2], 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': 'Program memory' }, svg);
     pts.forEach(function (p, i) { if (p.killed) el('circle', { cx: x(i), cy: y(mainOf(p)), r: 5, fill: '#d33', class: 'kill' }, svg); });
@@ -270,7 +275,6 @@
       var i = areaIndex(svg, ev, W, L, n), p = pts[i];
       cross.setAttribute('x1', String(x(i))); cross.setAttribute('x2', String(x(i))); cross.setAttribute('opacity', '0.6');
       var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
-      if (p.cacheMb !== null) rows.push({ k: 'File cache', v: fmt(p.cacheMb), c: SERIES[2] });
       rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
       if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
       showTip(ev, xs[i], rows);
@@ -310,13 +314,11 @@
     return v.ran + ' of ' + v.owed + ' Dev sessions that changed office/ or relay/ ran verify, of ' + v.sessions + ' Dev sessions';
   }
 
-  function briefEvalText(b) {
-    if (!b || !b.available) return 'not run yet';
-    return b.passed + ' of ' + b.total + ' passed, score ' + b.score + (b.on ? ' on ' + b.on : '');
-  }
-
-  var BOARD = ['Merged', 'Median time per ticket', 'Jams fixed by hand'];
-  var SKILLS = ['Skill calls', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skill calls by name', 'Verify when owed', 'PRs with no self-review', 'PM-brief eval'];
+  var BOARD = ['Merged', 'Median time per ticket', 'Quiet minutes', 'Jams fixed by hand'];
+  var SKILLS = ['Skills used', 'Skills typed in', 'Skills a session ran itself', 'Skills by step', 'Skills used by name', 'Verify when owed', 'PRs with no self-review', 'Dev brief size'];
+  function selfReviewText(s) { return s.without + ' of ' + s.prs + ' Dev sessions that opened a PR never reviewed. Before the PR ' + (s.before || 0) + ', after the relay asked ' + (s.after || 0) + ', never ' + s.without; }
+  function briefBytes(n) { return n >= 1024 ? (Math.round(n / 102.4) / 10) + ' KB' : Math.round(n) + ' bytes'; }
+  function briefText(b) { return b.count ? 'median of ' + b.count + (b.count === 1 ? ' brief' : ' briefs') + ', largest ' + briefBytes(b.largestBytes) + (b.largestTicket ? ' (ticket ' + b.largestTicket + ')' : '') : 'no Dev brief delivered in the range'; }
   function tileList(d) {
     var n = d.numbers;
     return [
@@ -324,17 +326,18 @@
       ['Median time per ticket', minutesText(n.medianMinutes), 'start to merge'],
       ['Waiting on you', hoursText(n.waitingOnYouHours), 'all waits in the range'],
       ['Stalled', hoursText(n.stalledHours), 'detected by the room'],
-      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
+      ['Quiet minutes', String(n.quietMinutes), 'work was available, target 0'],
+      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log, target 0'],
       ['Clean first try', n.noHelpShare === null ? 'none yet' : Math.round(n.noHelpShare) + '%', 'merged by Autopilot, no review sent it back, never blocked'],
       ['Merged with no person', n.noPersonShare === null ? 'none yet' : Math.round(n.noPersonShare) + '%', 'merged by Autopilot, no hand-over, no jam fixed by hand'],
-      ['Skill calls', String(d.skills.calls), skillRoles(d.skills)],
+      ['Skills used', String(d.skills.calls), skillRoles(d.skills)],
       ['Skills typed in', sumOf(d.skills.starts, 'started') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'started')],
       ['Skills a session ran itself', sumOf(d.skills.starts, 'ran') + ' of ' + sumOf(d.skills.starts, 'sessions'), startRoles(d.skills.starts, 'ran')],
       ['Skills by step', String(sumOf(d.skills.starts, 'started') + sumOf(d.skills.starts, 'ran')), startSteps(d.skills.starts)],
-      ['Skill calls by name', String(d.skills.calls), skillNames(d.skills)],
+      ['Skills used by name', String(d.skills.calls), skillNames(d.skills)],
       ['Verify when owed', d.skills.verifyOwed && d.skills.verifyOwed.owed ? Math.round(100 * d.skills.verifyOwed.ran / d.skills.verifyOwed.owed) + '%' : 'none yet', verifyOwedText(d.skills.verifyOwed)],
-      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', d.skills.selfReview.without + ' of ' + d.skills.selfReview.prs + ' Dev PRs, no code-review before gh pr create'],
-      ['PM-brief eval', briefEvalText(d.briefEval), 'last report, run by hand']
+      ['PRs with no self-review', d.skills.selfReview.share === null ? 'none yet' : Math.round(d.skills.selfReview.share) + '%', selfReviewText(d.skills.selfReview)],
+      ['Dev brief size', d.briefs.count ? briefBytes(d.briefs.medianBytes) : 'none yet', briefText(d.briefs)]
     ];
   }
   function tilesHtml(list) { return list.map(function (t) { return '<div class="tile" data-info-id="tile:' + esc(t[0]) + '">' + infoButton('tile:' + t[0], t[0]) + '<div class="k">' + esc(t[0]) + '</div><div class="v">' + esc(t[1]) + '</div><div class="d">' + esc(t[2]) + '</div></div>'; }).join(''); }
@@ -393,7 +396,9 @@
     box.className = 'improving';
     box.innerHTML = x.measures.map(function (m) {
       var first = m.first === null ? 'no number' : m.first + m.unit;
-      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + targetHtml(m) + '<div class="how">First week recorded: ' + esc(first) + '.' + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
+      var firstLine = m.first === null && m.firstRaw ? 'First week recorded: not enough to compare (' + m.firstRaw + ').' : 'First week recorded: ' + first + '.';
+      var raw = m.raw ? '<div class="d">Count: ' + esc(m.raw) + '. Not judged.</div>' : '';
+      return '<div class="tile improve ' + esc(m.verdict) + '"><div class="k">' + esc(m.name) + '</div><div class="v">' + esc(m.arrow) + ' ' + esc(m.now === null ? 'none' : m.now + m.unit) + '</div><div class="d">' + esc(m.line) + '</div>' + raw + targetHtml(m) + '<div class="how">' + esc(firstLine) + (m.note ? ' ' + esc(m.note) : '') + '</div></div>';
     }).join('');
     c.appendChild(box);
     if (x.labels.length) {
@@ -451,21 +456,47 @@
     ]);
   }
 
+  function drawRedWeeks(d) {
+    var w = d.redWeeks, c = card('red-weeks', 'Red runs on main', 'Red runs on main in each of the last 4 weeks, and how many were a timeout in a test the merged PR did not touch.', true);
+    var total = sum(w.map(function (x) { return x.reds; }));
+    if (!total) return empty(c, 'No red run on main in the last 4 weeks.');
+    var rows = w.map(function (x) { return [x.from.slice(0, 10) + ' to ' + x.to.slice(0, 10), x.reds, x.timeouts]; });
+    var box = document.createElement('div');
+    box.className = 'dora';
+    box.innerHTML = rows.map(function (r) { return '<div class="tile"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + '</div><div class="d">' + esc(r[2]) + ' of them a timeout in an untouched test</div></div>'; }).join('');
+    c.appendChild(box);
+    table(c, ['Week', 'Red runs', 'Timeouts in untouched tests'], rows);
+  }
+
   function drawMerged(d) {
-    var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it.');
-    var days = d.merged.days;
-    if (!sum(days.map(function (x) { return x.autopilot + x.person; }))) return empty(c);
+    var c = card('merged', 'Merged per day', 'How much gets done, and how much needed you to merge it. The line is the tickets in Ready each day.');
+    var days = d.merged.days, ready = d.ready.days;
+    var sampled = ready.filter(function (x) { return x.ready !== null; });
+    if (!sum(days.map(function (x) { return x.autopilot + x.person; })) && !sampled.length) return empty(c);
     legend(c, ['By Autopilot', 'By you']);
     var labels = days.map(function (x) { return dayText(x.day); });
     stackedBars(c, labels, [{ name: 'By Autopilot', vals: days.map(function (x) { return x.autopilot; }) }, { name: 'By you', vals: days.map(function (x) { return x.person; }) }], String, { whole: true });
-    table(c, ['Day', 'By Autopilot', 'By you'], days.map(function (x) { return [x.day, x.autopilot, x.person]; }));
+    if (sampled.length) {
+      legend(c, ['Ready'], [SERIES[2]]);
+      lineChart(c, sampled.map(function (x) { return dayText(x.day); }), sampled.map(function (x) { return x.ready; }), niceMax(Math.max.apply(null, sampled.map(function (x) { return x.ready; })), true), String, 'Ready', SERIES[2]);
+    }
+    table(c, ['Day', 'By Autopilot', 'By you', 'Ready'], days.map(function (x, i) { return [x.day, x.autopilot, x.person, ready[i].ready === null ? '' : ready[i].ready]; }));
   }
   function drawNewTickets(d) {
-    var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes or dropped, so this stays low.', true);
+    var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug. The table counts them by role: Dev, reviewer, PM and manager. Tickets you file are not counted.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes, so this stays low. A proposal counts when it is proposed, even if the PM drops it.', true);
     if (!n.total) return empty(c, 'No tickets filed by a session in this range.');
+    table(c, ['Role', 'New tickets'], n.byRole.map(function (x) { return [x.role, x.count]; }));
     legend(c, ['New tickets', 'Merged PRs']);
     stackedBars(c, n.days.map(function (x) { return dayText(x.day); }), [{ name: 'New tickets', vals: n.days.map(function (x) { return x.filed; }) }], String, { whole: true, extra: function (i) { return [{ k: 'Merged PRs', v: String(n.days[i].merged) }]; } });
     table(c, ['Day', 'New tickets', 'Merged PRs'], n.days.map(function (x) { return [x.day, x.filed, x.merged]; }));
+  }
+  function drawProposals(d) {
+    var n = d.proposals, c = card('proposals', 'Proposals by outcome and source', n.total ? n.total + ' proposals decided. Each bar is an outcome, split by who proposed it. Many dropped or noted proposals are noise the PM had to read.' : 'What the PM did with each proposal of a Dev, a reviewer or the Lead: filed to Ready, filed to Triage, noted or dropped.', true);
+    if (!n.total) return empty(c, 'No proposal was decided in this range.');
+    var names = n.sources.map(function (x) { return x.source; });
+    legend(c, names);
+    stackedBars(c, n.outcomes.map(function (o) { return o.label; }), names.map(function (name, i) { return { name: name, vals: n.outcomes.map(function (o) { return o.bySource[i].count; }) }; }), String, { whole: true });
+    table(c, ['Outcome'].concat(names, ['All']), n.outcomes.map(function (o) { return [o.label].concat(o.bySource.map(function (x) { return x.count; }), [o.count]); }));
   }
   function drawPerTicket(d) {
     var c = card('per-ticket', 'Time per ticket', 'From start to merge, split into where the time went. The dashed line is the median.', true);
@@ -528,6 +559,17 @@
     stackedBars(c, f.days.map(dayText), f.rows.map(function (r, k) { return { name: names[k], vals: r.days }; }), String, { whole: true });
     table(c, ['Worker', 'Kind'].concat(f.days.map(dayText), ['Total']), f.rows.map(function (r) { return [r.workerLabel, r.label].concat(r.days, [r.total]); }));
   }
+  function drawCameBack(d) {
+    var c = card('came-back', 'Jams that came back', 'The jams of a kind marked fixed: the fix did not hold. A jam of a kind that is open, handled or by design is not listed.');
+    if (!d.cameBack) return empty(c, 'The jam log did not answer.');
+    var rows = d.cameBack;
+    if (!rows.length) return empty(c, 'No jam came back in this range.');
+    var ul = document.createElement('ul');
+    ul.className = 'reasons';
+    ul.innerHTML = rows.map(function (j) { return '<li><b>' + esc(j.label) + '</b>: ' + esc(j.pr || j.ticket || 'no ticket or PR') + ', ' + esc(j.at.slice(0, 16).replace('T', ' ')) + ' UTC</li>'; }).join('');
+    c.appendChild(ul);
+    table(c, ['Kind', 'Ticket', 'PR', 'When'], rows.map(function (j) { return [j.label, j.ticket || '', j.pr || '', j.at]; }));
+  }
   function drawWaits(d) {
     var c = card('waits', 'Waits on you', 'How often the room waited for you, and why. The tooltip adds how long.');
     var days = d.waits.days, reasons = Object.keys(d.waits.reasons), names = reasons.map(function (r) { return d.waits.reasons[r]; });
@@ -573,27 +615,52 @@
       lineChart(delay, lx, lag.map(function (p) { return p.delayMs; }), dmax, function (v) { return Math.round(v) + ' ms'; }, 'Delay', SERIES[1]);
       table(delay, ['Time', 'Delay ms'], lag.map(function (p, i) { return [lx[i], p.delayMs]; }));
     }
-    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, with the file cache the system frees when programs need room shaded above it, against the most the room may use. A red mark is a program the system killed for lack of memory.');
+    var mem = card('memory', 'Room memory', 'Memory programs hold, the line, against the most the room may use. The file cache, which the system frees when programs need room, is not counted, and is in the table. A red mark is a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
-      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(p.memoryMb, p.limitMb); }));
       var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
       var mainOf = function (p) { return p.programMb === null ? p.memoryMb : p.programMb; };
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
+      var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(mainOf(p), p.limitMb); }));
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
       memoryChart(mem, xs, pts, mmax, gb, mainOf);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
+      normalRange(mem, pts[pts.length - 1], d.load.baseline, gb);
     }
+  }
+  function normalRange(c, last, baseline, gb) {
+    var pct = function (v) { return v === null || v === undefined ? 'n/a' : (Math.round(v * 1000) / 10) + '%'; };
+    var base = baseline && baseline.current ? baseline.current.baseline : null, ready = !!base && base.state === 'ready';
+    var names = [['memory', 'memoryShare', 'Memory use'], ['cpu', 'cpuShare', 'CPU use'], ['memoryPressure', 'memoryPressure', 'Memory pressure'], ['cpuPressure', 'cpuPressure', 'CPU pressure']];
+    var section = document.createElement('div');
+    section.className = 'normal-range';
+    section.dataset.state = ready ? 'ready' : 'learning';
+    var head = 'Real memory use: ' + (last.programMb === null ? 'n/a' : gb(last.programMb) + ' of ' + gb(last.limitMb) + ' (' + pct(last.memoryShare) + ')') + ', without the file cache.';
+    var t = document.createElement('table');
+    t.className = 'data normal';
+    t.innerHTML = '<tr><th>Value</th><th>Now</th><th>Normal</th><th>High</th></tr>' + names.map(function (n) {
+      return '<tr data-value="' + n[0] + '"><td>' + esc(n[2]) + '</td><td>' + esc(pct(last[n[1]])) + '</td><td>' + esc(ready ? pct(base.median[n[0]]) : 'still learning') + '</td><td>' + esc(ready ? pct(base.top[n[0]]) : 'still learning') + '</td></tr>';
+    }).join('');
+    var said = ready ? 'Normal is the usual level on this machine, from ' + base.samples + ' samples over ' + base.days + ' days. High is the level only the busiest tenth of samples pass.'
+      : 'Still learning what is normal: ' + (base ? base.days : 0) + ' of ' + (base ? base.needsDays : 3) + ' days so far, counted over samples taken while a desk was working.';
+    var p1 = document.createElement('p'), p2 = document.createElement('p');
+    p1.className = p2.className = 'tokens-note';
+    p1.textContent = head;
+    p2.textContent = said;
+    section.appendChild(p1);
+    section.appendChild(t);
+    section.appendChild(p2);
+    c.appendChild(section);
   }
   function drawHealthMemory(d) {
     var h = d.health, pts = h.memory.points, xs = pts.map(function (p) { return timeText(p.at); }), hours = {};
     h.memory.events.forEach(function (e) { hours[e.at.slice(0, 13)] = e; });
     var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
-    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, with the file cache above it, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
+    var mem = card('health-memory', 'Memory used and the limit', 'Memory the programs hold, the line, against the most the container may use' + (h.memory.peakMb === null ? '.' : '. The peak since the container started is ' + gb(h.memory.peakMb) + '.') + ' A red mark is an hour with a program the system killed for lack of memory.');
     if (!pts.length) empty(mem, 'No data yet');
     else {
       var view = pts.map(function (p) { var e = hours[p.at.slice(0, 13)]; return { memoryMb: p.currentMb, limitMb: p.limitMb, programMb: p.usedMb, cacheMb: Math.max(0, p.currentMb - p.usedMb), killed: !!(e && e.oomKills) }; });
-      legend(mem, ['Program memory', 'File cache', 'Limit', 'Killed'], [SERIES[2], 'color-mix(in srgb, ' + SERIES[2] + ' 25%, transparent)', 'var(--pane-strong)', '#d33']);
-      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.currentMb, p.limitMb); })), gb, function (p) { return p.programMb; });
+      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
+      memoryChart(mem, xs, view, Math.max.apply(null, pts.map(function (p) { return Math.max(p.usedMb, p.limitMb); })), gb, function (p) { return p.programMb; });
       table(mem, ['Time', 'Program MB', 'Total MB', 'Limit MB'], pts.map(function (p, i) { return [xs[i], p.usedMb, p.currentMb, p.limitMb]; }));
     }
     var ev = card('health-events', 'Limit hits and killed programs, per hour', 'How often the container hit its memory limit, and how many programs the system killed, in each hour. A hit is not a kill: the system first frees cache. Any bar here is worth a look.');
@@ -625,12 +692,26 @@
   function whenText(at) { return at ? at.slice(0, 10) + ' ' + at.slice(11, 16) + ' UTC' : 'unknown'; }
   function drawHealthUptime(d) {
     var u = d.health.uptime, h = d.health.host;
-    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back.');
+    var c = card('health-uptime', 'Uptime and the session host', 'When the container, the session host and the relay last started, the reloads of the relay since the container started, and the session host as one row. Memory is what the host holds now (VmRSS) and at its peak (VmHWM). Sessions held is the live sessions under the host, against the sessions the relay thinks it has: they should be the same. Zombies are children of the host that ended and nobody collected. The socket answers when the relay has an open link to the host. Restore is what the last start brought back. Store is where the room keeps its state (files or postgres), with when it last wrote a save, how many saves wait to be written, and, for postgres, when the last backup ran. Saves that wait for 5 minutes, or a backup older than 36 hours, are on Needs you.');
     var rows = [['Container started', whenText(u.containerSince)], ['Session host started', whenText(u.hostSince)], ['Relay started', whenText(u.relaySince)], ['Relay reloads since the container started', u.reloads], ['Message version, relay and host', u.versions.relay + ' and ' + (u.versions.host === null ? 'none yet' : u.versions.host), u.versions.differs]];
     if (h) {
       var restore = h.restore.done ? h.restore.back + ' of ' + h.restore.saved + ' brought back' + (h.restore.failed ? ', ' + h.restore.failed + ' failed' : '') : 'still running';
       rows = rows.concat([['Session host memory', h.memoryMb + ' MB' + (h.peakMb === null ? '' : ' (peak ' + h.peakMb + ' MB)')], ['Session host CPU time', h.cpuSeconds === null ? 'n/a' : Math.round(h.cpuSeconds / 6) / 10 + ' min'], ['Sessions held, against the relay', h.held + ' of ' + h.relayHolds, h.held !== h.relayHolds], ['Zombies', h.zombies], ['Open files', h.openFiles === null ? 'n/a' : h.openFiles], ['Socket answers', h.socketAnswers ? 'yes' : 'no', !h.socketAnswers], ['Restore after the last start', restore, h.restore.failed > 0]]);
     } else rows.push(['Session host', 'not running']);
+    var st = d.health.store;
+    if (st) {
+      var b = st.backup;
+      rows = rows.concat([['Store', st.store], ['Last save written', whenText(st.lastSaveAt)], ['Saves waiting', st.queue, st.queue > 0]]);
+      var mi = d.health.mirror;
+      if (mi) rows = rows.concat([['Mirror tickets', mi.tickets], ['Mirror writes waiting', mi.queue, mi.queue > 0], ['Oldest unsent mirror write', mi.oldest ? whenText(mi.oldest) : 'none', !!mi.stuck], ['Last mirror compare', mi.compare ? whenText(mi.compare.at) + ', ' + mi.compare.count + (mi.compare.count === 1 ? ' difference' : ' differences') : 'none yet', !!mi.compare && mi.compare.count > 0]]);
+      var ts = d.health.ticketStore;
+      if (ts) rows = rows.concat([['Ticket store', ts.store], ['Last good read from it', ts.lastGoodReadAt ? whenText(ts.lastGoodReadAt) : 'none yet'], ['Last error from it', ts.lastError || 'none', !!ts.since], ['Writes waiting for it', ts.queue, ts.queue > 0]]);
+      if (b) rows.push(['Last backup', b.at === null ? 'none yet' : whenText(b.at) + (b.ok === false ? ', and the last try failed' : ''), b.ok === false]);
+    }
+    var eg = d.health.egress;
+    if (eg) rows = rows.concat([['Egress mode', eg.mode, eg.mode === 'log']], eg.hosts.map(function (x) { return [(eg.mode === 'log' ? 'Would refuse ' : 'Refused ') + x.host + ' in ' + eg.days + ' days', x.count + (x.count === 1 ? ' time' : ' times') + ', last ' + whenText(x.last), true]; }));
+    var wp = d.health.wip;
+    if (wp) rows = rows.concat(wp.tasks.map(function (t) { return ['Last good snapshot, task ' + t.id, t.lastGoodAt ? whenText(t.lastGoodAt) + (t.error ? ', and the last try failed: ' + t.error : '') : 'none yet' + (t.error ? ': ' + t.error : ''), !!t.error]; }));
     facts(c, rows);
     table(c, ['Measure', 'Value'], rows);
     var words = [u.warning].concat(h ? h.warnings : []).filter(Boolean);
@@ -644,6 +725,14 @@
     facts(c, rows);
     table(c, ['Time', 'Cause'], rows);
   }
+  function drawHealthPauses(d) {
+    var p = d.pauses, c = card('health-pauses', 'Pauses by the manager', 'How many times the manager paused the room in each month, how many the person or the manager judged needed (yes, partly, no, no answer yet), and how long the room was paused.');
+    if (!p || !p.months.length) return empty(c, 'The manager has not paused the room');
+    function minutesText(m) { return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
+    var rows = p.months.concat([p.total]).map(function (m) { return [m.month || 'All', m.pauses, m.yes, m.partly, m.no, m.none, minutesText(m.minutes)]; });
+    facts(c, rows.map(function (r) { return [r[0] + ': ' + r[1] + (r[1] === 1 ? ' pause' : ' pauses'), r[2] + ' yes, ' + r[3] + ' partly, ' + r[4] + ' no, ' + r[5] + ' no answer, paused ' + r[6]]; }));
+    table(c, ['Month', 'Pauses', 'Yes', 'Partly', 'No', 'No answer', 'Time paused'], rows);
+  }
   function drawFindings(d) {
     var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
     if (!f.total) return empty(c);
@@ -653,7 +742,7 @@
     series.push({ name: 'rest', vals: f.days.map(function (x) { return Object.keys(x.counts).filter(function (k) { return names.indexOf(k) < 0; }).reduce(function (a, k) { return a + x.counts[k]; }, 0); }) });
     legend(c, series.map(function (x) { return x.name; }));
     stackedBars(c, f.days.map(function (x) { return dayText(x.day); }), series, String, { whole: true });
-    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed]; }));
+    table(c, ['Label', 'Findings', 'Fix now', 'False alarms', 'Fixed', 'Unmeasured', 'False alarms of decided (%)'], f.labels.map(function (l) { return [l.label, l.count, l.fixNow, l.falseAlarms, l.fixed, l.unmeasured, l.falseAlarmShare === null ? '' : l.falseAlarmShare]; }));
     table(c, ['File', 'Findings'], f.files.map(function (x) { return [x.file, x.count]; }));
   }
   function drawRefused(d) {
@@ -664,25 +753,53 @@
     stackedBars(c, r.days.map(function (x) { return dayText(x.day); }), keys.map(function (k, i) { return { name: names[i], vals: r.days.map(function (x) { return x[k]; }) }; }), String, { whole: true });
     table(c, ['Limit', 'Refused'], keys.map(function (k) { return [r.limits[k], r.counts[k]]; }));
   }
+  function drawZero(d) {
+    var z = d.zero, c = card('zero', 'Zero target', 'Minutes the room was quiet while work was available, and jams fixed by hand. The target for both is 0.', true);
+    var xs = z.days.map(function (x) { return dayText(x.day); });
+    var rows = [['Quiet minutes', 'quietMinutes', SERIES[0]], ['Jams fixed by hand', 'jamsFixedByHand', SERIES[1]]];
+    rows.forEach(function (r) {
+      var vals = z.days.map(function (x) { return x[r[1]]; }), p = document.createElement('p');
+      p.className = 'sub';
+      p.textContent = r[0] + ': ' + z[r[1]] + ' in this range (target ' + z.target + ').';
+      c.appendChild(p);
+      lineChart(c, xs, vals, niceMax(Math.max.apply(null, vals), true), function (v) { return String(Math.round(v)); }, r[0], r[2], z.target);
+    });
+    table(c, ['Day', 'Quiet minutes', 'Jams fixed by hand'], z.days.map(function (x) { return [x.day, x.quietMinutes, x.jamsFixedByHand]; }));
+  }
+  function drawHeadToHead(d) {
+    var list = d.headToHead || [], c = card('head-to-head', 'Head-to-head', list.length ? list.length + ' tickets run twice, once for each skill set. You pick the winner.' : 'Two runs of one ticket side by side. None started.', true);
+    if (!list.length) return empty(c, 'No head-to-head started.');
+    list.forEach(function (p) {
+      c.appendChild(window.officeHeadToHead.render(p));
+    });
+  }
   function drawLeftovers(d) {
     var l = d.leftovers, c = card('leftovers', 'Processes left in done tasks', l.total ? l.total + ' processes stopped in ' + l.stops + ' stops. Each one was left running in the checkout of a task that was done, and held memory.' : 'Processes a test run left running in the checkout of a done task. The relay stops them when a task is done and every 10 minutes.', true);
     if (!l.total) return empty(c, 'None stopped in this range.');
     stackedBars(c, l.days.map(function (x) { return dayText(x.day); }), [{ name: 'Stopped', vals: l.days.map(function (x) { return x.count; }) }], String, { whole: true });
     table(c, ['Day', 'Stopped'], l.days.map(function (x) { return [x.day, x.count]; }));
   }
+  function drawGithub(d) {
+    var g = d.github, c = card('github', 'Requests to GitHub', g.total ? g.total + ' requests in this range, at most ' + g.busiest + ' in one hour.' : 'How many requests the relay sent to GitHub each hour, by kind.', true);
+    if (!g.total) return empty(c, 'No requests counted in this range.');
+    var keys = Object.keys(g.sorts), names = keys.map(function (k) { return g.sorts[k]; });
+    legend(c, names);
+    stackedBars(c, g.hours.map(function (x) { return x.hour.slice(5, 13).replace('T', ' ') + ':00'; }), keys.map(function (k, i) { return { name: names[i], vals: g.hours.map(function (x) { return x[k]; }) }; }), String, { whole: true });
+    table(c, ['Kind', 'Requests'], keys.map(function (k) { return [g.sorts[k], g.counts[k]]; }));
+  }
   function drawPm(d) {
-    var c = card('pm', 'PM', 'Tickets the PM checked, and the hours of building its holds, closes and merges saved.', true);
+    var c = card('pm', 'PM', 'Tickets the PM checked, and what it did with them.', true);
     if (!d.pm.available) return empty(c, 'No data yet. This fills in once the PM keeps its verdicts.');
     var days = d.pm.days, names = ['Held', 'Closed', 'Merged', 'Moved'], keys = ['held', 'closed', 'merged', 'moved'];
     var ck = d.pm.checks;
     var split = document.createElement('p');
     split.className = 'sub';
-    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM.';
+    split.textContent = 'Checks before a start: ' + ck.byCode + ' answered by code, ' + ck.toPm + ' sent to the PM, ' + (ck.unanswered || 0) + ' unanswered.';
     c.appendChild(split);
     legend(c, names);
     var series = keys.map(function (k, i) { return { name: names[i], vals: days.map(function (x) { return x[k]; }) }; });
-    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }, { k: 'Saved', v: hoursText(days[i].hoursSaved) }]; } });
-    table(c, ['Day', 'Checked'].concat(names, ['Hours saved']), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; }), [x.hoursSaved]); }));
+    stackedBars(c, days.map(function (x) { return dayText(x.day); }), series, String, { whole: true, extra: function (i) { return [{ k: 'Checked', v: String(days[i].checked) }]; } });
+    table(c, ['Day', 'Checked'].concat(names), days.map(function (x) { return [x.day, x.checked].concat(keys.map(function (k) { return x[k]; })); }));
   }
 
   function drawLead(d) {
@@ -791,7 +908,8 @@
     var list = [
       ['Merged', String(n.merged), 'in ' + d.days + (d.days === 1 ? ' day' : ' days')],
       ['Median time to merge', minutesText(n.medianMinutes), 'start to merge'],
-      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log'],
+      ['Quiet minutes', String(n.quietMinutes), 'work was available, target 0'],
+      ['Jams fixed by hand', String(n.jamsFixedByHand), 'in the jam log, target 0'],
       ['Tokens per merged ticket', spend.tokensPerMerged === null ? 'none yet' : tokensText(spend.tokensPerMerged), 'all tokens, input, cache and output']
     ];
     var box = document.createElement('div');
@@ -804,8 +922,8 @@
     var byReason = Object.keys(waits.reasons).map(function (r) { return { name: waits.reasons[r], n: sum(waits.days.map(function (x) { return x[r]; })) }; }).sort(function (a, b) { return b.n - a.n; })[0];
     var box = document.createElement('div');
     box.className = 'notices';
-    box.innerHTML = '<div class="notice" id="notice-stall" data-info-id="notice:stall"><h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
-      '<div class="notice" id="notice-waits" data-info-id="notice:waits"><h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
+    box.innerHTML = '<div class="notice" id="notice-stall" data-info-id="notice:stall">' + infoButton('notice:stall', 'Top stall') + '<h3>Top stall</h3>' + (stall ? '<p>' + esc(stall.label) + '</p><p class="d">' + esc(hoursText(stall.detected.hours + stall.hand.hours)) + ' lost, ' + esc(times) + (times === 1 ? ' time' : ' times') + '. The bug to fix next.</p>' : '<p>No stalls in this range.</p>') + '</div>' +
+      '<div class="notice" id="notice-waits" data-info-id="notice:waits">' + infoButton('notice:waits', 'Waits on you') + '<h3>Waits on you</h3>' + (count ? '<p>' + esc(count) + (count === 1 ? ' wait' : ' waits') + ', ' + esc(hoursText(minutes / 60)) + ' in all</p><p class="d">Most often: ' + esc(byReason.name) + ' (' + esc(byReason.n) + ')</p>' : '<p>The room did not wait for you.</p>') + '</div>';
     return box;
   }
   function goBar() {
@@ -947,9 +1065,9 @@
   }
 
   var DRAW = {
-    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, merged: drawMerged, 'new-tickets': drawNewTickets, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
-    stalls: drawStalls, 'relay-fixed': drawRelayFixed, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
+    improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, proposals: drawProposals, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
+    stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, 'head-to-head': drawHeadToHead, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
   function drawCards(ids, target, d) {
@@ -1003,7 +1121,7 @@
     g.id = 'dial-guide';
     g.className = 'card wide guide';
     g.dataset.infoId = 'card:dial-guide';
-    g.innerHTML = '<h2>How to read the dials</h2><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
+    g.innerHTML = '<header><h2>How to read the dials</h2><span class="head-tools">' + infoButton('card:dial-guide', 'How to read the dials') + '</span></header><p class="q">Each dial shows its number, and its zone as a word: Good, Watch or Act. The limits are one table in office/metrics-dials.js.</p><table class="data"><tr><th>Dial</th><th>What it reads</th><th>Good</th><th>Watch</th><th>Act</th></tr>' +
       Dials.dials(d, { cap: cap }).concat(cacheGuide()).map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td class="what">' + esc(x.reads) + '</td><td>' + esc(x.limits.green) + '</td><td>' + esc(x.limits.amber) + '</td><td>' + esc(x.limits.red) + '</td></tr>'; }).join('') + '</table>';
     return g;
   }
@@ -1019,7 +1137,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['improving', 'moves', 'wakes', 'traces', 'dora', 'merged', 'new-tickets', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';
@@ -1034,13 +1152,26 @@
       cap = s ? Number(s.value) : null;
     }).catch(function () { cap = null; });
   }
+  function loadCameBack() {
+    return fetch(location.origin + '/channels/' + encodeURIComponent(channel || '') + '/jams?range=' + range).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) return null;
+      return (r.jams || []).filter(function (j) { return j.cameBack === true; }).map(function (j) { return { label: r.kinds[j.kind] || j.kind, ticket: j.ticket, pr: j.pr, at: j.at }; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    }).catch(function () { return null; });
+  }
+  var reads = 0;
   function load() {
     document.querySelectorAll('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === range)); });
     delete document.body.dataset.drawn;
-    loadCap().then(function () { return fetch(url()); }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: 'The relay did not answer.' }; }).then(function (r) {
-      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(r.message || 'The relay did not answer.'); return; }
+    var mine = ++reads;
+    window.Loading.show(grid);
+    loadCap().then(function () { return Promise.all([fetch(url()).then(function (r) { return r.json(); }), loadCameBack()]); }).catch(function () { return [{ ok: false, message: 'The relay did not answer. Start it with bun run office' }, null]; }).then(function (both) {
+      if (mine !== reads) return;
+      var r = both[0];
+      window.Loading.hide(grid);
+      if (!r.ok) { data = null; grid.innerHTML = ''; tiles.innerHTML = ''; lobby.innerHTML = ''; problem(String(r.message || 'The relay could not build the metrics.').replace(/\.$/, '') + '. Press a range button to try again, and if this stays, check the relay\'s log.'); return; }
       problem('');
       data = r;
+      data.cameBack = both[1];
       draw();
     });
   }

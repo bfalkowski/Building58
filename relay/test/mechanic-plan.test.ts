@@ -2,7 +2,7 @@
 // Time is a number the test hands in, never a timer.
 import test from 'node:test';
 import assert from 'node:assert';
-import { nextFix, jamOf, ROWS } from '../mechanic-plan.ts';
+import { nextFix, jamOf, ROWS, answeredAt } from '../mechanic-plan.ts';
 
 const H = 'a'.repeat(40), OLD = 'b'.repeat(40);
 const T0 = 1000000, WAIT = 180000;
@@ -51,6 +51,18 @@ test('news-untold: a gone Dev is brought back, a running Dev or another hand-ove
   assert.strictEqual(row(at({ dev: { state: 'idle', toldAt: 0, turnAt: 0 } })), null);
   assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'conflict-dropped' } })), null);
   assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'news-untold' } })), null);
+});
+
+test('stalled-gone: a gone Dev with restarts left is brought back; a running Dev, no restarts left or another reason is left to the person', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'waiting_on_you', handedReason: 'stalled' }, dev: { state: 'gone' }, restartsLeft: true }, o));
+  assert.deepStrictEqual(row(at()), ['stalled-gone', 'restart-dev']);
+  assert.deepStrictEqual(row(at({ dev: null })), ['stalled-gone', 'restart-dev']);
+  assert.strictEqual(jamOf('stalled-gone'), 'dev-idle');
+  assert.strictEqual(row(at({ restartsLeft: false })), null);
+  assert.strictEqual(row(at({ dev: { state: 'idle', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'silent' } })), null);
+  assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'stalled' } })), null);
+  assert.strictEqual(row(at({ done: { ['stalled-gone stalled ' + H]: 'x' } })), null);
 });
 
 test('red-hold: an idle Dev under a push hold with red CI is released; green CI, a working Dev or no hold is not', () => {
@@ -111,4 +123,47 @@ test('no-new-commit: an answer after a fix review of the same head asks for a sa
   assert.strictEqual(row(at({ review: { owesFirst: false, running: true } })), null);
   assert.strictEqual(row(at({ done: { ['no-new-commit answer 200 ' + H]: 'x' } })), null, 'once for each head and answer');
   assert.deepStrictEqual(row(at({ answer: ans({ answeredAt: 300 }), done: { ['no-new-commit answer 200 ' + H]: 'x' } })), ['no-new-commit', 'ask-same-review']);
+});
+
+test('silent-ended: a silent Dev whose turn ended is marked idle; a turn still going, another reason or a gone session is left', () => {
+  const at = (o?) => facts(Object.assign({ task: { state: 'waiting_on_you', handedReason: 'silent' }, dev: { state: 'stuck', cause: 'silent', toldAt: 0, turnAt: 0 }, turnEnded: true }, o));
+  const m = nextFix(at());
+  assert.deepStrictEqual([m.row, m.act], ['silent-ended', 'mark-idle']);
+  assert.strictEqual(jamOf('silent-ended'), 'silent-ended');
+  assert.ok(ROWS.includes('silent-ended'));
+  assert.strictEqual(row(at({ turnEnded: false })), null, 'still in a turn');
+  assert.strictEqual(row(at({ task: { state: 'waiting_on_you', handedReason: 'question' } })), null);
+  assert.strictEqual(row(at({ task: { state: 'in_review', handedReason: 'silent' } })), null);
+  assert.strictEqual(row(at({ dev: { state: 'gone' } })), null);
+  assert.strictEqual(row(at({ dev: { state: 'stuck', cause: 'told', toldAt: 0, turnAt: 0 } })), null);
+  assert.strictEqual(row(at({ done: { [m.key]: 'x' } })), null, 'once for each head');
+});
+
+test('no-pr-gone: a no-PR task handed over as stalled goes back when its Dev is gone and revives or an empty checkout allow it, each refusal leaves it', async () => {
+  const { nextNoPr, NO_PR_RETRY_MS } = await import('../mechanic-plan.ts');
+  const at = (o?) => Object.assign({ task: { state: 'waiting_on_you', handedReason: 'stalled' }, dev: null, revivesLeft: true, startsOver: false, tried: null, boot: 'b1', now: T0 }, o);
+  const act = (f) => { const m = nextNoPr(f); return m ? [m.row, m.act] : null; };
+  assert.deepStrictEqual(act(at()), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ dev: { state: 'gone' } })), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ revivesLeft: false, startsOver: true })), ['no-pr-gone', 'back-to-building']);
+  assert.strictEqual(act(at({ dev: { state: 'idle' } })), null, 'its Dev runs');
+  assert.strictEqual(act(at({ revivesLeft: false, startsOver: false })), null, 'no revives left and work in the checkout');
+  assert.strictEqual(act(at({ task: { state: 'building', handedReason: 'stalled' } })), null);
+  assert.strictEqual(act(at({ task: { state: 'waiting_on_you', handedReason: 'question' } })), null);
+  const tried = { at: T0, boot: 'b1' };
+  assert.strictEqual(act(at({ tried, now: T0 + NO_PR_RETRY_MS - 1 })), null, 'tried less than 6 hours ago');
+  assert.deepStrictEqual(act(at({ tried, now: T0 + NO_PR_RETRY_MS })), ['no-pr-gone', 'back-to-building']);
+  assert.deepStrictEqual(act(at({ tried, boot: 'b2' })), ['no-pr-gone', 'back-to-building'], 'after a relay restart');
+  assert.strictEqual(jamOf('no-pr-gone'), 'dev-idle');
+});
+
+test('answeredAt: the later of the description edit and the Dev\'s marked replies; a reply of someone else or with no mark counts for nothing', () => {
+  const MARK = '<!-- office:dev -->';
+  const mine = (at, body = MARK + '\nDone.') => ({ self: true, body, at });
+  assert.strictEqual(answeredAt(0, [], MARK), 0, 'no edit and no reply');
+  assert.strictEqual(answeredAt(100, [], MARK), 100, 'a description edit alone');
+  assert.strictEqual(answeredAt(100, [mine(300)], MARK), 300, 'a later reply wins');
+  assert.strictEqual(answeredAt(500, [mine(300)], MARK), 500, 'an earlier reply does not');
+  assert.strictEqual(answeredAt(100, [{ self: false, body: MARK, at: 900 }, mine(900, 'no mark')], MARK), 100, 'not the room\'s, or not marked');
+  assert.strictEqual(answeredAt(undefined, undefined, MARK), 0);
 });

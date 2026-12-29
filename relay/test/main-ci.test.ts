@@ -1,6 +1,6 @@
 // A red main (T-397). Two PRs that each pass CI can break main when they merge minutes apart, so CI runs on
 // each push to main. When main's latest run failed, Needs you shows one line that links the run, the Lead's
-// Floor shows it, and Autopilot starts no new ticket but the one that fixes it (relay/main-red.ts). When a run on main passes again, the line clears and
+// Floor shows it, and Autopilot starts the ticket that fixes it first and still starts the next ticket (relay/main-red.ts, ticket 2027). When a run on main passes again, the line clears and
 // Autopilot starts work again.
 import fs from 'fs';
 import os from 'os';
@@ -37,10 +37,10 @@ test('Needs you puts a red main after desks and before a merge', () => {
   const items = listOf({ tasks: [{ id: 't1', ticket: 'T-1', state: 'in_review', pr: 'https://github.com/a/b/pull/3', prOpen: true, onlyYouMerge: 'It changes CLAUDE.md.' }], mains: [{ name: 'widgets', branch: 'main', run: stateOf([FAILED]).run }] });
   assert.deepStrictEqual(items.map((i) => i.kind), ['main', 'merge']);
   assert.deepStrictEqual(items[0].link, { url: RUN });
-  assert.match(items[0].line, /^Look at the failed CI run on main of widgets: CI at bbbbbbb ended in failure\. Autopilot starts no new ticket on main there until a push run on main passes\. https:\/\/github\.com\/acme\/widgets\/actions\/runs\/42$/);
+  assert.match(items[0].line, /^Look at the failed CI run on main of widgets: CI at bbbbbbb ended in failure\. Autopilot merges only the fix into main there until a push run on main passes\. https:\/\/github\.com\/acme\/widgets\/actions\/runs\/42$/);
 });
 
-test('a red main holds Autopilot and shows in Needs you and on the Floor, and a pass clears it', async (t) => {
+test('a red main shows in Needs you and on the Floor, Autopilot starts its fix first and still starts the next ticket, and a pass clears it', async (t) => {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-ci-'));
   const answer = (runs) => writeAnswers(ghDir, JSON.stringify({ runs }));
   answer([FAILED, run()]);
@@ -49,17 +49,18 @@ test('a red main holds Autopilot and shows in Needs you and on the Floor, and a 
   const repo = makeRepo(R.home);
   const ticket = (await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo })).body.ticket;
   await R.call('POST', '/tickets/' + ticket.id + '/move', { to: 'ready' });
+  const named = (await R.call('POST', '/tickets', { title: 'Fix the red main', body: 'Run: ' + RUN, repo })).body.ticket;
+  await R.call('POST', '/tickets/' + named.id + '/move', { to: 'ready' });
   const ap = async () => (await R.call('GET', '/autopilot')).body;
   const mains = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'main');
   const began = Date.now();
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
 
-  await t.test('Autopilot starts only the ticket the relay filed to fix it, and says main is red for the rest', async () => {
-    const idle = await until(async () => { const a = await ap(); return /^Main is red/.test(a.idle || '') && a.idle; }, 'Autopilot to say main is red');
-    assert.match(idle, new RegExp('^Main is red, so ' + ticket.id + ' waits: main of ' + path.basename(repo) + ': CI at bbbbbbb ended in failure\\.'));
-    const started = (await R.call('GET', '/tasks')).body.tasks.map((x) => x.ticket);
-    const fix = (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id !== ticket.id);
-    assert.deepStrictEqual(started, [fix.id]);
+  await t.test('Autopilot starts the ticket that fixes it first, though it is not first in order, and then the next ticket: a red main does not stop starts', async () => {
+    await until(async () => (await R.call('GET', '/tasks')).body.tasks.length === 2, 'the fix and the next ticket to start');
+    const started = (await R.call('GET', '/tasks')).body.tasks.slice().sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((x) => x.ticket);
+    assert.deepStrictEqual(started, [named.id, ticket.id]);
+    assert.doesNotMatch((await ap()).idle || '', /^Main is red, so /);
   });
   await t.test('Needs you shows one line with the run\'s link', async () => {
     const items = await mains();
@@ -72,9 +73,9 @@ test('a red main holds Autopilot and shows in Needs you and on the Floor, and a 
     assert.deepStrictEqual(floor.mainRed.map((m) => [m.branch, m.url]), [['main', RUN]]);
     assert.match(floor.mainRed[0].says, /^Red: main of /);
   });
-  await t.test('a run that passes clears the line, and Autopilot starts the ticket', async () => {
+  await t.test('a run that passes clears the line', async () => {
     answer([run({ databaseId: 43, createdAt: '2026-11-20T12:00:00Z' }), FAILED]);
-    await until(async () => (await R.call('GET', '/tasks')).body.tasks.length === 2, 'Autopilot to start the ticket');
+    await until(async () => (await mains()).length === 0, 'the line to clear');
     assert.deepStrictEqual(await mains(), []);
     assert.doesNotMatch((await ap()).idle || '', /Main is red/);
   });

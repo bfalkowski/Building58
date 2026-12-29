@@ -58,6 +58,21 @@ test('tasks', async (t) => {
     assert.doesNotMatch(got, /gh pr checks --watch/, 'the rules are in the flag, not typed (ticket 1367)');
     await stopAndWait(long.worker.terminal);
   });
+  await t.test('a new task sets the openapi merge driver in its repo (ticket 1146)', async () => {
+    const made = (await call('POST', '/tasks', { title: 'Driver set', repo: plain })).body.task;
+    assert.strictEqual(execFileSync('git', ['-C', plain, 'config', '--get', 'merge.openapi.driver'], { encoding: 'utf8' }).trim(), 'true');
+    await stopAndWait(made.worker.terminal);
+  });
+  await t.test('a task with a Jira key gets a branch that starts with the key, and one with no key or a bad key does not (ticket 2258)', async () => {
+    const branches = () => execFileSync('git', ['-C', plain, 'branch', '--format=%(refname:short)'], { encoding: 'utf8' }).split('\n');
+    for (const [title, jiraKey, want] of [['Keyed work', 'B58-7', /^task\/B58-7-keyed-work-[0-9a-f]{6}$/], ['Bare work', undefined, /^task\/bare-work-[0-9a-f]{6}$/], ['Bad key work', '../x', /^task\/bad-key-work-[0-9a-f]{6}$/]] as const) {
+      const made = await call('POST', '/tasks', { title, repo: plain, jiraKey });
+      assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+      const list = branches();
+      assert.ok(list.some((b) => want.test(b)), title + ': ' + list.join(' '));
+      await stopAndWait(made.body.task.worker.terminal);
+    }
+  });
   await t.test('a repo with no verify skill gets a brief that does not name it', async () => {
     const other = (await call('POST', '/tasks', { title: 'No skill here', repo: plain })).body.task;
     const out = await until(async () => { const s = await screen(other.worker.terminal); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the brief');
@@ -74,7 +89,9 @@ test('tasks', async (t) => {
     assert.strictEqual(r.body.error, 'in_use');
     assert.ok(fs.existsSync(task.worktree));
     await stopAndWait(other.id);
-    assert.strictEqual((await call('POST', '/tasks/' + task.id + '/clean', {})).status, 200);
+    const cleaned = await call('POST', '/tasks/' + task.id + '/clean', {});
+    assert.strictEqual(cleaned.status, 200);
+    assert.strictEqual(cleaned.body.snapshot, null, 'a checkout with no changes has no snapshot to name');
   });
   await t.test('Clean up names ignored files and deletes them only after a yes that covers them', async () => {
     const exclude = path.join(repo, '.git', 'info', 'exclude');
@@ -107,7 +124,12 @@ test('tasks', async (t) => {
     await call('POST', '/tasks/' + one.id + '/move', { to: 'done' });
     assert.strictEqual((await call('POST', '/tasks/' + one.id + '/clean', {})).body.error, 'dirty');
     fs.rmSync(path.join(one.worktree, 'new.txt'));
-    assert.strictEqual((await call('POST', '/tasks/' + one.id + '/clean', { ignored: ['.env'] })).status, 200);
+    const done = await call('POST', '/tasks/' + one.id + '/clean', { ignored: ['.env'] });
+    assert.strictEqual(done.status, 200);
+    assert.strictEqual(done.body.snapshot.ref, 'refs/office/wip/' + one.id, 'Clean up names where the last snapshot is');
+    assert.match(done.body.snapshot.keptUntil, /^\d{4}-\d\d-\d\dT/);
+    assert.strictEqual(git(repo, 'show', done.body.snapshot.ref + ':new.txt').toString(), 'wip\n', 'the file the Dev had not committed is in the snapshot');
+    assert.strictEqual(git(repo, 'rev-parse', done.body.snapshot.ref).toString().trim(), done.body.snapshot.commit);
   });
   await t.test('stopping a worker before its brief does not end the relay', async () => {
     const quick = (await call('POST', '/tasks', { title: 'Stopped early', brief: 'Do this.', repo })).body.task;

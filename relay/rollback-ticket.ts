@@ -7,8 +7,8 @@
 // records are kept in RELAY_ROLLBACK_TICKETS_FILE (rollback-tickets.json in the state folder), the newest 50, one per
 // room and failed commit, with the time of each rollback it has seen. A ticket the store refuses is tried again after
 // RETRY_MS. When it files a ticket it also sends one alert through relay/alert.ts (the room's name, the failed commit
-// and a link, no key or token) to RELAY_ALERT_URL, once per failed commit across all channels: the record keeps
-// alerted, so a second rollback, a restart or another channel sends no new one. With RELAY_ALERT_URL unset nothing is
+// and a link, no key or token) to the room's one push channel, once per failed commit across all channels: the record keeps
+// alerted, so a second rollback, a restart or another channel sends no new one. With no push channel set (NTFY_TOPIC or RELAY_ALERT_URL) nothing is
 // sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). Tests: relay/test/rollback-ticket.test.ts.
 import * as state from './state.ts';
 import * as steps from './update-steps.ts';
@@ -36,6 +36,7 @@ function save() {
 
 const tickets = () => ticketsModule;
 const short = (sha) => String(sha || '').slice(0, 7);
+const pushOf = (ticket, back) => ({ title: ticket + ' Update rolled back', body: 'Open the room: Update went back to ' + short(back.running) + ' after ' + short(back.failed) + ' failed.' });
 const keyOf = (channel, failed) => channel + '\n' + failed;
 
 async function broughtIn(dir, back) {
@@ -96,7 +97,7 @@ async function one(channel, dir, back) {
   if (first && !out.duplicate) recs[key].alerted = true;
   save();
   if (out.duplicate) return;
-  if (first) await alert.send('Main fails the relay\'s check at ' + back.failed + ', so Update went back to ' + short(back.running) + '. Ticket ' + out.ticket.id + '.');
+  if (first) { const m = pushOf(out.ticket.id, back); await alert.send(m.body, undefined, { title: m.title, priority: 4 }); }
   chat.announce(channel, 'Update went back to ' + short(back.running) + ' since ' + short(back.failed) + ' failed its check, so the relay filed ' + out.ticket.id + ' in Triage, priority high.');
 }
 
@@ -110,4 +111,4 @@ async function look(dir, back) {
   }));
 }
 
-export { look, FILE, RETRY_MS };
+export { look, pushOf, FILE, RETRY_MS };

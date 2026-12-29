@@ -14,7 +14,7 @@ const { office, pageTest } = require('./page.ts');
 let o, ghDir;
 test.before(async () => {
   ghDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'desks-gh-'));
-  o = await office({ env: { RELAY_WIP_LIMIT: '5', GH_CMD: path.join(import.meta.dirname, '..', 'fake-gh.ts'), FAKE_GH_DIR: ghDir } });
+  o = await office({ scene: false, env: { RELAY_WIP_LIMIT: '5', GH_CMD: path.join(import.meta.dirname, '..', 'fake-gh.ts'), FAKE_GH_DIR: ghDir } });
 });
 test.after(() => { if (ghDir) fs.rmSync(ghDir, { recursive: true, force: true }); return o && o.stop(); });
 const get = () => o;

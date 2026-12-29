@@ -2,6 +2,7 @@
 // card can do comes from there too. Agents' tickets wait in Triage until you approve them here.
 // The same script draws the Board on the room page and in its own tab (office/board.html, the
 // section with data-full). The rules both draw with are in office/board-model.js.
+// With tickets in it, the Parked heading is a button (aria-expanded) that folds the column to that one line. It starts closed, and the choice is kept in this browser (office.boardParkedOpen). A filter, or a ticket the Board is showing you, opens it for now.
 // The room page gets the Board from the relay on the event stream it already holds (shared/relay.js,
 // relay/board-push.ts), and asks with GET /tickets only while that stream does not bring it. The tab has
 // no room around it, so it gets names from the Floor, not from window.run, and polls: the room page
@@ -244,13 +245,14 @@
       for (const n of t.notes) { const item = document.createElement('li'); const who = document.createElement('b'); who.textContent = n.by + (n.role ? ' (' + n.role + ')' : '') + ', ' + M.noteTime(n.at) + ': '; item.append(who, document.createTextNode(n.text)); ul.append(item); }
       d.append(ul);
     }
+    if (t.headToHead && window.officeHeadToHead) d.append(window.officeHeadToHead.render(t.headToHead));
     if (window.officeTicketHistory) d.append(window.officeTicketHistory.render(t));
     li.append(d);
     const meta = document.createElement('small');
     const state = t.status === 'started' && t.task ? t.task.state : '';
     const after = finishedBlockers(t, byId);
     const others = M.alsoWith(people, t.assignee);
-    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.approvedVia === 'PM' ? 'approved by the PM' : '', t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'parked' ? 'parked: ' + (t.parkedReason || 'no reason') : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
+    meta.textContent = [(t.priority || 'normal') + ' priority', t.kind ? 'kind ' + t.kind : 'no kind', M.labelsOf(t).length ? 'labels ' + M.labelsOf(t).join(', ') : '', orderedNote(t), t.approvedVia === 'PM' ? 'approved by the PM' : t.approvedVia === 'auto' ? 'approved by itself' : t.approvedVia === 'assignee' ? 'approved by assignment' : '', t.createdBy, startedNote(t), state ? 'task ' + (STATE_WORDS[state] || state) : '', pipelineNote(t), mergedNote(t), waitsOnNote(t), window.officeTicketHistory ? window.officeTicketHistory.assigneeText(t) : '', others.length ? 'also with ' + others.join(', ') : '', (t.repo || 'no repo').split('/').pop(), t.base ? 'base ' + t.base : '', t.waitingFor.length ? 'waiting for ' + t.waitingFor.join(', ') : '', t.rejectedBlockers.length ? t.rejectedBlockers.join(', ') + ' was rejected' : '', after.length ? 'after ' + after.join(', ') : '', t.status === 'done' && !t.task && t.pr ? 'merged outside the room' : '', t.status === 'parked' ? 'parked: ' + (t.parkedReason || 'no reason') : '', t.status === 'ready' && !t.approved ? 'not approved by you, so nothing starts it by itself' : '', (t.shapes || []).length ? 'shapes ' + t.shapes.join(', ') : '', (t.status === 'triage' || t.status === 'ready') && t.heldBack ? t.heldBack : '', likelyNote(t)].filter(Boolean).join(' · ');
     li.append(meta);
     if (t.changedLine) { const w = document.createElement('p'); w.className = 'changed-on-github'; w.setAttribute('role', 'status'); w.textContent = t.changedLine; li.classList.add('changed'); li.append(w); }
     const built = t.status === 'started' ? M.builtFromOf(t) : null;
@@ -364,7 +366,8 @@
     firstStep.append(button(one ? 'Open ' + triage[0].id : 'Open ' + triage[0].id + ' first', true, () => showTicket({ id: triage[0].id, at: triage[0].createdAt })), ' ', button('Open the PM chat', false, openPm));
   }
 
-  const GROUPS_KEY = 'office.boardGroups';
+  const GROUPS_KEY = 'office.boardGroups', PARKED_KEY = 'office.boardParkedOpen';
+  let parkedOpen = readStored(PARKED_KEY) === '1';
   let openGroups = new Set();
   try { openGroups = new Set(JSON.parse(readStored(GROUPS_KEY) || '[]')); } catch (e) { openGroups = new Set(); }
   function keepGroup(name, open) {
@@ -455,10 +458,22 @@
       const all = r.tickets.filter((t) => M.columnOf(t) === c.id), here = all.filter((t) => M.matches(t, f));
       const { cards, hidden } = M.cardsOf(c.id, here, { all: doneAll, keep: found });
       if (here.length) e.col.dataset.some = '1'; else delete e.col.dataset.some;
-      setText(e.h, c.label + ' (' + (filtering ? here.length + ' of ' + all.length : all.length) + ')');
+      const headText = c.label + ' (' + (filtering ? here.length + ' of ' + all.length : all.length) + ')';
+      const folds = c.id === 'parked' && all.length > 0;
+      const closed = folds && !parkedOpen && !filtering && !here.some((t) => t.id === found && Date.now() < foundUntil);
+      if (folds) {
+        if (!e.fold) {
+          e.fold = document.createElement('button'); e.fold.type = 'button'; e.fold.className = 'fold-caret';
+          e.fold.addEventListener('click', () => { parkedOpen = !parkedOpen; writeStored(PARKED_KEY, parkedOpen ? '1' : '0'); last = ''; redraw(); });
+        }
+        setText(e.fold, headText);
+        e.fold.setAttribute('aria-expanded', closed ? 'false' : 'true');
+        place(e.h, [e.fold]);
+      } else { if (e.fold) { e.fold = null; e.h.textContent = ''; } setText(e.h, headText); }
       const more = moreButton(e, c.id === 'done' && (hidden || (doneAll && here.length > M.DONE_SHOWN)) ? (hidden ? 'Show ' + hidden + ' older' : 'Show only the latest ' + M.DONE_SHOWN) : '');
       const groups = M.groupsOf(c.id, cards, groupBy());
-      if (groups) { groupsBox(c.id, e.groups, groups, cards, byId, filtering, more, now, groupsNow); place(e.col, [e.h, e.groups]); }
+      if (closed) place(e.col, [e.h]);
+      else if (groups) { groupsBox(c.id, e.groups, groups, cards, byId, filtering, more, now, groupsNow); place(e.col, [e.h, e.groups]); }
       else {
         place(e.list, cards.map((t) => kept(cardEls, now, t.id, card(t, byId, people.get(t.id) || [], cards))));
         place(e.col, [e.h, e.list].concat(more ? [more] : []));

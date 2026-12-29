@@ -98,7 +98,8 @@
   const ISSUE_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/(\d+)$/;
   function issueLinkOf(t) {
     const m = ISSUE_URL.exec(String(t.issueUrl || ''));
-    return m ? { url: t.issueUrl, text: 'Issue #' + m[1] } : null;
+    if (m) return { url: t.issueUrl, text: 'Issue #' + m[1] };
+    return /^https:\/\/[^\s"<>]+$/.test(String(t.issueUrl || '')) ? { url: t.issueUrl, text: 'Ticket ' + t.id } : null;
   }
 
   function builtFromOf(t) {

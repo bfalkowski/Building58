@@ -10,7 +10,7 @@ const { makeRepo, sessionToken, ROOT } = H;
 const { office, pageTest, until } = await import('./page.ts');
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 // Board, Chat and Tasks start folded on the room page (office/fold.js). Open these.
@@ -426,6 +426,7 @@ pageTest('the Park button asks why, moves the card to Parked with the reason, an
     await card(col).waitFor();
   };
   await open('ready');
+  const openParked = async () => { const b = page.locator('#board-cols [data-col="parked"] h3 button'); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
   const park = () => card('ready').getByRole('button', { name: 'Park', exact: true }).click();
 
   const asked = [];
@@ -440,11 +441,50 @@ pageTest('the Park button asks why, moves the card to Parked with the reason, an
 
   page.once('dialog', (d) => d.accept('waits on the release'));
   await park();
+  await openParked();
   await open('parked');
   const now = await read();
   assert.deepStrictEqual([now.status, now.parkedReason], ['parked', 'waits on the release']);
   await card('parked').getByRole('button', { name: 'Back to Ready' }).click();
   await open('ready');
   assert.strictEqual((await read()).status, 'ready');
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Parked heading is a caret button: closed by default, opens, closes again, and keeps the choice over a new Board and a reload', get, async (p) => {
+  const base = (await o.R.call('GET', '/tickets')).body;
+  const ticket = (id, status) => ({ ...(base.tickets[0] || {}), id, title: 'Parked one ' + id, status, blockedBy: [], waitingFor: [], rejectedBlockers: [], notes: [], history: [], task: null, labels: [], priority: 'normal', createdBy: 'PM', repo: 'o/r', approved: false, parkedReason: 'later' });
+  const show = (tickets) => p.page.evaluate((detail) => window.dispatchEvent(new CustomEvent('office:tickets', { detail })), { ...base, tickets });
+  const two = [ticket('T-911', 'parked'), ticket('T-912', 'parked')];
+  const cards = () => p.page.locator('#board-cols [data-col="parked"] li');
+  const caret = () => p.page.locator('#board-cols [data-col="parked"] h3 button');
+  await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  await show([]);
+  assert.strictEqual(await p.page.locator('#board-cols [data-col="parked"] h3 button').count(), 0, 'no parked ticket: a plain heading');
+  await show(two);
+  await caret().waitFor();
+  assert.strictEqual(await caret().innerText(), 'Parked (2)');
+  assert.strictEqual(await caret().getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(await cards().count(), 0);
+  await caret().focus(); await p.page.keyboard.press('Enter');
+  await cards().first().waitFor();
+  assert.strictEqual(await cards().count(), 2);
+  assert.strictEqual(await caret().getAttribute('aria-expanded'), 'true');
+  await show([...two, ticket('T-913', 'parked')]);
+  assert.strictEqual(await cards().count(), 3, 'new data keeps it open');
+  await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  await show(two);
+  assert.strictEqual(await cards().count(), 2, 'a reload keeps it open');
+  await caret().click();
+  assert.strictEqual(await caret().getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(await cards().count(), 0);
+  await show([...two, ticket('T-913', 'parked')]);
+  assert.strictEqual(await cards().count(), 0, 'new data keeps it closed');
+  await p.open(); await unfold(p, 'board');
+  await p.page.locator('#board-cols > section').first().waitFor();
+  await show(two);
+  assert.strictEqual(await cards().count(), 0, 'a reload keeps it closed');
   assert.deepStrictEqual(p.errors, []);
 });

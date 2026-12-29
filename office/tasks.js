@@ -1,6 +1,7 @@
 // The Tasks panel: new tasks, and every task with its state, worker, branch and PR. The relay
 // keeps them (relay/tasks.ts). Click a task to see its worker. Each task also goes on the board
-// on the brick wall, through the "tasks" action.
+// on the brick wall, through the "tasks" action. Until the first list comes, the panel shows Loading (shared/loading.js). If
+// the first list fails, the panel says so with what to do, and the next good list clears the words.
 (function () {
   'use strict';
   const $ = window.byId;
@@ -9,6 +10,8 @@
   const channel = params.get('channel');
   if (!section) return;
   if (!channel) { section.hidden = true; return; }
+  window.Loading.show(rows);
+  let answered = false;
 
   const LABEL = { building: 'Building', in_review: 'In review', queued: 'Queued', changes_requested: 'Changes requested', waiting_on_you: 'Waiting on you', done: 'Done' };
   const url = (p) => location.origin + '/channels/' + encodeURIComponent(channel) + '/tasks' + p;
@@ -26,14 +29,14 @@
     if (!task.worker || !window.run) return null;
     return window.run.state().workers.find((w) => w.session && w.session.terminal === task.worker.terminal) || null;
   }
-  let lastDrawn = '', lastTasks = [], selectFocusAt = 0;
+  let lastDrawn = '', lastTasks = [], selectFocusAt = 0, deskNames = [];
   const SELECT_HOLD = 15000;
   rows.addEventListener('focusin', (ev) => { if (ev.target instanceof HTMLSelectElement) selectFocusAt = Date.now(); });
   function draw(tasks) {
     const el = document.activeElement;
     if (el && el.tagName === 'SELECT' && el.closest('#task-rows') && Date.now() - selectFocusAt < SELECT_HOLD) return;
     lastTasks = tasks;
-    const text = JSON.stringify([tasks, cleaningAll]);
+    const text = JSON.stringify([tasks, cleaningAll, deskNames]);
     if (text === lastDrawn) return;
     lastDrawn = text;
     rows.textContent = '';
@@ -50,7 +53,7 @@
       const w = workerOf(task);
       const title = document.createElement('b'); title.textContent = task.title;
       const meta = document.createElement('small');
-      meta.textContent = (w ? w.name + ' · ' + w.status : 'no worker') + ' · ' + task.branch + (task.round ? ' · round ' + task.round : '') + (task.briefed === false ? ' · brief not in yet' : '');
+      meta.textContent = (w ? w.name + ' · ' + w.status : 'no worker') + ' · ' + task.branch + (task.desk && task.desk.name ? ' · desk ' + task.desk.name : '') + (task.round ? ' · round ' + task.round : '') + (task.briefed === false ? ' · brief not in yet' : '');
       main.append(title, meta);
       const review = reviewLine(task);
       if (review) { const r = document.createElement('small'); r.className = 'task-review'; r.textContent = review; main.append(r); }
@@ -64,6 +67,13 @@
       Object.keys(LABEL).forEach((s) => { const o = document.createElement('option'); o.value = s; o.textContent = LABEL[s]; o.selected = s === task.state; sel.append(o); });
       sel.addEventListener('change', async () => { const r = await api('/' + task.id + '/move', { to: sel.value }); sel.blur(); if (!r.ok) { say(r.message, true); lastDrawn = ''; } refresh(); });
       li.append(sel);
+      if (deskNames.length > 1 && task.state !== 'done') {
+        const dk = document.createElement('select'); dk.setAttribute('aria-label', 'Desk of ' + task.title); dk.className = 'task-desk';
+        const at = task.desk && task.desk.name ? task.desk.name : 'general';
+        (deskNames.includes(at) ? deskNames : [at, ...deskNames]).forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = 'Desk ' + n; o.selected = n === at; dk.append(o); });
+        dk.addEventListener('change', async () => { const r = await api('/' + task.id + '/desk', { desk: dk.value }); dk.blur(); if (!r.ok) say(r.message, true); lastDrawn = ''; refresh(); });
+        li.append(dk);
+      }
       if (!task.worker && task.state !== 'done') li.append(button('Bring back', () => act(task, 'resume')));
       if (task.state === 'done' && !task.worker) { const one = button('Clean up', () => clean(task)); one.disabled = cleaningAll; li.append(one); }
       rows.append(li);
@@ -114,7 +124,14 @@
   }
   async function refresh() {
     const r = await api('');
-    if (!r.ok) { if (r.error === 'terminal_off') section.hidden = true; return; }
+    if (!r.ok) {
+      if (r.error === 'terminal_off') { window.Loading.hide(rows); section.hidden = true; return; }
+      if (!answered) window.Loading.fail(rows, 'Tasks could not be read: ' + String(r.message || 'the relay did not answer').replace(/\.$/, '') + '. Start the relay with bun run office if it is stopped. This panel tries again every 2 seconds.');
+      return;
+    }
+    answered = true;
+    window.Loading.hide(rows);
+    deskNames = Array.isArray(r.desks) ? r.desks : [];
     draw(r.tasks);
     if (window.run) window.run.do({ action: 'tasks', source: 'tasks', list: r.tasks.map((t) => ({ id: t.id, title: t.ticket ? t.ticket + ' · ' + t.title : t.title, state: t.state, pipeline: t.pipeline && t.pipeline.waits ? t.pipeline.state : null, who: (workerOf(t) || {}).id || null })) });
   }

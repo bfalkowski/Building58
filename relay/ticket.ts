@@ -14,6 +14,13 @@
 //   (kind jam is for stuck work: a jam, a stall, a flaky test, a red main, anything that holds other PRs. The relay files it at
 //   high priority, first in High, whoever files it, and refuses a lower priority for it)
 //   --label flaky,follow-up adds labels that tickets have already; ticket.ts labels lists them
+// A session's create is a proposal to the PM, not a ticket: it waits on a list the relay keeps (relay/proposals.ts) and answers
+// "Proposed to the PM as P3". The PM files it, adds it as a note on a ticket, or drops it, with a reason, and the relay tells the session.
+// Only the PM reads the list and decides (the PM files to Ready only a kind the person lists in The PM may approve):
+//   bun relay/ticket.ts proposals
+//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked
+//   bun relay/ticket.ts decide P3 note --ticket T-5 --why 'Part of T-5'
+//   bun relay/ticket.ts decide P3 drop --why 'Done on main in PR 400'
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so
 // pass it on stdin with a quoted heredoc, which the shell leaves as written, or from a file (T-49):
 //   bun relay/ticket.ts create "Title" --body - <<'EOF'
@@ -48,7 +55,11 @@
 //   bun relay/ticket.ts manager note --ids 684,815 --body - <<'EOF'   (what it saw, and what the person can do; a last line of only EOF;
 //   --ids names the tickets and PRs it is about, or --key names the stall: the note leaves when they close or it clears)
 //   bun relay/ticket.ts manager retro --body - <<'EOF'   (the weekly retro's proposals, at most 3: a title line, the body with a Moves: line,
-//   split by a line of only ---; or manager retro --none)
+//   split by a line of only ---; or manager retro --none; a block whose first line is Rework EARLIER LATER: CAUSE gives the cause of a pair of rewritten PRs, not a proposal)
+//   bun relay/ticket.ts pause --why 'what you saw, in one line' [--evidence 'the numbers or ids']   (only while the person allows it with Let the manager pause the room;
+//   at most 3 in 24 hours; it never resumes, and never uses Pause now)
+//   bun relay/ticket.ts incidents pauses   (the last 20 pauses: id, reason, evidence, the person's verdict and your retro; the person's verdict counts)
+//   bun relay/ticket.ts retro pause ID --needed yes|no|partly --why 'one line'   (your retro on a pause after the person resumed it; kept beside the verdict, never over it)
 //   bun relay/ticket.ts jams [1d|7d|30d]
 //   bun relay/ticket.ts metrics [1d|7d|30d]
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
@@ -116,6 +127,7 @@
 //   bun relay/ticket.ts advise T-5 not-needed --why 'PR 376 put all of it on main'
 //   bun relay/ticket.ts advise T-5 duplicate --of T-3 --why 'Same work as T-3'
 //   bun relay/ticket.ts advise T-5 part-of --of T-8 --why 'It is one step of T-8'
+//   bun relay/ticket.ts advise T-5 later --of T-8 --why 'Part 3 waits for the merge of part 1 in T-8'   (T-5 is blocked by T-8, not rejected, and starts by itself when T-8 is done)
 // Only the PM, and only for the kinds the person lists in The PM may approve (empty until they set it), can move a ticket
 // from Triage to Ready with the person's approval. The PM says why it is needed, and --checked says it is not already done
 // on main, not a duplicate and not part of another ticket. The relay refuses kind feature, a manager proposal and a ticket
@@ -147,7 +159,7 @@ import fs from 'fs';
 import * as leadTired from './lead-tired.ts';
 const URL_ = process.env.OFFICE_TICKET_URL, TOKEN = process.env.OFFICE_TICKET_TOKEN;
 
-const LOOSE_ID = /^(T-)?\d+,?$/i;
+const LOOSE_ID = /^(?:[A-Za-z][A-Za-z0-9]*-)?\d+,?$/;
 function flags(args) {
   const out: Record<string, any> = { rest: [] };
   for (let i = 0; i < args.length; i++) {
@@ -169,7 +181,7 @@ function flags(args) {
       let end = i + 1;
       while (end < args.length && LOOSE_ID.test(args[end])) end++;
       const sure = end >= args.length || args[end].startsWith('--');
-      while (i + 1 < end && (sure || /^T-|,$/i.test(args[i + 1]))) words.push(args[++i]);
+      while (i + 1 < end && (sure || /^[A-Za-z][A-Za-z0-9]*-|,$/.test(args[i + 1]))) words.push(args[++i]);
       const ids = words.join(' ').split(/[\s,]+/).filter(Boolean);
       if (words.length > 1 || /\s/.test(words[0].trim())) out.spaced = 'Write the ids after ' + flag + ' with commas and no spaces: ' + flag + ' ' + ids.join(',') + '.';
       out[flag === '--shapes' ? 'shapes' : 'blockedBy'] = ids;
@@ -288,6 +300,7 @@ async function main() {
     if (!(await readBody(f))) return 1;
     const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
+    if (r.proposed) { console.log(r.message); return 0; }
     if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));
     console.log((r.duplicate ? 'Already filed: ' : 'Filed: ') + r.ticket.id + '  ' + r.ticket.title + (r.duplicate ? '  (' + r.ticket.status + ')' : '  (waiting in ' + r.ticket.status + ')'));
     if (r.warning) console.log('Warning: ' + r.warning);
@@ -298,11 +311,26 @@ async function main() {
     }
     return 0;
   }
+  if (cmd === 'proposals') {
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals'), { headers })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    if (!r.proposals.length) console.log('No proposals wait.');
+    for (const p of r.proposals) console.log(p.id + '  ' + p.priority + (p.kind ? '  ' + p.kind : '') + '  ' + p.title + '  (' + p.source + ': ' + p.by + (p.fromPr ? ', ' + p.fromPr : '') + ', ' + p.at + ')' + (p.blockedBy.length ? '  blocked by ' + p.blockedBy.join(',') : '') + (p.body ? '\n    ' + p.body.replace(/\n+/g, '\n    ') : ''));
+    return 0;
+  }
+  if (cmd === 'decide' && args[0] && args[1]) {
+    const f = flags(args.slice(2));
+    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked, or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
+    return 0;
+  }
   if (cmd === 'edit' && args[0]) {
     const f = flags(args.slice(1));
     if (f.rest.length) { console.error('Unknown words: ' + f.rest.join(' ') + '. Put a title in --title "New title".'); return 1; }
     if (!(await readBody(f))) return 1;
-    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/edit', { method: 'POST', headers, body: JSON.stringify({ title: f.title, body: f.body, priority: f.priority }) })).json();
+    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/edit', { method: 'POST', headers, body: JSON.stringify({ title: f.title, body: f.body, priority: f.priority, kind: f.kind, why: f.why }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log((r.unchanged ? 'Nothing new, nothing changed: ' : 'Edited: ') + r.ticket.id + '  ' + r.ticket.priority + '  ' + r.ticket.title + (r.approvalTaken ? '  (the person approves it again before it starts)' : ''));
     return 0;
@@ -380,6 +408,7 @@ async function main() {
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/floor'), { headers })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     if (r.leadEnded) console.log(r.leadEnded.says);
+    if (r.behind) console.log('The relay is ' + r.behind.says + '.');
     for (const m of r.mainRed || []) console.log(m.says);
     if (!r.sessions.length) console.log('No sessions are running.');
     for (const s of r.sessions) console.log(floorLine(s));
@@ -423,6 +452,34 @@ async function main() {
     const r = await (await fetch(URL_.replace(/\/tickets$/, '/' + cmd) + '?range=' + encodeURIComponent(args[0] || (cmd === 'jams' ? '7d' : '1d')), { headers })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(JSON.stringify(cmd === 'jams' ? r.jams : r, null, 1));
+    return 0;
+  }
+  if (cmd === 'pause') {
+    const f = flags(args);
+    if (!f.why) { console.error('Use: ticket.ts pause --why \'what you saw, in one line\''); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause'), { method: 'POST', headers, body: JSON.stringify({ why: f.why, evidence: f.evidence }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.reason + ' Only the person resumes.');
+    return 0;
+  }
+  if (cmd === 'incidents') {
+    if (args[0] !== 'pauses') { console.error('Use: ticket.ts incidents pauses'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause/past'), { headers })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    if (!r.pauses.length) console.log('The manager has not paused the room yet.');
+    for (const p of r.pauses) {
+      console.log(p.id + '  ' + p.at.slice(0, 16).replace('T', ' ') + ' UTC  ' + (p.resumedAt ? 'resumed by ' + p.resumedBy + ' after ' + p.minutes + ' min' : 'still paused') + '  ' + p.reason + (p.evidence ? ' (evidence: ' + p.evidence + ')' : ''));
+      console.log('    person: ' + (p.verdict ? p.verdict.needed + (p.verdict.why ? ': ' + p.verdict.why : '') : 'no answer yet') + '   your retro: ' + (p.retro ? p.retro.needed + (p.retro.why ? ': ' + p.retro.why : '') : 'none') + '   counts: ' + (p.counted || 'nothing yet'));
+    }
+    console.log(r.count.needed + ' of ' + r.count.judged + ' judged pauses were needed (' + r.count.total + ' in all).');
+    return 0;
+  }
+  if (cmd === 'retro') {
+    const f = flags(args.slice(2));
+    if (args[0] !== 'pause' || !args[1] || !f.needed) { console.error('Use: ticket.ts retro pause ID --needed yes|no|partly --why \'one line\''); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/pause/retro'), { method: 'POST', headers, body: JSON.stringify({ id: args[1], needed: f.needed, why: f.why }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
     return 0;
   }
   if (cmd === 'rules') {
@@ -591,6 +648,16 @@ async function main() {
     console.log('Saved the report (' + r.report.id + '). The room shows it, and ends this session once this turn ends.');
     return 0;
   }
+  if (cmd === 'accept-report') {
+    let text = '';
+    for await (const chunk of process.stdin) text += chunk;
+    let run;
+    try { run = JSON.parse(text); } catch (e) { console.error('Send the report as JSON on stdin: {"gates":[{"id","passed","saw"}],"score":0.8,"saw":"..."}'); return 1; }
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/acceptance/report'), { method: 'POST', headers, body: JSON.stringify(run) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log('Posted the score on the PR: ' + r.status + ', score ' + r.score + '. The session ends once this turn ends.');
+    return 0;
+  }
   if (cmd === 'chat') {
     const base = URL_.replace(/\/tickets$/, '/chat');
     const room = String(args[0] || 'office').replace(/^#/, '');
@@ -618,6 +685,14 @@ async function main() {
     console.log((r.unchanged ? 'Already ' + r.ticket.priority + ', nothing changed: ' : 'Priority: ') + r.ticket.id + '  ' + r.ticket.priority + '  ' + r.ticket.title);
     return 0;
   }
+  if (cmd === 'clear-hold' && args[0]) {
+    const why = flags(args.slice(1)).why;
+    if (!why) { console.error('Say why the reason for the hold is gone: ticket.ts clear-hold T-1 --why text'); return 1; }
+    const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/edit', { method: 'POST', headers, body: JSON.stringify({ mark: null, why }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log((r.unchanged ? 'Not on hold, nothing changed: ' : 'Hold cleared: ') + r.ticket.id + '  ' + r.ticket.title);
+    return 0;
+  }
   if (cmd === 'order' && args[0] && ['--before', '--after'].includes(args[1]) && args[2]) {
     const r = await (await fetch(URL_ + '/' + encodeURIComponent(args[0]) + '/order', { method: 'POST', headers, body: JSON.stringify({ [args[1].slice(2)]: args[2] }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
@@ -632,7 +707,7 @@ async function main() {
     console.log('Moved: ' + moved.id + '  ' + (r.ticket ? moved.status : moved.state) + (r.ticket && r.ticket.pr ? '  ' + r.ticket.pr : ''));
     return 0;
   }
-  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 and ticket.ts merge-pr <PR> --why text (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md');
+  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 and ticket.ts merge-pr <PR> --why text (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low] [--kind KIND --why text, at PM trust Close and merge, on a Triage ticket with no kind], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, ticket.ts clear-hold T-7 (only after its look again date), each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md, or for the acceptance runner: ticket.ts accept-report < run.json');
   return 1;
 }
 main().then((code) => { process.exitCode = code; }, (e) => { console.error('The relay did not answer: ' + e.message); process.exitCode = 1; });

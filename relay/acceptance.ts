@@ -6,6 +6,8 @@
 // A Dev's and a reviewer's settings deny Read, Edit and Write of the whole acceptance folder (relay/seat-folder.ts,
 // denied()), so the session that builds a change cannot read what will check it. As with the other walls,
 // Bash gets past a deny rule, so this stops a mistake, not a session that means to read it.
+// check() judges a run without keeping it, keep() writes the status, and record() does both.
+// acceptance-run.ts starts one scenario by hand in its own session and posts its score on the PR (ticket 1359 part 2).
 // record() checks the run against the scenario, works out the status itself, and writes status.json whole or not at all.
 import fs from 'fs';
 import path from 'path';
@@ -42,15 +44,26 @@ function loadScenario(id) {
 function scenarios() {
   let names = [];
   try { names = fs.readdirSync(path.join(root(), 'scenarios')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  return names.filter((n) => n.endsWith('.json')).sort().map((n) => loadScenario(n.slice(0, -5))).filter(Boolean);
+  const found = [];
+  for (const n of names.filter((x) => x.endsWith('.json')).sort()) {
+    try { const s = loadScenario(n.slice(0, -5)); if (s) found.push(s); } catch (e) { console.error('Skipped the scenario file ' + n + ': ' + e.message); }
+  }
+  return found;
+}
+
+function check(id, pr, run, now = Date.now()) {
+  const scenario = loadScenario(id);
+  if (!scenario) throw new Error('No scenario ' + id + '.');
+  return judge(scenario, run, prOf(pr), new Date(now).toISOString());
+}
+
+function keep(status) {
+  files.save(statusFile(status.pr, status.scenario), status);
+  return status;
 }
 
 function record(id, pr, run, now = Date.now()) {
-  const scenario = loadScenario(id);
-  if (!scenario) throw new Error('No scenario ' + id + '.');
-  const status = judge(scenario, run, prOf(pr), new Date(now).toISOString());
-  files.save(statusFile(status.pr, scenario.id), status);
-  return status;
+  return keep(check(id, pr, run, now));
 }
 
 function status(id, pr) {
@@ -63,4 +76,4 @@ function denied() {
   return [...new Set([root(), path.join(real, 'acceptance')])];
 }
 
-export { saveScenario, loadScenario, scenarios, record, status, denied, root };
+export { saveScenario, loadScenario, scenarios, check, keep, record, status, denied, root };

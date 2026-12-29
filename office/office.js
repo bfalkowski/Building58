@@ -5,6 +5,13 @@
 // The huddle action sends everyone, working or not, to the lounge for about a minute: the Lead in the
 // armchair, three on the couch, the rest standing on the rug facing the couch. Sessions are not touched,
 // and someone waiting on you keeps a hand up. It ends by itself, or with on: false, and everyone goes back.
+// The big red button stands on a pedestal in the manager's office (a solid rectangle there, clear of the door and
+// the desk). It is dull red while the room runs and glows with a soft light while it is paused, whoever paused it
+// (office/pause.js sends the room:pause event, and the room page keeps window.roomPause for a room built later).
+// When the pause is the manager's, he walks to spot boss-button and presses it: the cap sinks and springs back,
+// and the glow starts after. A pause seen on load, or one by the person, sends nobody. Hover says who and why, and
+// a click sends office:pause-choice, which opens the Pause choice (office/pause.js) and never pauses itself.
+// window.run.button() reports its place, its lit state and the rectangles the browser test checks.
 // The world is driven through window.run, the contract every world page keeps, so the relay
 // (../shared/relay.js and relay/server.ts) works with it unchanged.
 // This file makes one room. office/view3d.js builds it live, with the 3D scene, or frozen, with the
@@ -789,6 +796,48 @@ window.createOfficeRoom = function (host) {
   block(moG, darkWood, [MO.x0 + 0.9, 1.75, MO.z1 + 0.03], [1.0, 0.7, 0.03]); block(moG, std(0x3d6f8f, { roughness: 0.6 }), [MO.x0 + 0.9, 1.75, MO.z1 + 0.05], [0.88, 0.58, 0.01]);
   plant(MO.x0 + 0.35, MO.z1 + 0.35, 1.1, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z0 - 0.35, 0.95, 0xb8735a, moG); plant(MO.x1 - 0.35, MO.z1 + 0.35, 1.0, 0x2b2b2b, moG);
   pendant(MD.x, MD.z + 0.6, 2.45, moG);
+  const BTN = { x: MO.x1 - 1.05, z: -6.45, r: 0.32, paused: false, want: false, depth: 0, glow: 0, why: null, tip: '' };
+  const BTN_PRESS = 0.045;
+  const btnCap = new THREE.Group(); btnCap.position.set(BTN.x, 1.03, BTN.z); moG.add(btnCap);
+  const btnMat = std(0x8c2a26, { roughness: 0.35, emissive: C(0xff2a1a), emissiveIntensity: 0 });
+  const btnHit = new THREE.Group(); moG.add(btnHit);
+  {
+    const steel = metal(0x2c2f35, 0.4);
+    cyl(btnHit, darkWood, [BTN.x, 0.03, BTN.z], 0.34, 0.06);
+    cyl(btnHit, darkWood, [BTN.x, 0.48, BTN.z], 0.27, 0.84, 0.2);
+    cyl(btnHit, steel, [BTN.x, 0.92, BTN.z], 0.3, 0.05);
+    cyl(btnHit, std(0xd9b24a, { metalness: 0.7, roughness: 0.3 }), [BTN.x, 0.97, BTN.z], 0.25, 0.06);
+    cyl(btnCap, btnMat, [0, 0.02, 0], 0.19, 0.08);
+    const dome = ball(btnCap, btnMat, [0, 0.06, 0], 0.17, [1, 0.62, 1]);
+    dome.castShadow = false;
+    const c = makeCanvas(256, 64), x = c.getContext('2d');
+    x.fillStyle = '#e9d9a0'; x.fillRect(0, 0, 256, 64); x.strokeStyle = '#6b5420'; x.lineWidth = 5; x.strokeRect(2, 2, 252, 60);
+    x.fillStyle = '#7a1d18'; x.font = '800 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PAUSE', 128, 34);
+    const plate = mesh(new THREE.PlaneGeometry(0.26, 0.065), new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.6 }), btnHit, false);
+    plate.position.set(BTN.x, 0.62, BTN.z + 0.238); plate.rotation.x = -0.12;
+    const pick = mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.2, 12), new THREE.MeshBasicMaterial({ visible: false }), btnHit, false);
+    pick.position.set(BTN.x, 0.6, BTN.z);
+    BTN.light = new THREE.PointLight(C(0xff3a22), 0, 3.2, 2); BTN.light.position.set(BTN.x, 1.3, BTN.z + 0.1); moG.add(BTN.light);
+  }
+  osolid(BTN.x - BTN.r, BTN.x + BTN.r, BTN.z - BTN.r, BTN.z + BTN.r);
+  const pressPending = () => BTN.want || [boss.step].concat(boss.steps).some((st) => st && st.press);
+  const buttonLit = () => BTN.paused && !pressPending();
+  function tickButton(real) {
+    const goal = buttonLit() ? 1 : 0;
+    BTN.glow = reduce ? goal : BTN.glow + clamp(goal - BTN.glow, -real * 3, real * 3);
+    btnMat.emissiveIntensity = BTN.glow * 1.5; btnMat.color.set(C(BTN.glow > 0.5 ? 0xff3b30 : 0x8c2a26));
+    BTN.light.intensity = BTN.glow * 3;
+    btnCap.position.y = 1.03 - BTN.depth * BTN_PRESS;
+  }
+  function onPause(p) {
+    const on = !!(p && p.paused), was = BTN.paused;
+    BTN.paused = on; BTN.why = on ? p.why || 'person' : null; BTN.tip = on ? String(p.text || '') : '';
+    if (on && !was && BTN.seen && BTN.why === 'manager') BTN.want = true;
+    if (!on) BTN.want = false;
+    BTN.seen = true;
+  }
+  if (window.roomPause) { BTN.seen = true; onPause(window.roomPause); }
+  listen(window, 'room:pause', (e) => onPause(e.detail));
   {
     const up = (g) => { upper.add(g); return g; };
     const upChair = (x, z, yaw, color) => up(chair(x, z, yaw, color).parent);
@@ -941,6 +990,7 @@ window.createOfficeRoom = function (host) {
   ospot('boss-glass-0', MO.open0 + 0.35, -5.6, 0, { label: 'Looking out at the floor' }); ospot('boss-glass-1', MO.open1 - 0.35, -5.6, 0, { label: 'Looking out at the floor' });
   ospot('boss-sofa', MO.x0 + 0.63, -7.05, Math.PI / 2, { sit: 'couch', seat: 0.47, approach: new THREE.Vector3(MO.x0 + 1.05, 0, -7.05), label: 'On a call' });
   ospot('boss-files', MO.x1 - 0.85, -7.75, Math.PI / 2, { label: 'In the files' });
+  ospot('boss-button', BTN.x, BTN.z + 0.62, Math.PI, { label: 'At the big red button' });
   ospot('boss-pinboard', MD.x + 0.75, MO.z1 + 0.75, Math.PI, { label: 'At the pin board' });
   for (const k of floorKeys) spot('lift-' + k, (ELEV.x0 + ELEV.x1) / 2, ELEV.wall + 0.8, Math.PI, { floor: k });
   spot('boss-aisle', -0.6, -0.55, 0.5); spot('boss-lounge', 3.2, 0.4, -0.9); spot('boss-board', -0.85, -3.55, Math.PI);
@@ -1049,6 +1099,16 @@ window.createOfficeRoom = function (host) {
       if (L.clip) block(spine, metal(L.clip, 0.3), [0, 0.33, 0.118], [0.05, 0.006, 0.004]);
       if (L.square) block(spine, std(L.square, { roughness: 0.6 }), [0.095, 0.36, 0.107], [0.04, 0.022, 0.01]);
     }
+    const santa = L.top === 'santa', white = std('#f6f4ee', { roughness: 0.95 }), glove = std(0x17120f, { roughness: 0.6 });
+    if (santa) {
+      ball(spine, shirt, [0, 0.14, 0.02], 1, [0.205, 0.22, 0.14]);
+      ball(spine, white, [0, 0.14, 0.02], 1, [0.04, 0.23, 0.152]);
+      ball(spine, white, [0, 0.46, 0.03], 1, [0.115, 0.034, 0.09]);
+      cyl(spine, white, [0, -0.01, 0.015], 0.2, 0.05).scale.z = 0.15;
+      cyl(spine, std(0x17120f, { roughness: 0.5 }), [0, 0.1, 0.02], 0.207, 0.07).scale.z = 0.152;
+      block(spine, metal('#e3b83d', 0.25), [0, 0.1, 0.176], [0.07, 0.07, 0.016]);
+      block(spine, std(0x17120f, { roughness: 0.5 }), [0, 0.1, 0.186], [0.04, 0.04, 0.008]);
+    }
     cyl(neck, skin, [0, 0.04, 0], 0.045, 0.1);
     ball(head, skin, [0, 0, 0.005], 0.105, [0.92, 1.05, 0.98]);
     ball(head, skin, [0, -0.06, 0.03], 0.075, [1, 0.7, 0.95]);
@@ -1080,13 +1140,20 @@ window.createOfficeRoom = function (host) {
     }
     if (L.extra === 'glasses') { const gm = std(0x111111, { roughness: 0.3 }); for (const s of [-1, 1]) { const r = mesh(new THREE.TorusGeometry(0.026, 0.004, 6, 18), gm, head); r.position.set(0.038 * s, 0.012, 0.102); } block(head, gm, [0, 0.014, 0.106], [0.024, 0.005, 0.005]); }
     if (L.extra === 'beard') ball(head, hair, [0, -0.07, 0.035], 0.085, [1, 0.65, 0.9]);
+    if (L.extra === 'santabeard') {
+      ball(head, hair, [0, -0.085, 0.045], 0.1, [1.02, 0.95, 0.78]);
+      ball(head, hair, [0, -0.16, 0.07], 0.07, [0.9, 1, 0.6]);
+      for (const s of [-1, 1]) { ball(head, hair, [0.032 * s, -0.03, 0.098], 0.03, [1.3, 0.55, 0.7]); block(head, hair, [0.038 * s, 0.04, 0.096], [0.05, 0.014, 0.012]); }
+    }
+    if (L.santaHat) FIGURES.pointedHat(KIT, head, { color: L.santaHat, trim: '#f6f4ee', y: 0.07, base: 0.108, top: 0.05, h: 0.14, h2: 0.13, lean: -0.15, curl: 0.9, bell: false });
     if (L.extra === 'headphones') { const hm = std(0x1a1a1a, { roughness: 0.4 }); mesh(new THREE.TorusGeometry(0.118, 0.012, 8, 24, Math.PI), hm, head).position.y = 0.01; for (const s of [-1, 1]) ball(head, std(L.mug || '#e3b26a', { roughness: 0.4 }), [0.112 * s, 0.0, 0.0], 0.04, [0.55, 1, 1]); }
     for (const side of ['L', 'R']) {
       const { sh, el } = arms[side], hand = hands[side];
       rod(sh, shirt, [0, 0.02, 0], [0, -RIG.upperArm, 0], 0.05);
       ball(el, shirt, [0, 0, 0], 0.048);
-      rod(el, L.top === 'hoodie' || L.top === 'suit' ? shirt : skin, [0, 0, 0], [0, -0.24, 0], 0.041);
-      ball(hand, skin, [0, 0, 0], 0.044, [0.85, 1.1, 0.7]);
+      rod(el, L.top === 'hoodie' || L.top === 'suit' || santa ? shirt : skin, [0, 0, 0], [0, -0.24, 0], 0.041);
+      if (santa) cyl(el, white, [0, -0.235, 0], 0.05, 0.045);
+      ball(hand, santa ? glove : skin, [0, 0, 0], 0.044, [0.85, 1.1, 0.7]);
     }
     for (const side of ['L', 'R']) {
       const { hip, knee } = legs[side];
@@ -1094,13 +1161,15 @@ window.createOfficeRoom = function (host) {
       ball(knee, pants, [0, 0, 0], 0.062);
       rod(knee, pants, [0, 0, 0], [0, -0.42, 0], 0.057);
       block(knee, shoe, [0, -0.455, 0.045], [0.1, 0.07, 0.25]);
+      if (santa) { rod(knee, shoe, [0, -0.3, 0], [0, -0.45, 0], 0.07); cyl(knee, white, [0, -0.3, 0], 0.075, 0.04); }
     }
     root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return { root, pelvis, spine, neck, head, arms, hands, legs, hatTop: L.hat ? 0.215 : null };
+    return { root, pelvis, spine, neck, head, arms, hands, legs, hatTop: L.hat ? 0.215 : L.santaHat ? 0.24 : null, kind: santa ? 'santa' : 'person' };
   }
   function buildFigure(def) {
-    const robot = FIGURES.deskFigure(ROSTER, EDITION, def);
-    return robot ? FIGURES.robot(KIT, robot) : buildPerson(def.look);
+    const made = FIGURES.deskFigure(ROSTER, EDITION, def);
+    if (!made) return buildPerson(def.look);
+    return made.figure === 'elf' ? FIGURES.elf(KIT, made) : FIGURES.robot(KIT, made);
   }
   function sitStill(def, x, z, yaw, turn) {
     const f = buildFigure(def), p = typePoseFor(def.look.height);
@@ -1415,6 +1484,12 @@ window.createOfficeRoom = function (host) {
     boss.floor = sp.floor; boss.fig.root.visible = true; boss.pos.copy(sp.pos); boss.yaw = sp.yaw; boss.seated = true; boss.spot = 'boss-desk'; reserve('boss-desk', boss);
     boss.pose = Object.assign({}, POSE.sit); boss.target = POSE.sit;
   }
+  function bossPress() {
+    const task = boss.task;
+    BTN.want = false; boss.step = null;
+    goTo(boss, 'boss-button', act({ dur: 1.8, pose: 'point', press: true, label: 'Pressing the big red button' }), 'Going to the big red button');
+    if (!task) boss.steps.push(...backToDesk());
+  }
   function bossLeft() {
     boss.present = false; tagFor[boss.id].bub.hidden = true;
     bossDue = bossGap(1);
@@ -1461,8 +1536,9 @@ window.createOfficeRoom = function (host) {
     const open = usingDoor(boss) || usingDoor(lead) ? 1.45 : 0;
     door.rotation.y += (open - door.rotation.y) * Math.min(1, dt * 4);
     if (!boss.present) {
+      if (BTN.want) bossPress();
       if (!boss.step && !boss.steps.length) managerIdle(boss);
-      if ((worldT >= bossDue || bossNotes.length) && !party.on && !huddle.on && !directed && !boss.moving) bossVisit('world');
+      if ((worldT >= bossDue || bossNotes.length) && !party.on && !huddle.on && !directed && !boss.moving && !pressPending()) bossVisit('world');
     }
     tickWorker(boss, dt);
   }
@@ -1710,7 +1786,8 @@ window.createOfficeRoom = function (host) {
         w.target = pose;
         if (s.brew) brewTick(w, s);
         if (s.fridge) fridgeDoor.rotation.y = -Math.min(1.4, Math.sin(Math.min(Math.PI, (s.el / s.dur) * Math.PI)) * 2.2);
-        if (s.end || (s.el >= s.dur)) { if (s.fridge) fridgeDoor.rotation.y = 0; nextStep(w); }
+        if (s.press) BTN.depth = Math.sin(clamp((s.el / s.dur - 0.3) / 0.4, 0, 1) * Math.PI);
+        if (s.end || (s.el >= s.dur)) { if (s.fridge) fridgeDoor.rotation.y = 0; if (s.press) BTN.depth = 0; nextStep(w); }
         break;
       }
       case 'ride': {
@@ -1978,7 +2055,7 @@ window.createOfficeRoom = function (host) {
     const rect = canvas.getBoundingClientRect(), W = rect.width, H = rect.height, now = performance.now(), shown = [];
     for (const w of people) {
       const T = tagFor[w.id];
-      w.fig.head.getWorldPosition(proj); proj.y += 0.3; proj.project(camera);
+      w.fig.head.getWorldPosition(proj); proj.y += 0.3 + (w.fig.tagLift || 0); proj.project(camera);
       const vis = floorOfWorker(w) === floorNow() && w.fig.root.visible && proj.z < 1 && proj.x > -1.1 && proj.x < 1.1 && proj.y > -1.1 && proj.y < 1.1;
       const sx = (proj.x * 0.5 + 0.5) * W, sy = (-proj.y * 0.5 + 0.5) * H;
       const state = w.waiting ? 'wait' : w.task ? 'work' : 'idle';
@@ -2209,6 +2286,8 @@ window.createOfficeRoom = function (host) {
     const live = new Set(), mine = [];
     relaySeats.clear();
     for (const t of list) if (t && t.id && t.seat && byId[t.seat]) relaySeats.set(String(t.id), String(t.seat));
+    const more = document.getElementById('hud-more');
+    if (more) { const n = window.OfficeSeats.noDesk(list, new Set(Object.keys(byId))); more.textContent = n.text; more.hidden = !n.count; }
     for (const t of list) {
       if (!t || !t.id || !t.sessionId) continue;
       live.add(String(t.id));
@@ -2346,10 +2425,10 @@ window.createOfficeRoom = function (host) {
   function snapshot() {
     return {
       world: 'office', edition: EDITION, company: ROSTER.company, clock: clockText(), time: part, speed, holiday: decorState(),
-      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, party: partyState(), huddle: huddleState(),
+      busy: people.filter((p) => p.task).length, people: people.filter((p) => p.present).length, managerHere: boss.present, manager: { figure: boss.fig.kind }, party: partyState(), huddle: huddleState(),
       waitingOnYou: people.filter((p) => p.waiting).map((p) => ({ who: p.id, name: p.name, message: p.waiting.message })),
       workers: people.map((w) => ({
-        id: w.id, name: w.name, role: w.role, color: w.color, lead: w.lead, floater: w.floater, skills: w.skills, present: w.present,
+        id: w.id, name: w.name, role: w.role, color: w.color, figure: { kind: w.fig.kind, color: w.fig.color || null }, lead: w.lead, floater: w.floater, skills: w.skills, present: w.present,
         session: w.sessionId && sessions.get(w.sessionId) ? (({ id, project, title, customTitle, terminal, work }) => ({ id, project, title, customTitle: customTitle || null, terminal, work: work || null }))(sessions.get(w.sessionId)) : null,
         status: w.waiting ? 'waiting' : w.task ? 'working' : 'idle', doing: w.waiting ? 'Needs your OK: ' + w.waiting.message : w.doing,
         task: w.task ? { label: w.task.label, skill: w.task.skill || null, session: w.task.session || null, seconds: Math.round((Date.now() - w.task.startedAt) / 1000), last: (w.task.lines[w.task.lines.length - 1] || {}).text || '' } : null,
@@ -2366,6 +2445,17 @@ window.createOfficeRoom = function (host) {
     let down = null;
     const DRAG_PX = 5;
     canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+    function overButton(e) {
+      const r = canvas.getBoundingClientRect();
+      at.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(at, camera);
+      return ray.intersectObject(btnHit, true).length > 0 && floorNow() === 'exec';
+    }
+    canvas.addEventListener('pointermove', (e) => {
+      const over = overButton(e);
+      canvas.title = over ? (BTN.paused ? BTN.tip : 'The big red button. Click to choose how to pause the room.') : '';
+      canvas.style.cursor = over ? 'pointer' : '';
+    });
     canvas.addEventListener('click', (e) => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > DRAG_PX) return;
       const r = canvas.getBoundingClientRect();
@@ -2373,6 +2463,7 @@ window.createOfficeRoom = function (host) {
       ray.setFromCamera(at, camera);
       const press = ray.intersectObjects(elevButtons, false)[0];
       if (press) { ride(press.object.userData.floor); return; }
+      if (overButton(e)) { window.dispatchEvent(new CustomEvent('office:pause-choice')); return; }
       const hit = ray.intersectObjects(people.filter((p) => p.present).map((p) => p.fig.root), true)[0];
       for (let o = hit && hit.object; o; o = o.parent) { const w = people.find((p) => p.fig.root === o); if (w) { pickWorker(w); return; } }
     });
@@ -2392,10 +2483,23 @@ window.createOfficeRoom = function (host) {
   ];
   const SILLS = [[-6.92, 0.905, -3.0], [-6.92, 0.905, 0.0], [-6.92, 0.905, 3.0]];
   const COUNTER = [[5.0, 0.93, -4.5], [5.55, 0.93, -4.52], [6.05, 0.93, -4.5]];
-  const CORNER = { bike: [-5.55, -4.45], board: [-3.5, -4.5] };
+  const CORNER = { bike: [-5.55, -4.45], board: [-3.5, -4.5], far: [-5.3, 4.35] };
+  const backFrame = (x0, x1, y0, y1, z, off) => [[[x0 - off, y0, z], [x0 - off, y1 + off, z]], [[x0 - off, y1 + off, z], [x1 + off, y1 + off, z]], [[x1 + off, y1 + off, z], [x1 + off, y0, z]]]
+    .map(([a, b]) => ({ a, b, sag: 0.02, yaw: 0 }));
+  const sideFrame = (z0, z1, y0, y1, x, off) => [[[x, y0 - off, z0 - off], [x, y1 + off, z0 - off]], [[x, y1 + off, z0 - off], [x, y1 + off, z1 + off]], [[x, y1 + off, z1 + off], [x, y0 - off, z1 + off]], [[x, y0 - off, z1 + off], [x, y0 - off, z0 - off]]]
+    .map(([a, b]) => ({ a, b, sag: 0.02, yaw: Math.PI / 2 }));
+  const FRAME_RUNS = [].concat(
+    backFrame(-2.6, 0.7, 0.88, 2.55, -4.93, 0.12),
+    backFrame(-4.05, -3.05, 0.1, 2.2, -4.93, 0.1),
+    ...[[-4.1, -1.9], [-1.1, 1.1], [1.9, 4.1]].map(([z0, z1]) => sideFrame(z0, z1, 0.9, 3.9, -6.93, 0.08))
+  );
+  const BENCH_RUNS = [-2.4, 0.6].flatMap((cz) => [-1, 1].map((e) => ({ a: [-3.8, 0.725, cz + e * 0.41], b: [2.6, 0.725, cz + e * 0.41], sag: 0, yaw: 0, free: true, small: true, wave: 0.05, waves: 15 })));
   const FACE = Math.atan2(HOME.x, HOME.z);
   const glow = (hex) => new THREE.MeshBasicMaterial({ color: C(hex), toneMapped: false });
-  const along = (run, k) => { const [a, b] = [run.a, run.b]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - run.sag * 4 * k * (1 - k), a[2] + (b[2] - a[2]) * k]; };
+  const along = (run, k) => {
+    const [a, b] = [run.a, run.b], w = run.wave ? run.wave * Math.sin(k * run.waves * Math.PI * 2) : 0, v = run.wave ? run.wave * Math.cos(k * run.waves * Math.PI * 2) : 0;
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - run.sag * 4 * k * (1 - k) + w, a[2] + (b[2] - a[2]) * k + v];
+  };
   const runLength = (run) => Math.hypot(run.b[0] - run.a[0], run.b[2] - run.a[2]);
   const dummy = new THREE.Object3D();
   function many(parent, geo, mat, at) {
@@ -2412,7 +2516,7 @@ window.createOfficeRoom = function (host) {
     const by = colors.map(() => []); let n = 0;
     for (const run of runs || DECOR_RUNS) {
       const count = Math.floor(runLength(run) / gap);
-      for (let i = 1; i < count; i++) { const p = along(run, i / count); if (!run.yaw && overClock(p[0])) continue; by[n % colors.length].push(fn(p, run, n)); n++; }
+      for (let i = 1; i < count; i++) { const p = along(run, i / count); if (!run.yaw && !run.free && overClock(p[0])) continue; by[n % colors.length].push(fn(p, run, n)); n++; }
     }
     return by;
   }
@@ -2569,33 +2673,40 @@ window.createOfficeRoom = function (host) {
       leafColors.forEach((c, k) => many(g, leafGeo, std(c, { roughness: 0.8, side: THREE.DoubleSide }), at.filter((_, i) => i % leafColors.length === k)));
     },
     christmas(g) {
-      const [tx, tz] = CORNER.bike, tree = groupAt(g, [tx, 0, tz], FACE);
-      cyl(tree, std(0x5a3a22), [0, 0.12, 0], 0.07, 0.24); cyl(tree, std(0x8c2f2f, { roughness: 0.6 }), [0, 0.08, 0], 0.2, 0.16, 0.22);
-      const needles = std(0x1f5a32, { roughness: 0.8 });
-      const tiers = [[0.3, 0.62, 0.8], [0.75, 0.5, 0.65], [1.15, 0.38, 0.55], [1.5, 0.25, 0.45]];
-      tiers.forEach(([y, r, h]) => { const c = mesh(new THREE.ConeGeometry(r, h, 14), needles, tree); c.position.y = y + h / 2; });
-      const outside = (y) => Math.max(0, ...tiers.map(([y0, r, h]) => (y >= y0 && y <= y0 + h ? r * (1 - (y - y0) / h) : 0)));
-      const bulbColors = [0xff4a4a, 0xffd34a, 0x4ac2ff, 0x7dff6a], lit = bulbColors.map((c) => glow(c)), bulbAt = bulbColors.map(() => []);
-      for (let i = 0; i < 44; i++) { const k = i / 44, y = 0.36 + k * 1.55, rr = outside(y) + 0.015, a = k * Math.PI * 9; bulbAt[i % 4].push([[Math.sin(a) * rr, y, Math.cos(a) * rr], null, 1]); }
-      const bulb = new THREE.SphereGeometry(0.028, 8, 6), wallBulb = new THREE.SphereGeometry(0.045, 8, 6);
-      lit.forEach((m, k) => many(tree, bulb, m, bulbAt[k]));
+      const bulbColors = [0xff4a4a, 0xffd34a, 0x4ac2ff, 0x7dff6a], bulb = new THREE.SphereGeometry(0.028, 8, 6), wallBulb = new THREE.SphereGeometry(0.045, 8, 6);
       const star = new THREE.Shape();
       for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.05 : 0.12; if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r); else star.moveTo(0, r); }
       const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.025, bevelEnabled: false }); starGeo.translate(0, 0, -0.0125);
-      const starMesh = mesh(starGeo, glow(0xffe27a), tree, false); starMesh.position.y = 2.07;
-      [{ dx: 0.62, dz: 0.2, size: [0.3, 0.22, 0.3], col: 0xc8102e, rib: 0xf2d16b }, { dx: 0.3, dz: 0.55, size: [0.24, 0.3, 0.24], col: 0x2e7d4f, rib: 0xffffff }, { dx: -0.15, dz: 0.62, size: [0.36, 0.16, 0.26], col: 0x2f5fb3, rib: 0xe8c45a }]
-        .forEach(({ dx, dz, size, col, rib }) => present(g, [tx + dx, tz + dz], size, col, rib));
+      const needles = std(0x1f5a32, { roughness: 0.8 }), tiers = [[0.3, 0.62, 0.8], [0.75, 0.5, 0.65], [1.15, 0.38, 0.55], [1.5, 0.25, 0.45]];
+      const outside = (y) => Math.max(0, ...tiers.map(([y0, r, h]) => (y >= y0 && y <= y0 + h ? r * (1 - (y - y0) / h) : 0)));
+      const trees = [];
+      function tree(at, s, gifts) {
+        const [tx, tz] = at, t = groupAt(g, [tx, 0, tz], FACE, s), lit = bulbColors.map((c) => glow(c)), bulbAt = bulbColors.map(() => []);
+        cyl(t, std(0x5a3a22), [0, 0.12, 0], 0.07, 0.24); cyl(t, std(0x8c2f2f, { roughness: 0.6 }), [0, 0.08, 0], 0.2, 0.16, 0.22);
+        tiers.forEach(([y, r, h]) => { const c = mesh(new THREE.ConeGeometry(r, h, 14), needles, t); c.position.y = y + h / 2; });
+        for (let i = 0; i < 44; i++) { const k = i / 44, y = 0.36 + k * 1.55, rr = outside(y) + 0.015, a = k * Math.PI * 9; bulbAt[i % 4].push([[Math.sin(a) * rr, y, Math.cos(a) * rr], null, 1]); }
+        lit.forEach((m, k) => many(t, bulb, m, bulbAt[k]));
+        const top = mesh(starGeo, glow(0xffe27a), t, false); top.position.y = 2.07;
+        gifts.forEach(({ dx, dz, size, col, rib }) => present(g, [tx + dx * s, tz + dz * s], size, col, rib));
+        blockFloor(tx + 0.1 * s, tz + 0.1 * s, 0.75 * s);
+        trees.push({ lit, top });
+      }
+      tree(CORNER.bike, 1, [{ dx: 0.62, dz: 0.2, size: [0.3, 0.22, 0.3], col: 0xc8102e, rib: 0xf2d16b }, { dx: 0.3, dz: 0.55, size: [0.24, 0.3, 0.24], col: 0x2e7d4f, rib: 0xffffff }, { dx: -0.15, dz: 0.62, size: [0.36, 0.16, 0.26], col: 0x2f5fb3, rib: 0xe8c45a }]);
+      tree(CORNER.far, 0.9, [{ dx: 0.6, dz: -0.35, size: [0.28, 0.2, 0.28], col: 0x2e7d4f, rib: 0xe8c45a }, { dx: 0.28, dz: -0.6, size: [0.22, 0.28, 0.22], col: 0xc8102e, rib: 0xffffff }]);
       present(g, CORNER.board, [0.32, 0.24, 0.28], 0xc8102e, 0xf2d16b); present(g, [CORNER.board[0] + 0.36, CORNER.board[1] + 0.08], [0.22, 0.3, 0.22], 0x2f5fb3, 0xffffff);
-      blockFloor(tx + 0.1, tz + 0.1, 0.75); blockFloor(CORNER.board[0] + 0.15, CORNER.board[1], 0.3);
-      wallLine(g, 0x1d2b1d, 0.006);
+      blockFloor(CORNER.board[0] + 0.15, CORNER.board[1], 0.3);
+      const strung = DECOR_RUNS.concat(FRAME_RUNS, BENCH_RUNS);
+      wallLine(g, 0x1d2b1d, 0.006, strung);
       const wallLit = bulbColors.map((c) => glow(c));
-      alongWalls(0.24, bulbColors, (p) => [[p[0], p[1] - 0.04, p[2]], null, 1]).forEach((at, k) => many(g, wallBulb, wallLit[k], at));
+      alongWalls(0.24, bulbColors, (p, run) => [[p[0], p[1] - 0.04 * (run.small ? 0.4 : 1), p[2]], null, run.small ? 0.55 : 1], strung).forEach((at, k) => many(g, wallBulb, wallLit[k], at));
       const on = bulbColors.map((c) => C(c)), dim = on.map((c) => c.clone().multiplyScalar(0.35));
       decor.anims.push((t) => {
         const step = Math.floor(t * 1.6);
-        lit.forEach((m, k) => m.color.copy((step + k) % 4 === 0 ? dim[k] : on[k]));
+        for (const { lit, top } of trees) {
+          lit.forEach((m, k) => m.color.copy((step + k) % 4 === 0 ? dim[k] : on[k]));
+          top.material.color.setScalar(0.9 + Math.sin(t * 2) * 0.1);
+        }
         wallLit.forEach((m, k) => m.color.copy((step + k) % 2 ? dim[k] : on[k]));
-        starMesh.material.color.setScalar(0.9 + Math.sin(t * 2) * 0.1);
       });
     }
   };
@@ -2639,7 +2750,7 @@ window.createOfficeRoom = function (host) {
     for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(7 + i * 12 + (j % 2) * 6, 6 + j * 10, 1.6, 0, Math.PI * 2); x.fill(); }
     return new THREE.MeshStandardMaterial({ map: tex(c), roughness: 0.7, side: THREE.DoubleSide });
   }
-  function decorNow() { return HOL ? HOL.shown(new Date(), decorOn, decorPreview) : null; }
+  function decorNow() { return HOL ? HOL.shown(new Date(), decorOn, decorPreview, FIGURES.decorations(ROSTER, EDITION)) : null; }
   function applyDecor() {
     if (!live) return decorState();
     const h = decorNow();
@@ -2708,7 +2819,7 @@ window.createOfficeRoom = function (host) {
   if (window.OfficeLook && renderer) {
     window.OfficeLook.attach({
       scene, camera, renderer, sun, hemi, amb, fill, part: () => part,
-      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, ...Object.values(elevLeaves).flat()]
+      movers: () => [...people.map((w) => w.fig.root), boss.fig.root, ...Object.values(DESKS).flatMap((d) => [d.chair, d.mug]), ...tablePaddles, ppBall, door, fridgeDoor, btnCap, ...Object.values(elevLeaves).flat()]
     });
   }
 
@@ -2781,6 +2892,7 @@ window.createOfficeRoom = function (host) {
     tickScreens();
     tickTags();
     tickDecor(real, nowMs);
+    tickButton(real);
     renderOnce();
     if (!built) { built = true; shared.built = true; emit('office.live', {}); readyWaiters.splice(0).forEach((r) => r(snapshot())); }
   }
@@ -2805,12 +2917,13 @@ window.createOfficeRoom = function (host) {
     focus: (id) => { follow = id ? byId[id] || null : null; introCam = false; return !!follow; },
     view: (name) => setView(name),
     level: () => ({ floor: floorNow(), camera: xyz(camera.position), target: controls ? xyz(controls.target) : null, doors: { x0: ELEV.x0, x1: ELEV.x1, wall: ELEV.wall }, annex: { x0: ANNEX.x0, x1: ANNEX.x1, z0: ANNEX.z0, z1: ANNEX.z1, rooms: ANNEX.rooms.map(({ name, x0, x1 }) => ({ name, x0, x1 })) }, buttons: (() => { const r = canvas.getBoundingClientRect(); return wallButtonSpots(r.width, r.height).map((b) => ({ floor: b.floor, x: r.left + b.x, y: r.top + b.y })); })(), open: +elev.open.toFixed(2) }),
+    button: () => ({ floor: 'exec', at: [BTN.x, BTN.z + OZ], rect: [BTN.x - BTN.r, BTN.x + BTN.r, BTN.z - BTN.r + OZ, BTN.z + BTN.r + OZ], spot: 'boss-button', stand: [SPOTS['boss-button'].pos.x, SPOTS['boss-button'].pos.z], lit: buttonLit(), paused: BTN.paused, why: BTN.why, pressing: pressPending(), depth: +BTN.depth.toFixed(2), tip: BTN.tip, desk: [MD.x - 0.8, MD.x + 0.8, MD.z - 0.38 + OZ, MD.z + 0.38 + OZ], door: { x: DOOR.x, z: MO.z0 + OZ, width: DOOR.width }, office: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } }),
     offices: () => OFFICERS.map((o) => ({ key: o.key, role: o.role, floor: o.floor, lit: !!lit[o.key], light: +moLamps.ceiling.intensity.toFixed(2), rect: { x0: MO.x0, x1: MO.x1, z0: MO.z1 + OZ, z1: MO.z0 + OZ } })),
     direct,
     where,
     clock: (t) => { if (filmDrawn == null) filmDrawn = t; filmAt = t; return t; },
     cast: () => { people.forEach((w) => { w.extra = false; if (!w.present) { w.present = true; w.fig.root.visible = true; placeAway(w); } }); return people.length; },
-    managerGone: () => { if (boss.present) bossLeft(); bossHome(); return true; },
+    managerGone: () => { if (boss.present) bossLeft(); BTN.want = false; BTN.depth = 0; bossHome(); return true; },
     tags: (on, keep) => { showTags = on == null ? !showTags : !!on; if (keep !== false) storage.set('office.tags', showTags ? 'on' : 'off'); window.dispatchEvent(new CustomEvent('office:tags', { detail: { on: showTags } })); return showTags; },
     tagsOn: () => showTags,
     time: setTime,

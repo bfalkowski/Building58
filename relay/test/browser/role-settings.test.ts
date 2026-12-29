@@ -9,7 +9,7 @@ import { office, pageTest } from './page.ts';
 import { makeRepo, until } from '../helpers.ts';
 
 let o;
-test.before(async () => { o = await office({ env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });
+test.before(async () => { o = await office({ scene: false, env: { CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), 'no-claude-' + process.pid) } }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
@@ -55,7 +55,7 @@ function installed(skillsByPlugin) {
 let withSkills, claudeDir;
 test.before(async () => {
   claudeDir = installed({ 'mattpocock-skills@claude-plugins-official': ['implement', 'diagnosing-bugs', 'pr', 'code-review', 'codebase-design'], 'pstack@cursor-plugins': ['blast-radius', 'sharpen', 'recall'], 'extras@somewhere': ['zzz-extra'] });
-  withSkills = await office({ env: { CLAUDE_CONFIG_DIR: claudeDir, RELAY_WIP_LIMIT: '5' } });
+  withSkills = await office({ scene: false, env: { CLAUDE_CONFIG_DIR: claudeDir, RELAY_WIP_LIMIT: '5' } });
 });
 test.after(async () => { if (withSkills) await withSkills.stop(); if (claudeDir) fs.rmSync(claudeDir, { recursive: true, force: true }); });
 
@@ -90,5 +90,35 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   const brief = await until(async () => { const v = (await R.screen(task.owner.terminal)).replace(/\s+/g, ' '); const i = v.indexOf('--append-system-prompt '); const b = i >= 0 && v.slice(i); return b && /GOT\[Your task is to build[^\]]*\]/.test(v) && /Use these skills where they fit: [^.]*\./.test(b) && b; }, 'the whole brief in the flag, with the skills sentence');
   assert.match(brief, /Use these skills where they fit: [^.]*extras:zzz-extra/, brief);
   assert.ok(brief.includes('run mattpocock-skills:implement'), 'the coded skills are still named');
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('a role\'s skill steps change from Settings, survive a reload, Reset restores them, and a missing skill reads as left out', () => withSkills, async (p) => {
+  await p.open();
+  const page = p.page, R = withSkills.R;
+  const open = async () => { await page.click('#cc-settings'); await page.locator('#settings[open]').waitFor(); await page.click('#set-tab-roles'); };
+  await open();
+  const start = page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]');
+  assert.strictEqual(await start.inputValue(), 'mattpocock-skills:implement');
+  const tdd = page.locator('#set-cfg-roles .set-step', { has: page.locator('input[aria-label="Devs: step 2 skill"]') });
+  assert.match(await tdd.innerText(), /left out of the brief: not installed here/, 'tdd is not installed in this test\'s Claude folder');
+  const own = page.locator('#set-cfg-roles .set-step', { has: page.locator('input[aria-label="Devs: step 1 skill"]') });
+  assert.doesNotMatch(await own.innerText(), /left out/);
+  assert.match(await own.innerText(), /Starts the session/);
+  await start.fill('pstack:recall');
+  await start.press('Enter');
+  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  const dev = async () => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSteps');
+  assert.strictEqual((await dev()).value[0].skill, 'pstack:recall');
+  assert.strictEqual((await dev()).from, 'page');
+  await page.reload();
+  await p.open();
+  await open();
+  assert.strictEqual(await page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]').inputValue(), 'pstack:recall', 'it shows after a reload');
+  const row = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: step 1 skill"]') });
+  await row.locator('.set-reset').click();
+  await until(async () => (await dev()).from === 'default', 'the default is back');
+  assert.strictEqual((await dev()).value[0].skill, 'mattpocock-skills:implement');
+  await until(async () => (await page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]').inputValue()) === 'mattpocock-skills:implement', 'the panel shows the default');
   assert.deepStrictEqual(p.errors, []);
 });

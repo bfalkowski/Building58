@@ -36,6 +36,19 @@ test('the Needs you route', async (t) => {
     assert.strictEqual(s.items[0].line, 'Approve or deny the request from ' + names[asker.id] + ': Claude needs your permission to use Bash');
     assert.deepStrictEqual(s.items[0].link, { terminal: asker.id });
     assert.strictEqual(s.items[1].line, 'Prompt ' + names[dev.id] + ': it stopped on task ' + task.id + ' with no PR.');
+    assert.match(s.items[0].why, /^Only you can grant a permission/);
+    assert.ok(s.items.every((i) => typeof i.why === 'string' && i.why), 'each line says why only the person can do it');
+  });
+
+  await t.test('with Let the Lead unstick the board on, the stopped Dev goes to the Lead first, and the wait setting brings it back', async () => {
+    const setting = (await R.call('GET', '/settings')).body.settings.find((x) => x.name === 'leadWaitMinutes');
+    assert.strictEqual(setting.value, 30);
+    assert.strictEqual((await R.call('POST', '/settings', { values: { leadUnstick: true } })).status, 200);
+    assert.deepStrictEqual((await needs()).items.map((i) => i.kind), ['permission'], 'the Lead has it for 30 minutes');
+    assert.strictEqual((await R.call('POST', '/settings', { values: { leadWaitMinutes: 1 } })).status, 200);
+    assert.strictEqual((await R.call('POST', '/settings', { values: { leadUnstick: false } })).status, 200);
+    assert.deepStrictEqual((await needs()).items.map((i) => i.kind), ['permission', 'prompt'], 'switch off: at once');
+    assert.strictEqual((await R.call('POST', '/settings', { values: { leadWaitMinutes: 30 } })).status, 200);
   });
 
   await t.test('a task in Waiting on you gives one item, not a second one for its Dev', async () => {

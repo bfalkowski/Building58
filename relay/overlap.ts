@@ -1,3 +1,4 @@
+// The temporary index copy goes to the checkout's owner (relay/git-temp.ts), so git, which runs as that user in the container, can write it.
 // Warns when two open tasks change the same file, so two Devs learn it before the merge and not at it. The rules for a
 // pair and its note are in relay/overlap-plan.ts. This file reads each open task's checkout with git and adds the notes. It reads the tickets only for a ticket that is the later one of a pair, so a room with no shared file asks the ticket store for nothing.
 //
@@ -25,6 +26,7 @@ import path from 'path';
 import * as tasks from './tasks.ts';
 import * as ticketsModule from './tickets.ts';
 import * as plan from './overlap-plan.ts';
+import { handOver } from './git-temp.ts';
 import { baseRefLater } from './base-ref.ts';
 
 const EVERY_MS = 2 * 60 * 1000;
@@ -64,7 +66,8 @@ async function withIndexCopy(cwd, read) {
   const real = path.resolve(cwd, (await git(cwd, ['rev-parse', '--git-path', 'index'])).trim());
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'overlap-index-'));
   try {
-    if (fs.existsSync(real)) fs.copyFileSync(real, path.join(folder, 'index'));
+    handOver(folder, cwd);
+    if (fs.existsSync(real)) { fs.copyFileSync(real, path.join(folder, 'index')); handOver(path.join(folder, 'index'), cwd); }
     return await read({ GIT_INDEX_FILE: path.join(folder, 'index') });
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 }

@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 process.env.RELAY_SETTINGS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'merge-hold-settings-')), 'settings.json');
 delete process.env.RELAY_REVIEW_POLL_SECONDS;
-const { holdOf, unsavedWork } = require('../merge-hold.ts');
+const { holdOf, unsavedWork, scratchIn } = require('../merge-hold.ts');
 
 const now = 10 * 60 * 60 * 1000;
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t'].concat(args), { cwd, encoding: 'utf8' }).trim();
@@ -97,7 +97,7 @@ test('commits the PR head on GitHub has are pushed, though the remote copies are
 test('a checkout that is gone holds nothing, and with no checkout on the task the Dev\'s folder counts', (t) => {
   const dir = checkout(t);
   assert.strictEqual(holdOf(task(path.join(dir, 'gone')), dev('idle'), now), null);
-  fs.writeFileSync(path.join(dir, 'b.txt'), 'new\n');
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'changed\n');
   assert.strictEqual(holdOf(task(null), dev('idle', { cwd: dir }), now).act, 'person');
   assert.strictEqual(holdOf(task(null), null, now), null, 'no checkout and no Dev: nothing to look at');
 });
@@ -152,7 +152,8 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   assert.strictEqual(holdOf(task(dir), dev('idle'), now), null);
   assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), ['a 2.txt'], 'Needs you can name it');
   fs.writeFileSync(path.join(dir, 'b.txt'), 'new\n');
-  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a new file that is no copy');
+  assert.strictEqual(unsavedWork(dir), null, 'an untracked file that is no copy is no work either (2116)');
+  assert.deepStrictEqual(scratchIn(dir), ['b.txt']);
   fs.rmSync(path.join(dir, 'b.txt'));
   fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a changed tracked file, beside a copy');
@@ -160,4 +161,20 @@ test('an untracked iCloud copy of a tracked file holds nothing, and any other ch
   sh(dir, 'add', '-f', 'a 2.txt');
   assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a copy that was added is work');
   assert.deepStrictEqual(require('../icloud-copies.ts').seen(dir), []);
+});
+
+test('2116: an untracked scratch file holds nothing and is named; a tracked change or a staged new file still holds', (t) => {
+  const dir = checkout(t);
+  fs.writeFileSync(path.join(dir, '.reply.md'), 'draft\n');
+  assert.strictEqual(unsavedWork(dir), null);
+  assert.strictEqual(holdOf(task(dir), dev('idle'), now), null);
+  assert.deepStrictEqual(scratchIn(dir), ['.reply.md']);
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
+  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes');
+  sh(dir, 'checkout', '--', 'a.txt');
+  fs.writeFileSync(path.join(dir, 'new.txt'), 'x\n');
+  sh(dir, 'add', 'new.txt');
+  assert.strictEqual(unsavedWork(dir), 'its checkout has uncommitted changes', 'a staged new file is work');
+  assert.deepStrictEqual(scratchIn(dir), ['.reply.md']);
+  assert.deepStrictEqual(scratchIn(path.join(dir, 'gone')), []);
 });

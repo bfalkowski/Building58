@@ -9,6 +9,11 @@
 // A start with own.rules (a Dev's rules, relay/tasks.ts) passes them as --append-system-prompt, on a resume too, so a
 // compaction does not drop them (ticket 1367, relay/test/rules-in-flag.test.ts).
 //
+// A session taken back as working is checked first (turnEndedWhileAway, relay/turn-ended.ts): if its transcript's last turn
+// ended, or its screen shows its idle prompt, the Stop hook was lost in the restart and it is idle (ticket 1968,
+// relay/test/restart-lost-stop.test.ts). A Notification of type idle_prompt makes a working session idle too, and
+// leaves a waiting one (a question) as it is. What a Notification does is decided in relay/notification-plan.ts.
+//
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be
 // localhost or 127.0.0.1 (not a tunnel's name), and a browser request must come from the
@@ -41,10 +46,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as state from './state.ts';
+import * as restartMark from './restart-mark.ts';
 import * as files from './store.ts';
 import * as hook from './office-hook.ts';
+import * as seatSteps from './seat-steps.ts';
+import * as turnEnded from './turn-ended.ts';
 import { heldCommit } from './on-main.ts';
 import * as leadTired from './lead-tired.ts';
+import * as claudeUsage from './claude-usage.ts';
 import { briefHeld } from './brief-plan.ts';
 import * as actTime from './act-time.ts';
 import { replayOf } from './replay.ts';
@@ -56,9 +65,15 @@ import { settled } from './settled.ts';
 import * as deliveryModule from './delivery.ts';
 import * as autopilotModule from './autopilot.ts';
 import * as rulesModule from './rules.ts';
+import * as lessonsModule from './lessons.ts';
+import { githubOf } from './github-repo.ts';
 import * as seatFolderModule from './seat-folder.ts';
+import * as prGate from './pr-gate.ts';
 import * as sessionSettings from './session-settings.ts';
 import * as receipt from './receipt.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as claudeVersion from './claude-version.ts';
 import * as stateModule from './state.ts';
 import * as skillsModule from './skills.ts';
@@ -68,21 +83,22 @@ const STATUS_LINE = { type: 'command', command: JSON.stringify(process.execPath)
 const ROOM_TOOLS = ['bun', 'node'].flatMap((run) => ['Bash(' + run + ' relay/ticket.ts:*)', 'Bash(' + run + ' ' + path.join(import.meta.dirname, 'ticket.ts') + ':*)']);
 import * as screens from './screen.ts';
 import * as pausePlan from './pause-plan.ts';
-import { desksFrom, SEAT_DESKS } from './desks.ts';
+import { SEAT_DESKS } from './desks.ts';
 
 const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
+import * as sessionCgroup from './session-cgroup.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
-const MAX_TERMINALS = desksFrom(process.env.ROOM_DESKS, console.error);
-const WORKER_DESKS = MAX_TERMINALS - SEAT_DESKS;
+const desks = () => config.get('desks');
+const workerDesks = () => desks() - SEAT_DESKS;
 const seated = (t) => !!(t.lead || t.standing || t.role === 'pm' || t.role === 'manager');
 const workersOf = (channel) => all(channel).filter((t) => !t.exited && !seated(t)).length;
 const OUT_BATCH = Number(process.env.RELAY_OUT_BATCH_MS) >= 1 ? Number(process.env.RELAY_OUT_BATCH_MS) : 16;
 import * as config from './config.ts';
 const wipLimit = () => config.get('wipLimit');
-const TAIL = 16 * 1024, SETTLED = 1500, AFTER_TRUST = 400;
+const TAIL = 16 * 1024, SETTLED = Number(process.env.RELAY_SCREEN_QUIET_MS) >= 1 ? Number(process.env.RELAY_SCREEN_QUIET_MS) : 1500, AFTER_TRUST = 400;
 import { claim } from './lockfile.ts';
 import * as seatBoundary from './seat-boundary.ts';
 import * as websocket from './websocket.ts';
@@ -103,7 +119,7 @@ import { seatAll, nameAll, plainName } from './seats.ts';
 let roster = [], pool = {};
 const NAME = /^[A-Za-z][A-Za-z'-]{0,23}$/;
 function setRoster(r) {
-  const people = r && r.lead ? [Object.assign({}, r.lead, { lead: true })].concat((r.workers || []).slice(0, MAX_TERMINALS - 1)) : [];
+  const people = r && r.lead ? [Object.assign({}, r.lead, { lead: true })].concat((r.workers || []).slice(0, desks() - 1)) : [];
   roster = people.filter((p) => p && typeof p.id === 'string').map((p, i) => ({ id: p.id, name: plainName(p.name) || plainName(p.id) || 'Desk ' + (i + 1), lead: !!p.lead, kind: typeof p.kind === 'string' ? p.kind : null }));
   const seen = new Set(roster.map((p) => p.name.toLowerCase()).concat('lead'));
   pool = {};
@@ -152,7 +168,7 @@ function reseat(channel) {
     if (seat !== (t.seat || null)) { t.seat = seat; moved = true; }
     if (who !== (t.who || null)) { t.who = who; moved = true; if (who && isPooled(who)) { record[who] = now; stamped = true; } }
     if (who) names.add(who);
-    if (t.who && hooks.sessionNamed.fn) hooks.sessionNamed.fn(channel, t);
+    if (t.who) for (const fn of hooks.sessionNamed.fns) { try { fn(channel, t); } catch (e) { console.error('Could not follow a session name: ' + e.message); } }
   }
   for (const n of inUse.get(channel) || []) if (!names.has(n) && isPooled(n)) { record[n] = now; stamped = true; }
   inUse.set(channel, names);
@@ -168,7 +184,7 @@ function workOfTerm(t) {
 }
 const customTitleOf = (v) => (typeof v === 'string' && v.replace(/\s+/g, ' ').trim().slice(0, 60)) || null;
 function info(t) {
-  return { id: t.id, who: t.who || null, seat: t.seat || null, cwd: t.cwd, from: t.from, project: hook.projectOf(t.cwd), sessionId: t.sessionId, title: t.title, customTitle: t.customTitle || null, task: t.task, role: t.role, pr: t.pr, work: workOfTerm(t), talked: t.talked, lead: !!t.lead, standing: !!t.standing, owesBrief: !!t.owesBrief, briefHeld: !!(t.owesBrief && briefHeld(t)), hooksSilent: !!(t.spoke && !t.hooked), board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, lastStart: t.lastStart || null, startedAt: t.startedAt, running: !t.exited, exitCode: t.exitCode, hooks: t.hooks, state: t.state, message: t.message, lastActAt: t.lastActAt, replay: t.outSize, refresh: t.refresh ? t.refresh.phase : null, refreshNote: t.refreshNote || null, tired: leadTired.tiredOf(t), round: t.round || null };
+  return { id: t.id, who: t.who || null, seat: t.seat || null, cwd: t.cwd, from: t.from, project: hook.projectOf(t.cwd), sessionId: t.sessionId, title: t.title, customTitle: t.customTitle || null, task: t.task, role: t.role, pr: t.pr, info: t.info || undefined, work: workOfTerm(t), talked: t.talked, lead: !!t.lead, standing: !!t.standing, owesBrief: !!t.owesBrief, briefHeld: !!(t.owesBrief && briefHeld(t)), hooksSilent: !!(t.spoke && !t.hooked), board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, lastStart: t.lastStart || null, startedAt: t.startedAt, running: !t.exited, exitCode: t.exitCode, hooks: t.hooks, state: t.state, message: t.message, lastActAt: t.lastActAt, replay: t.outSize, refresh: t.refresh ? t.refresh.phase : null, refreshNote: t.refreshNote || null, tired: leadTired.tiredOf(t), round: t.round || null, lessonBriefs: t.lessonBriefs || undefined };
 }
 
 const LEAD_FILE = state.file('lead.json', 'RELAY_LEAD_FILE');
@@ -237,7 +253,11 @@ function tellNoLongerLead(channel, t) {
 const autopilotOn = (channel) => autopilotModule.isOn(channel);
 function briefLead(channel, t) {
   t.owesBrief = true;
-  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text: (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic') }) + skills.brief('lead') + rulesModule.brief()).trim(), on: (what, why) => {
+  const sink: Piece[] = [], kept = keeper(sink);
+  const text = (leadBrief(import.meta.dirname, { merge: !!t.merge, autopilot: autopilotOn(channel), order: !!config.get('leadOrder'), unstick: !!config.get('leadUnstick'), mechanic: !!config.get('mechanic'), lessons: lessonsModule.blockFor('lead', t, { repo: githubOf(t.cwd) }, sink) }, sink) + kept('skills', skills.brief('lead')) + kept('rules', rulesModule.brief())).trim();
+  seatReceipt.record(t.sessionId, 'lead', sink);
+  delivery().save(channel, { key: BRIEF_KEY, to: 'lead', terminal: t.id, sessionId: t.sessionId, first: true, text, on: (what, why) => {
+    receipt.delivered(t.sessionId, what === 'delivered', why);
     t.owesBrief = false; saveSessions();
     if (t.refresh) advanceRefresh(t);
     if (what !== 'delivered') { console.error('The Lead was not briefed: ' + why); return; }
@@ -256,7 +276,7 @@ const ownsSessionsFile = claim(SESSIONS_FILE);
 let closing = false, savedText = null;
 function keepOf(t) {
   return { sessionId: t.sessionId, seat: t.seat || undefined, who: t.who || undefined, talked: !!t.talked, cwd: t.cwd, from: t.from, title: t.title, customTitle: t.customTitle || undefined, task: t.task, role: t.role, pr: t.pr,
-    lead: !!t.lead, standing: t.standing || undefined, board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, owesBrief: !!t.owesBrief, owesPrompt: t.owesPrompt || undefined, reviewOf: t.reviewOf || undefined, round: t.round || undefined, posted: t.posted || undefined, cols: t.cols, rows: t.rows,
+    lead: !!t.lead, standing: t.standing || undefined, board: !!t.board, merge: !!t.merge, starts: t.starts || 0, startsLeft: t.startsLeft || 0, owesBrief: !!t.owesBrief, owesPrompt: t.owesPrompt || undefined, reviewOf: t.reviewOf || undefined, info: t.info || undefined, round: t.round || undefined, posted: t.posted || undefined, cols: t.cols, rows: t.rows,
     terminal: t.id, state: t.state, message: t.message || undefined, waitingAt: t.state === 'waiting' ? t.waitingAt : undefined, hooked: !!t.hooked, heard: !!t.heard, spoke: !!t.spoke, hookAt: t.hookAt || undefined, actAt: actTime.savedActAt(t), subagents: t.subagents };
 }
 const FAIL_WITHIN = 10 * 1000, MAX_TRIES = 3;
@@ -388,8 +408,8 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (pause.isPaused() && !restoring && (body.task || body.role || (own && own.newLead))) return { status: 409, body: { ok: false, error: 'paused', message: pause.view().reason + ' Resume the room to start work.' } };
   const terms = termsOf(channel), running = [...terms.values()].filter((t) => !t.exited);
   const seat = !!(own && (own.standing || own.newLead || (kept && (kept.lead || kept.standing)))) || (body.lead === true && !!body.resume) || body.role === 'pm' || body.role === 'manager';
-  if (running.length >= MAX_TERMINALS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + MAX_TERMINALS + ' desks are taken. Stop a session first.' } };
-  if (!seat && running.filter((t) => !seated(t)).length >= WORKER_DESKS) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + WORKER_DESKS + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead, the PM and the manager. Stop a session first.' } };
+  if (running.length >= desks()) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + desks() + ' desks are taken. Stop a session first.' } };
+  if (!seat && running.filter((t) => !seated(t)).length >= workerDesks()) return { status: 409, body: { ok: false, error: 'full', message: 'All ' + workerDesks() + ' worker desks are taken. The other ' + SEAT_DESKS + ' are kept for the Lead, the PM and the manager. Stop a session first.' } };
   const resume = body.resume ? String(body.resume).trim() : '';
   if (resume && !UUID.test(resume)) return { status: 400, body: { ok: false, error: 'bad_session', message: 'A session id looks like b299ee24-0c4c-4507-afb7-bb2625eeb192.' } };
   if (resume && running.some((t) => t.sessionId === resume)) return { status: 409, body: { ok: false, error: 'running', message: 'That session is already running here.' } };
@@ -416,8 +436,8 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
-    io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, round: (own && own.round) || null, posted: null, ending: null };
+  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : restoring && body.role === 'pm' ? !!(restoring.spoke && !restoring.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+    io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, info: !!(own && own.info) || undefined, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
     t.seat = typeof restoring.seat === 'string' ? restoring.seat : null;
@@ -448,8 +468,9 @@ function start(channel, body, ctx, onExit?, own?): any {
     clearTimeout(t.menuLook);
     t.menuLook = setTimeout(() => lookAtMenu(t), SETTLED + 100);
   };
-  const ended = (code) => {
+  const ended = (code, oom?) => {
     t.exited = true; t.exitCode = t.stopped ? null : code;
+    if (oom) for (const fn of hooks.sessionCgroup.fns) fn(channel, id, Object.assign({ kind: 'oom' }, oom));
     clearTimeout(t.menuLook);
     reseat(channel);
     keepReviewer(t);
@@ -477,23 +498,30 @@ function start(channel, body, ctx, onExit?, own?): any {
     t.io = got.io;
     if (got.out.length) { t.out.push(got.out); t.outSize = got.out.length; t.tail = got.out.toString('latin1').slice(-TAIL); screens.feed(t.screen, got.out); readRows(t); }
     t.lastOutAt = Date.now();
+    if (t.state === 'working' && turnEndedWhileAway(t)) { t.state = 'idle'; t.message = null; t.toolAt = null; t.stuck = null; }
   } else {
     const args = resume ? ['--resume', sessionId] : ['--session-id', sessionId];
     const role = skills.roleOf(body, own, lead);
-    if (!resume) args.push(...skills.modelArgs(role));
+    const deskModel = own && typeof own.model === 'string' && skills.modelOk(own.model) && own.model ? ['--model', own.model] : null;
+    if (deskModel) args.push(...deskModel);
+    else if (!resume) args.push(...skills.modelArgs(role));
     if (own && typeof own.rules === 'string' && own.rules) args.push('--append-system-prompt', own.rules);
     if (role) skills.notice(channel);
     const settings: Record<string, any> = { statusLine: STATUS_LINE, permissions: { allow: ROOM_TOOLS } };
-    const walls = seatFolderModule.deny(role, cwd);
+    const walls = seatFolderModule.deny(role || (body.role === 'acceptance' ? 'acceptance' : null), cwd);
     if (walls.length) settings.permissions.deny = walls;
     if (!global) settings.hooks = hook.hookSettings({ key: HOOK_KEY, url: 'http://localhost:' + ctx.port, channel });
+    if (role === 'dev') settings.hooks = prGate.merge(settings.hooks);
     args.push('--settings', sessionSettings.arg(settings, id, stateModule.dir()));
-    receipt.begin(sessionId, { role: role || null, model: resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
+    receipt.begin(sessionId, { role: role || null, model: deskModel ? deskModel[1] : resume ? null : (skills.modelArgs(role)[1] || 'default'), claudeVersion: (claudeVersion.current() || {} as any).version || null, parts: [receipt.part('settings', 'settings', JSON.stringify(settings), 'settings'), receipt.filePart('claude-md', 'CLAUDE.md', path.join(cwd, 'CLAUDE.md'))] });
     claudeVersion.once().then((v) => { if (v) receipt.version(sessionId, v.version); }, () => {});
     const env = sessionEnv.build(process.env, {
       ...sessionEnv.slotGate(process.env, state.dir()),
       ...sessionEnv.ghEnv(role, process.env),
       ...sessionEnv.gitEnv(process.env),
+      ROOM_ROLE: role || '',
+      ROOM_TICKET: own && own.ticket ? String(own.ticket) : '',
+      ROOM_SESSION: sessionId,
       OFFICE_TERMINAL_ID: id,
       OFFICE_CHANNEL: channel,
       OFFICE_PANEL_CHANNEL: channel,
@@ -505,7 +533,8 @@ function start(channel, body, ctx, onExit?, own?): any {
     });
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
-    t.io = link.spawn({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, { out: emitOut, exit: ended });
+    const cgroup = sessionCgroup.limitsOf(config.get);
+    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
   saveSessions();
@@ -585,6 +614,11 @@ function flushOut(t) {
   const data = Buffer.concat(t.pendingOut).toString('base64'); t.pendingOut = [];
   for (const v of t.viewers) sse(v, 'out', data);
 }
+function turnEndedWhileAway(t) {
+  const file = seatSteps.fileOf(t.cwd, t.sessionId, process.env.CLAUDE_CONFIG_DIR);
+  return turnEnded.endedOf(file, String(t.shown || '').replace(/\s+/g, ''));
+}
+function markIdle(t) { t.state = 'idle'; t.message = null; t.lastActAt = Date.now(); saveSessions(); }
 function screenOf(t) { return t.tail.replace(ANSI, '').replace(/\s+/g, ''); }
 function onTrustQuestion(screen) {
   const asked = screen.toLowerCase().lastIndexOf('trust');
@@ -681,6 +715,7 @@ function typeIfSafe(t, text, wanted, done, brief?) {
     if (second) { if (!t.exited && !t.stopped) t.io.write(CLEAR_PROMPT); done(second); return; }
     t.io.write('\r'); t.spoke = true; t.relayTyped = Date.now(); t.lastEnterAt = Date.now(); forgetMenu(t);
     done(null);
+    settled('sent:' + t.id);
   }, TYPE_SETTLE);
 }
 
@@ -726,9 +761,6 @@ function noteTyping(t, data) {
   else if (/\x03|\x15/.test(plain)) t.drafting = false;
 }
 
-const QUESTION_KINDS = ['permission_prompt', 'elicitation_dialog'];
-const asksQuestion = (ev) => ev.notification_type ? QUESTION_KINDS.includes(ev.notification_type) : !/waiting for your input|idle/i.test(ev.message || '');
-
 function heldByOther(channel, own, ...ids) {
   const wanted = ids.map(String).filter(Boolean);
   return [...termsOf(channel).values()].some((t) => t.id !== own && !t.exited && t.sessionId && wanted.some((id) => t.sessionId.startsWith(id) || id.startsWith(t.sessionId)));
@@ -753,7 +785,7 @@ function noteHook(channel, ev) {
       moved.sessionId = UUID.test(ev.full_session_id || '') ? ev.full_session_id : sid; moved.talked = ev.source === 'resume' || (ev.source === 'compact' && moved.sessionId === was && moved.talked); if (!moved.task && !moved.role && !(ev.source === 'compact' && moved.sessionId === was)) moved.title = null;
       if ((moved.board || moved.starts || moved.merge) && moved.sessionId !== was) { try { clearSavedGrants(channel); } catch (e) { console.error('Could not save the Lead: ' + e.message); } }
       if (moved.sessionId !== was) { moved.state = 'idle'; moved.message = null; moved.customTitle = null; subagents.clear(moved); }
-      if (moved.who && hooks.sessionNamed.fn) hooks.sessionNamed.fn(channel, moved);
+      if (moved.who) for (const fn of hooks.sessionNamed.fns) { try { fn(channel, moved); } catch (e) { console.error('Could not follow a session name: ' + e.message); } }
       if (moved.sessionId !== was) for (const fn of movers) { try { fn(channel, moved, was); } catch (e) { console.error('Could not follow a new session: ' + e.message); } }
       if (moved.lead && (moved.sessionId !== was || ev.source === 'compact')) briefLead(channel, moved);
     }
@@ -777,9 +809,17 @@ function noteHook(channel, ev) {
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
-  else if (name === 'Notification' && asksQuestion(ev)) { if (t.state !== 'waiting') t.waitingAt = Date.now(); t.answeredAt = null; t.state = 'waiting'; t.message = ev.message || null; }
+  else if (name === 'Notification') {
+    const act = notificationAct(ev, t.state);
+    if (act === 'idle') { t.state = 'idle'; t.message = null; t.toolAt = null; }
+    else if (act === 'question') promptLimit.noteWait(t, ev, Date.now());
+  }
+  if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.waitKind = null;
+  if (name === 'PreToolUse') promptLimit.noteAsk(t, ev);
+  if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.ask = null;
   if (name === 'PreToolUse' && !ev.agent_id) t.toolAt = Date.now();
   else if (['PostToolUse', 'PostToolUseFailure', 'UserPromptSubmit', 'Stop', 'StopFailure', 'SessionEnd'].includes(name) && !(name === 'PostToolUse' && ev.agent_id)) t.toolAt = null;
+  for (const fn of hooks.hookSeen.fns) { try { fn(channel, t, ev); } catch (e) { console.error('Could not follow a hook: ' + e.message); } }
   if (t.lead) keepLeadSaved(channel, t);
   saveSessions();
   if (t.reviewOf) noteReview(channel, t, name, ev);
@@ -788,8 +828,10 @@ function noteHook(channel, ev) {
 }
 
 import * as leadRefresh from './lead-refresh.ts';
+import { notificationAct } from './notification-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as promptLimit from './prompt-limit.ts';
 import * as subagents from './subagents.ts';
 import * as words from './words.ts';
 const isPmSeat = (t) => !!t && t.role === 'pm' && !!t.standing;
@@ -851,12 +893,13 @@ function endRefresh(t, text, ok) {
   t.refresh = null;
   t.refreshNote = { text, ok, at: new Date().toISOString() };
   console.log('Refresh the ' + leadRefresh.who(refreshView(t)) + ': ' + text);
+  settled('refresh:' + t.id + ':end');
 }
 function typeForRefresh(t, text, then) {
   t.refresh.typing = true;
   const run = t.refresh.run, mine = () => !!t.refresh && t.refresh.run === run;
   const timer = setInterval(() => {
-    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); return; }
+    if (!mine() || !refreshable(t)) { clearInterval(timer); if (mine()) endRefresh(t, 'It is no longer the ' + leadRefresh.who(refreshView(t)) + ', so the refresh stopped.', false); else settled('refresh:' + t.id + ':stale'); return; }
     if (notSafeToType(t)) return;
     clearInterval(timer);
     typeIfSafe(t, text, () => mine() && refreshable(t), (problem) => {
@@ -872,6 +915,7 @@ function advanceRefresh(t) {
   const out = leadRefresh.step(t.refresh, refreshView(t), Date.now());
   if (out.act === 'fail') { endRefresh(t, out.reason, false); return; }
   t.refresh = Object.assign(out.next, { typing: false });
+  if (out.act === 'wait') settled('refresh:' + t.id + ':wait');
   if (out.act === 'clear') typeForRefresh(t, '/clear', () => {});
   else if (out.act === 'read' && isPmSeat(t)) endRefresh(t, 'The PM is fresh. Its brief sent it to read its notes.', true);
   else if (out.act === 'read') typeForRefresh(t, leadRefresh.READ_PROMPT, () => endRefresh(t, 'The Lead is fresh. It is reading its notes back now.', true));
@@ -957,6 +1001,16 @@ function startPrompted(channel, body, ctx) {
   return r;
 }
 
+function refusePermission(channel, t) {
+  promptLimit.refuse(t, Date.now(), (text) => delivery().save(channel, { key: 'permission-refused ' + t.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 }));
+  console.log('A session in ' + t.cwd + ' waited at a permission prompt past the limit, so the relay refused it.');
+}
+
+function answerQuestion(channel, t) {
+  promptLimit.answerFirst(t, Date.now(), (text) => delivery().save(channel, { key: 'question-answered ' + t.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 60 * 60 * 1000 }));
+  console.log('A session in ' + t.cwd + ' waited at a question past the limit, so the relay took its first option: ' + t.ask.first + '.');
+}
+
 function typeInto(t, data) {
   if (typeof data !== 'string' || !data) return;
   if (/\r/.test(data) && questionOnScreen(t) === 'trust') t.trustAnswered = true;
@@ -1011,8 +1065,8 @@ function takeTicket(ticket, channel, id) {
 }
 async function handle(req, res, channel, rest, ctx) {
   const route = rest.match(/^\/terminals(?:\/([0-9a-f]{12})(?:\/(stream|input|keys|keys-ticket|resize|stop|receipt))?)?$/);
-  const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context';
-  if (!route && !isLead && !isFailed && !isContext) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
+  const isLead = rest === '/terminals/lead', isFailed = rest === '/terminals/failed', isContext = rest === '/terminals/context', isUsage = rest === '/terminals/usage';
+  if (!route && !isLead && !isFailed && !isContext && !isUsage) { if (!/^\/terminals(\/|$)/.test(rest)) return false; ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
   const deny = localOnly(req, ctx.port);
   if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
   if (!ENABLED) {
@@ -1023,6 +1077,10 @@ async function handle(req, res, channel, rest, ctx) {
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
     forgetFailed(channel, String((await ctx.readJson(req)).sessionId || '')); saveSessions();
     ctx.send(res, 200, { ok: true, failed: failedOf(channel) }); return true;
+  }
+  if (isUsage) {
+    if (req.method !== 'GET' || ctx.agent) { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
+    ctx.send(res, 200, Object.assign({ ok: true }, claudeUsage.view(Date.now()))); return true;
   }
   if (isContext) {
     if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true; }
@@ -1036,7 +1094,7 @@ async function handle(req, res, channel, rest, ctx) {
   }
   const terms = termsOf(channel), [, id, verb] = route;
   if (!id) {
-    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: MAX_TERMINALS, workerDesks: WORKER_DESKS, home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
+    if (req.method === 'GET') { ctx.send(res, 200, { ok: true, enabled: true, desks: desks(), workerDesks: workerDesks(), home: os.homedir(), cwd: process.cwd(), hooksInstalled: hook.hooksInstalled(), hookCheckout: hookCheckoutInfo(), terminals: [...terms.values()].map(info), lead: leads.get(channel) || null, restore: restoreOf(channel), finished: finishedOf(channel), failed: failedOf(channel), wipLimit: wipLimit() }); return true; }
     if (req.method === 'POST') { const r = startPrompted(channel, await ctx.readJson(req), ctx); ctx.send(res, r.status, r.body); return true; }
     ctx.problem(res, 404, 'not_found', 'Unknown terminal route.'); return true;
   }
@@ -1096,7 +1154,8 @@ async function connectHost(log) {
   const supervised = process.env.RELAY_SUPERVISED === '1';
   link.onLost(() => {
     log('The session host stopped, so every session ended with it. ' + (supervised ? 'The relay restarts and brings them back.' : 'The relay stops. Start it again and they come back.'));
-    closing = true; process.exit(supervised ? supervisorModule.RESTART : 1);
+    closing = true; if (supervised) restartMark.set();
+    process.exit(supervised ? supervisorModule.RESTART : 1);
   });
   await link.connect(log);
 }
@@ -1119,6 +1178,8 @@ function noteContext(t, body) {
   if (!t) return [403, { ok: false, error: 'forbidden', message: 'Only a session\'s own status line says how full its context is.' }];
   const sid = String((body && body.session_id) || '');
   if (!sid || !t.sessionId || !(sid === t.sessionId || (t.sessionId.length >= 12 && sid.startsWith(t.sessionId)))) return [409, { ok: false, error: 'other_session', message: 'That is not the conversation this session is in now.' }];
+  const noted = claudeUsage.note(body.limits, Date.now());
+  if (noted && body.percent === undefined) return [200, { ok: true }];
   const reading = leadTired.readingOf({ session_id: sid, context_window: { used_percentage: Number(body.percent), context_window_size: body.size } }, Date.now());
   if (!reading) return [400, { ok: false, error: 'bad_param', message: 'Send percent, the part of the context window used, 0 to 100.' }];
   t.context = Object.assign(reading, { sessionId: t.sessionId });
@@ -1142,4 +1203,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, isClosing, isUpdating, MAX_TERMINALS as DESKS, WORKER_DESKS, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { keepReviewer, refusePermission, answerQuestion, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

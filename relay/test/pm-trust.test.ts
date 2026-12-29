@@ -2,9 +2,12 @@
 // answer does depends on the rung: 1 Advise writes it on the ticket, 2 Hold and propose files a proposal and the
 // ticket does not start, 3 Order lets the PM set the order, 4 Close and merge carries the close or merge out. The
 // check never blocks the room: no PM, or no answer in time, and Autopilot starts the ticket and says why.
+// The room's gh is the fake one with no pull requests, so the check brief is the same size on every machine. With the real gh the
+// brief carried the repo's last 30 pull requests, and two briefs did not fit in the 16 KB the relay keeps of a screen (ticket 2038).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
@@ -17,7 +20,10 @@ const rung = (R, n) => R.call('POST', '/settings', { values: { pmTrust: n } });
 const setting = async (R, name) => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === name);
 
 async function room(env) {
-  const R = await H.relay({ RELAY_AUTOPILOT_TICK_MS: '200', ...env });
+  const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const R = await H.relay({ RELAY_AUTOPILOT_TICK_MS: '200', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh, ...env });
+  const stop = R.stop;
+  R.stop = async () => { try { await stop(); } finally { H.removeDir(gh); } };
   const repo = H.makeRepo(R.home);
   assert.strictEqual((await R.call('POST', '/settings', { values: { autopilotAtOnce: 5, wipLimit: 10 } })).status, 200);
   const ap = async () => (await R.call('GET', '/autopilot')).body;
@@ -58,6 +64,7 @@ test('rung 1, Advise: the PM checks the ticket, the advice is on it, and Autopil
   assert.match(screen, /main: search the code for/);
   assert.match(screen, /what keeps the room working \(stalls, lost work, broken setup\), security, what the person marked high, then the rest/);
   assert.match(screen, /A low priority ticket at the top of Ready is the first thing to question/);
+  assert.match(screen, /the relay read them, so look nothing up on GitHub for them\): none\./, 'the brief lists no pull requests, so its size does not depend on the repo\'s GitHub');
   assert.strictEqual((await taskOf(id)), undefined, 'nothing starts before the PM answers');
   assert.match((await ap()).idle, new RegExp('Waiting for the PM to check ' + id));
   const r = await seat.advise(id, { answer: 'duplicate', of: other, why: 'Same work as ' + other + '.' });
@@ -192,6 +199,7 @@ test('rung 4, Close and merge: the PM\'s close and merge are carried out and rec
   assert.strictEqual(await taskOf(gone), undefined);
   assert.strictEqual(await taskOf(part), undefined);
   assert.match((await ap()).notes.map((n) => n.text).join('\n'), /is not needed/);
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: false })).status, 200, 'Autopilot off, so it does not take the reopened ticket on to ready');
   const reopened = await R.call('POST', '/tickets/' + gone + '/move', { to: 'triage' });
   assert.strictEqual(reopened.status, 200, JSON.stringify(reopened.body));
   assert.strictEqual(reopened.body.ticket.status, 'triage');
@@ -272,38 +280,6 @@ test('a session\'s token cannot change PM trust: 403, and the rung stays', async
   assert.strictEqual((await setting(R, 'pmSortHours')).value, 0);
   assert.strictEqual((await rung(R, 5)).status, 400, 'there is no rung 5');
   assert.strictEqual((await rung(R, 4)).status, 200, 'the person can');
-});
-
-test('a room with Let the PM set the order on reads as rung 3, and one with it off as the default', async (t) => {
-  const write = (home, settings) => { const f = path.join(home, '.office-world', 'settings.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(settings)); };
-  const home = (n) => fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-' + n + '-')));
-  const cases = [[{ pmOrder: true }, 3], [{ pmOrder: false }, 1], [{ pmOrder: true, pmTrust: 2 }, 2], [{}, 1]];
-  for (const [settings, want] of cases) {
-    const h = home('pmtrust');
-    write(h, settings);
-    const R = await H.relay({}, h);
-    try {
-      const all = (await R.call('GET', '/settings')).body.settings;
-      assert.strictEqual(all.find((s) => s.name === 'pmTrust').value, want, JSON.stringify(settings));
-      assert.ok(!all.some((s) => s.name === 'pmOrder'), 'the switch is gone');
-      assert.strictEqual(all.find((s) => s.name === 'pmTrust').group, 'COO and PM');
-    } finally { await R.stop(); }
-  }
-  t.diagnostic('four rooms checked');
-});
-
-test('the sort interval defaults to 6 hours at rung 3 or 4, unless the person set one, and 0 stays off', async () => {
-  const home = () => fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'office-test-pmsort-')));
-  const write = (h, settings) => { const f = path.join(h, '.office-world', 'settings.json'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(settings)); };
-  const cases = [[{ pmTrust: 4 }, 6], [{ pmTrust: 3 }, 6], [{ pmTrust: 2 }, 0], [{ pmTrust: 1 }, 0], [{ pmTrust: 0 }, 0], [{}, 0], [{ pmTrust: 4, pmSortHours: 0 }, 0], [{ pmTrust: 4, pmSortHours: 2 }, 2]];
-  for (const [settings, want] of cases) {
-    const h = home();
-    write(h, settings);
-    const R = await H.relay({}, h);
-    try {
-      assert.strictEqual((await setting(R, 'pmSortHours')).value, want, JSON.stringify(settings));
-    } finally { await R.stop(); }
-  }
 });
 
 test('raising the rung to 4 turns the sort on, and lowering it turns the sort off again', async (t) => {

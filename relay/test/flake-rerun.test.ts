@@ -10,7 +10,7 @@ import os from 'os';
 import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
-const { relay, makeRepo, removeDir, sleep, until, writeAnswers } = require('./helpers.ts');
+const { relay, makeRepo, removeDir, until, writeAnswers } = require('./helpers.ts');
 const plan = require('../flake-plan.ts');
 const { heldBy } = require('../held-words.ts');
 
@@ -76,7 +76,40 @@ test('Autopilot and the Floor say what holds the review', () => {
   assert.strictEqual(desk.review, 'held: check browser failed');
 });
 
-test('a PR red only on a known flake is rerun once, noted, logged, and a second red goes to Needs you', async (t) => {
+const red = (head, extra?) => Object.assign({ open: true, head, state: 'red', failed: [{ name: 'browser' }] }, extra);
+
+test('decide: a red head is checked once, a second red after a not-red run is the second, a new head starts over', () => {
+  const rec = { head: 'a', seenNotRed: false, second: false };
+  assert.deepStrictEqual(plan.decide({ p: red('a'), rec: undefined }), { act: 'check' });
+  assert.deepStrictEqual(plan.decide({ p: red('a'), rec }), { act: 'wait' }, 'rerun and nothing new shows yet');
+  assert.deepStrictEqual(plan.decide({ p: red('a', { state: 'running' }), rec }), { act: 'mark' });
+  assert.deepStrictEqual(plan.decide({ p: red('a'), rec: Object.assign({}, rec, { seenNotRed: true }) }), { act: 'second' });
+  assert.deepStrictEqual(plan.decide({ p: red('b'), rec }), { act: 'forget' }, 'a new head gets its own rerun');
+  assert.deepStrictEqual(plan.decide({ p: red('a'), rec: Object.assign({}, rec, { refused: true, seenNotRed: true }) }), { act: 'tell' }, 'a refused rerun is not tried again, and its red head is told to the Dev');
+});
+
+test('decide: nothing to do for a PR that is not red, closed or has no head', () => {
+  assert.deepStrictEqual(plan.decide({ p: red('a', { state: 'green' }), rec: undefined }), { act: 'wait' });
+  assert.deepStrictEqual(plan.decide({ p: red('a', { failed: [] }), rec: undefined }), { act: 'tell' }, 'red with no failed check named has no rerun, so its Dev is told');
+  assert.deepStrictEqual(plan.decide({ p: undefined, rec: undefined }), { act: 'wait' });
+  assert.deepStrictEqual(plan.decide({ p: red('a', { open: false }), rec: { head: 'a' } }), { act: 'forget' });
+  assert.deepStrictEqual(plan.decide({ p: red(''), rec: { head: 'a' } }), { act: 'forget' });
+});
+
+test('red on a test no flaky ticket names is known by none, so it is not rerun', () => {
+  const flaky = { id: '368', status: 'ready', labels: ['flaky'], title: 'Ping pong flake', body: 'The test "' + TEST + '" times out.' };
+  assert.strictEqual(plan.knownBy([flaky], plan.testsOf('✖ some other test that fails (10ms)\n')), null);
+  assert.strictEqual(plan.knownBy([flaky], plan.testsOf(LOG('relay/test/browser/pingpong.test.ts'))).id, '368');
+});
+
+test('ownFailure: a PR that changes the failing test file owns the failure, one that does not does not', () => {
+  const tests = { names: [TEST], files: ['pingpong.test.ts'] };
+  assert.strictEqual(plan.ownFailure(tests, ['relay/test/browser/pingpong.test.ts']), true);
+  assert.strictEqual(plan.ownFailure(tests, ['docs/openapi.json', 'relay/flake.ts']), false);
+  assert.strictEqual(plan.ownFailure({ names: [TEST], files: [] }, ['relay/test/browser/pingpong.test.ts']), false, 'a log that names no file');
+});
+
+test('a PR red only on a known flake is rerun once, noted and logged, a second red goes to Needs you or the failure channel, and a refused rerun is tried once', async (t) => {
   const gh = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
   const R = await relay({ RELAY_WIP_LIMIT: '8', RELAY_REVIEW_GRACE_MS: '600000', RELAY_CHAT_POLL_SECONDS: '1', RELAY_PIPELINE_POLL_SECONDS: '1', GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: gh });
   t.after(async () => { try { await R.kill().catch(() => {}); await R.remove(); } finally { removeDir(gh); } });
@@ -89,57 +122,45 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
   await R.call('POST', '/reviews', { auto: false });
   const logs = {}, files = {};
   const answers = (prs) => writeAnswers(gh, JSON.stringify({ prs, logs, api: files, failRerun: { 4: 'HTTP 403: Resource not accessible by integration' } }));
-  const pr = (n, checks, head?) => ({ [url(n)]: { state: 'OPEN', headRefOid: head || String(n).repeat(40).slice(0, 40), statusCheckRollup: checks } });
-  const started = async (title, link) => {
-    const ticket = (await R.call('POST', '/tickets', { title, body: 'Do it.', repo })).body.ticket;
-    const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
-    await sleep(300);
-    await R.hook({ session_id: task.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: link });
-    await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === link, 'the PR link');
-    return ticket;
-  };
+  const pr = (n, checks, head) => ({ [url(n)]: { state: 'OPEN', headRefOid: head, statusCheckRollup: checks } });
+  const ticket = (await R.call('POST', '/tickets', { title: 'Unrelated change', body: 'Do it.', repo })).body.ticket;
+  const task = (await R.call('POST', '/tickets/' + ticket.id + '/start', {})).body.task;
+  await until(async () => (await R.screen(task.owner.terminal)).includes('fake claude'), 'the Dev session to start');
+  await R.hook({ session_id: task.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: url(1) });
+  await until(async () => (await R.call('GET', '/tasks/' + task.id)).body.task.pr === url(1), 'the PR link');
   const flaky = (await R.call('POST', '/tickets', { title: 'pingpong.test.ts fails in the browser job on a PR that does not touch office/', body: 'The test "' + TEST + '" times out.', repo, labels: ['flaky'] })).body.ticket;
-  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').trim().split('\n') : []);
-  const needs = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'flake');
-
-  await started('Unrelated change', url(1));
   files['repos/acme/widgets/pulls/1/files'] = [{ filename: 'docs/openapi.json' }];
-
-  await t.test('red on a test no flaky ticket names is not rerun', async () => {
-    logs['1'] = '✖ some other test that fails (10ms)\n';
-    answers(pr(1, [failed('browser', 1)]));
-    await sleep(3500);
-    assert.deepStrictEqual(reruns(), []);
-  });
+  logs['1'] = LOG('relay/test/browser/pingpong.test.ts');
+  const reruns = () => (fs.existsSync(path.join(gh, 'rerun.log')) ? fs.readFileSync(path.join(gh, 'rerun.log'), 'utf8').split('\n').filter(Boolean) : []);
+  const needs = async () => (await R.call('GET', '/needs-you')).body.items.filter((i) => i.kind === 'flake');
+  const notes = async () => (await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes || [];
+  const swept = () => R.settled('flake:sweep', { fresh: true });
 
   await t.test('red only on the known flake is rerun once, noted on the flaky ticket, and logged as a jam', async () => {
-    logs['1'] = LOG('relay/test/browser/pingpong.test.ts');
     answers(pr(1, [failed('browser', 1)], 'b'.repeat(40)));
     await until(() => reruns().length === 1, 'the rerun');
     assert.strictEqual(reruns()[0], '1 --failed -R acme/widgets');
-    await until(async () => ((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes || []).length === 1, 'the note');
-    const note = (await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes[0];
-    assert.strictEqual(note.by, 'the relay');
-    assert.match(note.text, /PR #1 went red on bbbbbbb only on this known flake: check browser/);
+    await until(async () => (await notes()).length === 1, 'the note');
+    assert.strictEqual((await notes())[0].by, 'the relay');
+    assert.match((await notes())[0].text, /PR #1 went red on bbbbbbb only on this known flake: check browser/);
     const jam = (await R.call('GET', '/jams')).body.jams.find((j) => j.kind === 'flake-blocks');
-    assert.ok(jam, 'a flake-blocks jam');
     assert.deepStrictEqual([jam.pr, jam.ticket, jam.by], [url(1), flaky.id, 'the relay']);
-    await sleep(3000);
-    assert.strictEqual(reruns().length, 1, 'not again on the next look');
+    await swept(); await swept();
+    assert.strictEqual(reruns().length, 1, 'not again on the next looks');
     assert.deepStrictEqual(await needs(), [], 'nothing for the person yet');
   });
 
   await t.test('a second red on the same head is not rerun, and goes to Needs you', async () => {
+    const seen = R.settled('flake:seen-not-red', { fresh: true });
     answers(pr(1, [RUNNING], 'b'.repeat(40)));
-    await sleep(2500);
+    await seen;
     answers(pr(1, [failed('browser', 1)], 'b'.repeat(40)));
     await until(async () => (await needs()).length === 1, 'the Needs you item');
-    const item = (await needs())[0];
-    assert.strictEqual(item.pr, url(1));
-    assert.match(item.line, /^Look at PR #1: the check browser failed again on the same commit after the relay reran it once, so it does not rerun it again\. It matches the known flake on ticket /);
-    await sleep(3000);
+    assert.strictEqual((await needs())[0].pr, url(1));
+    assert.match((await needs())[0].line, /^Look at PR #1: the check browser failed again on the same commit after the relay reran it once, so it does not rerun it again\. It matches the known flake on ticket /);
+    await swept(); await swept();
     assert.strictEqual(reruns().length, 1, 'no second rerun');
-    assert.strictEqual((await R.call('GET', '/tickets/' + flaky.id)).body.ticket.notes.length, 2, 'the failure is noted too');
+    assert.strictEqual((await notes()).length, 2, 'the failure is noted too');
   });
 
   await t.test('a new head gets its own single rerun', async () => {
@@ -150,44 +171,34 @@ test('a PR red only on a known flake is rerun once, noted, logged, and a second 
 
   await t.test('with Let the Lead unstick the board on, a second red opens the shared failure channel', async () => {
     assert.strictEqual((await R.call('POST', '/settings', { values: { leadUnstick: true } })).status, 200);
+    const seen = R.settled('flake:seen-not-red', { fresh: true });
     answers(pr(1, [RUNNING], 'c'.repeat(40)));
-    await sleep(2500);
+    await seen;
     answers(pr(1, [failed('browser', 1)], 'c'.repeat(40)));
     await until(async () => (await R.call('GET', '/chat')).body.rooms.some((r) => r.name === 'failure-browser'), 'the failure channel');
     assert.strictEqual(reruns().length, 2, 'no third rerun');
     assert.deepStrictEqual(await needs(), [], 'it is in the channel, not on Needs you');
   });
 
-  await t.test('a log with no test file name is rerun unless the PR changes a test file the ticket names, and a refused rerun is tried once', async () => {
-    await started('Changes the ping pong test, log names no file', url(5));
-    files['repos/acme/widgets/pulls/5/files'] = [{ filename: 'relay/test/browser/pingpong.test.ts' }];
-    logs['5'] = '✖ ' + TEST + ' (30001.2ms)\n';
-    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(5, [failed('browser', 5)])));
-    await sleep(3500);
-    assert.strictEqual(reruns().length, 2, 'the PR may have caused it, so no rerun');
-    await started('No file in the log', url(3));
-    files['repos/acme/widgets/pulls/3/files'] = [{ filename: 'relay/flake.ts' }];
-    logs['3'] = '✖ ' + TEST + ' (30001.2ms)\n';
-    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(3, [failed('browser', 3)])));
-    await until(() => reruns().length === 3, 'the rerun of a log that names no file');
-    await started('A rerun gh refuses', url(4));
+  await t.test('a rerun gh refuses is tried once, not on the next looks', async () => {
+    const dev = (await R.call('POST', '/tickets', { title: 'A rerun gh refuses', body: 'Do it.', repo })).body.ticket;
+    const other = (await R.call('POST', '/tickets/' + dev.id + '/start', {})).body.task;
+    await until(async () => (await R.screen(other.owner.terminal)).includes('fake claude'), 'the Dev session to start');
+    await R.hook({ session_id: other.owner.sessionId.slice(0, 12), hook_event_name: 'PostToolUse', tool_name: 'Bash', pr_url: url(4) });
+    await until(async () => (await R.call('GET', '/tasks/' + other.id)).body.task.pr === url(4), 'the PR link');
     files['repos/acme/widgets/pulls/4/files'] = [{ filename: 'docs/openapi.json' }];
     logs['4'] = LOG('relay/test/browser/pingpong.test.ts');
-    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(4, [failed('browser', 4)])));
-    await until(() => fs.existsSync(path.join(gh, 'calls.log')) && /run rerun 4 /.test(fs.readFileSync(path.join(gh, 'calls.log'), 'utf8')), 'the attempt');
-    const tries = () => fs.readFileSync(path.join(gh, 'calls.log'), 'utf8').split('\n').filter((l) => /^run rerun 4 /.test(l)).length;
-    assert.strictEqual(tries(), 1);
-    await sleep(3500);
+    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(4, [failed('browser', 4)], 'd'.repeat(40))));
+    const tries = () => (fs.existsSync(path.join(gh, 'calls.log')) ? fs.readFileSync(path.join(gh, 'calls.log'), 'utf8').split('\n').filter((l) => /^run rerun 4 /.test(l)).length : 0);
+    await until(() => tries() === 1, 'the attempt');
+    await swept(); await swept(); await swept();
     assert.strictEqual(tries(), 1, 'not tried again on the next looks');
-  });
-
-  await t.test('a PR that changes the flaky test\'s file is not rerun: the failure is its own', async () => {
-    await started('Changes the ping pong test', url(2));
-    files['repos/acme/widgets/pulls/2/files'] = [{ filename: 'relay/test/browser/pingpong.test.ts' }];
-    logs['2'] = LOG('relay/test/browser/pingpong.test.ts');
-    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(2, [failed('browser', 2)])));
-    await sleep(3500);
-    assert.strictEqual(reruns().length, 3);
+    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(4, [RUNNING], 'd'.repeat(40))));
+    await swept(); await swept(); await swept();
+    answers(Object.assign(pr(1, [RUNNING], 'c'.repeat(40)), pr(4, [failed('browser', 4)], 'd'.repeat(40))));
+    await swept(); await swept(); await swept();
+    assert.deepStrictEqual((await notes()).filter((n) => /PR #4/.test(n.text)), [], 'a refused rerun is not a rerun, so a later red is not its second');
+    assert.strictEqual(tries(), 1);
   });
 });
 
@@ -221,4 +232,31 @@ test('testsOf reads the prefixed lines of gh run view --log-failed the same way'
   const prefixed = (log) => log.split('\n').map(real).join('\n');
   assert.deepStrictEqual(plan.testsOf(prefixed(BROWSER_LOG)), { names: [BOARD], files: ['board-first-read.test.ts'] });
   assert.deepStrictEqual(plan.testsOf(prefixed('# alarm.test.ts (12s, ok)\n# chat.test.ts (9s, ok)\n# 2 test files, 2 passed')), { names: [], files: [] });
+});
+
+const NAME = 'a PR red only on a GitHub network failure is rerun once per head';
+const UNIT_LOG = (extra) => [
+  '##[group]relay/test/alarm.test.ts:', '# alarm.test.ts (3s, pass)', '##[endgroup]',
+  '##[group]relay/test/chat.test.ts:', '# chat.test.ts (9s, pass)', '##[endgroup]',
+  '--- relay/test/chat.test.ts in /tmp/controls-test-ONGVrN/repo failed, run 1 of 3:',
+  '##[group]relay/test/network-rerun.test.ts:', '(pass) fine one here [1ms]', extra,
+].filter((l) => l !== undefined).map((l) => 'lint and bun run test\tUNKNOWN STEP\t﻿2026-12-20T16:13:55.8594684Z ' + l).join('\n');
+
+test('testsOf reads only the failed file of a unit log, not group headers or nested run lines (run 50648783308)', () => {
+  const failing = UNIT_LOG('(fail) ' + NAME + ' [30012.40ms]\n    at /home/runner/work/B/B/relay/test/network-rerun.test.ts:40:3');
+  assert.deepStrictEqual(plan.testsOf(failing), { names: [NAME], files: ['network-rerun.test.ts'] });
+  assert.deepStrictEqual(plan.testsOf(UNIT_LOG(undefined)), { names: [], files: [] }, 'a log with no failure names no file');
+});
+
+test('a log that names many files and no test is read as unreadable, so a ticket for the run is filed, not matched to another ticket', () => {
+  const mainRed = require('../main-red-plan.ts');
+  const many = { names: [], files: Array.from({ length: 212 }, (_, i) => 'f' + i + '.test.ts') };
+  assert.deepStrictEqual(plan.readable(many), { names: [], files: [] });
+  assert.deepStrictEqual(plan.readable({ names: [], files: ['a.test.ts'] }), { names: [], files: ['a.test.ts'] }, 'one failing file stays');
+  assert.deepStrictEqual(plan.readable(Object.assign({}, many, { names: [NAME] })).names, [NAME], 'a read name stays');
+  const owner = { id: '1017', status: 'ready', kind: 'bug', title: 'A check', body: 'f5.test.ts' };
+  const red = { tests: plan.readable(many), url: 'https://github.com/acme/widgets/actions/runs/50648783308', workflow: 'CI', branch: 'main' };
+  assert.strictEqual(mainRed.fixOf([owner], red), null);
+  assert.match(mainRed.filing(red, false).text, /runs\/50648783308/);
+  assert.strictEqual(mainRed.fixOf([owner], Object.assign({}, red, { tests: many })).id, '1017', 'unguarded, the unrelated ticket matched');
 });

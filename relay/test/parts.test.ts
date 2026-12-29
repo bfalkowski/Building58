@@ -14,7 +14,7 @@ test('partOf reads "part N of M" from a title or a body', () => {
 });
 
 test('laterOf counts the open and done tickets that wait on it, one after the other', () => {
-  const all = [t('A', 'started'), t('B', 'ready', ['A']), t('C', 'triage', ['B']), t('D', 'rejected', ['A']), t('E', 'ready')];
+  const all = [t('A', 'started'), t('B', 'ready', ['A']), t('C', 'triage', ['B']), { ...t('D', 'rejected', ['A']), closedAs: 'closed' }, t('E', 'ready')];
   assert.strictEqual(laterOf(all[0], all), 2);
 });
 
@@ -40,4 +40,18 @@ test('a PR that is not a part closes as before', () => {
 
 test('prText joins the title and the body on one line', () => {
   assert.strictEqual(prText({ title: 'a', body: 'b\nc' }), 'a b c');
+});
+
+test('a part the PM set aside counts, a true rejection does not', () => {
+  const base = [t('A', 'started'), t('B', 'ready', ['A'])];
+  const aside = [...base, t('C', 'rejected', ['B'])];
+  assert.strictEqual(owed(aside[0], aside, 'part 1 of 3'), null);
+  const closed = [...base, { ...t('C', 'rejected', ['B']), closedAs: 'closed' }];
+  assert.match(owed(closed[0], closed, 'part 1 of 3'), /1 of the 2 later parts is not on the Board/);
+});
+
+test('a part that was never filed leaves one missing, the same board with it filed owes nothing', () => {
+  const never = [t('A', 'started'), t('B', 'ready', ['A'])];
+  assert.match(owed(never[0], never, 'part 1 of 3'), /1 of the 2/);
+  assert.strictEqual(owed(never[0], [...never, t('C', 'ready', ['A'])], 'part 1 of 3'), null);
 });

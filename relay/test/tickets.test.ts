@@ -23,7 +23,7 @@ async function relay(store?) {
 const agentHeaders = (token) => ({ 'X-Office-Token': token });
 const sessionToken = H.sessionToken;
 
-for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
+for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dirname, 'memory-store.ts')], ['jira keys', path.join(import.meta.dirname, 'key-store.ts')], ['github', path.join(import.meta.dirname, '..', 'ticket-stores', 'github.js')]]) {
   test('tickets on the ' + name + ' store', async (t) => {
     const R = await relay(store), { call, repo } = R;
     t.after(R.stop);
@@ -198,8 +198,9 @@ for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dir
     await t.test('a ticket is done even if nobody listed tickets before its task was cleaned up', async () => {
       await call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
       await until(async () => !(await call('GET', '/tasks/' + task.id)).body.task.worker, 'the worker to go');
+      const cleaned = R.settled('ticket:cleaned:' + first.id, { fresh: true });
       assert.strictEqual((await call('POST', '/tasks/' + task.id + '/clean', {})).status, 200);
-      await H.sleep(100);
+      await cleaned;
       assert.strictEqual((await call('GET', '/tickets/' + first.id)).body.ticket.status, 'done');
     });
     await t.test('a rejected blocker frees what waited, and can come back', async () => {
@@ -343,8 +344,9 @@ test('Start pressed while a move to Done is still writing waits for it, and lose
   t.after(R.stop);
   for (const [to, extra] of [['done', { pr: 'https://github.com/o/r/pull/7' }], ['rejected', {}]] as any[]) {
     const ticket = (await R.call('POST', '/tickets', { title: 'Slow ' + to, repo })).body.ticket;
+    const writing = R.settled('slow-store:update:' + ticket.id, { fresh: true });
     const moving = R.call('POST', '/tickets/' + ticket.id + '/move', { to, ...extra });
-    await H.sleep(250);  // the move has read the ticket (150 ms) and is writing (300 ms)
+    await writing;
     const [moved, started] = await Promise.all([moving, R.call('POST', '/tickets/' + ticket.id + '/start', {})]);
     assert.strictEqual(moved.status, 200, JSON.stringify(moved.body));
     assert.strictEqual(started.status, 409, JSON.stringify(started.body));
@@ -889,13 +891,12 @@ test('a base change that would make two open tickets with one title on one branc
 });
 test('a base change at the same moment as Start either lands first or is refused, never half', async (t) => {
   const R = await relay(); t.after(R.stop);
-  // Start goes a little later each round, so both orders happen. Either way they must agree.
+  // Start goes first in the odd rounds and second in the even ones, so both orders happen. Either way they must agree.
   for (let i = 0; i < 6; i++) {
     const wt = branchedRepo(R, 'race-' + i);
     const a = (await R.call('POST', '/tickets', { title: 'Race ' + i, repo: wt })).body.ticket;
-    const changing = R.call('POST', '/tickets/' + a.id + '/edit', { base: 'main' });
-    await H.sleep(i * 12);
-    const [started, changed] = await Promise.all([R.call('POST', '/tickets/' + a.id + '/start', {}), changing]);
+    const edit = () => R.call('POST', '/tickets/' + a.id + '/edit', { base: 'main' }), start = () => R.call('POST', '/tickets/' + a.id + '/start', {});
+    const [started, changed] = i % 2 ? await Promise.all([start(), edit()]) : await Promise.all([edit(), start()]).then(([c, s]) => [s, c]);
     assert.strictEqual(started.status, 200, JSON.stringify(started.body));
     const want = changed.status === 200 ? 'main' : 'race-' + i;
     if (changed.status !== 200) assert.strictEqual(changed.body.error, 'not_ready');
@@ -1158,7 +1159,7 @@ test('a repo with no remote gets the plain brief', async (t) => {
   const R = await relay(); t.after(R.stop);
   const task = await startFrom(R, 'No remote', R.repo);
   assert.strictEqual(task.baseNote, null);
-  assert.match(await briefOf(R, task), /pull request against main\. Start the PR title with T-1 and a colon, as in "T-1: No remote"\. Do not merge it\.\]?/);
+  assert.match(await briefOf(R, task), /pull request against main\. Start the PR title with T-1 and a colon, as in "T-1: No remote"\. Put "Ticket: #T-1" on its own line in the PR body\. Never write Closes or another closing keyword: the relay closes the ticket\. Do not merge it\.\]?/);
   assert.match(await briefOf(R, task), /Then run gh pr checks --watch on it\. If a check fails, fix it on this branch, push, and watch again\. Say the work is ready only once every check passes/, 'no review or merge before a green pipeline (T-11)');
   assert.doesNotMatch(await briefOf(R, task), /npm run lint|eslint/, 'this repo has no lint script, so the brief names no lint rules');
   assert.match(await briefOf(R, task), /If bun run test fails in files you did not touch, run it on main in a fresh checkout \(origin\/main if the repo has a remote\) before you stop or ask\./, 'no CI-less rerun hint');

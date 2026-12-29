@@ -12,7 +12,7 @@ import { makeRepo, until } from '../helpers.ts';
 import { office, pageTest, errorsBut } from './page.ts';
 
 let o;
-test.before(async () => { o = await office({ env: { RELAY_WIP_LIMIT: '5' } }); });
+test.before(async () => { o = await office({ scene: false, env: { RELAY_WIP_LIMIT: '5' } }); });
 test.after(() => o && o.stop());
 const get = () => o;
 
@@ -64,9 +64,10 @@ pageTest('one click clears each pile, rows with ignored files go with no questio
   const finished = [1, 2, 3].map((n) => ({ id: 'rev' + n, title: 'Review PR #' + n, pr: 'https://github.com/o/r/pull/' + n, kind: 'comment', url: 'https://github.com/o/r/pull/' + n, at: '2026-11-22T0' + n + ':00:00.000Z' }));
   await p.page.route((u) => u.pathname === '/channels/t/terminals', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
-    const res = await route.fetch(), body = await res.json();
+    const res = await route.fetch().catch(() => null), body = res && (await res.json().catch(() => null));
+    if (!body) return;
     if (body.enabled) body.finished = finished.concat(body.finished || []);
-    return route.fulfill({ response: res, json: body });
+    return route.fulfill({ response: res, json: body }).catch(() => {});
   });
   await p.open();
   const b = p.page.locator('#tasks > header h2 .fold');

@@ -49,11 +49,6 @@
       "count": 1
     }
   },
-  "relay/session-host.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "relay/status-line.ts": {
     "local/no-comments": {
       "count": 2
@@ -82,11 +77,6 @@
   "relay/test/autopilot-desks.test.ts": {
     "local/no-fixed-wait": {
       "count": 4
-    }
-  },
-  "relay/test/autopilot-dev-gone.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
     }
   },
   "relay/test/autopilot-fix-back.test.ts": {
@@ -298,11 +288,6 @@
       "count": 2
     }
   },
-  "relay/test/delivery-redraw.test.ts": {
-    "local/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "relay/test/delivery-typed-at.test.ts": {
     "local/no-wall-clock": {
       "count": 3
@@ -347,9 +332,6 @@
     }
   },
   "relay/test/flake-rerun.test.ts": {
-    "local/no-fixed-wait": {
-      "count": 9
-    },
     "local/no-wall-clock": {
       "count": 2
     }
@@ -413,7 +395,7 @@
       "count": 19
     },
     "local/no-wall-clock": {
-      "count": 2
+      "count": 1
     }
   },
   "relay/test/improving-plan.test.ts": {
@@ -476,17 +458,9 @@
       "count": 3
     }
   },
-  "relay/test/lead-refresh-route.test.ts": {
-    "local/no-fixed-wait": {
-      "count": 31
-    }
-  },
   "relay/test/lead-start.test.ts": {
     "local/no-fixed-wait": {
       "count": 7
-    },
-    "local/no-wall-clock": {
-      "count": 1
     }
   },
   "relay/test/lead-stop.test.ts": {
@@ -642,11 +616,6 @@
       "count": 2
     }
   },
-  "relay/test/pm-check-keeps.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/pm-seat-backoff.test.ts": {
     "local/no-wall-clock": {
       "count": 1
@@ -679,11 +648,8 @@
     }
   },
   "relay/test/pr-watch.test.ts": {
-    "local/no-fixed-wait": {
-      "count": 19
-    },
     "local/no-wall-clock": {
-      "count": 2
+      "count": 1
     }
   },
   "relay/test/ready.test.ts": {
@@ -711,7 +677,7 @@
   },
   "relay/test/restart.test.ts": {
     "local/no-fixed-wait": {
-      "count": 45
+      "count": 44
     }
   },
   "relay/test/restore-wip.test.ts": {
@@ -892,7 +858,7 @@
   },
   "relay/test/stuck-job-relay.test.ts": {
     "local/no-fixed-wait": {
-      "count": 2
+      "count": 1
     }
   },
   "relay/test/subagents.test.ts": {

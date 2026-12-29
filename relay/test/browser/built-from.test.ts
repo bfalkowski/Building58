@@ -12,7 +12,7 @@ const { office, pageTest } = await import('./page.ts');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-github-'));
 const env = { RELAY_TICKET_STORE: path.join(import.meta.dirname, '..', '..', 'ticket-stores', 'github.js'), RELAY_TICKET_REPO: 't=o/r', GH_CMD: path.join(import.meta.dirname, '..', 'fake-github.ts'), FAKE_GITHUB_DIR: dir, RELAY_TICKET_CACHE_MS: '0', RELAY_TICKET_FULL_READ_MS: '0', RELAY_TICKET_KEY: 'key A' };
 let o;
-test.before(async () => { o = await office({ env }); });
+test.before(async () => { o = await office({ scene: false, env }); });
 test.after(() => { if (o) o.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
 const get = () => o;
 

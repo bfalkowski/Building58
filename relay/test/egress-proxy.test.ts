@@ -162,10 +162,10 @@ test('an upstream that cannot be reached gives 502, not a hang', async () => {
 
 test('the list file holds the hosts the ticket names, and RELAY_ACCESS_TEAM is added to them', () => {
   const hosts = proxy.loadHosts({ RELAY_ACCESS_TEAM: 'https://MyTeam.cloudflareaccess.com/' });
-  for (const h of ['api.anthropic.com', 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'registry.npmjs.org', 'myteam.cloudflareaccess.com']) assert.ok(hosts.has(h), h);
-  assert.strictEqual(hosts.size, 7);
-  assert.strictEqual(proxy.loadHosts({}).size, 6);
-  assert.strictEqual(proxy.loadHosts({ RELAY_ACCESS_TEAM: 'bad host/x' }).size, 6, 'a team that is no host name adds nothing');
+  for (const h of ['api.anthropic.com', 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'registry.npmjs.org', 'ntfy.sh', 'cdn.playwright.dev', 'playwright.download.prss.microsoft.com', 'release-assets.githubusercontent.com', 'myteam.cloudflareaccess.com']) assert.ok(hosts.has(h), h);
+  assert.strictEqual(hosts.size, 11);
+  assert.strictEqual(proxy.loadHosts({}).size, 10);
+  assert.strictEqual(proxy.loadHosts({ RELAY_ACCESS_TEAM: 'bad host/x' }).size, 10, 'a team that is no host name adds nothing');
 });
 
 test('a list that is not host names is refused', () => {
@@ -247,4 +247,35 @@ test('the room forwarder prints a line the proxy appends to EGRESS_LOG in its ow
     child.kill('SIGTERM');
     await new Promise<any>((r) => child.once('exit', r));
   }
+});
+
+function rawAnswer(port, authority) {
+  return new Promise<string>((resolve) => {
+    const s = track(net.connect(port, '127.0.0.1', () => s.write('CONNECT ' + authority + ' HTTP/1.1\r\nHost: ' + authority + '\r\n\r\n')));
+    let got = '';
+    s.on('data', (d) => { got += d; });
+    s.on('close', () => resolve(got));
+    s.on('error', () => {});
+  });
+}
+
+test('a refused session gets one line naming the host, an allowed host gets none, and Health counts the refusal from the log', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'egress-line-'));
+  const file = path.join(dir, 'refused.log');
+  const p = await start({ enforce: true, write: proxy.fileLog(file, 1 << 20) });
+  const refused = await rawAnswer(p.port, 'evil.example:443');
+  assert.match(refused, /^HTTP\/1\.1 403 Egress refused evil\.example:443: the host is not on the list in relay\/egress-hosts\.json/);
+  assert.strictEqual(refused.split('\r\n\r\n')[1].trim().split('\n').length, 1, 'one line in the body');
+  assert.match(refused.split('\r\n\r\n')[1], /^Egress refused evil\.example:443/);
+  const allowed = await connectVia(p.port, 'github.com:443');
+  assert.strictEqual(allowed.status, 200);
+  allowed.s.destroy();
+  await rawAnswer(p.port, 'evil.example:443');
+  await rawAnswer(p.port, 'github.com:22');
+  const health = (await import('../egress-refused.ts')).view({ EGRESS_LOG: file, EGRESS_MODE: 'enforce' }, fs.statSync(file).mtimeMs);
+  assert.strictEqual(health.mode, 'enforce');
+  assert.deepStrictEqual(health.hosts.map((h) => [h.host, h.count]), [['evil.example:443', 2], ['github.com:22', 1]]);
+  assert.deepStrictEqual(health.hosts[1].reasons, ['only port 443']);
+  assert.ok(!health.hosts.some((h) => h.host === 'github.com:443'), 'an allowed host is not listed');
+  p.close();
 });

@@ -13,7 +13,7 @@ fake('../terminal.js', { everyone: () => [], leadOf: () => ({ id: 'lead' }), onE
 fake('../tasks.js', { channels: () => ['t'], list: () => [], events: new (require('events'))() });
 fake('../delivery.js', { pending: () => pending, save: (c, d) => { saved.push(d); pending.splice(0, pending.length, d); }, drop: (c, k) => { const i = pending.findIndex((d) => d.key === k); if (i >= 0) pending.splice(i, 1); }, onStuck() {} });
 let channelOpen = false;
-fake('../failures.js', { rooms: () => (channelOpen ? [{}] : []), leadLines: () => (channelOpen ? ['#failure-browser (browser): blocks PR #1.'] : []) });
+fake('../failures.js', { rooms: () => (channelOpen ? [{ name: 'failure-browser', failure: { key: 'browser' } }] : []), leadLines: () => (channelOpen ? ['#failure-browser (browser): blocks PR #1.'] : []) });
 fake('../config.js', { get: (n) => (n === 'leadCheckMinutes' ? 60 : n === 'leadUnstick' ? channelOpen : false), every() {}, onChange() {} });
 const stuck = require('../stuck.ts');
 const lead = require('../lead-check.ts');

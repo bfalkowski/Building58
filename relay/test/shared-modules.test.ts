@@ -18,7 +18,7 @@ function project(home, name, lock) {
 }
 function stubBun(home, fails) {
   const bin = path.join(home, 'stub-bun'), log = path.join(home, 'stub-bun.log');
-  fs.writeFileSync(bin, '#!/bin/sh\necho "$PWD $@" >> "' + log + '"\n' + (fails ? 'echo "no network" >&2; exit 1\n' : 'mkdir -p node_modules/.bin && : > node_modules/.bin/eslint\n'), { mode: 0o755 });
+  fs.writeFileSync(bin, '#!/bin/sh\necho "$PWD $@" >> "' + log + '"\n' + (fails ? 'echo "no network" >&2; exit 1\n' : 'mkdir -p node_modules/.bin && : > node_modules/.bin/eslint && cp bun.lock node_modules/lock-copy\n'), { mode: 0o755 });
   return { bin, log };
 }
 const runs = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
@@ -38,7 +38,7 @@ test('worktrees link packages the room installed', async (t) => {
     assert.ok(fs.existsSync(path.join(link, '.bin', 'eslint')), 'dev tools are there');
     const b = (await R.call('POST', '/tasks', { title: 'Second', repo })).body.task;
     assert.ok(fs.lstatSync(path.join(b.worktree, 'node_modules')).isSymbolicLink());
-    assert.strictEqual(runs(ok.log).filter((l) => l.startsWith(fs.realpathSync(repo) + ' ') || l.startsWith(repo + ' ')).length, 1, 'one install for two worktrees');
+    assert.strictEqual(runs(ok.log).filter((l) => l.includes(path.join('.git', 'room-modules') + path.sep)).length, 1, 'one install, in a folder of its own, for two worktrees');
     await stop(a); await stop(b);
   });
 
@@ -71,6 +71,11 @@ test('worktrees link packages the room installed', async (t) => {
     const next = (await R.call('POST', '/tasks', { title: 'After', repo })).body.task;
     assert.strictEqual(fs.readFileSync(path.join(repo, 'bun.lock'), 'utf8'), '{"v":6}\n');
     assert.strictEqual(runs(ok.log).length, before + 1, 'one new install');
+    const lockIn = (task) => fs.readFileSync(path.join(task.worktree, 'node_modules', 'lock-copy'), 'utf8');
+    assert.strictEqual(lockIn(first), '{"v":5}\n', 'a running Dev keeps the packages it started on');
+    assert.strictEqual(lockIn(next), '{"v":6}\n');
+    assert.notStrictEqual(fs.realpathSync(path.join(first.worktree, 'node_modules')), fs.realpathSync(path.join(next.worktree, 'node_modules')));
+    assert.strictEqual(fs.readdirSync(path.join(repo, '.git', 'room-modules')).length, 2, 'both folders stay while a worktree links them');
     assert.ok(fs.lstatSync(path.join(next.worktree, 'node_modules')).isSymbolicLink());
     await stop(first); await stop(next);
   });
@@ -100,5 +105,7 @@ test('a failed install links nothing and leaves no stamp', async (t) => {
   assert.ok(!fs.existsSync(path.join(task.worktree, 'node_modules')));
   assert.ok(!fs.existsSync(path.join(repo, 'node_modules', '.room-lock')));
   assert.strictEqual(runs(bad.log).length, 1);
+  assert.ok(task.history.some((h) => h.type === 'note' && /packages are missing.*no network/.test(h.note)), 'a note says so');
+  assert.ok(!fs.existsSync(path.join(repo, '.git', 'room-modules', fs.readdirSync(path.join(repo, '.git', 'room-modules'))[0] || 'x')), 'no half folder');
   await R.call('POST', '/terminals/' + task.worker.terminal + '/stop', {});
 });
