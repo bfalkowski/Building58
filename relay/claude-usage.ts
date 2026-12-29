@@ -12,7 +12,7 @@
 //   limitsOf(input) -> { five_hour: { used_percentage, resets_at }, seven_day: ... } from a status line input, or null
 //   note(limits, now) -> keeps each window that is valid and not past its reset, at the time now; returns true if any was kept
 //   holdProblem({ on, level, view }) -> why a new start is held, or null. Held only while on and a window that is known has used more than level percent;
-//     a window that is not known never holds, so a missing reading starts work as before. Off by default (setting Hold starts above this usage).
+//     a window that is not known never holds, so a missing reading starts work as before. Off by default (settings Hold new starts above a usage level and Hold new starts above this usage). It compares the rounded percent left, so a fraction of a point either way is not counted.
 //   view(now) -> { readAt, fiveHour, sevenDay }; a window is { known: true, leftPercent, resetsAt, readAt } or { known: false }
 //
 // A window is "not known" when nothing was read, when the number is older than STALE_MS, or when its reset time has

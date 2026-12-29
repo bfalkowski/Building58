@@ -42,13 +42,16 @@ test('the switch off, or a window with no reading, holds nothing', () => {
   assert.strictEqual(usage.holdProblem({ on: true, level: 80, view: null }), null);
 });
 
-test('a start above the level is refused with usage_hold, and not when the switch is off', async (t) => {
+test('a Lead start above the level is refused with usage_hold, and not an own start or when the switch is off', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   reading(95, null);
-  const [code, out] = await tasks.create('c', { title: 'Something', repo: '/nowhere' }, { log() {} });
+  const lead = { lead: true, starts: 1 };
+  const [code, out] = await tasks.create('c', { title: 'Something', repo: '/nowhere', lead }, { log() {} });
   assert.strictEqual(code, 409);
   assert.strictEqual(out.error, 'usage_hold');
+  const [, own] = await tasks.create('c', { title: 'Something', repo: '/nowhere' }, { log() {} });
+  assert.notStrictEqual(own.error, 'usage_hold');
   settings.usageHold = false;
-  const [, again] = await tasks.create('c', { title: 'Something', repo: '/nowhere' }, { log() {} });
+  const [, again] = await tasks.create('c', { title: 'Something', repo: '/nowhere', lead }, { log() {} });
   assert.notStrictEqual(again.error, 'usage_hold');
 });
