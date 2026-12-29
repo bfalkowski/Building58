@@ -12,7 +12,7 @@
 // the file's whole group at once, so no Chromium outlives its file (T-1226). That also ends what a file
 // left behind in its group before the held-output check below can see it. Only a process in a group of
 // its own still fails that check.
-// Each file is told TEST_LOAD, the files run per core rounded up, and until (relay/test/helpers.ts) lengthens its limit by it (T-2303).
+// Each file is told TEST_LOAD, the files run per core rounded up, and until (relay/test/helpers.ts) lengthens its limit by it, and so does the per-test timeout (T-2303).
 // Browser files share the room's 4 browser slots (relay/test/browser/budget.js), which run.js tells each
 // file about as BROWSER_SLOTS. In the room a run of only browser files uses 3 files at a time, not 6,
 // unless TEST_JOBS says otherwise, so two runs together fit in the 4 slots. A file that waits for a slot
@@ -88,7 +88,7 @@ function runOne(file) {
     // Its own process group, so a file that runs out of time is stopped with every process it started.
     // Those hold its output open, and the file is not over until they let go. Windows has no groups.
     const group = process.platform !== 'win32';
-    const child = spawn(RUNNER, ['test', '--timeout=120000', '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, TEST_RUN_ID: RUN_ID, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', TEST_LOAD: String(LOAD), BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
+    const child = spawn(RUNNER, ['test', '--timeout=' + 120000 * LOAD, '--preload', path.join(import.meta.dirname, 'orphan-guard.js'), '--preload', path.join(import.meta.dirname, 'clock-shift.js'), file], { env: { ...env, TEST_RUN_ID: RUN_ID, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, TEST_SLOTS: '0', TEST_LOAD: String(LOAD), BROWSER_SLOTS: String(BROWSER_SLOTS) }, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     if (group) running.add(child.pid);
     child.stdout.on('data', (d) => { out += d; watchWait(); });
     child.stderr.on('data', (d) => { out += d; watchWait(); });
