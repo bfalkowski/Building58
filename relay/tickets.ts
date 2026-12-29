@@ -32,6 +32,7 @@
 // The status a ticket with a task should have, when a list follows its tasks, is relay/ticket-follow-plan.ts. A cleaned task prints SETTLED ticket:cleaned:<id> when its ticket is done.
 //
 // With RELAY_TICKET_STORE=jira (or a path to relay/ticket-stores/jira.ts) the store is wrapped by relay/jira-outbox.ts, which keeps the room working and queues writes while Jira does not answer.
+// Jira comments for evidence (when the PR opens and at each reviewed head), each review verdict (hooks.reviewVerdict) and the CI line at the merge are sent by the same commentOnJira (ticket 2257, part 2).
 // With the Jira store the room also comments on the ticket at each change of its task's state (relay/jira-comments.ts), and also while Jira is the mirror (RELAY_TICKET_MIRROR=jira), through the mirror queue.
 // With RELAY_TICKET_MIRROR=jira each write to the store is also queued for a second store (relay/ticket-mirror.ts, ticket 2150). The room reads only the first.
 //
@@ -184,9 +185,23 @@ if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 function commentOnJira(sink) {
   const comments = jiraComments.create({ store: sink, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
+  const prOf = async (task) => {
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '')) return null;
+    try { const got = await gh(['pr', 'view', task.pr, '--json', 'body,headRefOid,statusCheckRollup'], task.repo); return got.out ? JSON.parse(got.out) : null; } catch (e) { return null; }
+  };
+  const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); };
+  const merged = async (channel, task) => {
+    const pr = await prOf(task);
+    if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
+  };
   hooks.taskEvents.on('created', comment('created'));
-  hooks.taskEvents.on('pr', comment('pr'));
-  hooks.taskEvents.on('state', comment('state'));
+  hooks.taskEvents.on('pr', (channel, task) => { comment('pr')(channel, task); evidence(channel, task).catch(() => {}); });
+  hooks.taskEvents.on('state', (channel, task) => { comment('state')(channel, task); if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) merged(channel, task).catch(() => {}); });
+  hooks.reviewVerdict((channel, pr, v) => {
+    const task = tasks.list(channel).find((x) => x.pr === pr);
+    if (!task) return;
+    evidence(channel, task, v.commit).then(() => comments.review(channel, task, v)).catch(() => {});
+  });
 }
 if (outbox) commentOnJira(store);
 const updateOf = store.update.bind(store);
