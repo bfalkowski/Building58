@@ -45,6 +45,10 @@ import * as gh from './gh.ts';
 import * as ticketsModule from './tickets.ts';
 import * as skillsModule from './skills.ts';
 import * as rulesModule from './rules.ts';
+import * as seatReceipt from './seat-receipt.ts';
+import * as lessonsModule from './lessons.ts';
+import { keeper } from './brief-parts.ts';
+import type { Piece } from './brief-parts.ts';
 import * as worktrees from './worktrees.ts';
 import * as history from './ticket-history.ts';
 import { claim } from './lockfile.ts';
@@ -312,8 +316,12 @@ async function make(channel, body, ctx, ask?) {
   if (pr) noteReviewer(channel, pr, started.body.id, body.by === 'Lead' ? 'Lead' : body.auto ? 'automatic review' : 'you');
   const skills = skillsModule;
   const first = pr ? skills.start('reviewer', { repo: top, any: true }) : null;
-  const typed = prompt && pr ? await promptFor(channel, pr, c.commit, first, prompt, top, ask ? askOf(channel) : '') : prompt;
-  if (typed) delivery.promptOnce(channel, started.body.id, typed, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); });
+  const sink: Piece[] = [];
+  const typed = prompt && pr ? await promptFor(channel, pr, c.commit, first, prompt, top, ask ? askOf(channel) : '', sink) : prompt;
+  if (typed) {
+    if (pr) seatReceipt.record(started.body.sessionId, 'reviewer', sink, { repo: top, lessons: lessonsOf(body.lessons) });
+    delivery.promptOnce(channel, started.body.id, typed, seatReceipt.done(started.body.sessionId, (problem) => { if (problem) ctx.log('The review of ' + pr + ' did not get its prompt: ' + problem); }));
+  }
   return [201, Object.assign({}, started.body, { checkout: view(channel, c) })];
 }
 const PM_NOTES = {
@@ -322,8 +330,10 @@ const PM_NOTES = {
   unreachable: (c, r) => r + ' could not be reached, so it may be behind.',
   has_local_commits: (c, r) => 'it has commits that ' + r + ' does not.'
 };
-function reviewPrompt(first, prompt, read, top, ask) {
-  return skillsModule.startWith(first, prompt + read + skillsModule.brief('reviewer', { repo: top, started: first }).trimEnd() + rulesModule.brief().trimEnd() + ask);
+const lessonsOf = (ids) => (Array.isArray(ids) ? lessonsModule.list().filter((l) => ids.includes(l.id)) : []);
+function reviewPrompt(first, prompt, read, top, ask, sink?: Piece[]) {
+  const kept = keeper(sink);
+  return skillsModule.startWith(first, kept('prompt', prompt) + kept('read', read) + kept('skills', skillsModule.brief('reviewer', { repo: top, started: first }).trimEnd()) + kept('rules', rulesModule.brief().trimEnd()) + kept('ask', ask));
 }
 async function forPm(channel, { top, base, title, cols = undefined, rows = undefined, standing = undefined }, ctx) {
   making++;
@@ -369,9 +379,9 @@ async function ticketOf(channel, pr) {
   return cleanTicket(t);
 }
 const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
-async function promptFor(channel, pr, commit, first, prompt, top, ask) {
+async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[]) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  return fitPrompt(ticket, (limit) => reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask));
+  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask, sink); });
 }
 function fitPrompt(ticket, build) {
   let limit = 3000, typed = build(limit);

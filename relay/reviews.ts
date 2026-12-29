@@ -187,7 +187,7 @@ async function firstReview(channel, pr, held) {
   c.prs[pr] = { count: 1, head: null, pending: null, waits: false, from: held.from };
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text });
+  const out = await startReview(channel, { from: held.from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (out.ok) { startedNews(channel, out, 'a review of PR ' + number(pr)); return; }
   const rec = c.prs[pr];
@@ -254,7 +254,7 @@ async function followUp(channel, pr, from) {
     prompt = base + await history(channel, pr, base.length);
     if (prompt.length > terminal.MAX_PROMPT) prompt = base;
   } finally { briefing.delete(key); }
-  const out = await startReview(channel, { from, pr, prompt, unlessAt: p.again || p.same ? undefined : rec.head });
+  const out = await startReview(channel, { from, pr, prompt, lessons: lessons.ids, unlessAt: p.again || p.same ? undefined : rec.head });
   if (out.ok && !out.unchanged) noteLessons(channel, pr, 'follow-up review', lessons.ids);
   if (out.ok && !out.unchanged) { startedNews(channel, out, 'a follow-up review of PR ' + number(pr)); return; }
   if (!p.again) rec.count = Math.max(0, rec.count - 1);
@@ -657,7 +657,7 @@ async function leadReview(channel, body, agent) {
   delete rec.first; rec.pending = null; rec.why = null;
   save();
   const lessons = lessonsFor(channel, pr);
-  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, by: 'Lead' });
+  const out = await startReview(channel, { from, pr, prompt: prBrief(pr) + hooks.autopilotView.fn.ask(channel) + lessons.text, lessons: lessons.ids, by: 'Lead' });
   if (out.ok) noteLessons(channel, pr, 'review', lessons.ids);
   if (!out.ok) {
     if (fresh && !rec.head && c.prs[pr] === rec) delete c.prs[pr];
