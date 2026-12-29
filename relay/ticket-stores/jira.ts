@@ -303,7 +303,8 @@ function open(options?) {
   }
   async function lookTiming() {
     if (timingLooked) return;
-    const all = (await call('GET', '/field')) || [];
+    let all: any = [];
+    try { all = (await call('GET', '/field')) || []; } catch (e) { if (e && (e.down || e.status === 401)) throw e; }
     const hit = (Array.isArray(all) ? all : []).find((x) => x && sameName(x.name, START_FIELD) && x.schema && x.schema.type === 'date');
     startId = hit ? String(hit.id) : null;
     try { const c = await call('GET', '/configuration'); timeOn = !!c && c.timeTrackingEnabled === true; } catch (e) { if (e && (e.down || e.status === 401)) throw e; timeOn = false; }
@@ -583,10 +584,11 @@ function open(options?) {
       const want = workerOf(ticket), have = (f && typeof f[agentId] === 'string' && f[agentId]) || null;
       if (have !== want) fields[agentId] = want;
     }
+    if (ticket.startedAt && !Number.isFinite(Date.parse(ticket.startedAt))) delete ticket.startedAt;
     if (ticket.status === 'started' && !ticket.startedAt) ticket.startedAt = new Date(clock()).toISOString();
     if (Object.keys(fields).length) await call('PUT', '/issue/' + key, { fields });
     if (startId && ticket.status === 'started' && !(f && f[startId])) await tolerate('the start date of ' + key, () => call('PUT', '/issue/' + key, { fields: { [startId as string]: String(ticket.startedAt).slice(0, 10) } }));
-    if (timeOn && ticket.status === 'done' && ticket.startedAt && !ticket.workLogged && before && before.status !== 'done') {
+    if (timeOn && ticket.status === 'done' && ticket.startedAt && !ticket.workLogged) {
       const spent = Math.max(60, Math.round((clock() - Date.parse(ticket.startedAt)) / 60000) * 60);
       const logged = await tolerate('the work logged on ' + key, async () => {
         const there = await call('GET', '/issue/' + key + '/worklog');
