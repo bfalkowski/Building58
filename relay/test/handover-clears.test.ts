@@ -17,9 +17,11 @@ test('stalled clears after a push, not before', () => {
 test('stalled clears when a review was posted since, with no push', () => {
   assert.match(check('stalled', pr(), { review: 'merge' }), /^a review of PR 7 was posted with the verdict merge$/);
 });
-test('ci-red clears when CI is green on a newer head, not on the same head or a red one', () => {
+test('ci-red clears when CI is green on the head (newer or the same), not on a red, running or empty same head', () => {
   assert.match(check('ci-red', pr({ headRefOid: NEW })), /^CI is green on bbbbbbb/);
-  assert.strictEqual(check('ci-red', pr()), null);
+  assert.match(check('ci-red', pr()), /^CI is green on aaaaaaa, the same commit that failed: it is green now$/, 'the same commit, green after a rerun');
+  for (const [what, rollup] of [['red', red], ['running', [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '' }]], ['no checks', []]] as any[]) assert.strictEqual(check('ci-red', pr({ statusCheckRollup: rollup })), null, 'the same commit, ' + what);
+  assert.strictEqual(check('ci-red', pr({ state: 'CLOSED' })), null, 'closed');
   assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: red })), null);
   assert.match(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: [] })), /^CI is running on bbbbbbb, a newer commit than the one that failed$/, 'a newer commit in CI');
   assert.strictEqual(check('ci-red', pr({ headRefOid: OLD, statusCheckRollup: [] })), null, 'the same commit, CI running again');

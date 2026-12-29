@@ -32,6 +32,7 @@ const LEFT = 'Its Dev stopped, but its checkout has uncommitted changes, so the 
 const specs = [
   { id: 'ci-new', n: 1, reason: 'ci-red', why: 'CI failed on the reviewed commit.', head: OLD, now: NEW, rollup: [], stays: false },
   { id: 'ci-same', n: 2, reason: 'ci-red', why: 'CI failed on the reviewed commit.', head: OLD, now: OLD, rollup: [], stays: true },
+  { id: 'ci-same-green', n: 8, reason: 'ci-red', why: 'CI failed on the reviewed commit.', head: OLD, now: OLD, rollup: GREEN, stays: false },
   { id: 'main-green', n: 3, reason: 'stalled', why: STALL, head: OLD, now: OLD, rollup: GREEN, main: 'green', stays: false },
   { id: 'main-red', n: 4, reason: 'stalled', why: STALL, head: OLD, now: OLD, rollup: GREEN, main: 'red', stays: true },
   { id: 'left-scratch', n: 5, reason: 'work-left-out', why: LEFT, rollup: GREEN, checkout: 'scratch', stays: false },
@@ -76,9 +77,10 @@ test('one pass moves back each hand-over whose reason ended, and leaves each who
   for (const s of specs) assert.strictEqual(!!after[prUrl(s.n)].handedOver, s.stays, s.id + ' hand-over');
   const notes = saved().notes.map((n) => n.text);
   assert.ok(notes.some((n) => /^T-ci-new is back from Waiting on you: CI is running on bbbbbbb/.test(n)));
+  assert.ok(notes.some((n) => /^T-ci-same-green is back from Waiting on you: CI is green on aaaaaaa, the same commit that failed/.test(n)));
   assert.ok(notes.some((n) => /^T-main-green is back from Waiting on you: main is green again\.$/.test(n)));
   assert.ok(notes.some((n) => /^T-left-scratch is back from Waiting on you: its Dev's checkout has no uncommitted change to a tracked file now\.$/.test(n)));
-  assert.strictEqual(notes.length, 4);
+  assert.strictEqual(notes.length, 5);
 });
 
 test('a second pass changes nothing more, and the ones that held still hold', async () => {
