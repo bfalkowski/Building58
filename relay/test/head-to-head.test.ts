@@ -256,6 +256,8 @@ test('the reviewer plan wants a set, and the second brief is blind and names the
   const task = { reviewTrial: h2h.trialOf(ok) };
   assert.ok(h2h.isTrial(task));
   assert.ok(!h2h.isTrial({ headToHead: { id: 'x' } }));
+  assert.ok(h2h.blindFor(task).includes('Do not read other reviews'), 'the counted reviewer of a trial is told to stay blind');
+  assert.strictEqual(h2h.blindFor({ pr: 'p' }), '', 'a plain task is told nothing');
   const body = h2h.trialBody(task, { pr: 'p', prompt: 'Review it.' });
   assert.strictEqual(body.info, true);
   assert.strictEqual(body.set, 'theirs');

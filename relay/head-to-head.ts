@@ -48,9 +48,10 @@ const sideOf = (p: Plan, n: number) => ({ id: p.id, side: SIDES[n], role: p.role
 const trialOf = (p: Plan) => ({ id: p.id, set: p.set });
 const isTrial = (task) => !!task && !!task.reviewTrial && typeof task.reviewTrial.set === 'string';
 const trialBody = (task, body) => ({ ...body, set: task.reviewTrial.set, info: true, prompt: INFO_MARK + ' Start your review with that sentence.' + BLIND + ' ' + body.prompt });
+const blindFor = (task) => (isTrial(task) ? BLIND.trim() + ' ' : '');
 const isInfo = (t) => !!t && t.info === true;
 const isSide = (task) => !!task && !!task.headToHead && typeof task.headToHead.id === 'string';
 const step = (task) => (isSide(task) ? { act: 'person', reason: 'head-to-head', cond: 'head-to-head', why: WHY } : null);
 const pairOf = (list, task) => (isSide(task) ? list.filter((t) => isSide(t) && t.headToHead.id === task.headToHead.id) : []);
 
-export { plan, sideOf, trialOf, isTrial, trialBody, isInfo, INFO_MARK, BLIND, isSide, step, pairOf, WHY, SIDES };
+export { plan, sideOf, trialOf, isTrial, trialBody, blindFor, isInfo, INFO_MARK, BLIND, isSide, step, pairOf, WHY, SIDES };
