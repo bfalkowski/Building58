@@ -47,6 +47,10 @@
     "made": 166,
     "caught": 113
   },
+  "relay/host-load-plan.ts": {
+    "made": 39,
+    "caught": 33
+  },
   "relay/improving-plan.ts": {
     "made": 260,
     "caught": 211
