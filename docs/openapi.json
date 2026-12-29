@@ -4539,7 +4539,7 @@
           "Shadow"
         ],
         "summary": "Get shadow",
-        "description": "Shadow mode (article 5): for rungs 3, 4 and 5, whether the shadow is on (on), whether it records now (active: on while the rung is off), since when, whether a source decides for the rung (built), and the agreement so far: for each rung and ticket kind, matches, misses, wrongMoves and cases. window is the minutes Shadow window allows. Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "description": "Shadow mode (article 5): for rungs 3, 4 and 5, whether the shadow is on (on), whether it records now (active: on while the rung is off), since when, and the agreement so far: for each rung and ticket kind, matches, misses, wrongMoves and cases. window is the minutes Shadow window allows. Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
         "operationId": "getShadow",
         "x-tokens": [],
         "responses": {
@@ -4575,7 +4575,7 @@
           "Shadow"
         ],
         "summary": "Set shadow",
-        "description": "Turn the shadow of one rung on or off: {\"rung\": 5, \"on\": true}. Shadow never acts: it records what the rung would start or merge and compares it with what the person does. 409 rung_on while the rung itself is on, 409 not_built for rungs 3 and 4 until the Lead's answers exist (ticket 1607). Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
+        "description": "Turn the shadow of one rung on or off: {\"rung\": 5, \"on\": true}. Shadow never acts: it records what the rung would start or merge and compares it with what the person does. 409 rung_on while the rung itself is on. Rungs 3 and 4 are answered by the Lead at its heartbeat (POST /shadow/answer). Only the person. A session's token gets 403.\n\nTokens: the relay key only.",
         "operationId": "setShadow",
         "x-tokens": [],
         "responses": {
@@ -4611,6 +4611,57 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ShadowSwitch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/channels/{channel}/shadow/answer": {
+      "post": {
+        "tags": [
+          "Shadow"
+        ],
+        "summary": "Answer shadow",
+        "description": "The Lead's answer to the shadow question of its heartbeat: {\"rung\": 3, \"id\": \"T-5\"} for the approved Ready ticket it would start next, {\"rung\": 4, \"id\": \"<PR link>\"} for the open PR it would merge. It records a decision and does nothing else: no task starts, no card moves, nothing merges. 409 not_active when that rung's shadow is not active, 409 not_approved for a ticket that is not approved and Ready, 409 started for a ticket with a task, 409 not_open_pr for a PR no open task holds. Only the Lead's token. Others get 403.\n\nTokens: the relay key, and the token of the Lead. A route a token reaches can still refuse it, as the description says.",
+        "operationId": "answerShadow",
+        "x-tokens": [
+          "the Lead"
+        ],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
               }
             }
           }
@@ -13289,9 +13340,6 @@
                     "string",
                     "null"
                   ]
-                },
-                "built": {
-                  "type": "boolean"
                 }
               },
               "required": [
@@ -13300,8 +13348,7 @@
                 "moves",
                 "on",
                 "active",
-                "since",
-                "built"
+                "since"
               ],
               "additionalProperties": true
             }

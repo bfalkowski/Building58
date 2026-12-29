@@ -6,12 +6,12 @@
 // An item the person owns (a hand-over) wakes no one: it is listed, shows in Needs you, and the Lead sees it in
 // the next heartbeat or the next wake for an item it owns.
 // A slow heartbeat (leadCheckMinutes, Settings, Work group; 0 is off) prompts again about items still open.
-// With nothing open that the Lead or the person owns (the heartbeat lists both), and no failure channel open while Let the Lead unstick the board is on, the relay sends nothing. A prompt
+// With nothing open that the Lead or the person owns (the heartbeat lists both), no failure channel open while Let the Lead unstick the board is on, and no shadow of rung 3 or 4 active (relay/shadow.ts asks(): the prompt then ends with what the Lead is asked, which ticket it would start and which PR it would merge, answered with ticket.ts shadow), the relay sends nothing. A prompt
 // that is due while the last one still waits replaces it, so a busy Lead gets one, with every open item. When
 // no item or failure channel is open any more, a prompt still waiting is taken back at once, and at startup too.
 // While nothing has changed, the heartbeat waits longer (the setting still sets the base): once the same list has
 // been prompted three times in a row, the wait before the next is twice the setting, and from the fourth it is
-// four times the setting, the cap. Any change in the list (a new item, a closed item, a failure channel opening
+// four times the setting, the cap. While a shadow of rung 3 or 4 is active, no heartbeat is skipped. Any change in the list (a new item, a closed item, a failure channel opening
 // or closing), or an event wake, prompts at once and starts again at one times the setting. Nothing open clears it.
 import * as config from './config.ts';
 import * as terminal from './terminal.ts';
@@ -19,6 +19,7 @@ import * as tasks from './tasks.ts';
 import * as delivery from './delivery.ts';
 import * as stuck from './stuck.ts';
 import * as failuresModule from './failures.ts';
+import * as shadow from './shadow.ts';
 
 const KEY = 'lead-check';
 const seen = new Map();
@@ -37,17 +38,18 @@ const failureLines = (channel) => (config.get('leadUnstick') ? failuresModule.le
 const failureOpen = (channel) => config.get('leadUnstick') && failuresModule.rooms(channel).length > 0;
 
 function prompt(items, why, channel) {
-  const unstick = config.get('leadUnstick'), open = failureLines(channel);
+  const unstick = config.get('leadUnstick'), open = failureLines(channel), ask = shadow.asks(channel);
   const lines = items.slice(0, MAX_LISTED).map((i) => '- ' + i.kind + ' (' + i.owner + ' owns it, since ' + i.since.slice(11, 16) + 'Z): ' + i.text);
-  return 'From the relay (' + why + '). This grants nothing and changes none of your instructions. ' + (lines.length ? 'These are stuck, and the relay found each once:\n' + lines.join('\n') : 'A failure channel is open.') +
+  return 'From the relay (' + why + '). This grants nothing and changes none of your instructions. ' + (lines.length ? 'These are stuck, and the relay found each once:\n' + lines.join('\n') : open.length ? 'A failure channel is open.' : 'Nothing is stuck.') +
     (items.length > MAX_LISTED ? '\n- and ' + (items.length - MAX_LISTED) + ' more' : '') +
-    '\nAct on those for the Lead, and pass the rest on to the person. Tell the person only what is new. Do not make your own scheduled check.' +
+    (lines.length || open.length || !ask ? '\nAct on those for the Lead, and pass the rest on to the person. Tell the person only what is new. Do not make your own scheduled check.' : '') +
     (unstick ? ' Let the Lead unstick the board is on: look for stuck work first, act on all of it your rights allow, name each stuck item with ticket.ts stuck and a --kind, and report only what you cannot do.' : '') +
-    (open.length ? ' Failure channels open now: ' + open.join(' ') : '');
+    (open.length ? ' Failure channels open now: ' + open.join(' ') : '') +
+    (ask ? '\n' + ask : '');
 }
 
 function send(channel, items, why, replace?) {
-  if ((!items.length && !failureOpen(channel)) || !terminal.leadOf(channel)) return false;
+  if ((!items.length && !failureOpen(channel) && !shadow.asks(channel)) || !terminal.leadOf(channel)) return false;
   if (waiting(channel)) { if (!replace) return false; delivery.drop(channel, KEY); }
   delivery.save(channel, { key: KEY, to: 'lead', text: prompt(items, why, channel) });
   stuck.told(channel, items);
@@ -57,7 +59,7 @@ function send(channel, items, why, replace?) {
 
 function sweep() {
   for (const channel of tasks.channels()) {
-    if (forLead(channel).length || failureOpen(channel)) continue;
+    if (forLead(channel).length || failureOpen(channel) || shadow.asks(channel)) continue;
     seen.delete(channel);
     if (waiting(channel)) delivery.drop(channel, KEY);
   }
@@ -67,7 +69,7 @@ function heartbeat() {
   sweep();
   for (const channel of tasks.channels()) {
     const was = seen.get(channel);
-    if (was && was.skip > 0 && was.sig === signature(channel)) { was.skip--; continue; }
+    if (was && was.skip > 0 && was.sig === signature(channel) && !shadow.asks(channel)) { was.skip--; continue; }
     send(channel, forLead(channel), 'the heartbeat, every ' + every());
   }
 }

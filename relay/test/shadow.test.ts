@@ -19,10 +19,10 @@ test('the switch is off by default, refused while the rung is on, and a session\
   t.after(() => R.stop());
   const repo = makeRepo(R.home);
   const first = (await R.call('GET', '/shadow')).body;
-  assert.deepStrictEqual(first.rungs.map((r) => [r.rung, r.on, r.active, r.built]), [[3, false, false, false], [4, false, false, false], [5, false, false, true]]);
+  assert.deepStrictEqual(first.rungs.map((r) => [r.rung, r.on, r.active]), [[3, false, false], [4, false, false], [5, false, false]]);
   assert.strictEqual((await R.call('POST', '/shadow', { rung: 2, on: true })).status, 400, 'rung 2 is not a rung of shadow');
-  assert.strictEqual((await R.call('POST', '/shadow', { rung: 3, on: true })).body.error, 'not_built');
-  assert.strictEqual((await R.call('POST', '/shadow', { rung: 4, on: true })).body.error, 'not_built');
+  assert.strictEqual((await R.call('POST', '/shadow', { rung: 3, on: true })).status, 200);
+  assert.strictEqual((await R.call('POST', '/shadow', { rung: 3, on: false })).status, 200);
 
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const refused = await R.call('POST', '/shadow', { rung: 5, on: true });

@@ -141,6 +141,12 @@
 // free, the session ends), and logs a not-needed jam by the relay. The ticket stays started with a close proposal, and
 // closes as not needed when the person (or the PM at PM trust Close and merge) approves it; a decline puts the task back:
 //   bun relay/ticket.ts not-needed T-5 --commit 7db2737 --why 'T-154 fixed it on main'
+// Only the Lead answers a shadow question (shadow mode, rungs 3 and 4, relay/shadow.ts). While the person's shadow of rung 3 or 4
+// is on, the heartbeat asks which approved Ready ticket you would start next and which open PR you would merge. You answer with:
+//   bun relay/ticket.ts shadow start T-5                                     (rung 3: an approved Ready ticket with no task)
+//   bun relay/ticket.ts shadow merge https://github.com/owner/repo/pull/12   (rung 4: an open PR of a task of this room)
+// The command only records your answer, to be compared with what the person does. It starts no task, moves no card and merges
+// nothing, and your rights stay as the person set them. It is refused for a ticket that is not approved and Ready, and when no shadow is on.
 // Only a session you made the Lead, while you have turned on Let the Lead unstick the board, can work stuck items.
 // The relay counts passes: an item named on three passes in a row with no action goes on Needs you with your reason:
 //   bun relay/ticket.ts stuck https://github.com/owner/repo/pull/12 --why 'Green for an hour, and no review is running' --kind no-first-review
@@ -556,6 +562,12 @@ async function main() {
     else console.log('Marked ' + r.pr + ' ready to merge at ' + r.head.slice(0, 7) + ': ' + r.comment + '. Who merges: ' + r.who + ' A new commit takes the "' + r.label + '" label off.');
     return 0;
   }
+  if (cmd === 'shadow' && (args[0] === 'start' || args[0] === 'merge') && args.length === 2) {
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/shadow/answer'), { method: 'POST', headers, body: JSON.stringify({ rung: args[0] === 'start' ? 3 : 4, id: args[1] }) })).json();
+    if (!r.ok) { console.error(r.message); return 1; }
+    console.log(r.message);
+    return 0;
+  }
   if (cmd === 'stuck' && args[0]) {
     const f = flags(args.slice(1));
     if (f.rest.length || !f.why || !f.kind) { console.error('Use: ticket.ts stuck <PR link or ticket id> --why \'what you saw, and what you will do or why you cannot\' --kind no-first-review'); return 1; }
@@ -711,7 +723,7 @@ async function main() {
     console.log('Moved: ' + moved.id + '  ' + (r.ticket ? moved.status : moved.state) + (r.ticket && r.ticket.pr ? '  ' + r.ticket.pr : ''));
     return 0;
   }
-  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts jira-audit [N] (with the Jira settings in the environment), or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 and ticket.ts merge-pr <PR> --why text (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low] [--kind KIND --why text, at PM trust Close and merge, on a Triage ticket with no kind], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, ticket.ts clear-hold T-7 (only after its look again date), each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md, or for the acceptance runner: ticket.ts accept-report < run.json');
+  console.error('Use: ticket.ts create "Title" [--body text | --body - | --body-file path] [--priority high|normal|low] [--blocked-by ID,ID] [--shapes ID,ID], or: ticket.ts jira-audit [N] (with the Jira settings in the environment), or: ticket.ts gate <PR> <finding> fix|follow-up, ticket.ts list, ticket.ts show T-1, ticket.ts note T-1 --body -, ticket.ts not-needed T-1 --commit <sha> --why text, ticket.ts chat [T-1], ticket.ts post T-1 "text", or for a reviewer: ticket.ts verdict merge|fix, or for the Lead: ticket.ts shadow start|merge <id> (only records), ticket.ts floor, ticket.ts tired, ticket.ts move T-1 ready, ticket.ts tasks, ticket.ts task 63e175 in_review, ticket.ts start T-1, ticket.ts stop Theo, ticket.ts end-job Theo [pid], ticket.ts ready (run it bare to see how), ticket.ts review <PR link>, ticket.ts fix T-1 and ticket.ts merge-pr <PR> --why text (with Let the Lead merge on), or for the PM or Lead: ticket.ts edit T-1 [--title text] [--body text | --body - | --body-file path] [--priority high|normal|low] [--kind KIND --why text, at PM trust Close and merge, on a Triage ticket with no kind], ticket.ts replace T-10 --by T-18,T-19, ticket.ts merge T-24 --into T-8, ticket.ts close T-5, ticket.ts blockers T-19 --blocked-by T-18, ticket.ts clear-hold T-7 (only after its look again date), each with --why text, or for a PM or Lead the person let set the order: ticket.ts priority T-5 high, ticket.ts order T-5 --before T-4 (or --after T-4), or for the Lead while the person lets it unstick the board: ticket.ts stuck <PR> --why text --kind <jam kind>, ticket.ts jam <kind> --fix text, ticket.ts rerun <PR>, ticket.ts tell <name> "text" [--kind <jam kind>], ticket.ts bring-back <task>, ticket.ts hand-back <task>, ticket.ts stop-command <name> [pid], ticket.ts failures, ticket.ts failure <check> <PR>,<PR>, ticket.ts failure-ticket <channel> <ticket>, or for the COO: ticket.ts measures, ticket.ts report < report.md, or for the security officer: ticket.ts access, ticket.ts access-report < report.md, or for the acceptance runner: ticket.ts accept-report < run.json');
   return 1;
 }
 main().then((code) => { process.exitCode = code; }, (e) => { console.error('The relay did not answer: ' + e.message); process.exitCode = 1; });

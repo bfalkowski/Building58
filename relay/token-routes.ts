@@ -18,6 +18,7 @@ function tokenReaches(agent, method, rest, seat?) {
     (agent.board && ((method === 'GET' && rest === '/tasks') || (method === 'POST' && (rest === '/floor/stop' || rest === '/floor/end-job' || /^\/(tasks|tickets)\/[^/]+\/move$/.test(rest))))) ||
     (agent.lead && agent.starts > 0 && method === 'POST' && /^\/tickets\/[^/]+\/start$/.test(rest)) ||
     (agent.lead && method === 'POST' && rest === '/ready') ||
+    (agent.lead && method === 'POST' && rest === '/shadow/answer') ||
     (agent.lead && method === 'POST' && /^\/(jams|stuck|rerun|failures)$/.test(rest)) ||
     (agent.lead && method === 'POST' && /^\/lead\/(tell|bring-back|hand-back|stop-command)$/.test(rest)) ||
     (agent.lead && method === 'POST' && /^\/failures\/[\w-]{1,64}\/tickets$/.test(rest)) ||

@@ -60,7 +60,7 @@ async function reviewedPr(t, env) {
     writeAnswers(ghDir, JSON.stringify(held));
   };
   const row = async () => (await R.call('GET', '/shadow')).body.agreement.find((a) => a.rung === 5 && a.kind === 'all');
-  return { R, tasks, merges, setPr, row };
+  return { R, repo, tasks, merges, setPr, row };
 }
 
 test('a PR the rung would merge is recorded and not merged, and counts a wrong move when the person does not merge it in time', async (t) => {
@@ -82,4 +82,27 @@ test('closing a PR the rung would merge counts a wrong move at once', async (t) 
   o.setPr({ state: 'CLOSED' });
   await until(async () => (await o.row()) && (await o.row()).wrongMoves === 1, 'a wrong move for the close');
   assert.deepStrictEqual(lines(o.R.home).filter((l) => l.k === 'case').map((l) => [l.move, l.result]), [['merge', 'wrong']]);
+});
+
+test('the Lead answers for rung 4 with an open PR: it is recorded, nothing merges, and a PR no task holds or a session that is not the Lead is refused', async (t) => {
+  const o = await reviewedPr(t, {});
+  const lead = (await o.R.call('POST', '/terminals', { cwd: o.repo })).body;
+  await o.R.hook({ hook_event_name: 'UserPromptSubmit', session_id: lead.sessionId.slice(0, 12), title: '' });
+  assert.strictEqual((await o.R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(lead.sessionId); } catch (e) { return null; } }, 'the Lead token') };
+  const answer = (id, who) => o.R.call('POST', '/shadow/answer', { rung: 4, id }, who);
+  assert.strictEqual((await answer(PR, token)).body.error, 'not_active', 'no shadow of rung 4 is on yet');
+  assert.strictEqual((await o.R.call('POST', '/shadow', { rung: 4, on: true })).status, 200);
+  const other = (await o.R.call('POST', '/terminals', { cwd: o.repo })).body;
+  const otherToken = { 'X-Office-Token': await until(() => { try { return sessionToken(other.sessionId); } catch (e) { return null; } }, 'the token') };
+  assert.strictEqual((await answer(PR, otherToken)).status, 403, 'a session that is not the Lead');
+  const refused = await answer('https://github.com/acme/widgets/pull/99', token);
+  assert.deepStrictEqual([refused.status, refused.body.error], [409, 'not_open_pr']);
+  const state = (await o.tasks())[0].state;
+  const ok = await answer('7', token);
+  assert.deepStrictEqual([ok.status, ok.body.recorded, ok.body.id], [200, true, PR]);
+  assert.strictEqual((await answer(PR, token)).body.recorded, false, 'the same answer is recorded once');
+  assert.deepStrictEqual(lines(o.R.home).filter((l) => l.k === 'decision').map((l) => [l.rung, l.move, l.id]), [[4, 'merge', PR]]);
+  assert.strictEqual(o.merges(), 0, 'nothing merged');
+  assert.strictEqual((await o.tasks())[0].state, state, 'no card moved');
 });
