@@ -12,7 +12,7 @@
 // A session taken back as working is checked first (turnEndedWhileAway, relay/turn-ended.ts): if its transcript's last turn
 // ended, or its screen shows its idle prompt, the Stop hook was lost in the restart and it is idle (ticket 1968,
 // relay/test/restart-lost-stop.test.ts). A Notification of type idle_prompt makes a working session idle too, and
-// leaves a waiting one (a question) as it is.
+// leaves a waiting one (a question) as it is. What a Notification does is decided in relay/notification-plan.ts.
 //
 // A terminal that runs Claude Code can run any command, so it answers only the room page
 // itself, on this machine: the connection must come from 127.0.0.1, the address must be
@@ -761,9 +761,6 @@ function noteTyping(t, data) {
   else if (/\x03|\x15/.test(plain)) t.drafting = false;
 }
 
-const QUESTION_KINDS = ['permission_prompt', 'elicitation_dialog'];
-const asksQuestion = (ev) => ev.notification_type ? QUESTION_KINDS.includes(ev.notification_type) : !/waiting for your input|idle/i.test(ev.message || '');
-
 function heldByOther(channel, own, ...ids) {
   const wanted = ids.map(String).filter(Boolean);
   return [...termsOf(channel).values()].some((t) => t.id !== own && !t.exited && t.sessionId && wanted.some((id) => t.sessionId.startsWith(id) || id.startsWith(t.sessionId)));
@@ -812,8 +809,11 @@ function noteHook(channel, ev) {
   if (name === 'UserPromptSubmit' || (name === 'PreToolUse' && !ev.agent_id)) { t.state = 'working'; t.message = null; t.turnAt = Date.now(); t.stuck = null; t.onMain = null; }
   else if (name === 'PreToolUse') { if (t.state === 'waiting') { t.state = 'working'; t.message = null; } }
   else if (name === 'Stop' || name === 'StopFailure' || name === 'SessionEnd') { t.state = 'idle'; t.message = null; if (name === 'Stop') t.onMain = heldCommit(ev); if (name !== 'SessionEnd') checkSignInTranscript(channel, t, ev); checkUsageLimit(channel, t); }
-  else if (name === 'Notification' && ev.notification_type === 'idle_prompt') { if (t.state === 'working') { t.state = 'idle'; t.message = null; t.toolAt = null; } }
-  else if (name === 'Notification' && asksQuestion(ev)) promptLimit.noteWait(t, ev, Date.now());
+  else if (name === 'Notification') {
+    const act = notificationAct(ev, t.state);
+    if (act === 'idle') { t.state = 'idle'; t.message = null; t.toolAt = null; }
+    else if (act === 'question') promptLimit.noteWait(t, ev, Date.now());
+  }
   if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.waitKind = null;
   if (name === 'PreToolUse') promptLimit.noteAsk(t, ev);
   if (['PostToolUse', 'PostToolUseFailure'].includes(name) && !ev.agent_id) t.ask = null;
@@ -827,6 +827,7 @@ function noteHook(channel, ev) {
 }
 
 import * as leadRefresh from './lead-refresh.ts';
+import { notificationAct } from './notification-plan.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as promptLimit from './prompt-limit.ts';

@@ -3,6 +3,7 @@ import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
 import * as skills from './skill-names.ts';
 import { realClock } from './clock.ts';
+import { sortHoursDefault, migratePmOrder } from './pm-trust-plan.ts';
 import * as deskProfiles from './desk-profiles.ts';
 import { desksFrom, ticketsFit, MIN_DESKS, MAX_DESKS } from './desks.ts';
 
@@ -197,7 +198,7 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'Named profiles for a Dev. A ticket starts at the desk whose kinds list its kind, else at the default desk (the one with no kinds), else at general. The desk\'s lines go into the Dev\'s brief and the task shows the desk. A desk may also name up to 4 extra skills and a model for its Dev: written name = kinds = lines = skills = model. A skill the room does not have, or a model it does not know, is refused when you save. The person can move a started task to another desk (Desk in the Tasks panel), and the new desk applies the next time the Dev is told or restarted. A desk only adds lines, skills and a model: it never changes who starts, moves or merges. Written name = kinds = lines, split by |. Empty: every ticket starts at general, with no extra lines.' },
   { name: 'pmCheckMinutes', group: 'COO and PM', tab: 'roles', label: 'Wait for the PM\'s check for', unit: 'minutes', env: 'RELAY_PM_CHECK_MS', scale: 1 / 60000, def: 10, min: 1, max: 120,
     what: 'How long Autopilot waits for the PM to answer its check of a ticket. If the PM does not answer in time, or no PM is running, Autopilot starts the ticket and says so in its notes.' },
-  { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => (get('pmTrust') >= 3 ? 6 : 0), min: 0, max: 168, zero: true,
+  { name: 'pmSortHours', group: 'COO and PM', tab: 'trust', label: 'PM sorts the Board every', unit: 'hours', env: 'RELAY_PM_SORT_HOURS', def: 0, defFor: () => sortHoursDefault(get('pmTrust')), min: 0, max: 168, zero: true,
     what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
@@ -224,12 +225,7 @@ const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
 let saved: Record<string, any> = {};
-saved = files.load(FILE, {}, files.isRecord);
-const switchedOn = saved.pmOrder === true && !Object.prototype.hasOwnProperty.call(saved, 'pmTrust');
-if (Object.prototype.hasOwnProperty.call(saved, 'pmOrder')) {
-  if (switchedOn) saved.pmTrust = 3;
-  delete saved.pmOrder;
-}
+saved = migratePmOrder(files.load(FILE, {}, files.isRecord));
 let migrated = false;
 if (Object.prototype.hasOwnProperty.call(saved, 'doctor')) {
   if (!Object.prototype.hasOwnProperty.call(saved, 'mechanic') && typeof saved.doctor === 'boolean') saved.mechanic = saved.doctor;

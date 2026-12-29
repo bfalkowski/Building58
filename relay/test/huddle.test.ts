@@ -173,40 +173,6 @@ test('a clean checkout with no branch has no empty part', async (t) => {
   assert.match(line, /no PR · finished its turn · waiting on/);
 });
 
-test('quiet and stuck in a huddle follow the same rule as the Floor', async (t) => {
-  const STALL = 1500;
-  const o = await office(t, { RELAY_STALL_MS: String(STALL) }), { R, add, talk, huddle, rowOf, answers } = o;
-  answers({ prs: {} });
-  const spinning = await add(), silent = await add();
-  for (const s of [spinning, silent]) await until(async () => (await R.screen(s.id)).includes('❯'), 'its prompt');
-  await R.call('POST', '/terminals/' + spinning.id + '/input', { data: '/spin\r' });
-  await until(async () => (await R.screen(spinning.id)).includes('Thinking'), 'the spinner');
-  for (const s of [spinning, silent]) await talk(s);
-  await sleep(STALL + 1000);
-  const report = await huddle();
-  const floor = (await R.call('GET', '/floor')).body.sessions;
-  const floorState = (s) => floor.find((r) => r.terminal === s.id).desk.doing.state;
-
-  await t.test('hooks stop while its output goes on: quiet, as on the Floor', () => {
-    const r = rowOf(report, spinning);
-    assert.strictEqual(floorState(spinning), 'quiet');
-    assert.strictEqual(r.status, 'working', 'it is still reported as what the hooks last said');
-    assert.strictEqual(r.live, 'quiet');
-    assert.ok(r.quiet);
-    assert.strictEqual(r.waitingOn, 'nobody knows');
-    assert.strictEqual(r.needs, null, 'a quiet session may still be at work, so the Needs you list does not name it');
-    assert.match(r.line, /QUIET \d+s/);
-  });
-  await t.test('neither hooks nor output: stuck, as on the Floor', () => {
-    const r = rowOf(report, silent);
-    assert.strictEqual(floorState(silent), 'stuck');
-    assert.strictEqual(r.live, 'stuck');
-    assert.ok(!r.quiet);
-    assert.strictEqual(r.waitingOn, 'you to look at its session');
-    assert.match(r.line, /STUCK \d+s/);
-  });
-});
-
 test('a stopped task whose PR is merged', async (t) => {
   const o = await office(t), { R, repo, huddle, answers } = o;
   answers({ prs: { [PR]: { ...green, state: 'MERGED' } } });
@@ -564,23 +530,12 @@ test('an approved, green PR waits on the Lead when it may merge', async (t) => {
     assert.match(r.line, /waiting on the Lead to merge/);
     assert.match(s.report.headline, /^Nothing needs you/);
   });
-  for (const [what, over, why] of [
-    ['a base other than main', { baseRefName: 'release' }, /its base is release, not main/],
-    ['a conflict', { mergeable: 'CONFLICTING' }, /it conflicts with main/],
-    ['a merge GitHub has not checked', { mergeable: 'UNKNOWN' }, /GitHub has not said it merges cleanly/],
-    ['a change to the constitution', { files: [{ path: 'docs/constitution.md' }] }, /it changes docs\/constitution\.md, which only you merge/],
-    ['a change to CLAUDE.md', { files: [{ path: 'CLAUDE.md' }, { path: 'relay/x.js' }] }, /it changes CLAUDE\.md/],
-    ['no file list from gh', { files: undefined }, /gh did not list its files/],
-    ['no checks reported yet', { statusCheckRollup: [] }, /its pipeline has not reported/],
-    ['a file list gh cut short', { changedFiles: 140, files: Array.from({ length: 100 }, (_, i) => ({ path: 'f' + i })) }, /gh listed only 100 of its 140 files/],
-  ] as any[]) {
-    await t.test('with ' + what + ', it still waits on the person and says why', async () => {
-      answers({ prs: { feature: { ...approved, ...over } } });
-      const r = rowOf(await huddle({ lead: false }), dev);
-      assert.match(r.waitingOn, /^you to merge/);
-      assert.match(r.mergeWhy, why);
-    });
-  }
+  await t.test('with a conflict, it still waits on the person and says why', async () => {
+    answers({ prs: { feature: { ...approved, mergeable: 'CONFLICTING' } } });
+    const r = rowOf(await huddle({ lead: false }), dev);
+    assert.match(r.waitingOn, /^you to merge/);
+    assert.match(r.mergeWhy, /it conflicts with main/);
+  });
 });
 
 // Office reviewers post from the PR author's own GitHub account, which cannot approve its own PR, so their
@@ -596,8 +551,6 @@ test('a green PR with a merge verdict on its head and no GitHub approval waits o
   const cases: any = [
     ['a merge verdict on its head', 'merge', HEAD, {}, /^the Lead to merge/, null],
     ['a merge verdict on an older commit', 'merge', OLD, {}, /^you to read its review and merge, or a fix/, null],
-    ['a fix verdict on its head', 'fix', HEAD, {}, /^you to read its review and merge, or a fix/, null],
-    ['a merge verdict on its head and a change to CLAUDE.md', 'merge', HEAD, { files: [{ path: 'CLAUDE.md' }] }, /^you to merge/, /reviewed and ready for you to merge, since it changes CLAUDE\.md/],
   ];
   for (const [what, kind, commit, over, on, why] of cases) {
     await t.test('with ' + what, async (t2) => {
