@@ -383,22 +383,33 @@ async function criteriaCtx(channel, pr) {
   for (const v of postedOf(chOf(channel).prs[pr]).slice(-5).reverse()) earlier.push(plan.criteriaListOf(await commentBody(v.posted)));
   return { count, earlier };
 }
-async function bodyFault(url, kind, channel?, pr?) {
+async function bodyFault(url, kind, channel?, pr?, told?) {
   if (!COMMENT_ID.test(String(url))) return null;
   try {
     const body = await commentBody(url);
-    return body === null ? null : plan.whyNotReview(body, kind, channel ? await criteriaCtx(channel, pr) : null);
+    if (body === null) return null;
+    const ctx = channel ? await criteriaCtx(channel, pr) : null, fault = plan.whyNotReview(body, kind, ctx);
+    if (fault && told && plan.criteriaUnreadable(body, kind, ctx)) told.unreadable = true;
+    return fault;
   } catch (e) {
     console.error('Could not read the review at ' + url + ', so it counts as posted: ' + e.message);
     return null;
   }
 }
+function tellCriteria(channel, t) {
+  const c = chOf(channel), told = c.criteriaTold || (c.criteriaTold = {}), key = t.id + ' ' + t.reviewOf;
+  if (told[key]) return;
+  told[key] = Date.now(); save();
+  delivery.save(channel, { key: 'autopilot-criteria-tell ' + key, terminal: t.id, sessionId: t.sessionId, text: plan.CRITERIA_TELL, expiresAt: Date.now() + STALL_MS() });
+}
 async function judgePost(channel, t) {
   const v = unposted(chOf(channel).prs[t.reviewOf], t);
   if (!v) return;
   const url = t.posted.url, pr = t.reviewOf;
-  const fault = await bodyFault(url, v.kind, channel, pr);
+  const seen: Record<string, any> = {};
+  const fault = await bodyFault(url, v.kind, channel, pr, seen);
   faults.delete(t.sessionId);
+  if (fault && seen.unreadable) tellCriteria(channel, t);
   if (fault) { faults.set(t.sessionId, fault); console.log('The review of ' + pr + ' at ' + url + ' does not count: ' + fault + '.'); return; }
   if (v.posted) return;
   v.posted = url; save(); holdPushes(channel);

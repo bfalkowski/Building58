@@ -76,7 +76,7 @@ test('no ticket, and a ticket with no criteria, check a review as before', () =>
 
 test('a ticket with criteria gets the ask, a follow-up gets its own line', () => {
   const block = readBlock({ ticket: { id: 'T-1', title: 't', body: TICKET }, head: HEAD });
-  assert.match(block, /This ticket has 3 acceptance criteria\. Before your verdict, write a line "Criteria:"/);
+  assert.match(block, /This ticket has 3 acceptance criteria\. Before your verdict, write the exact heading "Criteria:"/);
   assert.match(block, /"1\. met: <test, line or run>".*"2\. not met: <what is missing>".*"3\. not proven: <why a review cannot show it>".*"4\. later part: <ticket>"/);
   assert.match(block, /does not count/);
   assert.match(followBrief(PR, HEAD), /names only the criteria that were not met in the last review or that the new commits touch/);
