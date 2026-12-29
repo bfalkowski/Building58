@@ -112,7 +112,7 @@ test('1627: a record a restart finds still started, with no PR, is told to the p
 });
 
 test('an open PR of the ticket that fixes the red, with a green pipeline, stops the revert, and one with a red pipeline does not', async (t) => {
-  const { R, answer, failed, created, asked, tickets } = await room(t, undefined, { RELAY_GH_FRESH_MS: '0' }, 'Fix the red run ' + RUN(42) + '.');
+  const { R, answer, failed, created, asked, tickets } = await room(t, undefined, { RELAY_GH_FRESH_MS: '0' }, 'Fix the red runs ' + [42, 43, 44].map(RUN).join(' ') + '.');
   const FIX = 'https://github.com/acme/widgets/pull/9';
   const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task of the fixing ticket');
   const dev = (await R.call('GET', '/terminals')).body.terminals.find((y) => y.id === x.worker.terminal);
