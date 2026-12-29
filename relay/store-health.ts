@@ -11,7 +11,7 @@
 //   ticketStore()   the Jira ticket store line, null while the store is not Jira (relay/jira-outbox.ts health, set by relay/tickets.ts through setTicketStore):
 //                   { store, lastGoodReadAt, lastError, queue, oldest, since }. GET /health with the key has it as ticketStore, and Metrics as health.ticketStore.
 //                   The watch also reads its trouble(): when Jira has not answered for 15 minutes it is one Needs you item (kind ticket-store).
-//                   The watch also reads the ticket mirror's trouble() (setMirror's second argument, ticket 2253): the oldest unsent write older than 15 minutes is one
+//                   The watch also reads the ticket mirror's trouble() (setMirror's second argument): the oldest unsent write older than 15 minutes is one
 //                   Needs you item (kind ticket-mirror), and after 60 minutes one push. See relay/store-health-plan.ts.
 //   sweep(now, push, look)  one pass, with the push and the facts handed in so a test runs it on a fake clock. needsOf() is the items.
 import * as store from './store.ts';

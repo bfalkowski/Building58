@@ -10,9 +10,9 @@
 //   queue   a list of writes in the order they were made, kept in ticket-mirror.json (RELAY_TICKET_MIRROR_FILE) with the map. One
 //           write is sent at a time, oldest first, so the mirror sees them in order. A write that fails stays at the head and is
 //           tried again after a wait that doubles from 1 second to 5 minutes (retryMs, maxRetryMs). retry() tries at once.
-//   failed  (ticket 2253) a write that fails with an error a retry cannot fix (a 4xx answer other than 401, 408 and 429, or a refusal with
+//   failed  a write that fails with an error a retry cannot fix (a 4xx answer other than 401, 408 and 429, or a refusal with
 //           refused: true, such as a property the relay's key did not sign) 5 times (SET_ASIDE) moves from the queue to failed in the file
-//           (the last 50), with its error, and the queue goes on with the next write. Later writes of the same ticket stay in the queue and
+//          , with its error, and the queue goes on with the next write. Later writes of the same ticket stay in the queue and
 //           are passed over, so order holds for each ticket. Any other failure (a 5xx, 401, 408, 429, no answer) keeps the write at the head.
 //           failed() lists them; retryFailed() puts them back in the queue, in order, and returns how many; attach() does it at each start, so a restart after the fix tries them again.
 //           drained() resolves when the queue is empty or holds only writes behind a failed one. length() counts the queue and
@@ -43,7 +43,7 @@ type Write = { seq: number; channel: string; id: string; kind: 'create' | 'updat
 type Saved = { swapped?: boolean; next: number; map: Record<string, Record<string, string>>; queue: Write[]; failed: Write[] };
 type Options = { file?: string; clock?: Clock; retryMs?: number; maxRetryMs?: number };
 
-const SET_ASIDE = 5, KEEP_FAILED = 50, LOG_EVERY = 60 * 60000;
+const SET_ASIDE = 5, LOG_EVERY = 60 * 60000;
 const PRIVATE = ['id', 'createdAt', 'updatedAt'];
 const without = (fields: Record<string, any>) => Object.fromEntries(Object.entries(fields).filter(([k]) => !PRIVATE.includes(k)));
 
@@ -54,8 +54,13 @@ function attach(store: any, mirror: any, options: Options = {}) {
   const owns = claim(file);
   const loaded = files.load(file, {}, files.isRecord) as Partial<Saved>;
   const saved: Saved = { swapped: loaded.swapped === true, next: Number.isInteger(loaded.next) ? loaded.next as number : 1, map: files.isRecord(loaded.map) ? loaded.map as Saved['map'] : {}, queue: Array.isArray(loaded.queue) ? loaded.queue : [], failed: Array.isArray(loaded.failed) ? loaded.failed : [] };
-  saved.queue = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 })).concat(saved.queue).sort((a, b) => a.seq - b.seq);
-  saved.failed = [];
+  function restore(): number {
+    const back: Write[] = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 }));
+    saved.failed = [];
+    saved.queue = back.concat(saved.queue).sort((a, b) => a.seq - b.seq);
+    return back.length;
+  }
+  restore();
   let timer: Timer | null = null, running: Promise<void> | null = null, idleWaiters: Array<() => void> = [], emptyWaiters: Array<() => void> = [];
 
   function save() {
@@ -117,7 +122,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
         report(head, head.error);
         if (head.tries >= SET_ASIDE && permanent(e)) {
           saved.queue.splice(saved.queue.indexOf(head), 1);
-          saved.failed = saved.failed.concat([head]).slice(-KEEP_FAILED);
+          saved.failed = saved.failed.concat([head]);
           save();
           continue;
         }
@@ -178,12 +183,10 @@ function attach(store: any, mirror: any, options: Options = {}) {
     length: () => saved.queue.length + saved.failed.length,
     failed: (): Write[] => saved.failed.map((w) => ({ ...w })),
     retryFailed(): number {
-      const back: Write[] = saved.failed.map(({ logged: _logged, ...w }) => ({ ...w, tries: 0 }));
-      saved.failed = [];
-      saved.queue = back.concat(saved.queue).sort((a, b) => a.seq - b.seq);
+      const n = restore();
       save();
       kick();
-      return back.length;
+      return n;
     },
     trouble: (): { since: number; queue: number; ticket: string; error: string | null } | null => {
       const all = saved.failed.concat(saved.queue);

@@ -12,7 +12,7 @@
 //
 //   ticketTrouble { since, queue, error } or null, from the Jira ticket store (relay/jira-outbox.ts trouble): since is when Jira first failed to answer. After TICKET_MS
 //                 (15 minutes) of it, one Needs you item (kind ticket-store, id ticket-store|since) for as long as it holds; 14 minutes 59 seconds is none. No push.
-//   mirrorTrouble { since, queue, ticket, error } or null, from the ticket mirror (relay/ticket-mirror.ts trouble, ticket 2253): since is when the oldest unsent write was
+//   mirrorTrouble { since, queue, ticket, error } or null, from the ticket mirror (relay/ticket-mirror.ts trouble): since is when the oldest unsent write was
 //                 made. After MIRROR_MS (15 minutes) one Needs you item (kind ticket-mirror, id ticket-mirror|since) for as long as it holds, naming the ticket, the last error and the
 //                 count of writes; 14 minutes 59 seconds is none. After MIRROR_PUSH_MS (60 minutes) one push for each time it starts to hold (track.mirrorPushed), when canPush.
 // A queue is stuck when saves wait and the store has written none for QUEUE_MS (5 minutes). A save that is written, or an empty queue,

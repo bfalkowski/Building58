@@ -21,7 +21,7 @@
 // holdLook is [{ id, ticket, line }] from relay/ticket-hold.ts: one item for each held ticket whose look again day has come, kind hold-look.
 // setupMerges is [{ id, pr, ticket, head, files: [{ file, diff }] }] from relay/autopilot.ts: a PR that Autopilot merged under the Let Autopilot merge a Dockerfile, compose or CI PR rung, kind setup-merged, low, with the diff of those files.
 // oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
-// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours, and ticket-store, Jira has not answered for 15 minutes, and ticket-mirror (high), the ticket mirror's oldest unsent write is older than 15 minutes (ticket 2253).
+// storeHealth is [{ id, kind, line }] from relay/store-health.ts: kind store-queue, saves wait and none was written for 5 minutes, and store-backup, the last database backup is older than 36 hours, and ticket-store, Jira has not answered for 15 minutes, and ticket-mirror (high), the ticket mirror's oldest unsent write is older than 15 minutes.
 // A seat is one running session: { terminal, who, denied, role, live, cause, message, screen, task, stuckWhy, spoke, fresh, continuing, noFirstHook },
 // where live and cause come from relay/liveness.ts, screen is 'menu' or 'trust' when a question is on its screen (a menu
 // only once it has been open 5 minutes, and then menu is { text, choices } as the screen shows them, relay/known-prompts.ts),

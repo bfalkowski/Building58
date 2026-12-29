@@ -40,7 +40,7 @@
 //              folder, or RELAY_TICKET_KEY, which wins), as the GitHub store signs its note. A property whose signature does not
 //              hold is not read: the ticket has no room fields and no approval, and a write that would change one is refused
 //              unless it is the person's (update with { person: true }), which signs a new property. A property with no signature at all
-//              (made before signing existed) on an issue the ticket mirror made itself is not foreign (ticket 2253): the mirror sets
+//              (made before signing existed) on an issue the ticket mirror made itself is not foreign: the mirror sets
 //              store.owns(project, key), and the first update of such an issue reads the property as the relay's, writes the change and
 //              signs it. A wrong signature is still refused, owns or not.
 //              approvedAt is stamped when approvedBy becomes you or Lead, and approvedText keeps a hash of the title and the body
