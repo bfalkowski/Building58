@@ -92,3 +92,33 @@ pageTest('the coded skills show and cannot be removed, and an extra skill typed 
   assert.ok(brief.includes('run mattpocock-skills:implement'), 'the coded skills are still named');
   assert.deepStrictEqual(p.errors, []);
 });
+
+pageTest('a role\'s skill steps change from Settings, survive a reload, Reset restores them, and a missing skill reads as left out', () => withSkills, async (p) => {
+  await p.open();
+  const page = p.page, R = withSkills.R;
+  const open = async () => { await page.click('#cc-settings'); await page.locator('#settings[open]').waitFor(); await page.click('#set-tab-roles'); };
+  await open();
+  const start = page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]');
+  assert.strictEqual(await start.inputValue(), 'mattpocock-skills:implement');
+  const tdd = page.locator('#set-cfg-roles .set-step', { has: page.locator('input[aria-label="Devs: step 2 skill"]') });
+  assert.match(await tdd.innerText(), /left out of the brief: not installed here/, 'tdd is not installed in this test\'s Claude folder');
+  const own = page.locator('#set-cfg-roles .set-step', { has: page.locator('input[aria-label="Devs: step 1 skill"]') });
+  assert.doesNotMatch(await own.innerText(), /left out/);
+  assert.match(await own.innerText(), /Starts the session/);
+  await start.fill('pstack:recall');
+  await start.press('Enter');
+  await page.locator('#settings-said', { hasText: 'Saved.' }).waitFor();
+  const dev = async () => (await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'devSteps');
+  assert.strictEqual((await dev()).value[0].skill, 'pstack:recall');
+  assert.strictEqual((await dev()).from, 'page');
+  await page.reload();
+  await p.open();
+  await open();
+  assert.strictEqual(await page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]').inputValue(), 'pstack:recall', 'it shows after a reload');
+  const row = page.locator('#set-cfg-roles .set-row', { has: page.locator('input[aria-label="Devs: step 1 skill"]') });
+  await row.locator('.set-reset').click();
+  await until(async () => (await dev()).from === 'default', 'the default is back');
+  assert.strictEqual((await dev()).value[0].skill, 'mattpocock-skills:implement');
+  await until(async () => (await page.locator('#set-cfg-roles input[aria-label="Devs: step 1 skill"]').inputValue()) === 'mattpocock-skills:implement', 'the panel shows the default');
+  assert.deepStrictEqual(p.errors, []);
+});
