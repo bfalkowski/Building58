@@ -54,3 +54,13 @@ test('a parked ticket with a wake condition reaches Needs you once and stays Par
     assert.deepStrictEqual((await items()).map((i) => i.ticket), [dated]);
   });
 });
+
+test('a ticket cannot wake on itself', async (t) => {
+  const R = await H.relay({});
+  t.after(R.stop);
+  const repo = H.makeRepo(R.home);
+  const id = (await R.call('POST', '/tickets', { title: 'Self', repo, priority: 'normal' })).body.ticket.id;
+  const r = await R.call('POST', '/tickets/' + id + '/move', { to: 'parked', reason: 'x', wake: { kind: 'ticket', target: id } });
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual((await R.call('POST', '/tickets/' + id + '/move', { to: 'parked', reason: 'x', wake: { kind: 'ticket', target: 'T-404' } })).status, 200, 'control: another id is taken');
+});

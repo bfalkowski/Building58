@@ -345,7 +345,7 @@ const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type 
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
 const wakeFacts = (channel) => ({
-  pr: (pr) => { if (chat.prMerged(channel, pr)) return 'met'; const p = pipeline.of(pr); if (p && p.prState === 'MERGED') return 'met'; return p || chat.prClosed(channel, pr) || tasks.list(channel).some((x) => x.pr === pr) ? 'not-met' : null; },
+  pr: (pr) => { const owned = tasks.list(channel).filter((x) => x.pr === pr); if (chat.prMerged(channel, pr) || owned.some((x) => tasks.prMerged(channel, x))) return 'met'; const p = pipeline.of(pr); if (p && p.prState === 'MERGED') return 'met'; return p || chat.prClosed(channel, pr) || owned.length ? 'not-met' : null; },
   run: (id) => mainCi.runOf(id),
   ticket: (id) => { const s = typeof store.statusOf === 'function' ? store.statusOf(channel, id) : null; return s === null || s === undefined ? null : s === 'done' || s === 'rejected' ? 'met' : 'not-met'; }
 });
@@ -592,6 +592,7 @@ async function move(channel, ticket, body, agent) {
     const reason = to === 'parked' ? oneLine(body.reason, MAX_REASON) : '';
     if (to === 'parked' && !reason) return [400, { ok: false, error: 'bad_reason', message: 'To park a ticket, say why it waits, in "reason".' }];
     const woken = to === 'parked' ? wakeFrom(body) : { wake: null };
+    if (!woken.error && woken.wake && woken.wake.kind === 'ticket' && woken.wake.target === now.id) return [400, { ok: false, error: 'bad_wake', message: 'A ticket cannot wait for itself.' }];
     if (woken.error) return [400, { ok: false, error: woken.error.code, message: woken.error.message }];
     const keepsApproval = to === 'parked' || (now.status === 'parked' && to === 'ready');
     const changes = Object.assign({ status: to }, now.codeOnMain ? { codeOnMain: false } : {}, now.approvedVia && (to === 'triage' || to === 'rejected') ? { approvedVia: null } : {}, to === 'parked' ? { parkedReason: reason, wake: woken.wake } : now.status === 'parked' ? { parkedReason: null, wake: null } : {}, now.proposal && (to === 'rejected' || to === 'done') ? { proposal: null } : {}, now.closedAs && to === 'triage' ? { closedAs: null, closedFor: null } : {}, replacedBy ? { closedAs: 'replaced', closedFor: [replacedBy] } : {}, to === 'done' ? { pr } : {}, to === 'ready' && now.status === 'started' ? {} : keepsApproval ? (to === 'ready' && !personApproved(now) ? { approvedBy: 'you' } : {}) : to === 'ready' ? { approvedBy: agent ? 'Lead' : 'you', approvedVia: null } : now.status === 'ready' || now.status === 'parked' ? { approvedBy: 'none' } : {});
