@@ -299,6 +299,8 @@ import * as swarmPlan from './swarm-plan.ts';
 import { BUILDING } from './building-states.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
+import * as pushHold from './push-hold.ts';
+import * as pushHoldHooks from './push-hold-hooks.ts';
 const counts = (t) => BUILDING.includes(t.state) && !t.movedBackByRelay;
 const counted = (channel, t) => counts(t) && !!(t.bringBack || terminal.find(channel, t.owner && t.owner.terminal));
 const building = (channel, except?) => tasksOf(channel).filter((t) => t !== except && counted(channel, t)).length + (creating.get(channel) || 0);
@@ -354,6 +356,8 @@ async function createTask(channel, body, ctx) {
     await serial(top + '#modules', () => linkModules(top, worktree, checked.start));
     mergeDriver.ensure(top);
     await excludeBody(top);
+    const gitDir = pushHold.gitDirOf(worktree);
+    if (gitDir) pushHoldHooks.ensure(worktree, gitDir);
   } catch (e) { return [500, { ok: false, error: 'git', message: e.message }]; }
   let env = null, envProblem = null;
   try { env = await writeStubEnv(top, worktree); } catch (e) { envProblem = e.message; }
@@ -416,7 +420,7 @@ async function setUpThenBrief(channel, task, top, terminalId) {
   deliver(channel, task, terminalId, made);
 }
 function startWorker(channel, task, ctx, body, rules, resume?) {
-  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules, model: task.desk && task.desk.model });
+  const r = terminal.start(channel, { cwd: task.worktree, title: task.title, task: task.id, resume, cols: body && body.cols, rows: body && body.rows }, ctx, undefined, { rules, ticket: task.ticket, model: task.desk && task.desk.model });
   if (r.status < 400) task.owner = { terminal: r.body.id, sessionId: r.body.sessionId };
   return r;
 }
