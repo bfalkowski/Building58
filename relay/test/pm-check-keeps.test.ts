@@ -66,6 +66,17 @@ test('advice from before an edit or a move is not used, so the PM is asked again
   assert.deepStrictEqual(saved, ['pm-check 300']);
 });
 
+test('advice from before a renewed approval is not used, so a second renewal asks the PM again', (t) => {
+  const { saved } = setup(t);
+  const E = ticket('310');
+  history.add(CH, E, { stage: 'pm-advice', by: 'PM', answer: 'start', why: 'Fine.', rung: 1 });
+  assert.strictEqual(history.advice(CH, E)?.answer, 'start', 'control: the advice stands before a renewal');
+  history.add(CH, E, { stage: 'renewed', by: 'Autopilot' });
+  assert.strictEqual(history.advice(CH, E), null);
+  assert.ok(pmCheck.consult(CH, E, all).wait);
+  assert.deepStrictEqual(saved, ['pm-check 310']);
+});
+
 test('an answered ticket never logs "did not answer", even after the time is up', (t) => {
   setup(t);
   const D = ticket('400');

@@ -1075,7 +1075,7 @@ function approveReady(channel, body) {
   return inTurn(channel, async () => {
     const all = await store.list(channel), approved = [];
     const wanted = (t) => t.status === 'ready' && (!personApproved(t) || approvalOld(t)) && !starting.has(channel + '/' + t.id) && (!ids || ids.includes(t.id));
-    for (const t of all.filter(wanted)) { await store.update(channel, t.id, Object.assign({ approvedBy: 'you' }, personApproved(t) ? { approvedAt: new Date().toISOString() } : {}), { person: true }); history.add(channel, t, { stage: 'approved', by: 'you' }); approved.push(t.id); }
+    for (const t of all.filter(wanted)) { await store.update(channel, t.id, Object.assign({ approvedBy: 'you' }, personApproved(t) ? { approvedAt: new Date().toISOString() } : {}), { person: true }); history.add(channel, t, { stage: personApproved(t) ? 'renewed' : 'approved', by: 'you' }); approved.push(t.id); }
     return [200, { ok: true, approved }];
   });
 }
@@ -1253,7 +1253,7 @@ async function renewApproval(channel, id) {
     const now = (await listAll(channel)).find((t) => t.id === id);
     if (!now || !approvalOld(now) || starting.has(channel + '/' + id) || tasks.ofTicket(channel, now)) return false;
     await store.update(channel, id, { approvedBy: 'you', approvedVia: 'auto', approvedAt: new Date().toISOString() }, { person: true });
-    history.add(channel, now, { stage: 'approved', by: 'Autopilot' });
+    history.add(channel, now, { stage: 'renewed', by: 'Autopilot' });
     return true;
   });
 }
