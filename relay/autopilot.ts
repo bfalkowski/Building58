@@ -1289,9 +1289,9 @@ async function redFixOf(channel, only) {
 }
 const REVIEW_LIMIT = () => Number(process.env.RELAY_REVIEW_START_LIMIT_MS) > 0 ? Number(process.env.RELAY_REVIEW_START_LIMIT_MS) : undefined;
 function waitingReviews(channel) {
-  const c = chOf(channel), queued = [...new Set(reviews.waiting(channel).concat(reviews.startingOf(channel)))];
+  const c = chOf(channel), starting = reviews.startingOf(channel), queued = [...new Set(reviews.waiting(channel).concat(starting))];
   const limits = REVIEW_LIMIT() ? { reviewMs: REVIEW_LIMIT() } : undefined;
-  const r = reviewWait.holdsOf(c.reviewWait, queued.map((pr) => ({ pr, canStart: reviews.canStartNow(channel, pr) })), Date.now(), limits);
+  const r = reviewWait.holdsOf(c.reviewWait, queued.map((pr) => ({ pr, canStart: starting.includes(pr) || reviews.canStartNow(channel, pr) })), Date.now(), limits);
   const changed = JSON.stringify(r.state) !== JSON.stringify(c.reviewWait);
   c.reviewWait = r.state;
   const minutes = reviewWait.minutesOf(limits ? limits.reviewMs : waitLadder.LIMITS.reviewMs);
