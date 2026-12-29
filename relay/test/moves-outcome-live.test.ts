@@ -36,16 +36,24 @@ test('the live deps pass the right arguments to the metrics, the tickets and the
     const measures = live.measures('room', ${now});
     const listed = await live.listAll('room');
     const noted = await live.note('room', id, 'The outcome note.');
+    const made = await live.file('room', { title: 'Ticket 1 did not move "Tickets merged"', text: 'It tried a thing.', repo: null, base: null });
+    const again = (await live.listAll('room')).find((t) => t.id === made);
+    let full = null;
+    for (let i = 0; i < 100; i++) await tickets.fileAsRelay('room', { title: 'Filler ' + i, text: 'x', priority: 'normal', kind: 'feature', repo: null, base: null, triage: true });
+    try { await live.file('room', { title: 'Ticket 2 did not move "Tickets merged"', text: 'y', repo: null, base: null }); } catch (e) { full = e.message; }
     const missing = await live.note('room', 'nope', 'Nobody reads this.');
     live.announce('room', 'The outcome line.', id);
     const posts = (chat.roomOf('room', 'office') || { posts: [] }).posts.map((p) => p.text);
     const after = await live.listAll('room');
-    process.stdout.write(JSON.stringify({ id, merged, measureKeys: measures.map((m) => m.key), listed: listed.map((t) => t.id), missing, posts, notes: (after.find((t) => t.id === id).notes || []).map((n) => n.text) }));
+    process.stdout.write(JSON.stringify({ full, made, madeStatus: again && again.status, madeTitle: again && again.title, id, merged, measureKeys: measures.map((m) => m.key), listed: listed.map((t) => t.id), missing, posts, notes: (after.find((t) => t.id === id).notes || []).map((n) => n.text) }));
   `, now);
   assert.deepStrictEqual(got.merged.map((x) => x.ticket), ['1'], 'the merged task of the channel is found, 15 days back');
   assert.ok(Math.abs(got.merged[0].at - (now - 15 * DAY)) < 1000);
   assert.ok(got.measureKeys.includes('roundsPerPr') && got.measureKeys.includes('merged'), 'the Improving tiles come back');
   assert.ok(got.listed.includes(got.id), 'listAll reads the ticket store of the channel');
+  assert.ok(got.made && got.madeStatus === 'triage', 'the filed ticket waits in Triage, not Ready');
+  assert.match(got.full, /could not file/, 'a full Triage refuses the filing, so the run keeps it for the next read');
+  assert.match(got.madeTitle, /did not move/);
   assert.strictEqual(got.missing, null, 'a note on a ticket that is not there is refused, not thrown');
   assert.ok(got.posts.includes('The outcome line.'), 'the line reaches #office');
   assert.deepStrictEqual(got.notes, ['The outcome note.']);

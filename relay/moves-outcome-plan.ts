@@ -8,7 +8,7 @@
 // number, so the post did not judge) or not yet (no post: the ticket has not merged 14 days ago, or merged more than 28
 // days ago, which the room does not post for). The list is made from the tickets as they are now, so a ticket whose
 // Moves line is removed leaves it.
-import { oneLine } from './clean.ts';
+import { oneLine, keepLines } from './clean.ts';
 import * as retro from './manager-retro-plan.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,6 +40,12 @@ function postText(item, r) {
   return oneLine(head + 'The week before the merge: ' + r.was + r.unit + '. The last week: ' + r.now + r.unit + '. ' + (r.outcome === 'kept' ? 'Kept.' : 'No change.'), 400);
 }
 
+function filing(item, r, ticket) {
+  const tried = keepLines(String((ticket && ticket.body) || '').split('\n').filter((l) => !/^\s*Moves:/i.test(l)).join('\n').trim(), 1500);
+  const text = 'Ticket ' + item.ticket + ' ("' + oneLine(item.title || (ticket && ticket.title) || '', 200) + '") said it would move "' + r.name + '" and it merged ' + WAIT_DAYS + ' days ago. The week before the merge: ' + r.was + r.unit + '. The last week: ' + r.now + r.unit + '. The room judged that no change.\n\nWhat ticket ' + item.ticket + ' tried:\n' + tried + '\n\nFiled by the relay (relay/moves-outcome.ts). It waits in Triage: the person sets the priority and decides if it is worth another try.';
+  return { title: oneLine('Ticket ' + item.ticket + ' did not move "' + r.name + '"', 200), text, repo: ticket && ticket.repo, base: ticket && ticket.base };
+}
+
 function listOf({ tickets, results }) {
   const out = [];
   for (const t of tickets || []) {
@@ -51,4 +57,4 @@ function listOf({ tickets, results }) {
   return out.reverse();
 }
 
-export { DAY, WAIT_DAYS, GIVE_UP_DAYS, due, judge, postText, listOf };
+export { DAY, WAIT_DAYS, GIVE_UP_DAYS, due, judge, postText, filing, listOf };
