@@ -59,6 +59,7 @@
 //   PR links   putLink(project, id, { url, title, status, branch, mergeCommit }) posts a remote link (ticket 2258): the GitHub icon, the title, the status of open,
 //              merged or closed, with the branch and merge commit in its summary. Its globalId is the PR address, so Jira updates the one link and never makes a second. A url that is not a GitHub PR is refused.
 //
+// A create that Jira refuses with a 400 for a type other than the default (a type that needs a field the room does not send) is sent once more with the default type.
 // A write checks its blockers and its transition before it changes anything, and a create that fails after the issue was made
 // deletes the issue, so a failure leaves no half-made ticket.
 // list() asks for everything the first time, then only for issues changed in the last minutes since the previous read
@@ -444,7 +445,12 @@ function open(options?) {
       const ticket = fresh(fields);
       for (const k of ['id', 'createdAt', 'updatedAt', 'notes']) delete ticket[k];
       if (approves(ticket.approvedBy)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes(ticket) });
-      const made = await call('POST', '/issue', { fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: typeOf(project, ticket).type }, labels: labelsOf(project, ticket, []) } });
+      const fieldsOf = (type) => ({ fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: type }, labels: labelsOf(project, ticket, []) } });
+      const type = typeOf(project, ticket).type;
+      const made = await call('POST', '/issue', fieldsOf(type)).catch((e) => {
+        if (e && e.status === 400 && type !== TYPE) return call('POST', '/issue', fieldsOf(TYPE));
+        throw e;
+      });
       try {
         const issue = await readOne(made.key);
         return await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));

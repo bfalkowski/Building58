@@ -8,7 +8,7 @@
 // options.searchChangelog caps the changelog entries a search shows (100 by default, as Jira does); GET /issue/KEY/changelog pages all of them by options.changelogPage (100 by default).
 // options.fields lists the project's fields for GET /field ({ id, name, custom, schema }); a PUT keeps each customfield_ value and shows it in the issue's fields (null takes it away).
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
-// options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
+// options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
 // refuse() answers every call with 401; age(key, minutes) says the issue last changed that long ago; edit(key, changes) changes it as a person in Jira would; assign(key, accountId, by) sets the assignee as the account by, with a changelog entry (a search with expand=changelog shows it); calls holds { method, path, query, body } of each call that reached a route.
 import http from 'http';
@@ -59,6 +59,7 @@ function start(options?) {
       if (!f.project || f.project.key !== o.project && o.project) return send(res, 400, { errors: { project: 'unknown project' } });
       const key = f.project.key;
       const type = f.issuetype && f.issuetype.name;
+      if (o.refuseTypes && o.refuseTypes.includes(type)) return send(res, 400, { errors: { customfield_1: 'Epic Name is required.' } });
       if (!types.includes(type)) return send(res, 400, { errors: { issuetype: 'The issue type selected is invalid.' } });
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);

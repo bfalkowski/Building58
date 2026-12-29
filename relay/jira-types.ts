@@ -35,7 +35,7 @@ export function typeFor(ticket: any, projectTypes: string[], settings: { fallbac
     const label = jamLabel(named);
     return label ? { type: fallback, label } : { type: fallback };
   }
-  return { type: WANTED[kind] ? use(WANTED[kind]) : fallback };
+  return { type: Object.hasOwn(WANTED, kind) ? use(WANTED[kind]) : fallback };
 }
 
 export function lackingTypes(projectTypes: string[]) {

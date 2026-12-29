@@ -54,3 +54,13 @@ test('the start check names the types the project lacks and still passes', async
   assert.strictEqual(typesLine([], 'Task'), null);
   assert.deepStrictEqual(lackingTypes(['Bug']), ['Story', 'Epic']);
 });
+
+test('a create that Jira refuses for its type is filed again with the default type, and leaves one issue', async () => {
+  const f = await fake({ project: 'B58', issueTypes: ALL, refuseTypes: ['Epic'] });
+  const s = on(f);
+  const t = await s.create('p', fields({ mark: 'container' }));
+  assert.strictEqual(f.issues.get(t.id).type, 'Task');
+  const bug = await s.create('p', fields({ kind: 'bug' }));
+  assert.strictEqual(f.issues.get(bug.id).type, 'Bug', 'a type Jira takes is not changed');
+  assert.strictEqual(f.issues.size, 2);
+});
