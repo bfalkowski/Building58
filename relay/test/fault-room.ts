@@ -35,6 +35,8 @@
 //   handed-update-failed  a task is handed over because gh could not update the PR with main; 3 to 8 minutes later the PR is not behind main (2131)
 //   handed-main-kept-moving  a task is handed over because main kept moving and the PR conflicted again; 3 to 8 minutes later it no longer conflicts (2131)
 //   handed-queue-removed  a task is handed over because the merge queue removed it twice for one check; 3 to 8 minutes later its Dev pushed a head that CI does not fail (2131)
+//   handed-exhibit        a task is handed over for an Exhibit verdict that is not meets_policy; 3 to 8 minutes later Exhibit says meets_policy (2131 part 3)
+//   handed-review-unlisted a task is handed over for a review GitHub did not list; 3 to 8 minutes later a review is posted (2131 part 3)
 //   handed-merge-failed   a task is handed over because gh pr merge failed; 3 to 8 minutes later its Dev pushed a head that CI does not fail (2131)
 //   handed-update-workflow a task is handed over because main changes a workflow file the App may not push; 3 to 8 minutes later a person pushed main into it (2131)
 // A handed task shows on Needs you and is looked at again every 5 minutes (rules.handedStillHolds, the code of relay/autopilot-plan.ts): when its reason has ended it is back in review within that pass. A task whose reason ended and is still handed after a pass is a violation (stale-handover).
@@ -53,7 +55,7 @@ import * as swarmPlan from '../swarm-plan.ts';
 import * as turnEnded from '../turn-ended.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed', 'handed-exhibit', 'handed-review-unlisted'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -169,7 +171,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       room.downUntil = clock.now() + RESTART_MIN * MINUTE;
       return true;
     }
-    if (kind === 'handed-ci-red' || kind === 'handed-uncommitted' || kind === 'handed-stalled-main' || kind === 'handed-update-stuck' || kind === 'handed-update-failed' || kind === 'handed-update-workflow' || kind === 'handed-main-kept-moving' || kind === 'handed-queue-removed' || kind === 'handed-merge-failed') {
+    if (kind === 'handed-ci-red' || kind === 'handed-uncommitted' || kind === 'handed-stalled-main' || kind === 'handed-update-stuck' || kind === 'handed-update-failed' || kind === 'handed-update-workflow' || kind === 'handed-main-kept-moving' || kind === 'handed-queue-removed' || kind === 'handed-merge-failed' || kind === 'handed-exhibit' || kind === 'handed-review-unlisted') {
       const k = open.find((x) => x.pr && !x.handed && !x.protectedFile && !x.behind);
       if (!k) return false;
       const endAt = clock.now() + (3 + Math.floor(rng() * 6)) * MINUTE, head = k.pr.headRefOid;
@@ -180,6 +182,8 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (kind.startsWith('handed-update-')) { k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; k.handed = { ...base, reason: kind.replace('handed-', ''), why: 'GitHub did not update the PR with main.' }; }
       if (kind === 'handed-main-kept-moving') { k.pr = { ...k.pr, mergeStateStatus: 'DIRTY' }; k.handed = { ...base, reason: 'main-kept-moving', why: 'Main kept moving and the PR conflicted again each time.' }; }
       if (kind === 'handed-queue-removed' || kind === 'handed-merge-failed') { k.pr = { ...k.pr, statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }] }; k.handed = { ...base, reason: kind === 'handed-merge-failed' ? 'merge-failed' : 'queue-removed-twice', why: 'The merge did not land.' }; }
+      if (kind === 'handed-exhibit') k.handed = { ...base, reason: 'exhibit', why: 'Exhibit says needs_person at the head.', exhibit: { verdict: 'needs_person', commit: head } };
+      if (kind === 'handed-review-unlisted') k.handed = { ...base, reason: 'review-unlisted', why: 'The review the room posted was not listed by comment checks that worked.', review: null };
       moved(k);
       return true;
     }
@@ -232,12 +236,14 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
         h.ended = true;
         if (h.kind === 'handed-ci-red') k.pr = { ...k.pr, headRefOid: h.head + 'n', statusCheckRollup: rng() < 0.5 ? green(now) : [] };
         if (h.kind === 'handed-uncommitted') h.checkout = 'clean';
+        if (h.kind === 'handed-exhibit') h.exhibit = { verdict: 'meets_policy', commit: h.head };
+        if (h.kind === 'handed-review-unlisted') h.review = 'merge';
         if (h.kind === 'handed-stalled-main') h.main = 'green';
         if (h.kind === 'handed-main-kept-moving') k.pr = { ...k.pr, mergeStateStatus: 'CLEAN' };
         if (h.kind === 'handed-queue-removed' || h.kind === 'handed-merge-failed') k.pr = { ...k.pr, headRefOid: h.head + 'n', mergeStateStatus: 'CLEAN', statusCheckRollup: rng() < 0.5 ? green(now) : [] };
         if (h.kind.startsWith('handed-update-')) k.pr = { ...k.pr, headRefOid: h.head + 'n', mergeStateStatus: 'CLEAN' };
       }
-      const why = rules.handedStillHolds ? rules.handedStillHolds({ reason: h.reason, head: h.head, pr: { ...k.pr, url: 'https://github.com/o/r/pull/' + k.ticket }, devRunning: false, review: null, why: h.why, main: h.main || null, checkout: h.checkout || null }) : null;
+      const why = rules.handedStillHolds ? rules.handedStillHolds({ reason: h.reason, head: h.head, pr: { ...k.pr, url: 'https://github.com/o/r/pull/' + k.ticket }, devRunning: false, review: h.review || null, why: h.why, main: h.main || null, checkout: h.checkout || null, exhibit: h.exhibit || null }) : null;
       if (why) {
         if (!h.ended) earlyRelease.add(k.ticket);
         k.handed = null; k.pr = { ...k.pr, statusCheckRollup: green(now) }; k.verdict = null; k.verdictAt = now + 2 * MINUTE; moved(k);

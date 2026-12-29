@@ -86,3 +86,15 @@ test('queue-removed-twice and merge-failed clear on a newer head that CI does no
     assert.strictEqual(check(reason, { ...pr({ headRefOid: NEW }), state: 'CLOSED' }), null, reason + ' closed');
   }
 });
+
+test('2131 part 3: exhibit clears on meets_policy for the current head, not on another verdict, an older head or none', () => {
+  const ok = { verdict: 'meets_policy', commit: OLD };
+  assert.match(check('exhibit', pr(), { exhibit: ok }), /^Exhibit says meets_policy at aaaaaaa$/);
+  for (const exhibit of [{ verdict: 'needs_person', commit: OLD }, { verdict: 'inconclusive', commit: OLD }, { verdict: 'meets_policy', commit: NEW }, { failed: 'x' }, null]) assert.strictEqual(check('exhibit', pr(), { exhibit }), null);
+  assert.strictEqual(check('exhibit', pr({ state: 'CLOSED' }), { exhibit: ok }), null);
+});
+test('2131 part 3: review-unlisted clears when a review was posted since, not while none was', () => {
+  assert.match(check('review-unlisted', pr(), { review: 'merge' }), /^a review of PR 7 was posted with the verdict merge/);
+  assert.strictEqual(check('review-unlisted', pr({ headRefOid: NEW })), null, 'a push alone is no review');
+  assert.strictEqual(check('review-unlisted', pr(), { review: 'merge' }) && check('review-unlisted', pr({ state: 'CLOSED' }), { review: 'merge' }), null);
+});
