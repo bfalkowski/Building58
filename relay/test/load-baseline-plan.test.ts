@@ -98,3 +98,12 @@ test('the room sample carries the key id, and a sample without one stays as befo
   metrics.take(store, START + 5 * 60000, {}, { ...room, machine: undefined });
   assert.strictEqual(store.room[1].length, 14);
 });
+
+test('a container id as host name is one name, and a saved state that names no machine reads as empty', () => {
+  const one = plan.keyOf({ host: 'a1b2c3d4e5f6', cpus: 4, limit: 1073741824, container: true });
+  assert.strictEqual(one.id, plan.keyOf({ host: '0f9e8d7c6b5a', cpus: 4, limit: 1073741824, container: true }).id);
+  assert.notStrictEqual(one.id, plan.keyOf({ host: 'alpha', cpus: 4, limit: 1073741824, container: true }).id);
+  const broken = plan.shape({ current: 'x', machines: {} });
+  assert.strictEqual(broken.current, null);
+  assert.deepStrictEqual(plan.view(broken, [], new Set()), { current: null, others: [] });
+});

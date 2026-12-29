@@ -21,9 +21,10 @@ function machineOf(cpus, limit) {
   return plan.keyOf({ host: os.hostname(), cpus, limit, container });
 }
 function note(rows, desks, machine, now) {
+  if (!ownsFile) return null;
   const before = saved.current;
   const said = plan.follow(saved, machine, now, rows, plan.workingAts(desks));
-  if (saved.current !== before && ownsFile) {
+  if (saved.current !== before) {
     files.saveAsync(FILE, saved, { compact: true }).catch((e) => console.error('Could not save the load baseline to ' + FILE + ': ' + e.message));
   }
   if (said) chat.announceAll(said);

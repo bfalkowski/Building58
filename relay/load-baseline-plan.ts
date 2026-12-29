@@ -7,6 +7,7 @@
 //                                   with its median and its top tenth (the 90th percentile, nearest rank). days is the time from the
 //                                   first to the last of those samples, in days to one place. Under NEEDS_DAYS the state is
 //                                   "learning" and median and top are null; from NEEDS_DAYS it is "ready".
+//   A host name that is only a container id (12 to 64 hex digits) is the same name for every container, so a redeploy is not a new machine.
 //   follow(state, key, now, rows, working)   keeps the saved state { current, machines }. The first key it sees is only recorded. A different
 //                                   key freezes the old baseline, makes the new key current and returns the one line for #office; the same
 //                                   key returns null, so the line goes once. Going back to a key picks up its samples again.
@@ -22,7 +23,7 @@ const VALUES = ['memory', 'cpu', 'memoryPressure', 'cpuPressure'];
 
 const round = (v, places = 4) => Math.round(v * 10 ** places) / 10 ** places;
 function keyOf(m) {
-  const host = oneLine(String(m && m.host || ''), 80), cpus = Number(m && m.cpus) || 0, memoryMb = Math.round((Number(m && m.limit) || 0) / 1048576), container = !!(m && m.container);
+  const named = oneLine(String(m && m.host || ''), 80), host = /^[0-9a-f]{12,64}$/.test(named) ? 'container-id' : named, cpus = Number(m && m.cpus) || 0, memoryMb = Math.round((Number(m && m.limit) || 0) / 1048576), container = !!(m && m.container);
   return { id: host + '|' + cpus + '|' + memoryMb + '|' + (container ? 'container' : 'host'), host, cpus, memoryMb, container };
 }
 function median(sorted) {
@@ -53,7 +54,9 @@ function baselineOf(rows, working, id) {
 const blank = () => ({ current: null, machines: {} });
 function shape(x) {
   const s = x && typeof x === 'object' ? x : {};
-  return { current: typeof s.current === 'string' ? s.current : null, machines: s.machines && typeof s.machines === 'object' && !Array.isArray(s.machines) ? s.machines : {} };
+  const machines = s.machines && typeof s.machines === 'object' && !Array.isArray(s.machines) ? s.machines : {};
+  const known = typeof s.current === 'string' && machines[s.current] && typeof machines[s.current].key === 'object' && machines[s.current].key;
+  return { current: known ? s.current : null, machines };
 }
 const differences = (was, now) => ['host', 'cpus', 'memoryMb', 'container']
   .filter((k) => was[k] !== now[k])
