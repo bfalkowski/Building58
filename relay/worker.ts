@@ -494,6 +494,7 @@ server.listen(PORT, HOST, async () => {
     autopilot.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });
     office.update.begin({ port: PORT, key: KEY, log });
     office.prWatch.begin({ log });
+    office.refused.begin({ log });
     if (databaseUrl()) backup.begin(databaseUrl());
     office.mechanic.begin({ log });
     office.ladder.begin({ log });

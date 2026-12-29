@@ -155,6 +155,10 @@
     "made": 40,
     "caught": 35
   },
+  "relay/refused-plan.ts": {
+    "made": 53,
+    "caught": 46
+  },
   "relay/review-wait-plan.ts": {
     "made": 32,
     "caught": 25
