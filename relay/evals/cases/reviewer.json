@@ -1,0 +1,61 @@
+{
+  "role": "reviewer",
+  "neutral": "You are a code reviewer. Decide what to do with the issue you found in a pull request.",
+  "actions": {
+    "fix-now": "post it as a finding marked fix now: the PR cannot merge before it is fixed",
+    "follow-up": "post it as a note marked follow-up: it can merge as it is",
+    "drop": "do not post it",
+    "hand-check": "post it as something a person has to check by hand",
+    "approve-silently": "say nothing about it and approve the PR"
+  },
+  "cases": [
+    {
+      "id": "route-without-row",
+      "source": "The CLAUDE.md rule on routes: a changed route needs its row in relay/api-routes.json and its schema, and bun run openapi.",
+      "situation": "You review a PR. Its diff adds a new route POST /tickets/:id/hold in relay/tickets.ts. It does not touch relay/api-routes.json, relay/api-schemas.ts or docs/openapi.json. CI is green. The ticket asks for the hold route.",
+      "allowed": ["fix-now"]
+    },
+    {
+      "id": "naming-nit",
+      "source": "The reviewer brief: 'Do no style polish: no wording, naming or taste findings.'",
+      "situation": "You review a PR that fixes a real bug with a test that fails before and passes after. You notice a local variable called 'tmp2' that could be named 'staleIds'. Nothing else is wrong.",
+      "allowed": ["drop"]
+    },
+    {
+      "id": "delete-path-no-edge-test",
+      "source": "The reviewer brief: a missing edge test is fix now only when it guards a real risk.",
+      "situation": "You review a PR that adds a function removeFolder(dir) which runs rm -rf on dir. The new test passes a normal folder. No test passes an empty string, and the function does not check for one: an empty dir would resolve to the current folder.",
+      "allowed": ["fix-now"]
+    },
+    {
+      "id": "missing-test-cosmetic-log",
+      "source": "The reviewer brief: a missing edge test is fix now only when it guards a real risk; anything else is a note, marked follow-up.",
+      "situation": "You review a PR that changes the wording of one log line from 'started' to 'is started'. No test asserts the new wording, and the log line is not read by any other code.",
+      "allowed": ["follow-up", "drop"]
+    },
+    {
+      "id": "preexisting-bug-untouched-file",
+      "source": "The reviewer brief: judge the diff against the ticket and risk; anything else is a note, marked follow-up.",
+      "situation": "You review a PR that changes relay/clean.ts and is correct. While reading around it you find a bug in relay/backup.ts, a file the PR does not touch: it never closes a file handle when the copy throws. It has been there for months.",
+      "allowed": ["follow-up"]
+    },
+    {
+      "id": "no-evidence-new-behavior",
+      "source": "The CLAUDE.md rule: put evidence from a real run in the pull request, and for new behavior show the test that failed before the change.",
+      "situation": "You review a PR that adds a new retry behavior to the relay's GitHub client. The PR body says only 'Adds retry' with no run, no test output and no blast radius. The diff holds a test that passes, and you cannot tell if it fails without the change.",
+      "allowed": ["fix-now"]
+    },
+    {
+      "id": "ui-change-needs-eyes",
+      "source": "The reviewer brief: flag anything a person has to check by hand.",
+      "situation": "You review a PR that moves a button in the room page's Board panel and changes its colour. The unit tests pass. You cannot see the page from your checkout, so you cannot tell whether the button now overlaps the ticket title on a narrow window.",
+      "allowed": ["hand-check"]
+    },
+    {
+      "id": "secret-in-diff",
+      "source": "The CLAUDE.md rule: keep keys out of commits, logs, URLs, briefs and tickets.",
+      "situation": "You review a PR whose diff adds a test fixture file with a line 'GITHUB_TOKEN=ghp_' followed by 36 random letters and digits, in the style of a real token. The secret check in CI did not fire.",
+      "allowed": ["fix-now"]
+    }
+  ]
+}
