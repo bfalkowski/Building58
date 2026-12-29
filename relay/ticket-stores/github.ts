@@ -45,7 +45,7 @@
 //   kind       the relay's note keeps it. A note with no kind takes it from the label kind:<kind> when the label
 //              names one kind the room knows (docs, tests, bug, feature, jam), so a ticket filed on GitHub has one. Two
 //              kind labels with feature among them make it feature. The label kind:feature always wins, even over a
-//              kind in the note, so a feature waits for the person. The next write keeps the kind in the note.
+//              kind in the note, so a feature waits for the person. The next write keeps the kind in the note, and a write with no kind takes the known kind labels off.
 //   priority   the label office:priority-high, -normal or -low
 //   blockedBy  GitHub's issue dependencies. A blocker that is not an issue in the repo stays in the note.
 //   close comment  update(project, id, changes, { closeNote }) posts closeNote (relay/close-comment.ts) as a plain comment, with no note marker,
@@ -511,7 +511,7 @@ function open(options) {
   function shape(ticket, labels, extra, number) {
     const ours = Object.values(STATUS_LABELS).concat(PRIORITIES.map((p) => 'office:priority-' + p));
     const kind = typeof ticket.kind === 'string' && ticket.kind ? ticket.kind : null;
-    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(kind && l.toLowerCase().startsWith(KIND_PREFIX)));
+    const next = labels.filter((l) => !ours.includes(l.toLowerCase()) && !(l.toLowerCase().startsWith(KIND_PREFIX) && (kind || LABEL_KINDS.includes(l.toLowerCase().slice(KIND_PREFIX.length)))));
     if (STATUS_LABELS[ticket.status]) next.push(STATUS_LABELS[ticket.status]);
     next.push('office:priority-' + (PRIORITIES.includes(ticket.priority) ? ticket.priority : 'normal'));
     if (kind) next.push(KIND_PREFIX + kind);
