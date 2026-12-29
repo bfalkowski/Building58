@@ -18,7 +18,7 @@ const LOG = '✖ ' + TEST + ' (30001.2ms)\n    at relay/test/browser/lobby.test.
 const sh = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 const run = (o?) => Object.assign({ databaseId: 1, workflowName: 'CI', status: 'completed', conclusion: 'success', url: RUN(1), headSha: 'a'.repeat(40), event: 'push', createdAt: '2026-11-20T10:00:00Z' }, o);
 
-async function room(t, settings?, env?) {
+async function room(t, settings?, env?, work = 'Do it.') {
   const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-main-revert-'));
   const answers: Record<string, any> = { runs: [], logs: {} };
   const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
@@ -42,7 +42,7 @@ async function room(t, settings?, env?) {
     api: { ['repos/acme/widgets/commits/' + sha]: { commit: { message: 'Merge pull request #7 from acme/task/x\n\n1256: Add the lobby cards' }, parents: [{}, {}], files: [{ filename: 'bad.txt' }] } },
     runs: [failed(42, '2026-11-20T11:00:00Z'), run()] });
   if (settings) assert.strictEqual((await R.call('POST', '/settings', { values: settings })).status, 200);
-  await R.call('POST', '/tickets', { title: 'Next work', body: 'Do it.', repo });
+  await R.call('POST', '/tickets', { title: 'Next work', body: work, repo });
   assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
   const created = () => { const f = path.join(ghDir, 'created.log'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n---\n').filter(Boolean) : []; };
   const asked = () => !fs.existsSync(path.join(ghDir, 'calls.log')) ? 0 : fs.readFileSync(path.join(ghDir, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('api repos/acme/widgets/commits/')).length;
@@ -109,4 +109,28 @@ test('1627: a record a restart finds still started, with no PR, is told to the p
   const rec = kept[channel + '\n' + 'f'.repeat(40)];
   assert.ok(rec.skipped && !rec.started, JSON.stringify(rec));
   assert.strictEqual(((await R.call('GET', '/chat/office')).body.posts || []).filter((m) => /stopped while it opened a revert/.test(m.text || '')).length, 1, 'told once');
+});
+
+test('an open PR of the ticket that fixes the red, with a green pipeline, stops the revert, and one with a red pipeline does not', async (t) => {
+  const { R, answer, failed, created, asked, tickets } = await room(t, undefined, undefined, 'Fix the red run ' + RUN(42) + '.');
+  const FIX = 'https://github.com/acme/widgets/pull/9';
+  const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task of the fixing ticket');
+  const dev = (await R.call('GET', '/terminals')).body.terminals.find((y) => y.id === x.worker.terminal);
+  const rollup = (conclusion) => [{ name: 'pipeline', status: 'COMPLETED', conclusion }];
+  const pr = (conclusion) => answer({ prs: { [FIX]: { state: 'OPEN', headRefOid: 'c'.repeat(40), mergeStateStatus: 'CLEAN', statusCheckRollup: rollup(conclusion) } } });
+  pr('SUCCESS');
+  await R.hook({ hook_event_name: 'PostToolUse', session_id: dev.sessionId.slice(0, 12), pr_url: FIX, cwd: x.worktree });
+  await until(async () => (await R.call('GET', '/tasks')).body.tasks[0].pr === FIX, 'the task to hold the PR');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { revertRedMain: true } })).status, 200);
+  await until(() => asked() > 0, 'the first look at the red run');
+  const before = asked();
+  answer({ runs: [failed(43, '2026-11-20T12:00:00Z'), failed(42, '2026-11-20T11:00:00Z'), run()] });
+  await until(() => asked() > before, 'a look at the later red run, which comes after the first look ended');
+  assert.strictEqual(created().length, 0, 'a green fix PR is open, so nothing is reverted');
+  assert.ok(!(await tickets()).some((y) => y.title.startsWith('Re-land')));
+
+  pr('FAILURE');
+  answer({ runs: [failed(44, '2026-11-20T13:00:00Z'), failed(43, '2026-11-20T12:00:00Z'), failed(42, '2026-11-20T11:00:00Z'), run()] });
+  await until(() => created().length === 1, 'the revert, once the fix PR is red');
+  assert.match(created()[0].split('\n')[0], /--head revert-7-4[34] /);
 });

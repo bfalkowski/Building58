@@ -37,7 +37,7 @@ pageTest('the button reads Pause, then Resume with a banner, and keeps that afte
 pageTest('a time in the box pauses until then, and the banner says so', get, async (p) => {
   await p.open();
   const page = p.page;
-  const later = new Date(Date.now() + 3 * 3600000), hh = String(later.getHours()).padStart(2, '0'), mm = String(later.getMinutes()).padStart(2, '0');
+  const later = new Date(Number(await page.evaluate('Date.now()')) + 3 * 3600000), hh = String(later.getHours()).padStart(2, '0'), mm = String(later.getMinutes()).padStart(2, '0');
   await page.fill('#cc-pause-until', hh + ':' + mm);
   await page.click('#cc-pause');
   await page.locator('#cc-pause', { hasText: /^Resume$/ }).waitFor();
@@ -117,3 +117,52 @@ pageTest('a date with no time asks for the time and sends nothing', get, async (
   assert.strictEqual(posted, false);
   assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false);
 }, EST);
+
+const NEW_YORK = { context: { timezoneId: 'America/New_York', locale: 'en-US' } };
+const refused = (p, until) => p.page.waitForResponse((r) => r.request().method() === 'POST' && /\/pause$/.test(r.url()) && r.status() === 400 && r.request().postDataJSON().until === until);
+
+pageTest('a past day and time is refused by the relay, and its words show in the banner', get, async (p) => {
+  await p.open();
+  const page = p.page, seen = refused(p, '2020-06-01T09:00:00-04:00');
+  await page.fill('#cc-pause-date', '2020-06-01');
+  await page.fill('#cc-pause-until', '09:00');
+  await page.click('#cc-pause');
+  await seen;
+  await page.locator('#cc-paused', { hasText: 'until is a time that has not come yet.' }).waitFor();
+  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false);
+}, NEW_YORK);
+
+pageTest('a day more than 8 days away is refused by the relay, and its words show in the banner', get, async (p) => {
+  await p.open();
+  const page = p.page, seen = refused(p, '2090-06-01T09:00:00-04:00');
+  await page.fill('#cc-pause-date', '2090-06-01');
+  await page.fill('#cc-pause-until', '09:00');
+  await page.click('#cc-pause');
+  await seen;
+  await page.locator('#cc-paused', { hasText: 'until is within 8 days.' }).waitFor();
+  assert.strictEqual((await o.R.call('GET', '/pause')).body.paused, false);
+}, NEW_YORK);
+
+pageTest('on the day the clocks go forward, a time that does not exist is sent as the hour after it, with the offset of that hour', get, async (p) => {
+  await p.open();
+  const page = p.page, sent = fromPage(p);
+  await page.fill('#cc-pause-date', '2090-03-12');
+  await page.fill('#cc-pause-until', '02:30');
+  await page.click('#cc-pause');
+  assert.strictEqual((await sent).postDataJSON().until, '2090-03-12T03:30:00-04:00');
+  await page.locator('#cc-paused', { hasText: 'until is within 8 days.' }).waitFor();
+}, NEW_YORK);
+
+pageTest('on the day the clocks go back, a time before the change keeps the summer offset and one after it the winter offset', get, async (p) => {
+  await p.open();
+  const page = p.page;
+  const sendFor = async (time) => {
+    const sent = fromPage(p);
+    await page.fill('#cc-pause-date', '2090-11-05');
+    await page.fill('#cc-pause-until', time);
+    await page.click('#cc-pause');
+    return (await sent).postDataJSON().until;
+  };
+  assert.strictEqual(await sendFor('00:30'), '2090-11-05T00:30:00-04:00');
+  assert.strictEqual(await sendFor('03:30'), '2090-11-05T03:30:00-05:00');
+}, NEW_YORK);

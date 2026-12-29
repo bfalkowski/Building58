@@ -58,3 +58,18 @@ test('a session PR whose posted review no check lists goes to the person, but no
   await prComments.checkNow('test', w);
   assert.deepStrictEqual(stuck.list('test'), [], 'a merged PR leaves no item on the stuck list');
 });
+
+test('a posted review with no link is seen only when the room\'s own login is known and it wrote a later review', async () => {
+  const review = { id: 77, user: { login: 'office-bot' }, body: '## Review of abcdef1', state: 'COMMENTED', submitted_at: new Date(Date.now() + 60000).toISOString() };
+  const api = { 'repos/o/r/issues/22/comments': [], 'repos/o/r/pulls/22/reviews': [review] };
+  const w = sessionPrs.watch('test', { id: 't-2', sessionId: 'session-2' }, pr(22));
+  prComments.reviewPosted('test', pr(22), '');
+  writeAnswers(ghDir, JSON.stringify({ api, self: '' }));
+  prComments.forgetSelf();
+  assert.strictEqual(await prComments.checkNow('test', w), true);
+  assert.strictEqual(w.reviews.posted.seen, false, 'with no login from gh, no review is the room\'s own');
+  writeAnswers(ghDir, JSON.stringify({ api, self: 'office-bot' }));
+  prComments.forgetSelf();
+  assert.strictEqual(await prComments.checkNow('test', w), true);
+  assert.strictEqual(w.reviews.posted.seen, true, 'with the login, the review is listed');
+});
