@@ -20,7 +20,7 @@ test('the poll skips the commit that failed and takes a newer main', async (t) =
     fs.rmSync(home, { recursive: true, force: true });
   });
   const started = [];
-  fake('update.ts', { loaded: () => 'good1', updating: () => false, ctxOf: () => ({ log() {} }), run: async () => { started.push(1); return [202, { message: 'ok' }]; } });
+  fake('update.ts', { leftOff: async () => null, loaded: () => 'good1', updating: () => false, ctxOf: () => ({ log() {} }), run: async () => { started.push(1); return [202, { message: 'ok' }]; } });
   rollback.noteRollback('bad1', 'good1', 'it stopped with exit code 1', ['a line']);
   const look = async (target) => { await behind.check(target, 1000); await behind.check(target, 2000); };
 
@@ -41,7 +41,22 @@ test('without a rollback the poll starts an Update for a newer main as before', 
     fs.rmSync(home, { recursive: true, force: true });
   });
   let started = 0;
-  fake('update.ts', { loaded: () => 'good1', updating: () => false, ctxOf: () => ({ log() {} }), run: async () => { started++; return [202, { message: 'ok' }]; } });
+  fake('update.ts', { leftOff: async () => null, loaded: () => 'good1', updating: () => false, ctxOf: () => ({ log() {} }), run: async () => { started++; return [202, { message: 'ok' }]; } });
   await behind.check('new1', 1000); await behind.check('new1', 2000);
   assert.strictEqual(started, 1);
+});
+
+test('a folder left off main files one Needs you item at once with the command, and clears when it is back', async (t) => {
+  const behind = require('../relay-behind.ts');
+  t.after(() => { fake('update.ts', {}); behind.reset(); });
+  let off = { dir: '/room', branch: '' };
+  let started = 0;
+  fake('update.ts', { leftOff: async () => off, loaded: () => 'good1', updating: () => false, fileRollbackTicket() {}, ctxOf: () => ({ log() {} }), run: async () => { started++; return [409, { message: 'no' }]; } });
+  assert.strictEqual(behind.offMainOf(), null);
+  await behind.check('good1', 1000);
+  assert.deepStrictEqual(behind.offMainOf(), { dir: '/room', branch: '' }, 'at the first look, even when main is the commit it went back to');
+  assert.strictEqual(started, 0);
+  off = null;
+  await behind.check('good1', 2000);
+  assert.strictEqual(behind.offMainOf(), null);
 });

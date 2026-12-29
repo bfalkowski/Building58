@@ -15,12 +15,12 @@ test('the line shows while the relay is behind, with the merges counted once, an
   t.after(() => { fake('update.ts', {}); fake('tasks.ts', {}); behind.reset(); });
   const since = Date.parse('2026-12-26T01:30:00Z');
   fake('tasks.ts', { git: async (dir, args) => (args[0] === 'cat-file' ? '' : args[0] === 'diff' ? 'relay/x.ts' : args.includes('--reverse') ? [since / 1000, since / 1000 + 60, since / 1000 + 120].join('\n') : '1700000000') });
-  fake('update.ts', { loaded: () => 'run1', updating: () => false, fileRollbackTicket() {}, isRelayFile: () => true, DIR: '/x', ctxOf: () => null });
+  fake('update.ts', { leftOff: async () => null, loaded: () => 'run1', updating: () => false, fileRollbackTicket() {}, isRelayFile: () => true, DIR: '/x', ctxOf: () => null });
   assert.strictEqual(behind.lineOf(), null, 'nothing measured yet');
   await behind.check('main2', NOW);
   assert.strictEqual(behind.lineOf().says, 'behind by 3 merges since 2026-12-26 01:30 UTC');
   assert.strictEqual(behind.lineOf().merges, behind.behindOf(since + 61 * MIN).merges, 'the same count Needs you says');
-  fake('update.ts', { loaded: () => 'main2', updating: () => false, fileRollbackTicket() {}, ctxOf: () => null });
+  fake('update.ts', { leftOff: async () => null, loaded: () => 'main2', updating: () => false, fileRollbackTicket() {}, ctxOf: () => null });
   await behind.check('main2', NOW);
   assert.strictEqual(behind.lineOf(), null, 'up to date');
 });
@@ -29,7 +29,7 @@ test('the line is not shown for merges that change nothing the relay runs', asyn
   const behind = require('../relay-behind.ts');
   t.after(() => { fake('update.ts', {}); fake('tasks.ts', {}); behind.reset(); });
   fake('tasks.ts', { git: async (dir, args) => (args[0] === 'diff' ? 'README.md' : args.includes('--reverse') ? '1700000100' : args[0] === 'cat-file' ? '' : '1700000000') });
-  fake('update.ts', { loaded: () => 'run1', updating: () => false, fileRollbackTicket() {}, isRelayFile: () => false, DIR: '/x', ctxOf: () => null });
+  fake('update.ts', { leftOff: async () => null, loaded: () => 'run1', updating: () => false, fileRollbackTicket() {}, isRelayFile: () => false, DIR: '/x', ctxOf: () => null });
   await behind.check('main2', NOW);
   assert.strictEqual(behind.lineOf(), null);
 });

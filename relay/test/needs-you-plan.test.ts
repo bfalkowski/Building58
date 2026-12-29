@@ -494,3 +494,10 @@ test('a wip-snapshot fault is one Needs you item, and an unknown kind in the sam
   const items = listOf({ storeHealth: [{ id: 'wip-snapshot', kind: 'wip-snapshot', line: 'No snapshot worked.' }, { id: 'x', kind: 'nonsense', line: 'no' }] });
   assert.deepStrictEqual(items.map((i) => i.kind), ['wip-snapshot']);
 });
+
+test('a folder off main says the command to run, and a folder on main says nothing', () => {
+  const line = (off) => listOf({ off }).filter((i) => i.kind === 'relay-behind').map((i) => i.line);
+  assert.deepStrictEqual(line({ dir: '/room', branch: '' }), ['The relay\'s folder /room is not on a branch, so Update refuses it. Run: git -C /room checkout main']);
+  assert.deepStrictEqual(line({ dir: '/room', branch: 'other' }), ['The relay\'s folder /room is on other, so Update refuses it. Run: git -C /room checkout main']);
+  assert.deepStrictEqual(line(null), []);
+});

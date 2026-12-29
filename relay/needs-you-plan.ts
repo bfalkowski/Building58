@@ -92,6 +92,7 @@
 //   image-old    the running image is older than docker/image-needs.json says the code needs (relay/image-need.ts): one item, "Pull a new image", with the reason
 //   relay-behind the relay runs code more than an hour behind main, or at once when main changes the room's setup,
 //                which only the person's Update pulls (relay/relay-behind.ts, relay/setup-files.ts)
+//                It also says, at once, when the relay's folder is off main so Update refuses it, with the command that puts it back (input.off, relay/relay-behind.ts offMainOf)
 //   lead-stuck   an item the Lead named on three passes in a row and did not act on, with the Lead's reason
 //                (relay/lead-stuck.ts), while Let the Lead unstick the board is on
 //   workflow-push a task's Dev committed a workflow file that GitHub refuses the room's App to push: Push this as you, with the
@@ -405,6 +406,8 @@ function listOf(input) {
     const merges = Number(behind.merges) > 0 ? ', ' + Number(behind.merges) + (Number(behind.merges) === 1 ? ' merge' : ' merges') + ' behind main' : ', behind main';
     items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay runs ' + oneLine(behind.running, 40).slice(0, 7) + ' from ' + oneLine(behind.date, 40) + merges + '. Press Update in the room bar.', link: {} });
   }
+  const off = input && input.off;
+  if (off && off.dir) items.push({ kind: 'relay-behind', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: 'The relay\'s folder ' + oneLine(off.dir, 200) + ' is ' + (off.branch ? 'on ' + oneLine(off.branch, 80) : 'not on a branch') + ', so Update refuses it. Run: git -C ' + oneLine(off.dir, 200) + ' checkout main', link: {} });
   for (const x of (input && input.leadStuck) || []) {
     if (!x || !x.item) continue;
     items.push({ kind: 'lead-stuck', who: 'Lead', terminal: null, task: null, ticket: null, pr: /^https:/.test(x.item) ? x.item : null, line: 'The Lead cannot unstick ' + oneLine(x.item, 120) + ': ' + oneLine(x.why, 300).replace(/([^.!?])$/, '$1.') + ' It named it on ' + (Number(x.passes) || 3) + ' passes in a row and did not act.', link: /^https:/.test(x.item) ? { url: x.item } : {} });
