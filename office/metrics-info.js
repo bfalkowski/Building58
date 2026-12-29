@@ -280,7 +280,7 @@
     },
     'card:findings': {
       measures: 'What reviewers found in PRs, by label, with the share to fix now and the false alarms.',
-      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each list line with a label in square brackets counts once, on the day of the review. Fix now is the share not marked follow-up. A finding is a false alarm or fixed when the next review does not repeat it, by the rule in the relay. The chart shows the top 5 labels and the rest, and the tables the files named most.',
+      counted: 'From the review comments the relay keeps (relay/findings-plan.ts): each labelled list line counts once, on the day of the review. Fix now is the share not marked follow-up. A finding the next review drops is fixed when new commits changed lines within 3 of the one it names, a false alarm when the Dev answered and they did not, and unmeasured when the relay cannot tell. Unmeasured is left out of the false alarm share.',
       good: 'Few findings per PR, a falling fix-now share, and few false alarms.',
       bad: 'Take the top label and fix its cause in the Dev brief or with a check in the lint rules. Many false alarms mean the reviewer brief is too strict.'
     },
