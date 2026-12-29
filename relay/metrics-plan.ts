@@ -314,8 +314,8 @@ function noteReady(store, channel, count, at) {
   store.ready.push({ at, channel, count });
   return true;
 }
-function readyOf(list, channel, from, now, mergedDays) {
-  const mine = (list || []).filter((x) => x.channel === channel).sort((a, b) => a.at - b.at);
+function readyOf(list, channel, mergedDays) {
+  const mine = (list || []).filter((x) => x.channel === channel);
   return { days: mergedDays.map((m) => { const x = mine.find((r) => dayOf(r.at) === m.day); return { day: m.day, ready: x ? x.count : null, merged: m.autopilot + m.person }; }) };
 }
 function noteLeftovers(store, count, at) {
@@ -764,7 +764,7 @@ function build(input) {
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
     newTickets: newTicketsOf(input.filed, from, now, mergedDays),
-    ready: readyOf(input.ready, input.channel, from, now, mergedDays),
+    ready: readyOf(input.ready, input.channel, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
     github: githubOf(input.github, from),
     zero: zeroOf(input, from, now),
