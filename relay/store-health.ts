@@ -17,6 +17,7 @@
 import * as store from './store.ts';
 import * as alert from './alert.ts';
 import * as backup from './backup.ts';
+import { oneLine } from './clean.ts';
 import { storeName, databaseUrl } from './store-start.ts';
 import { check as checkTool } from './backup-tools.ts';
 import { bunDb } from './store-postgres.ts';
@@ -84,7 +85,7 @@ async function checkAtStart(options: { name?: string; check?: () => Promise<{ ok
     const db = bunDb(databaseUrl());
     try { const rows = await db.run('SHOW server_version_num'); return Math.floor(Number(rows[0] && rows[0].server_version_num) / 10000); } finally { await db.close(); }
   };
-  try { tool = await (options.check || (() => checkTool({ serverMajor })))(); } catch (e) { tool = { ok: false, line: 'No database backup can be made: ' + String(e && e.message ? e.message : e).slice(0, 200) }; }
+  try { tool = await (options.check || (() => checkTool({ serverMajor })))(); } catch (e) { tool = { ok: false, line: oneLine('No database backup can be made: ' + String(e && e.message ? e.message : e), 300) }; }
   if (!tool.ok && tool.line && !options.quiet) log(tool.line);
   await sweep();
 }

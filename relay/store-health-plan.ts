@@ -61,8 +61,8 @@ function planOf(i) {
   if (toolBad) items.push({ id: 'backup-tool', kind: 'backup-tool', line: oneLine(i.tool.line + ' See Health on the Metrics page and docs/postgres.md.', 400) });
   if (checked && (backupAge > BACKUP_MS || neverWorked)) {
     const hours = Math.floor(backupAge / HOUR);
-    const was = Number.isFinite(i.lastBackupAt) ? 'taken at ' + when(i.lastBackupAt) + ', over ' + hours + ' hours ago' : neverWorked ? 'never taken, and the last try failed' : 'never taken since the relay started, over ' + hours + ' hours ago';
-    const line = oneLine('The last database backup was ' + was + '. The daily backup is failing. See Health on the Metrics page and docs/postgres.md.', 400);
+    const state = Number.isFinite(i.lastBackupAt) ? 'taken at ' + when(i.lastBackupAt) + ', over ' + hours + ' hours ago' : neverWorked ? 'never taken, and the last try failed' : 'never taken since the relay started, over ' + hours + ' hours ago';
+    const line = oneLine('The last database backup was ' + state + '. The daily backup is failing. See Health on the Metrics page and docs/postgres.md.', 400);
     items.push({ id: 'store-backup|' + (Number.isFinite(i.lastBackupAt) ? i.lastBackupAt : 'none'), kind: 'store-backup', line });
     const quiet = track.backupPushedAt !== null && i.now - track.backupPushedAt < PUSH_EVERY_MS;
     if (i.canPush && !quiet) pushes.push({ kind: 'backup', title: 'database backup is old', line: Number.isFinite(i.lastBackupAt) ? 'No good database backup for ' + hours + ' hours. Check the backup.' : 'No database backup has ever worked. Check the backup.' });
