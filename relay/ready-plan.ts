@@ -41,8 +41,8 @@ function refusal(p, head, hold) {
   return null;
 }
 
-function whoMerges(files, { leadMerges = false, autopilot = false, own = false } = {}) {
-  const locked = lockedOf(files, own);
+function whoMerges(files, { leadMerges = false, autopilot = false, own = false, setup = undefined as string | undefined } = {}) {
+  const locked = lockedOf(files, own, setup);
   if (locked.length) return 'the person, since it changes ' + (locked.length <= 2 ? locked.join(' and ') : setupFiles.listed(locked) + ' files') + ', which only a person merges.';
   if (autopilot) return 'Autopilot, unless the person merges it first.';
   return leadMerges ? 'the Lead, under the merge rung, unless the person merges it first.' : 'the person.';
