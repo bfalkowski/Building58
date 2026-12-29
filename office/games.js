@@ -2,7 +2,7 @@
 // its score and reveal when it ends, and what each seat did (Steps), from the seat's own transcript. The
 // relay runs the round (relay/games.ts). This panel names no game: it shows what the relay sends, and
 // a game's own words for itself and its numbers (about, metrics). Like the Tasks panel, it asks the
-// relay every 2 seconds. The panel is hidden when the relay has no games (GAMES_REPO unset). While the first answer is
+// relay every 2 seconds. The panel is hidden while the Games setting is off. While the first answer is
 // out, it shows Loading (shared/loading.js), and if the first answer fails, it says so with what to do.
 (function () {
   'use strict';
