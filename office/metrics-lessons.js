@@ -37,7 +37,7 @@
   const channel = new URLSearchParams(location.search).get('channel');
   const box = document.getElementById('lessons-counts');
   if (!box || !channel) return;
-  box.textContent = 'Reading…';
+  box.textContent = 'Reading...';
   fetch(location.origin + '/channels/' + encodeURIComponent(channel) + '/lessons').then((r) => r.json()).then((j) => {
     if (!j.ok) { box.textContent = j.message || 'The relay did not answer.'; return; }
     draw(box, j.lessons);

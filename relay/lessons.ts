@@ -46,7 +46,7 @@
 // record them. The house list of what reviewers find most often (HOUSE_RULES) is stored once, as rules for the Dev
 // and the reviewer, the first time a brief asks and never again, even after the person retires one: a seed is
 // told by its sighting ticket seed:N. With the switch off the block is empty and the Dev brief says HOUSE_RULES
-// itself. 
+// itself.
 //
 // Lessons in the PM's brief, the PM's check brief and the Lead's brief (ticket 1485) are the same block, built by
 // blockFor(role, holder, about, sink): role pm or lead, the repo and words of the idea, the ticket (its title and
