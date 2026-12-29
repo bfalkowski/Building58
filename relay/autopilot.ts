@@ -619,7 +619,7 @@ async function handBackWhenClear(channel, task) {
   const checkout = reason === 'work-left-out' && dir && fs.existsSync(dir) ? (unsavedWork(dir, pr.headRefOid) === null ? 'clean' : 'dirty') : null;
   const ex = reason === 'exhibit' && config.get('autopilotExhibit') ? await exhibit.read(task.pr, task.repo, pr.headRefOid).catch(() => null) : null;
   if (!rec.handedOver || task.state !== 'waiting_on_you') return;
-  const why = plan.handedStillHolds({ reason, exhibit: ex, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout });
+  const why = plan.handedStillHolds({ reason, exhibit: ex, head: rec.handedOverHead, pr: { ...pr, url: task.pr }, devRunning: !!dev && !dev.exited, review: since ? since.kind : null, why: rec.handedOver, main: main && main.state, checkout, stopped: (task.history || []).some((h) => h.type === 'stopped' && h.by === 'you' && h.at > rec.handedOverAt) });
   if (!why) return;
   giveBack(channel, task, rec, why);
 }
