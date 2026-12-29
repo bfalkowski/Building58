@@ -1,3 +1,4 @@
+// The Seen twice item (relay/seen-twice.ts) is answered at POST /needs-you/seen-twice.
 // The Needs you route: GET /channels/<channel>/needs-you answers the room page with one list of what the
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the
 // page can read it often. relay/needs-you-plan.ts holds the rules.
@@ -75,6 +76,7 @@ import * as startCheckModule from './start-check.ts';
 import * as hostLoadModule from './host-load.ts';
 import * as reviewerLoginModule from './reviewer-login.ts';
 import * as undoneModule from './undone.ts';
+import * as seenTwiceModule from './seen-twice.ts';
 import * as mechanicModule from './mechanic.ts';
 
 const FRESH_MS = 60 * 1000;
@@ -164,7 +166,7 @@ function stateOf(channel, now, lastReport) {
     .filter((d) => d.target && !d.typed && d.blocked && !NOT_STUCK.has(d.blocked) && d.savedAt && now - d.savedAt > UNDELIVERED)
     .sort((a, b) => a.savedAt - b.savedAt)
     .map((d) => ({ terminal: d.target, who: chat.nameOf(terminal.find(channel, d.target)), minutes: Math.floor((now - d.savedAt) / 60000), why: delivery.whyWaits(d.blocked) }));
-  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainFixesOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), githubLimit: ghLimit.limitOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), holdLook: ticketsModule.holdLookOf(channel, now), storeHealth: storeHealthModule.needsOf().concat(wipSnapshotsModule.needsOf(now)), image: imageNeed.needsOf(), oldCheckouts: oldCheckoutsModule.needsOf(), setupMerges: autopilot.setupMergeItems(channel), push: pushItems(), strays: workflowPushModule.strays(channel), startCheck: startCheckModule.needsOf(channel).concat(hostLoadModule.needsOf(), reviewerLoginModule.needsOf(channel)), noPrHold: autopilot.noPrHoldItems(channel), reviewStuck: autopilot.reviewStuckItems(channel), redIdle: mechanicModule.redIdleItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
+  return { seats, tasks: out, waits, relays: oldRelays.list(), desks: reviews.deadlockOf(channel), mains: mainCi.redOf(channel), mainFixes: mainFixesOf(channel), behind: relayBehindModule.behindOf(now), writes: ticketsModule.writeErrors(channel, now), unread: ticketsModule.unreadNotes(channel), changed: ticketsModule.changedOnGitHub(channel), triage: ticketsModule.triagedOf(channel), ready: { count: ticketsModule.readyCountOf(channel), merges: mergesSince(everyTask, now - WEEK) }, oomKills: metricsModule.oomKills(now), memory: roomHealthModule.needsOf(now), claude: claudeVersion.current(), bench: benchVersions.due(), signIn: pauseModule.signInOf(), githubLimit: ghLimit.limitOf(), skills: skillsModule.lacking(), leadStuck: leadStuckModule.passedOf(channel), lead: config.get('leadUnstick') ? { waitMs: config.get('leadWaitMinutes') * 60 * 1000, now, tried: leadStuckModule.triedOf(channel) } : null, flakes: flakeModule.waitingOf(channel), managerNotes: managerWatchModule.needsItems(channel), rollback: rollbackModule.needsOf(channel, now), incidents: incidentsModule.needsOf(channel, now), undone: undoneModule.needsOf(channel, now), seenTwice: seenTwiceModule.needsOf(), lateProposals: proposalWaitModule.needsOf(channel, now), quietRoom: quietRoomModule.needsOf(channel), holdLook: ticketsModule.holdLookOf(channel, now), storeHealth: storeHealthModule.needsOf().concat(wipSnapshotsModule.needsOf(now)), image: imageNeed.needsOf(), oldCheckouts: oldCheckoutsModule.needsOf(), setupMerges: autopilot.setupMergeItems(channel), push: pushItems(), strays: workflowPushModule.strays(channel), startCheck: startCheckModule.needsOf(channel).concat(hostLoadModule.needsOf(), reviewerLoginModule.needsOf(channel)), noPrHold: autopilot.noPrHoldItems(channel), reviewStuck: autopilot.reviewStuckItems(channel), redIdle: mechanicModule.redIdleItems(channel), brokenWorkers: brokenWorkersOf(channel, now), cameBack: jamKindsModule.itemsOf(jamsModule.listOf(channel), now) };
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -195,6 +197,15 @@ function pauseVerdict(channel, body) {
 }
 
 async function handle(req, res, channel, rest, ctx) {
+  if (rest === '/needs-you/seen-twice') {
+    const deny = localOnly(req, ctx.port);
+    if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
+    if (req.method !== 'POST') { ctx.problem(res, 404, 'not_found', 'Seen twice answers POST only.'); return true; }
+    if (ctx.agent) { ctx.problem(res, 401, 'unauthorized', 'Only the person answers a Seen twice item.'); return true; }
+    const out = await seenTwiceModule.answer(channel, await ctx.readJson(req));
+    ctx.send(res, out[0], out[1]);
+    return true;
+  }
   if (rest === '/needs-you/pause-verdict') {
     const deny = localOnly(req, ctx.port);
     if (deny) { ctx.problem(res, 403, 'local_only', deny); return true; }
