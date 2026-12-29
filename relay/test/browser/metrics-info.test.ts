@@ -13,7 +13,7 @@ const SELECTOR = '.card, .dial, .board-tile, .notice, .tile';
 const HEADINGS = ['What it measures', 'How it is counted', 'A good value', 'When it is bad'];
 
 let bare;
-test.before(async () => { bare = await office(); });
+test.before(async () => { bare = await office({ scene: false }); });
 test.after(async () => { if (bare) await bare.stop(); });
 
 const open = async (p, look) => {

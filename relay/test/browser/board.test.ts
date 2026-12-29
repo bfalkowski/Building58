@@ -10,7 +10,7 @@ const { makeRepo, sessionToken, ROOT } = H;
 const { office, pageTest, until } = await import('./page.ts');
 
 let o;
-test.before(async () => { o = await office(); });
+test.before(async () => { o = await office({ scene: false }); });
 test.after(() => o && o.stop());
 const get = () => o;
 // Board, Chat and Tasks start folded on the room page (office/fold.js). Open these.

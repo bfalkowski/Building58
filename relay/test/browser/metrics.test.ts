@@ -53,7 +53,7 @@ function seeded() {
 }
 
 let full, bare, home;
-test.before(async () => { home = seeded(); full = await office({ home }); bare = await office(); });
+test.before(async () => { home = seeded(); full = await office({ home }); bare = await office({ scene: false }); });
 test.after(async () => { if (full) await full.stop(); if (bare) await bare.stop(); if (home) fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 const address = (o, query?) => 'http://127.0.0.1:' + o.R.port + '/office/metrics.html?channel=t&key=test-key-for-the-relay-tests' + (query || '');
