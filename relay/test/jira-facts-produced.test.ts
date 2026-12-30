@@ -5,7 +5,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as jira from '../ticket-stores/jira.ts';
-import { create, reviewsKept, releasesOf } from '../jira-links.ts';
+import { create, reviewsKept, releasesOf, releaseTick } from '../jira-links.ts';
 import { execFileSync } from 'child_process';
 import * as plan from '../metrics-plan.ts';
 import { start } from './fake-jira.ts';
@@ -55,9 +55,9 @@ test('the tag of a release reaches the fix version of the tickets merged since t
   commit('Merge pull request #5 from o/old'); git('tag', 'v0.1.0');
   commit('Merge pull request #7 from o/new'); commit('Fix a thing (#9)'); git('tag', 'v0.2.0');
   commit('Merge pull request #11 from o/later');
-  const read = await releasesOf(async (args) => git(...args));
-  assert.deepStrictEqual(read && { version: read.version, prs: read.prs.sort() }, { version: '0.2.0', prs: [7, 9] });
-  assert.strictEqual(await releasesOf(async () => ''), null, 'no tag, no release');
+  const all = await releasesOf(async (args) => git(...args));
+  assert.deepStrictEqual(all.map((r) => ({ version: r.version, prs: r.prs.sort() })), [{ version: '0.2.0', prs: [7, 9] }, { version: '0.1.0', prs: [5] }]);
+  assert.deepStrictEqual(await releasesOf(async () => ''), [], 'no tag, no release');
 
   const f = await start({ project: 'B58', issueTypes: ['Task'], fields: FIELDS, versions: ['0.1.0', '0.2.0'] });
   fakes.push(f);
@@ -66,7 +66,7 @@ test('the tag of a release reaches the fix version of the tickets merged since t
   const kept = reviewsKept();
   const ticket = { title: 'A', body: 'B', status: 'started', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] };
   const inside = await store.create('p', ticket), after = await store.create('p', ticket), old = await store.create('p', ticket);
-  kept.release('/r', read.version, read.prs);
+  for (const r of all) kept.release('/r', r.version, r.prs);
   for (const [t, n] of [[inside, 7], [after, 11], [old, 5]] as const) {
     const task: any = { id: 'x' + n, ticket: t.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/' + n, history: [], repo: '/r' };
     await links.observe('p', task, { state: 'MERGED', facts: kept.factsOf(task) });
@@ -74,5 +74,22 @@ test('the tag of a release reaches the fix version of the tickets merged since t
   assert.deepStrictEqual(kept.factsOf({ pr: 'https://github.com/o/r/pull/7', repo: '/other', history: [] }), {}, 'another repo with the same PR number');
   assert.deepStrictEqual(f.issues.get(inside.id).fixVersions, ['0.2.0']);
   assert.deepStrictEqual(f.issues.get(after.id).fixVersions, [], 'merged after the tag');
-  assert.deepStrictEqual(f.issues.get(old.id).fixVersions, [], 'merged before the tag before it');
+  assert.deepStrictEqual(f.issues.get(old.id).fixVersions, ['0.1.0'], 'an earlier release keeps its version');
+
+  const g = await start({ project: 'B58', issueTypes: ['Task'], fields: FIELDS, versions: ['0.1.0', '0.2.0'] });
+  fakes.push(g);
+  const wired = jira.open({ url: g.url, project: 'p=B58', user: g.user, token: g.token, key: 'k', cacheMs: 0, fieldNames: NAMES });
+  const sent = create({ sink: wired, file: path.join(dir, 'links3.json'), log: () => {} });
+  const reviews = reviewsKept();
+  const a = await wired.create('p', ticket), b = await wired.create('p', ticket), c = await wired.create('p', ticket);
+  const rows: any[] = [
+    { id: 'a', ticket: a.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/7', repo, history: [] },
+    { id: 'b', ticket: b.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/11', repo, history: [] },
+    { id: 'c', ticket: c.id, ticketAt: 'a', state: 'in_review', pr: 'https://github.com/o/r/pull/9', repo, history: [] }
+  ];
+  const tick = releaseTick({ channels: () => ['p'], tasksOf: () => rows, git: async (r, args) => (r === repo ? git(...args) : ''), merged: () => true, reviews, link: (channel, task) => sent.observe(channel, task, { state: 'MERGED', facts: reviews.factsOf(task) }) });
+  await tick();
+  assert.deepStrictEqual(g.issues.get(a.id).fixVersions, ['0.2.0']);
+  assert.deepStrictEqual(g.issues.get(b.id).fixVersions, [], 'merged after the tag');
+  assert.deepStrictEqual(g.issues.get(c.id).fixVersions, [], 'not done yet');
 });

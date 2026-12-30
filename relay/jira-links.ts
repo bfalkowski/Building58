@@ -10,8 +10,8 @@
 //   producers  reviewsKept() makes the facts of a task's link: reviewer (the name of the session that posted the last counted review), reviewRounds (the task's moves to changes_requested, as relay/coo.ts counts them),
 //           findingsFixed (the findings of each counted review that asked for a fix, each head commit once, read with findingsOf of relay/round-gate.ts) and tokens (the spend rows of the ticket, relay/metrics.ts tokensOn).
 //           A fact the room does not know is left out, so a restart never writes a zero over a real value. The reviews are kept in memory only.
-//           fixVersion comes from releasesOf(git): the newest tag of the repo (v*, newest by version) and the pull requests merged since the tag before it, read from the subjects of git log (Merge pull request #N, or (#N) of a squash).
-//           reviews.release(repo, version, prs) keeps the tag for each of those PRs of that repo (a prerelease tag is not a release, and the log follows the first parent), and factsOf puts it on the link as fixVersion. The workflow of the tag is not touched: the relay reads the tags itself, and the tick of the relay reads again for the merged tasks that have no fix version yet.
+//           fixVersion comes from releasesOf(git): the newest 20 tags of the repo (v*, a prerelease is not one), each with the pull requests merged since the tag before it, read from the subjects of git log (Merge pull request #N, or (#N) of a squash).
+//           reviews.release(repo, version, prs) keeps the tag for each of those PRs of that repo (a prerelease tag is not a release, and the log follows the first parent), and factsOf puts it on the link as fixVersion. The workflow of the tag is not touched: the relay reads the tags itself, and releaseTick(deps) is the hourly read (relay/tickets.ts runs it at start and every hour: no relay event says a tag was cut): it fetches the tags, keeps every release and sends the link again for the merged tasks of the repo when a release or the task list changed, so a restart loses nothing within the 20 tags.
 // Tests: relay/test/jira-links.test.ts, relay/test/jira-facts-produced.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -50,16 +50,38 @@ function linkOf(task: any, info: any = {}) {
 
 const numberOf = (url: any) => { const m = PR.exec(url || ''); return m ? Number(m[1]) : 0; };
 
-async function releasesOf(git: Function) {
+async function releasesOf(git: Function, limit = 20) {
   const tags = (await git(['tag', '--list', 'v*', '--sort=-v:refname'])).split('\n').map((t) => t.trim()).filter((t) => /^v\d[\w.]*$/.test(t));
-  if (!tags.length) return null;
-  const range = tags[1] ? tags[1] + '..' + tags[0] : tags[0];
-  const prs = new Set<number>();
-  for (const line of (await git(['log', '--first-parent', '--format=%s', range])).split('\n')) {
-    const m = /^Merge pull request #(\d+)/.exec(line) || /\(#(\d+)\)\s*$/.exec(line);
-    if (m) prs.add(Number(m[1]));
+  const out: { version: string; prs: number[] }[] = [];
+  for (const [i, tag] of tags.slice(0, limit).entries()) {
+    const prs = new Set<number>();
+    for (const line of (await git(['log', '--first-parent', '--format=%s', tags[i + 1] ? tags[i + 1] + '..' + tag : tag])).split('\n')) {
+      const m = /^Merge pull request #(\d+)/.exec(line) || /\(#(\d+)\)\s*$/.exec(line);
+      if (m) prs.add(Number(m[1]));
+    }
+    out.push({ version: tag.replace(/^v/, ''), prs: [...prs] });
   }
-  return { version: tags[0].replace(/^v/, ''), prs: [...prs] };
+  return out;
+}
+
+function releaseTick(deps: { channels: Function; tasksOf: Function; git: Function; merged: Function; reviews: any; link: Function; exists?: Function }) {
+  const seen = new Map<string, string>();
+  return async () => {
+    for (const channel of deps.channels()) {
+      const mine = deps.tasksOf(channel).filter((t) => t.ticket && t.pr && t.repo && (!deps.exists || deps.exists(t.repo)));
+      for (const repo of new Set<string>(mine.map((t) => t.repo))) {
+        await deps.git(repo, ['fetch', '--tags', '--quiet']).catch(() => {});
+        const got = await releasesOf((args) => deps.git(repo, args)).catch(() => []);
+        if (!got.length) continue;
+        for (const r of [...got].reverse()) deps.reviews.release(repo, r.version, r.prs);
+        const todo = mine.filter((t) => t.repo === repo && t.state === 'done' && deps.merged(channel, t));
+        const key = got.map((r) => r.version + r.prs.join()).join(' ') + todo.map((t) => t.id).join();
+        if (seen.get(channel + ' ' + repo) === key) continue;
+        for (const t of todo) await deps.link(channel, t);
+        seen.set(channel + ' ' + repo, key);
+      }
+    }
+  };
 }
 
 function reviewsKept() {
@@ -117,4 +139,4 @@ function create(options: { sink: any; file?: string; log?: Function }) {
   return { observe };
 }
 
-export { create, linkOf, reviewsKept, releasesOf };
+export { create, linkOf, reviewsKept, releasesOf, releaseTick };
