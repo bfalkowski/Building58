@@ -288,9 +288,9 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
   });
 
   await t.test('the brief and the ask do not count toward the prompt limit, which is only for what the page sends', async () => {
-    const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(8000) });
+    const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(16000) });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-    assert.strictEqual((await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(8001) })).status, 400);
+    assert.strictEqual((await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(16001) })).status, 400);
   });
 });
 
