@@ -14,6 +14,7 @@ test('a ticket with no repo says so, and the person sets the repo', async (t) =>
   const mk = (id, extra?) => Object.assign({ id, title: 'T ' + id, body: 'Words.', priority: 'normal', status: 'ready', createdBy: 'you', approvedBy: 'you', createdAt: at, updatedAt: at, blockedBy: [] }, extra);
   fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
   fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 8, tickets: [mk('T-1'), mk('T-2', { repo }), mk('T-3', { status: 'triage', approvedBy: 'none' }), mk('T-4', { status: 'done' }), mk('T-5', { base: 'gone' }), mk('T-6', { title: 'Twin', repo }), mk('T-7', { title: 'Twin' })] } }));
+  require('child_process').execFileSync('git', ['branch', 'only-here'], { cwd: repo });
   const R = await relay(null, home);
   t.after(R.stop);
   const byId = async (id) => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id === id);
@@ -39,7 +40,7 @@ test('a ticket with no repo says so, and the person sets the repo', async (t) =>
   });
   await t.test('a base the new repo lacks is refused, and one it has is allowed', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/T-5/edit', { repo })).status, 400);
-    assert.strictEqual((await R.call('POST', '/tickets/T-5/edit', { repo, base: 'main' })).status, 200);
+    assert.strictEqual((await R.call('POST', '/tickets/T-5/edit', { repo, base: 'only-here' })).status, 200);
   });
   await t.test('a repo that already holds a ticket with that title is refused as a duplicate', async () => {
     assert.strictEqual((await R.call('POST', '/tickets/T-7/edit', { repo })).status, 409);

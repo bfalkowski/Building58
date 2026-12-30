@@ -1284,19 +1284,19 @@ async function edit(channel, ticket, body, agent) {
     want.mark = body.mark === null || body.mark === '' ? null : String(body.mark);
     if (want.mark !== null && want.mark !== 'hold') return [400, { ok: false, error: 'bad_mark', message: 'The one mark is hold, or null to clear it. To say a ticket is replaced, reject it with "replacedBy" on its move.' }];
   }
-  if (body.base !== undefined) {
-    want.base = clean(body.base);
-    if (!want.base) return [400, { ok: false, error: 'bad_base', message: 'Name the branch to start from.' }];
-    const unusable = tasks.baseProblem(want.base);
-    if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
-    if (!(await tasks.hasBranch(ticket.repo, want.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + want.base + ' with any commits in ' + ticket.repo + '.' }];
-  }
   if (body.repo !== undefined) {
     const from = typeof body.repo === 'string' ? terminal.expand(clean(body.repo)) : '';
     if (!from) return [400, { ok: false, error: 'bad_repo', message: 'Name the repo folder to work in.' }];
     try { want.repo = await tasks.mainCheckout(from); } catch (e) {
       return [400, { ok: false, error: 'bad_repo', message: e.code === 'ENOENT' ? 'There is no folder ' + from + '.' : 'A ticket needs a git repo: ' + from }];
     }
+  }
+  if (body.base !== undefined) {
+    want.base = clean(body.base);
+    if (!want.base) return [400, { ok: false, error: 'bad_base', message: 'Name the branch to start from.' }];
+    const unusable = tasks.baseProblem(want.base);
+    if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
+    if (!(await tasks.hasBranch(want.repo || ticket.repo, want.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + want.base + ' with any commits in ' + (want.repo || ticket.repo) + '.' }];
   }
   return inTurn(channel, async () => {
     const all = await listAll(channel);
