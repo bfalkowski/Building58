@@ -37,6 +37,7 @@
 // A fix ticket of a red main starts whatever the only filter says (fixTicket): the relay filed it, so it is allowed. Another ticket still obeys only.
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
+// A head whose newest runs GitHub only cancelled (pipeline.cancelledOf) is pending in ciOf, not red: Autopilot does not bring its Dev back for it and waits for the rerun (relay/ci-cancelled.ts), which hands it to the person as "CI did not run" if it fails again.
 
 import { stateOf, failedOf, cancelledOf } from './pipeline.ts';
 import { UNPUSHED } from './merge-hold.ts';
