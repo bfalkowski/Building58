@@ -497,6 +497,8 @@
   }
   function drawNewTickets(d) {
     var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug. The table counts them by role: Dev, reviewer, PM and manager. Tickets you file are not counted.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes, so this stays low. A proposal counts when it is proposed, even if the PM drops it.', true);
+    var f = d.form;
+    if (f) note(c, f.total ? f.share + '% of the ' + f.total + ' tickets filed in this range had all parts of the ticket form; ' + f.needDetail + ' carry the mark needs detail.' : 'No ticket was filed in this range, so there is no share of tickets with all parts of the form.');
     if (!n.total) return empty(c, 'No tickets filed by a session in this range.');
     table(c, ['Role', 'New tickets'], n.byRole.map(function (x) { return [x.role, x.count]; }));
     legend(c, ['New tickets', 'Merged PRs']);
