@@ -7212,6 +7212,9 @@
           "codeOnMain": {
             "type": "boolean"
           },
+          "needsDetail": {
+            "type": "boolean"
+          },
           "approved": {
             "type": "boolean"
           },
@@ -11805,6 +11808,33 @@
             ],
             "additionalProperties": true
           },
+          "form": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "whole": {
+                "type": "number"
+              },
+              "needDetail": {
+                "type": "number"
+              },
+              "share": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "total",
+              "whole",
+              "needDetail",
+              "share"
+            ],
+            "additionalProperties": true
+          },
           "newTickets": {
             "type": "object",
             "properties": {
@@ -13315,6 +13345,7 @@
           "wakes",
           "refused",
           "newTickets",
+          "form",
           "proposals",
           "leftovers",
           "github",

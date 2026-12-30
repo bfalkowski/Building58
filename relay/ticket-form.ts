@@ -7,6 +7,7 @@
 // as missing. Text before the first heading, or under no heading, belongs to no part. A heading inside a fenced block
 // does not count. cutTitle(full, max) cuts a long title at a word outside any bracket or double quote and gives the full sentence as lead,
 // which withLead(lead, text, max) puts first in the body, keeping the whole of the lead and cutting the end of the text to fit max; formBody(parts) writes the form from the facts given and leaves out a part with none. lackingWords(form) is the sentence the relay says to the PM. TEMPLATE (the six headings, each with a
+// needsDetail(body) is true when a part is missing: the mark "needs detail" (ticket 2427 part 3) that relay/tickets.ts sets on a ticket at filing and clears when an edit makes the body whole, and that relay/metrics-plan.ts counts as the share filed with all parts.
 // line on what goes under it) and EXAMPLE (a short filled ticket) are what the PM's three briefs show as lines of their
 // own (relay/pm-brief.ts), so the brief and the check cannot differ. See relay/test/ticket-form.test.ts.
 const PARTS = [
@@ -40,6 +41,8 @@ function formOf(body) {
   const lacking = PARTS.filter((p) => !has.includes(p.name)).map((p) => p.name);
   return { has, lacking, ok: lacking.length === 0 };
 }
+
+const needsDetail = (body) => !formOf(body).ok;
 
 const lackingWords = (form) => (form.ok ? '' : 'it lacks ' + form.lacking.length + ' of the ' + PARTS.length + ' parts: ' + form.lacking.join(', '));
 
@@ -100,4 +103,4 @@ function formBody(parts) {
   return out.join('\n\n');
 }
 
-export { PARTS, NOTES, TEMPLATE, EXAMPLE, FORM_BRIEF, rewriteBrief, formOf, lackingWords, cutTitle, withLead, formBody };
+export { needsDetail, PARTS, NOTES, TEMPLATE, EXAMPLE, FORM_BRIEF, rewriteBrief, formOf, lackingWords, cutTitle, withLead, formBody };

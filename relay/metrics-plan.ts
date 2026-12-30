@@ -11,6 +11,7 @@
 // and the shares are program memory over the limit and CPU over the CPUs. Shorter rows from before still read.
 // Proposals (1157 part 3): proposals.outcomes counts each decided proposal of a Dev, a reviewer or the Lead once, at the time of the decision (relay/tickets.ts calls noteProposal), as filed to Ready, filed to Triage, noted or dropped, and by source; the relay's own proposals are not counted.
 // Ready (1154 part 2): noteReady (a count that is not a whole number, as when the ticket store is not ready yet, is no sample and is asked again at the next tick) keeps one { at, channel, count } a day for each channel, the tickets in Ready, the first time it is asked on a UTC day; readyOf gives the days of the range, count null where no sample was kept, beside each day's merges (answer ready, CSV ready_tickets).
+// Form (2427 part 3): form counts each ticket when it is filed, by anyone, once (a proposal counts when the PM files it) (relay/tickets.ts calls noteForm), as filed with all parts of the ticket form or with a part missing (relay/ticket-form.ts); share is the percent with all parts, null with no ticket in the range. Old tickets are not read.
 // New tickets (1781): newTickets.byRole counts what a Dev, a reviewer, the PM and the manager filed, once each; a Lead's, the person's own and the relay's tickets are not counted (relay/tickets.ts calls noteFiled).
 import * as runsOf from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
@@ -75,12 +76,12 @@ function median(list) {
 }
 const rangeOf = (text) => (Object.hasOwn(RANGES, text) ? text : null);
 
-function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], ready: [], proposals: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
+function blank(): Record<string, any> { return { desks: {}, room: [], reviews: [], pm: [], skills: [], findings: [], spend: [], wakes: [], refused: [], filed: [], forms: [], ready: [], proposals: [], leftovers: [], github: [], quiet: [], traces: [], at: 0 }; }
 function shape(store) {
   const s = store && typeof store === 'object' ? store : {};
   const out = blank();
   out.desks = s.desks && typeof s.desks === 'object' ? s.desks : {};
-  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'ready', 'proposals', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
+  for (const k of ['room', 'reviews', 'pm', 'skills', 'findings', 'spend', 'wakes', 'refused', 'filed', 'forms', 'ready', 'proposals', 'leftovers', 'quiet', 'github', 'traces']) if (Array.isArray(s[k])) out[k] = s[k];
   out.at = Number(s.at) || 0;
   return out;
 }
@@ -101,6 +102,7 @@ function prune(store, now) {
   store.wakes = keep(store.wakes, (x) => x.at);
   store.refused = keep(store.refused, (x) => x.at);
   store.filed = keep(store.filed, (x) => x.at);
+  store.forms = keep(store.forms, (x) => x.at);
   store.proposals = keep(store.proposals, (x) => x.at);
   store.ready = keep(store.ready, (x) => x.at);
   store.leftovers = keep(store.leftovers, (x) => x.at);
@@ -311,6 +313,16 @@ function newTicketsOf(list, from, now, mergedDays) {
     total: mine.length, byRole: ROLES_FILED.map((role) => ({ role, count: mine.filter((x) => x.role === role).length })), merged, perMergedPr: merged ? round1(mine.length / merged) : null,
     days: mergedDays.map((m) => ({ day: m.day, filed: mine.filter((x) => dayOf(x.at) === m.day).length, merged: m.autopilot + m.person }))
   };
+}
+function noteForm(store, whole, at) {
+  if (typeof whole !== 'boolean' || !Number.isFinite(at)) return false;
+  store.forms.push({ at, whole });
+  return true;
+}
+function formsOf(list, from) {
+  const mine = (list || []).filter((x) => x.at >= from);
+  const whole = mine.filter((x) => x.whole).length;
+  return { total: mine.length, whole, needDetail: mine.length - whole, share: mine.length ? Math.round((whole / mine.length) * 1000) / 10 : null };
 }
 const PROPOSAL_OUTCOMES = { 'filed-ready': 'Filed to Ready', 'filed-triage': 'Filed to Triage', noted: 'Noted', dropped: 'Dropped' };
 const PROPOSAL_SOURCES = ['dev', 'reviewer', 'lead'];
@@ -784,6 +796,7 @@ function build(input) {
     wakes: wakesOf(input.wakes, from),
     refused: refusedOf(input.refused, from, now),
     newTickets: newTicketsOf(input.filed, from, now, mergedDays),
+    form: formsOf(input.forms, from),
     proposals: proposalsOf(input.proposals, from),
     ready: readyOf(input.ready, input.channel, mergedDays),
     leftovers: leftoversOf(input.leftovers, from, now),
@@ -875,4 +888,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { byRelay, asksOf, tokensOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteReady, readyOf, noteProposal, proposalsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, tokensOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, noteForm, formsOf, newTicketsOf, noteReady, readyOf, noteProposal, proposalsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

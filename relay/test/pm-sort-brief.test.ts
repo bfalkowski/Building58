@@ -34,3 +34,19 @@ test('below rung 4 the sort adds no close step', () => {
     assert.doesNotMatch(text, /--kind KIND/);
   }
 });
+
+test('the sort brief lists tickets marked needs detail first, tags them, and tells the PM to rewrite them; with none marked it does not (ticket 2432)', () => {
+  const all = [
+    { id: 'A', status: 'triage', title: 'Whole one' },
+    { id: 'B', status: 'ready', title: 'Thin one', needsDetail: true },
+    { id: 'C', status: 'triage', title: 'Thin too', needsDetail: true },
+  ];
+  const text = sortBrief({ all, rung: trust.ORDER, cli: 'relay/ticket.ts' });
+  const list = text.slice(text.indexOf('Triage and Ready:'));
+  assert.ok(list.indexOf('B ready') < list.indexOf('C triage') && list.indexOf('C triage') < list.indexOf('A triage'), list);
+  assert.match(list, /B ready normal "Thin one" \(needs detail\)/);
+  assert.doesNotMatch(list, /Whole one" \(needs detail\)/);
+  assert.match(text, /marked needs detail.*Rewrite those first.*edit ID --body -/);
+  const none = sortBrief({ all: [all[0]], rung: trust.ORDER, cli: 'relay/ticket.ts' });
+  assert.doesNotMatch(none, /needs detail/);
+});

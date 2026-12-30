@@ -207,8 +207,8 @@
     },
     'card:new-tickets': {
       measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
-      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
-      good: 'Well under one new ticket for each merged PR, and flat.',
+      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day. The share line counts every ticket filed, by anyone, as filed with all parts of the form or with a part missing (docs/manual/needs-detail.md).',
+      good: 'Well under one new ticket for each merged PR, and flat. The line under the question is the share of tickets filed with all six parts of the ticket form: it should be close to 100%.',
       bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
     },
     'card:proposals': {
