@@ -60,6 +60,7 @@
 // WHY is why only the person can do it, one phrase for each kind. relay/needs-you.ts puts it on each item as why, and the page shows it under the line.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
+// shadowBar is [{ id, line }] from relay/shadow-bar.ts, kind shadow-bar: a rung whose bar is met while its shadow is active.
 // seenTwice is [{ id, lesson, line, draft }] from relay/seen-twice.ts, kind seen-twice, link { lesson }.
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
 // A task's waitingProposals is the ids of the proposals the PM has not decided that name the task's PR (relay/proposals.ts); a waiting or handed-over item of the task then says it waits on them.
@@ -149,6 +150,7 @@
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
+import { stepOf } from './wait-ladder.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
@@ -158,7 +160,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -299,6 +301,7 @@ const WHY = {
   'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
   undone: 'Only you can say whether the undone change should come back.',
   'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
+  'shadow-bar': 'Only you can turn the rung on, or leave it off.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   wake: 'Only you move a ticket out of Parked.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
@@ -347,7 +350,7 @@ function leadFirst(it, dev, t, lead) {
   if (!lead || !it || !LEAD_FIRST[it.kind] || !dev || dev.role !== 'Dev' || dev.live !== 'idle' || !t) return it;
   const idle = Number(lead.now) - Number(dev.since);
   if (!Number.isFinite(idle)) return it;
-  if (idle < lead.waitMs) return null;
+  if (stepOf('lead-stuck', { since: Number(dev.since), now: Number(lead.now) }, { leadMs: lead.waitMs }).step === 'wait') return null;
   const number = t.pr && (String(t.pr).match(/\/pull\/(\d+)$/) || [])[1], tried = lead.tried || {};
   const named = [t.ticket, t.pr, number && '#' + number, number && 'PR #' + number].find((k) => k && Object.hasOwn(tried, k));
   const minutes = Math.floor(idle / 60000), said = oneLine(named ? tried[named] : '', 300).replace(/([^.!?])$/, '$1.');
@@ -462,6 +465,9 @@ function listOf(input) {
   }
   for (const n of (input && input.quietRoom) || []) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.shadowBar) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'shadow-bar', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.wake) || []) {
     const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;

@@ -333,7 +333,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -440,7 +440,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(inLobby.filter((i) => !PLAIN_CARDS.includes(i)), []);
   const floors = await p.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('section.floor, #floor-lobby')].map((f) => [f.id, [...f.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart)])));
   assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where']);
-  assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github', 'head-to-head']);
+  assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
   assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses']);
   assert.deepStrictEqual(floors['floor-4'], ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
@@ -449,7 +449,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   for (const id of PLAIN_CARDS) {
     const card = p.page.locator('#chart-' + id);
     assert.ok((await card.locator('.q').first().innerText()).length > 0, id + ' keeps its question line');
-    if (await card.getAttribute('data-empty') === null && !['improving', 'moves', 'dora', 'lead', 'wakes'].includes(id)) assert.ok(await card.locator('.tbl-btn').isVisible(), id + ' keeps its Table button');
+    if (await card.getAttribute('data-empty') === null && !['improving', 'moves', 'dora', 'lead', 'wakes', 'shadow'].includes(id)) assert.ok(await card.locator('.tbl-btn').isVisible(), id + ' keeps its Table button');
   }
   await p.page.locator('#chart-rounds .lamp').first().hover();
   assert.match(await p.page.locator('#tip').innerText(), /PRs/);

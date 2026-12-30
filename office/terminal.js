@@ -288,7 +288,21 @@
   });
   const monitor = document.createElement('p'); monitor.className = 'set-what'; monitor.textContent = 'Rung 5 is not built yet. It is a monitor that watches what shipped and files tickets.';
   const brakeNote = document.createElement('p'); brakeNote.className = 'set-what'; brakeNote.id = 'set-brake-note';
-  $('set-levels').append(levelsBox, monitor, levelsApply, brakeNote, levelsNote);
+  const barsBox = document.createElement('ul'); barsBox.id = 'set-bars'; barsBox.className = 'set-what';
+  $('set-levels').append(levelsBox, monitor, levelsApply, brakeNote, levelsNote, barsBox);
+  const BAR_STATE = { met: 'met', 'not-yet': 'not yet', none: 'no shadow run' };
+  function drawBars(r) {
+    if (!r || !r.ok || !Array.isArray(r.bars)) return;
+    barsBox.replaceChildren(...r.bars.map((b) => {
+      const li = document.createElement('li');
+      li.dataset.rung = String(b.rung); li.dataset.state = b.state;
+      li.textContent = 'Bar for rung ' + b.rung + ': ' + b.bar.share + '% agreement, ' + b.bar.cases + ' cases, ' + b.bar.days + ' days'
+        + (b.bar.setAt ? ' (set ' + new Date(b.bar.setAt).toLocaleString() + ')' : ' (default)') + '. Shadow: ' + BAR_STATE[b.state]
+        + (b.state === 'none' ? '' : ', ' + b.share + '% over ' + b.cases + ' cases in ' + b.days + ' days') + '.'
+        + (b.changedDuringRun ? ' The bar changed during the run.' : '') + (b.state === 'met' ? ' Meeting the bar turns nothing on.' : '');
+      return li;
+    }));
+  }
   function switchesNow() {
     if (!trust.reviews || !trust.autopilot || !trust.settings) return null;
     return { auto: trust.reviews.auto, again: trust.reviews.again, board: !!(boardTerm && boardTerm.board), stops: !!settingOf('leadStops'), merge: !!(boardTerm && boardTerm.merge), starts: !!(boardTerm && boardTerm.starts), autopilot: !!trust.autopilot.on, exhibit: !!settingOf('autopilotExhibit') };
@@ -423,7 +437,7 @@
     }
     drawLevels();
   }
-  const syncSettings = () => Promise.all([api('', undefined, '/settings').then(drawSettings), api('', undefined, '/manager').then((m) => {
+  const syncSettings = () => Promise.all([api('', undefined, '/settings').then(drawSettings), api('', undefined, '/shadow').then(drawBars), api('', undefined, '/manager').then((m) => {
     const last = m && m.ok && Array.isArray(m.lowered) ? m.lowered[m.lowered.length - 1] : null;
     brakeNote.textContent = last ? 'The manager lowered the trust level on ' + new Date(last.at).toLocaleString() + ': ' + last.said : '';
     brakeNote.hidden = !last;

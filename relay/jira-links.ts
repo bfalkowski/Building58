@@ -7,12 +7,16 @@
 //           kept in a file (RELAY_JIRA_LINKS_FILE), and the same link twice in a row is not sent again, also after a restart.
 //   modes   the sink is the Jira store itself (through its write queue), or while Jira is the mirror { putLink: mirror.link } (relay/ticket-mirror.ts): the same link reaches Jira both ways.
 //   safe    text goes through oneLine and the key scrub. observe never throws. A sink that refuses is logged, the link is not marked, and the next event tries again; the queue goes on (2253).
-// Tests: relay/test/jira-links.test.ts.
+//   producers  reviewsKept() makes the facts of a task's link: reviewer (the name of the session that posted the last counted review), reviewRounds (the task's moves to changes_requested, as relay/coo.ts counts them),
+//           findingsFixed (the findings of each counted review that asked for a fix, each head commit once, read with findingsOf of relay/round-gate.ts) and tokens (the spend rows of the ticket, relay/metrics.ts tokensOn).
+//           A fact the room does not know is left out, so a restart never writes a zero over a real value. The reviews are kept in memory only. fixVersion has no producer: no event of the relay says a release was cut (proposed as P67).
+// Tests: relay/test/jira-links.test.ts, relay/test/jira-facts-produced.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
 import { oneLine } from './clean.ts';
 import { scrub } from './scrub.ts';
+import { findingsOf } from './round-gate.ts';
 
 const PR = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/([1-9]\d{0,9})$/;
 const text = (value: any, limit: number) => oneLine(scrub(String(value || '')), limit);
@@ -39,6 +43,27 @@ function linkOf(task: any, info: any = {}) {
     ...(Array.isArray(info.files) ? { files: info.files.map((f) => text(f, 300)).filter(Boolean).slice(0, 300) } : {}),
     ...(info.facts && typeof info.facts === 'object' ? { facts: factsOf(info.facts) } : {}),
     ...(status === 'merged' && typeof commit === 'string' && /^[0-9a-f]{7,64}$/i.test(commit) ? { mergeCommit: commit } : {})
+  };
+}
+
+function reviewsKept() {
+  const kept = new Map<string, { reviewer: string; fixed: Map<string, number> }>();
+  return {
+    note(pr: string, review: { kind?: string; commit?: string; url?: string; body?: string }, reviewer?: string | null) {
+      const row = kept.get(pr) || { reviewer: '', fixed: new Map<string, number>() };
+      if (reviewer) row.reviewer = reviewer;
+      if (review.kind === 'fix') row.fixed.set(String(review.commit || review.url || row.fixed.size), findingsOf(review.body || '').length);
+      kept.set(pr, row);
+    },
+    factsOf(task: any, tokens?: number) {
+      const row = kept.get(task && task.pr), out: Record<string, string | number> = {};
+      const rounds = ((task && task.history) || []).filter((x) => x && x.type === 'moved' && x.to === 'changes_requested').length;
+      if (row && row.reviewer) out.reviewer = row.reviewer;
+      if (rounds) out.reviewRounds = rounds;
+      if (row && row.fixed.size) out.findingsFixed = [...row.fixed.values()].reduce((a, b) => a + b, 0);
+      if (tokens) out.tokens = tokens;
+      return out;
+    }
   };
 }
 
@@ -70,4 +95,4 @@ function create(options: { sink: any; file?: string; log?: Function }) {
   return { observe };
 }
 
-export { create, linkOf };
+export { create, linkOf, reviewsKept };

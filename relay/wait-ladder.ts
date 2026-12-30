@@ -10,8 +10,7 @@
 // whether a fresh session is asked, and the safe default, or null when only the person can decide.
 // stepOf is a pure function: it reads the facts it is handed and a time, no clock and no reads, so a test moves time
 // by hand (relay/test/fake-clock.ts). ASK_MS can be set with RELAY_ASK_LIMIT_MS, and the red-idle limit with RELAY_RED_IDLE_LIMIT_MS (for a test relay). The proposal row runs: sweepProposals in
-// relay/tickets.ts calls stepOf on each tick of Autopilot. The other rows are listed, not run: relay/pm-check.ts,
-// relay/round-gate.ts, relay/lead-stuck.ts and relay/reviews.ts keep their own waits until each is moved onto this table.
+// relay/tickets.ts calls stepOf on each tick of Autopilot. Every other row runs too (ticket 2007, Ladder 4 part 2): pm-check in relay/pm-check.ts (the limit is the setting pmCheckMinutes), round-gate in relay/round-gate.ts (a finding's time and the chase of a silent Lead), lead-stuck in relay/needs-you-plan.ts (the Lead's turn before Needs you, the setting leadWaitMinutes), review in relay/review-wait-plan.ts, and manager-sign in relay/manager-watch.ts (a sign the manager has not explained: one more wake, then a flag on its Needs you item). limits.askMs sets the fresh session's time for one caller, as the gate does with its own minutes.
 // The red-idle row (ticket 2084, part 2) runs: the mechanic's red-idle row (relay/rule-table.ts) asks stepOf when the newest commit has been red and its Dev idle since, and the PR goes to the person at the limit. It asks no session and has no default: the Dev was already told and the rerun already ran (2084).
 // The PM check and the review skip the ask on purpose: the PM check already ends at its own limit with no PM, and a review
 // that never posts is replaced by a new reviewer, so asking the same seat again adds a wait.
@@ -30,21 +29,22 @@ const WAITS = [
   { id: 'manager-sign', on: 'manager', why: 'the manager acts on a sign it raised', limit: (l) => l.managerMs, ask: true, fallback: null },
 ];
 
-const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 10 * MIN, managerMs: 60 * MIN, redIdleMs: Number(process.env.RELAY_RED_IDLE_LIMIT_MS) > 0 ? Number(process.env.RELAY_RED_IDLE_LIMIT_MS) : 30 * MIN };
+const LIMITS = { pmCheckMs: 10 * MIN, proposalMs: 30 * MIN, gateMs: 10 * MIN, leadMs: 30 * MIN, reviewMs: 10 * MIN, managerMs: 60 * MIN, askMs: ASK_MS, redIdleMs: Number(process.env.RELAY_RED_IDLE_LIMIT_MS) > 0 ? Number(process.env.RELAY_RED_IDLE_LIMIT_MS) : 30 * MIN };
 const rowOf = (id) => WAITS.find((w) => w.id === id) || null;
 
 function stepOf(wait, f, limits: Partial<typeof LIMITS> = LIMITS) {
   const row = typeof wait === 'string' ? rowOf(wait) : wait;
   if (!row) return { step: 'none', why: 'no such wait' };
   if (f.answered) return { step: 'done' };
-  const now = f.now, since = f.since, limit = row.limit(Object.assign({}, LIMITS, limits));
+  const lims = Object.assign({}, LIMITS, limits), askMs = lims.askMs;
+  const now = f.now, since = f.since, limit = row.limit(lims);
   if (now - since < limit) return { step: 'wait', dueAt: since + limit };
   if (row.ask && !f.askedAt) return { step: 'ask-session', on: row.on, once: true };
   const askBase = row.ask ? f.askedAt : since + limit;
-  if (row.fallback && !f.defaultAt && now - askBase >= (row.ask ? ASK_MS : 0)) return { step: 'relay-default', action: row.fallback };
-  if (row.fallback && !f.defaultAt) return { step: 'wait', dueAt: askBase + ASK_MS };
+  if (row.fallback && !f.defaultAt && now - askBase >= (row.ask ? askMs : 0)) return { step: 'relay-default', action: row.fallback };
+  if (row.fallback && !f.defaultAt) return { step: 'wait', dueAt: askBase + askMs };
   const from = f.defaultAt || askBase;
-  if (!row.fallback && row.ask && now - askBase < ASK_MS) return { step: 'wait', dueAt: askBase + ASK_MS };
+  if (!row.fallback && row.ask && now - askBase < askMs) return { step: 'wait', dueAt: askBase + askMs };
   const pushedAt = f.pushedAt || 0;
   if (!pushedAt) return { step: 'person', push: true, since: from };
   if (now - (f.remindedAt || pushedAt) >= REMIND_MS) return { step: 'person', push: false, remind: true, since: from };

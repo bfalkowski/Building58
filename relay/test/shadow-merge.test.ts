@@ -106,3 +106,15 @@ test('the Lead answers for rung 4 with an open PR: it is recorded, nothing merge
   assert.strictEqual(o.merges(), 0, 'nothing merged');
   assert.strictEqual((await o.tasks())[0].state, state, 'no card moved');
 });
+
+test('a person merging a PR the rung had decided on counts a match', async (t) => {
+  const o = await reviewedPr(t, { RELAY_CHAT_POLL_SECONDS: '1' });
+  assert.strictEqual((await o.R.call('POST', '/shadow', { rung: 5, on: true })).status, 200);
+  await until(() => lines(o.R.home).find((l) => l.k === 'decision' && l.move === 'merge' && l.id === PR), 'the decision to merge');
+  o.setPr({ state: 'MERGED' });
+  await until(async () => (await o.row()) && (await o.row()).matches === 1, 'a match for the merge');
+  const row = await o.row();
+  assert.deepStrictEqual([row.matches, row.misses, row.wrongMoves, row.cases], [1, 0, 0, 1]);
+  assert.deepStrictEqual(lines(o.R.home).filter((l) => l.k === 'case').map((l) => [l.move, l.result]), [['merge', 'match']]);
+  assert.strictEqual(o.merges(), 0, 'the relay merged nothing');
+});

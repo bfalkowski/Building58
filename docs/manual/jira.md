@@ -103,7 +103,7 @@ The settings for the room's own fields, each the name of a field in the project:
 | `RELAY_JIRA_FIELD_TOKENS` | tokens used | number |
 | `RELAY_JIRA_FIELD_MERGE_COMMIT` | the merge commit | text |
 
-The room sends the PR address, the merge commit and the changed folders with every PR link today. The reviewer, the rounds, the findings fixed, the tokens and the fix version are accepted by the store but the room does not yet send them (ticket 2358). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+The room sends the PR address, the merge commit, the changed folders, the reviewer, the review rounds, the findings fixed and the tokens with every PR link, and leaves out a fact it does not know. The fix version is accepted by the store but the room does not send it yet, because nothing in the relay says a release was cut (proposed as P67). Each field is written in its own call, so a field Jira refuses (a 4xx, often a field that is not on the screen) is logged and the others and the queue go on. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
 
 ## Start date, time in each state and work logged
 
@@ -151,7 +151,7 @@ Add these fields to the project, put each on the issue screen, and name each in 
 | Merge commit | text | `RELAY_JIRA_FIELD_MERGE_COMMIT` |
 | Start date | date | `RELAY_JIRA_START_FIELD` (Jira's own `Start date` by default) |
 
-The room does not yet send Reviewer, Review rounds, Findings fixed and Tokens used (ticket 2358), so add them only when you want them ready. Also turn on time tracking if you want the worklog. A field with no setting, or one the project lacks, is skipped. A write that Jira refuses is logged and does not stop the queue of writes. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
+The room sends Reviewer, Review rounds, Findings fixed and Tokens used with the PR link, so add the fields you want. Also turn on time tracking if you want the worklog. A field with no setting, or one the project lacks, is skipped. A write that Jira refuses is logged and does not stop the queue of writes. Text from a session or GitHub goes through the same clean-up and key scrub as every other field.
 
 ### 3. Saved filters
 

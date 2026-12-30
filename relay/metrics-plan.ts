@@ -253,6 +253,7 @@ function spanOf(before, after) {
   }
   return { tokens, models };
 }
+const tokensOf = (store, ticket) => store.spend.filter((x) => x.ticket === idOf(ticket)).reduce((sum, x) => sum + TOKEN_KINDS.reduce((n, k) => n + (Number(x.tokens && x.tokens[k]) || 0), 0), 0);
 const asksOf = (store, ticket) => store.spend.filter((x) => x.role === 'ask' && x.ticket === idOf(ticket)).length;
 function noteAsk(store, ticket, session, at, tokens, models) {
   return noteSpend(store, session, 'ask', ticket, at, tokens, 1, models);
@@ -874,4 +875,4 @@ function csv(data) {
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
-export { byRelay, asksOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteReady, readyOf, noteProposal, proposalsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };
+export { byRelay, asksOf, tokensOf, noteAsk, oomKillsOf, handedOf, missedSelfReview, shipped, byHand, JAM_KINDS, leadOf, build, csv, take, prune, noteRounds, noteReview, noteSkills, noteSpend, spanOf, CHECK_ROLE, noteWakes, noteRefused, noteFiled, newTicketsOf, noteReady, readyOf, noteProposal, proposalsOf, noteLeftovers, leftoversOf, noteGithub, githubOf, noteQuiet, quietOf, handDays, noteTrace, SKILL_ROLES, shape, blank, rangeOf, KEEP_DAYS, EVERY_MS, RANGES, PARTS, STALLS, WAIT_REASONS, WAIT_MINUTES };

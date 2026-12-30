@@ -263,6 +263,7 @@ const SCHEMAS = {
     github: obj({ total: N(), sorts: { type: 'object' }, counts: { type: 'object' }, busiest: N(), hours: list({ type: 'object' }) }, ['total', 'sorts', 'counts', 'busiest', 'hours']),
     leftovers: obj({ total: N(), stops: N(), days: list({ type: 'object' }) }, ['total', 'stops', 'days']),
     headToHead: list({ type: 'object' }),
+    shadow: obj({ agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases'])) }, ['agreement']),
     zero: obj({ target: N(), quietMinutes: N(), jamsFixedByHand: N(), days: list(obj({ day: S(), quietMinutes: N(), jamsFixedByHand: N() }, ['day', 'quietMinutes', 'jamsFixedByHand'])) }, ['target', 'quietMinutes', 'jamsFixedByHand', 'days']),
     traces: obj({ sessions: N(), keys: { type: 'object' }, totals: { type: 'object' }, days: { type: 'array', items: { type: 'object' } } }, ['sessions', 'keys', 'totals', 'days']),
     dora: obj({
@@ -295,7 +296,7 @@ const SCHEMAS = {
       records: orNull(obj({ at: orNull(S()), days: N(), checked: N(), complete: N(), share: orNull(N()), error: orNull(S()) }, ['at', 'days', 'checked', 'complete', 'share', 'error']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves', 'shadow']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },
@@ -311,8 +312,11 @@ const SCHEMAS = {
   Shadow: okWith({
     window: N({ description: 'Minutes the person has to do what a rung would, before it counts as a wrong move.' }),
     rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()) }, ['rung', 'name', 'moves', 'on', 'active', 'since'])),
-    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases']))
-  }, ['window', 'rungs', 'agreement']),
+    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases'])),
+    bars: list(obj({ rung: N(), state: S({ enum: ['met', 'not-yet', 'none'], description: 'Where shadow stands against the bar: met, not-yet, or none (no shadow run).' }), share: N({ description: 'Percent of settled cases that matched.' }), cases: N(), matches: N(), days: N(),
+      bar: obj({ share: N(), cases: N(), days: N(), setAt: orNull(S({ description: 'When the bar was last set, or null while it is the default.' })) }, ['share', 'cases', 'days', 'setAt']),
+      changedDuringRun: B }, ['rung', 'state', 'share', 'cases', 'matches', 'days', 'bar', 'changedDuringRun']))
+  }, ['window', 'rungs', 'agreement', 'bars']),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
