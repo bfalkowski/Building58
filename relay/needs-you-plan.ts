@@ -150,6 +150,7 @@
 // is a bug also has { fix }, its task's id, which the page's Fix it button sends to POST /autopilot/fix. A merged line has
 // { done }, its task's id, which the page's Done button sends to POST /tasks/<id>/move with { to: 'done' }.
 import { oneLine, keepLines } from './clean.ts';
+import { stepOf } from './wait-ladder.ts';
 import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
@@ -349,7 +350,7 @@ function leadFirst(it, dev, t, lead) {
   if (!lead || !it || !LEAD_FIRST[it.kind] || !dev || dev.role !== 'Dev' || dev.live !== 'idle' || !t) return it;
   const idle = Number(lead.now) - Number(dev.since);
   if (!Number.isFinite(idle)) return it;
-  if (idle < lead.waitMs) return null;
+  if (stepOf('lead-stuck', { since: Number(dev.since), now: Number(lead.now) }, { leadMs: lead.waitMs }).step === 'wait') return null;
   const number = t.pr && (String(t.pr).match(/\/pull\/(\d+)$/) || [])[1], tried = lead.tried || {};
   const named = [t.ticket, t.pr, number && '#' + number, number && 'PR #' + number].find((k) => k && Object.hasOwn(tried, k));
   const minutes = Math.floor(idle / 60000), said = oneLine(named ? tried[named] : '', 300).replace(/([^.!?])$/, '$1.');

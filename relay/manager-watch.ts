@@ -15,6 +15,7 @@
 //   - Only while Let the manager lower the trust level is on and a stall that work cannot get past lasts, one
 //     step down the trust level (relay/trust-brake.ts).
 //
+// The manager-sign row of relay/wait-ladder.ts (ticket 2007) times each open sign: with no note of the manager that names its key within the limit (managerMs, 60 minutes), one note of kind sign-unanswered wakes the manager once more, and after the fresh session's time the sign's Needs you item says the manager has not explained it. It is kept as askedAt and lateAt in the sign's record.
 // The manager's wake turn (relay/manager-wake.ts): after each look the watch asks it to type one turn to the manager when
 // a note, a stall that opened or cleared, or the trust level changed since the last turn. What it last told is kept in
 // manager-wake.json, so a relay restart does not lose it.
@@ -24,6 +25,7 @@
 // next look sees the same key and does nothing. When the sign is gone, the key is forgotten, so a problem that comes
 // back is new. Answers only the room page on this computer, with the person's key.
 import * as state from './state.ts';
+import { stepOf } from './wait-ladder.ts';
 import { classify, isBad } from './ci-conclusion.ts';
 import { oneLine } from './clean.ts';
 import { claim } from './lockfile.ts';
@@ -156,6 +158,16 @@ async function sweep(channel, now) {
   c.explains = c.explains.filter((x) => now - x.at < EXPLAIN_MS && (!x.tied || c.open[x.key]) && !noteRefs.settled({ tickets: x.tickets || [], prs: x.prs || [] }, closed));
 }
 
+function chaseSigns(c, now) {
+  for (const [key, rec] of Object.entries<any>(c.open)) {
+    const step = stepOf('manager-sign', { since: rec.at, now, askedAt: rec.askedAt, pushedAt: rec.lateAt, answered: c.explains.some((x) => x.key === key) });
+    if (step.step === 'ask-session') {
+      rec.askedAt = now;
+      c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key, kind: 'sign-unanswered', ticket: rec.ticket, reason: oneLine('Nobody has explained "' + rec.reason + '" for ' + Math.round((now - rec.at) / 60000) + ' minutes. Say on Needs you what the person must know.', 300), say: 'unanswered' });
+      c.notes = c.notes.slice(-NOTES_KEPT);
+    } else if (step.step === 'person' && step.push) rec.lateAt = now;
+  }
+}
 const looked = new Map<any, any>();
 let looking = false;
 async function look(channel, now) {
@@ -192,6 +204,7 @@ async function look(channel, now) {
       }
     }
   }
+  chaseSigns(c, now);
   for (const f of found.filter((x) => x.kind === 'waiting-long' && !c.open[x.key].jammed)) {
     await fileJam(channel, c, f, board);
   }
@@ -257,7 +270,7 @@ function seatView(channel, now) {
 }
 function needsItems(channel) {
   const c = chOf(channel);
-  const alerts = Object.entries<any>(c.open).map(([key, r]) => ({ id: 'alert-' + key, at: r.at, text: r.reason, key, ticket: (r.tickets || [])[0] || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] }));
+  const alerts = Object.entries<any>(c.open).map(([key, r]) => ({ id: 'alert-' + key, at: r.at, text: r.lateAt ? oneLine(r.reason + ' The manager has not explained it in time.', 600) : r.reason, key, ticket: (r.tickets || [])[0] || null, tasks: r.tasks || [], tickets: r.tickets || [], prs: r.prs || [] }));
   return alerts.concat(c.explains.map((x) => ({ id: x.key ? 'key-' + x.key : x.id || null, at: x.at, text: x.text, key: x.key || null, ticket: (x.tickets || [])[0] || null, tasks: [], tickets: x.tickets || [], prs: x.prs || [] })));
 }
 
@@ -322,4 +335,4 @@ function begin(relayCtx) {
 }
 
 const lowerings = (channel) => chOf(channel).lowered;
-export { handle, begin, tick, fileJam, wakeManager, chOf, seatView, needsItems, lowerings, save };
+export { handle, begin, tick, fileJam, wakeManager, chOf, seatView, needsItems, lowerings, save, chaseSigns };
