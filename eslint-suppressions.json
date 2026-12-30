@@ -293,11 +293,6 @@
       "count": 1
     }
   },
-  "relay/test/exhibit-nightly-plan.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/failing-store.ts": {
     "local/no-wall-clock": {
       "count": 1
