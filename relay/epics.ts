@@ -111,7 +111,7 @@ async function look(channel, epic) {
   const remote = epic.remote;
   if (remote) {
     const { behind, ref } = await bring(epic, remote);
-    const step = plan.syncStep({ behind, conflict: false });
+    const step = plan.syncStep({ behind });
     if (!behind && epic.conflict) store.change(channel, epic.id, { conflict: null });
     if (step.act === 'merge-main') {
       const r = await mergeBase(epic, remote, ref);

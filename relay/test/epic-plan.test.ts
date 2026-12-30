@@ -115,10 +115,9 @@ test('the landing body lists each ticket and its PR, and Needs you shows the lan
   assert.doesNotMatch(items[2].line, /closed without merging/);
 });
 
-test('the base is merged into the branch only when it is behind and not already in conflict', () => {
-  assert.strictEqual(plan.syncStep({ behind: true, conflict: false }).act, 'merge-main');
-  assert.strictEqual(plan.syncStep({ behind: false, conflict: false }).act, 'none');
-  assert.strictEqual(plan.syncStep({ behind: true, conflict: true }).act, 'none');
+test('the base is merged into the branch only when the branch is behind it', () => {
+  assert.strictEqual(plan.syncStep({ behind: true }).act, 'merge-main');
+  assert.strictEqual(plan.syncStep({ behind: false }).act, 'none');
 });
 
 test('the store marks tickets of an open epic and the ones merged to it, and drops a landed epic', () => {

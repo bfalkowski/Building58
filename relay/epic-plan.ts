@@ -27,7 +27,8 @@
 //   holdsDone(epic)                       true while the epic is open: its tickets stay out of Done.
 //   settledIn(ticket, blocker)            the blocker is merged to the epic the ticket is in.
 //   landingStep(epic, facts)              { act: 'open' | 'wait' | 'landed' | 'closed' | 'none', why }.
-//   syncStep(facts)                       { act: 'merge-main' | 'none' }.
+//   syncStep(facts)                       { act: 'merge-main' | 'none' }: merge the base in when the branch is behind it. A conflict is tried again at
+//                                         each pass, so it clears once the person merged the base into the branch.
 //   landingRefused(epics, ref)            true when ref (a PR number or link) is the landing PR of an epic, whoever asks.
 //   itemsOf(epics)                        the Needs you items: [{ id, kind: 'epic', line }].
 import { oneLine } from './clean.ts';
@@ -76,7 +77,7 @@ function landingStep(epic, facts) {
   return { act: 'open', why: 'Every ticket is merged to the epic branch.' };
 }
 
-const syncStep = (facts) => (facts && facts.behind && !facts.conflict ? { act: 'merge-main' } : { act: 'none' });
+const syncStep = (facts) => (facts && facts.behind ? { act: 'merge-main' } : { act: 'none' });
 
 const landingRefused = (epics, ref) => {
   const n = numberOf(ref);
