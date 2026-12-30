@@ -3,7 +3,7 @@
 // its PR body or comment does not pass the relay, and the repo is public. It is a PreToolUse hook that every session's settings hold (relay/terminal.ts),
 // not async, since an async hook cannot change the command. A session has no RELAY_JIRA_ variable (relay/session-env.ts), so merge() puts the host of the
 // relay's RELAY_JIRA_URL in front of the hook's command, and the hook runs jiraSite of relay/scrub.ts with it.
-// It changes two things, only in the parts of the command that are such a gh call (split on && || ; | and newline): the command text (a body or a heredoc inside it), returned as updatedInput, and the file named by --body-file or -F, rewritten in
+// It changes two things, when any part of the command (split on && || ; | and newline) is such a gh call. The whole command text is rewritten, since a heredoc body or a body with ; or | is not a part that starts with gh, and only the files of the gh parts: the command text (a body or a heredoc inside it), returned as updatedInput, and the file named by --body-file or -F, rewritten in
 // place with the same words. A file it cannot read or write, a command that is not gh pr create or gh pr comment, bad input or no host to look for
 // lets the command through. The hook exits 0 whatever happens. Tests: relay/test/jira-scrub-hook.test.ts.
 import fs from 'fs';
@@ -19,8 +19,8 @@ function isPost(command) {
   return command.split(SPLIT).some((part) => POST.test(part));
 }
 
-function onPosts(command, fn) {
-  return command.split(SPLIT).map((part) => (POST.test(part) ? fn(part) : part)).join('');
+function filesOfPosts(command, cwd) {
+  for (const part of command.split(SPLIT)) if (POST.test(part)) scrubFiles(part, cwd);
 }
 
 function scrubFiles(command, cwd) {
@@ -42,7 +42,8 @@ function answer(input) {
   if (!p || p.hook_event_name !== 'PreToolUse' || p.tool_name !== 'Bash' || !p.tool_input || typeof p.tool_input.command !== 'string') return '';
   const command = p.tool_input.command;
   if (!isPost(command)) return '';
-  const clean = onPosts(command, (part) => { scrubFiles(part, p.cwd || process.cwd()); return jiraSite(part); });
+  filesOfPosts(command, p.cwd || process.cwd());
+  const clean = jiraSite(command);
   if (clean === command) return '';
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: Object.assign({}, p.tool_input, { command: clean }) } });
 }

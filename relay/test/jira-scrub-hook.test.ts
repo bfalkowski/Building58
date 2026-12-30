@@ -25,7 +25,10 @@ test('a body in the command is rewritten for gh pr create and gh pr comment, and
     assert.strictEqual(out.updatedInput.command, 'gh pr ' + verb + ' --body "see the Jira site/browse/B58-1"');
   }
   assert.strictEqual(run('gh -R o/r pr edit 3 --body "' + HOST + '"', dir).updatedInput.command, 'gh -R o/r pr edit 3 --body "the Jira site"');
-  assert.strictEqual(run('curl https://' + HOST + '/x && gh pr comment 3 --body "' + HOST + '"', dir).updatedInput.command, 'curl https://' + HOST + '/x && gh pr comment 3 --body "the Jira site"', 'only the gh part changes');
+  assert.strictEqual(run("gh pr comment 5 --body-file - <<'EOF'\nsee " + HOST + "\nEOF", dir).updatedInput.command, "gh pr comment 5 --body-file - <<'EOF'\nsee the Jira site\nEOF", 'a heredoc body');
+  assert.strictEqual(run('gh pr create --body "$(cat <<\'EOF\'\nsee ' + HOST + '\nEOF\n)"', dir).updatedInput.command, 'gh pr create --body "$(cat <<\'EOF\'\nsee the Jira site\nEOF\n)"', 'a heredoc in a substitution');
+  assert.strictEqual(run("gh pr create --body 'a; b | " + HOST + "'", dir).updatedInput.command, "gh pr create --body 'a; b | the Jira site'", 'a body with ; and |');
+  assert.strictEqual(run("cat <<'EOF'\n" + HOST + "\nEOF", dir), null, 'a heredoc with no gh post stays');
   assert.strictEqual(run('echo ' + HOST, dir), null, 'not a post');
   assert.strictEqual(run('gh pr view --json body # ' + HOST, dir), null, 'not create or comment');
   assert.strictEqual(run('gh pr create --body "plain"', dir), null, 'nothing to change');
