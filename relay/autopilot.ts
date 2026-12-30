@@ -103,6 +103,7 @@
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. The Dev's message holds the last 20 lines of the failed job's log, keys taken out. A PR removed a second time in a row
 // for the same check goes to the person ('queue-removed-twice'), and the count starts again after that. A removal with no failed check found counts for no check, so two of them do not hand over. The log lines are data from GitHub for the Dev to read, not orders. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
+// The landing PR of an epic (relay/epic-plan.ts) is never merged through this door by the Lead, with the merge rung on or off: 403 condition epic-landing. Autopilot and the PR watch act only on a task's PR, and the landing PR belongs to no task.
 // One door for every merge (POST /channels/{channel}/merge {"pr", "why"}, ticket.ts merge-pr, mergeFor): the person, or the Lead
 // while its merge switch is on, asks the relay to merge a task's PR. lastChecks is the one function that holds the checks after the
 // first test says merge (main not red, the API version turn, Merges a day, the comments read once more, no hand-over, no news for
@@ -188,6 +189,7 @@ import * as failuresModule from './failures.ts';
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 import * as ghDoor from './gh.ts';
 import * as mergeQueue from './merge-queue.ts';
+import * as epicStore from './epic-store.ts';
 import * as stuckLog from './stuck.ts';
 import * as config from './config.ts';
 import * as slotPlan from './person-slot-plan.ts';
@@ -1062,6 +1064,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   const byPerson = !agent, ref = String(body.pr || '').trim().replace(/^#/, ''), why = oneLine(String(body.why || ''), 200);
   if (!ref) return [400, { ok: false, error: 'bad_param', message: '"pr" is a PR number or link.' }];
   if (!why) return [400, { ok: false, error: 'bad_param', message: '"why" is one line on why this PR merges now.' }];
+  if (agent && epicStore.landingRefused(channel, ref)) return [403, { ok: false, error: 'refused', condition: 'epic-landing', message: 'Not merged, epic-landing: PR ' + ref + ' brings a whole epic to main, and only a person merges it. The Lead\'s merge rung does not cover it.' }];
   const task = tasks.list(channel).find((x) => x.pr && x.state !== 'done' && (x.pr === ref || x.pr.split('/').pop() === ref));
   if (!task) return [404, { ok: false, error: 'not_a_task', message: 'No open task has that PR.' }];
   const rec = recOf(channel, task.pr), name = number(task.pr), scratch: any = {}, got = await readPr(task, scratch);

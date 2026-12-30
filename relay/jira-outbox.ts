@@ -4,7 +4,7 @@
 //            queued writes applied, so the room keeps working on what it has. A project or ticket never read has nothing to give: the error is thrown.
 //   writes   update and addNote ask Jira. When it does not answer, or when writes already wait (so the order holds), the write is added to a queue and the
 //            call returns the ticket as it will be (the last good ticket with the queued writes applied). create is never queued, since the id is
-//            Jira's: while Jira is down, or writes wait, it throws and files nothing. An error Jira gave on purpose (a 400, a 401, a missing
+//            Jira's: while Jira is down, or writes wait, it throws and files nothing. A create whose fields hold an id (the ticket already has its Jira key) is refused with 409 (ticket 2428). This guard only catches a caller that passes the key; the mirror strips the id, so its double-create prevention is its map and the key in the create error (relay/ticket-mirror.ts). An error Jira gave on purpose (a 400, a 401, a missing
 //            blocker) is thrown to the caller, never queued.
 //   links    putLink(channel, id, link) sends one remote link (a PR, ticket 2258) the same way as a note, and the queued link does not change the ticket as read.
 //   files    putAttachment(channel, id, { name, data }) sends one attached file (ticket 2258, part 7) the same way as a link.
@@ -174,6 +174,7 @@ function wrap(inner: any, options: Options = {}) {
       }
     },
     create: (channel: string, fields: any, ...rest: any[]) => serial(async () => {
+      if (fields && typeof fields.id === 'string' && fields.id) throw Object.assign(new Error('Ticket ' + oneLine(fields.id, 40) + ' already has a Jira key, so a second one is not made. Update it instead.'), { status: 409 });
       if (saved.queue.length) throw new Error('Jira has not answered, and ' + saved.queue.length + ' writes wait to be sent, so no ticket is filed now. Try again when Health shows Jira back.');
       try {
         const made = await inner.create(channel, fields, ...rest);
