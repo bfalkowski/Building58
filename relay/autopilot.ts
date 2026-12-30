@@ -736,9 +736,9 @@ function tellScratch(channel, task, dev) {
 }
 function tellDirty(channel, task, dev) {
   if (!dev || dev.exited || !task.worktree) return;
-  const files = dirtyIn(task.worktree);
-  if (!files.length) return;
-  const rec = recOf(channel, task.pr), told = files.slice(0, 5).map((f) => oneLine(f, 80)).join(', ');
+  const files = dirtyIn(task.worktree), rec = recOf(channel, task.pr);
+  if (!files.length) { if (rec.dirtyTold) { rec.dirtyTold = null; save(); } return; }
+  const told = files.slice(0, 5).map((f) => oneLine(f, 80)).join(', ');
   if (rec.dirtyTold === told) return;
   rec.dirtyTold = told; save();
   const text = 'Your checkout has uncommitted changes that hold the merge: ' + told + '. Commit and push them, or restore them with git checkout, so the PR holds all your work.';

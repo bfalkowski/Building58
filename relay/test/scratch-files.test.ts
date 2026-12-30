@@ -69,3 +69,10 @@ test('a commit that adds a scratch file is refused with a line that says so; one
   sh(dir, 'rm', '-q', '.reply.md');
   assert.strictEqual(commit().status, 0, 'removing one goes through');
 });
+
+test('an ignored scratch file is still listed for the Dev to delete', (t) => {
+  const dir = repo(t, { 'a.txt': 'one\n', '.gitignore': '.reply.md\n' });
+  assert.deepStrictEqual(require('../merge-hold.ts').scratchIn(dir), []);
+  fs.writeFileSync(path.join(dir, '.reply.md'), 'x\n');
+  assert.deepStrictEqual(require('../merge-hold.ts').scratchIn(dir), ['.reply.md']);
+});

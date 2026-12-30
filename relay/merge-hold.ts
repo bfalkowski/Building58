@@ -39,7 +39,7 @@ import * as config from './config.ts';
 import { TOLD_HOLD } from './stop-verdict.ts';
 import * as pushHold from './push-hold.ts';
 import * as icloudCopies from './icloud-copies.ts';
-import { isScratch } from './scratch-files.ts';
+import { SCRATCH, isScratch } from './scratch-files.ts';
 
 function onPrHead(git, head) {
   try {
@@ -83,7 +83,8 @@ function scratchIn(dir) {
   if (!dir || !fs.existsSync(dir)) return [];
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
-    return changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
+    const listed = changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
+    return listed.concat(SCRATCH.filter((f) => !listed.includes(f) && fs.existsSync(path.join(dir, f))));
   } catch (e) { return []; }
 }
 
