@@ -12,6 +12,8 @@
 // Three answers, POST /needs-you/seen-twice {lesson, answer, title, text, priority, kind}, the person only:
 //   file    files the ticket in Triage (priority high unless the person picks another, kind feature or jam), then sets
 //           it as the lesson's check. A ticket that is filed and not linked says so, with its id, and the lesson stays.
+//           The ticket carries the repo (and, unless it is an epic's, the base) of the newest sighting's ticket that has
+//           one (repoOfSightings), else the lesson's repo, so it can start once approved.
 //   cannot  marks the lesson cannot check, so it is proposed no more.
 //   drop    retires the lesson, with the reason "dropped at Seen twice".
 // 404 no_lesson for a lesson that is not waiting, 400 bad_param for another answer, priority or kind.
@@ -28,6 +30,14 @@ const ANSWERS = ['file', 'cannot', 'drop'];
 
 const plain = (v: any, n: number) => oneLine(noHidden(String(v == null ? '' : v)).replace(/`|\$\(/g, ''), n);
 const waiting = (l: any) => !l.retired && !l.check && !l.cannotCheck && l.seen.length >= 2;
+
+function repoOfSightings(l: any, all: any[]) {
+  for (const s of [...l.seen].reverse()) {
+    const t = s.ticket ? all.find((x: any) => String(x.id) === String(s.ticket) && x.repo) : null;
+    if (t) return { repo: t.repo, base: t.epic ? undefined : t.base };
+  }
+  return { repo: l.repo === 'all' ? undefined : l.repo, base: undefined };
+}
 
 function draftOf(l: any) {
   const said = l.seen.slice(-SHOWN).map((s: any) => '- ' + [s.ticket ? 'ticket ' + plain(s.ticket, 40) : '', s.pr ? 'PR ' + plain(s.pr, 120) : ''].filter(Boolean).join(', ') + (s.quote ? ': "' + plain(s.quote, 300) + '"' : ' (no quote)')).join('\n');
@@ -72,7 +82,7 @@ async function answer(channel: string, body: any): Promise<[number, any]> {
   if (!text || text.length > BODY_MAX) return fail(400, 'bad_text', 'The body is 1 to ' + BODY_MAX + ' characters.');
   const secret = lessons.holdsSecret(title + '\n' + text);
   if (secret) return fail(400, 'holds_a_secret', 'Not filed: the ticket looks like it holds ' + secret + '. Name it, and leave its value out.');
-  const [status, out] = await ticketsModule.fileAsRelay(channel, { title, text, priority, kind, repo: l.repo === 'all' ? undefined : l.repo, base: undefined, triage: true });
+  const [status, out] = await ticketsModule.fileAsRelay(channel, { title, text, priority, kind, ...repoOfSightings(l, await ticketsModule.listAll(channel)), triage: true });
   if (status >= 400 || !out || !out.ticket) return [status >= 400 ? status : 502, { ok: false, error: (out && out.error) || 'not_filed', message: 'Not filed: ' + ((out && out.message) || 'the ticket store did not take it') + '. The lesson is as it was.' }];
   const id = String(out.ticket.id);
   const [linked, res] = lessons.change(l.id, { check: id });
@@ -80,4 +90,4 @@ async function answer(channel: string, body: any): Promise<[number, any]> {
   return [200, { ok: true, ticket: id, lesson: res.lesson }];
 }
 
-export { needsOf, answer, draftOf, waiting };
+export { needsOf, answer, draftOf, waiting, repoOfSightings };
