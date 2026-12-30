@@ -49,6 +49,7 @@ test('a "header: none, because" line passes the change and a line without a reas
   const head = { 'relay/x.ts': `${HEAD_A}export const a = 2;\n` };
   assert.deepEqual(problems([mod], files(base, head), 'Fix a type\n\nheader: none, because a type fix only\n'), []);
   assert.equal(problems([mod], files(base, head), 'header: none, because\n').length, 1);
+  assert.equal(problems([mod], files(base, head), 'header: none, because\nnext commit message\n').length, 1);
   assert.equal(problems([mod], files(base, head), 'a message').length, 1);
 });
 

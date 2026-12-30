@@ -2,7 +2,7 @@
 // entry point. A module is a .ts, .js or .mts file under relay/, office/ or shared/, outside relay/test/ and not a .d.ts.
 // An entry point is any file that is not a module and not a test: package.json, the workflows, the git hooks, docker/, deploy/,
 // the Dockerfile, compose.yaml, setup.sh, index.html, the .html pages, world.json and plugins.json. A file mentions a
-// module when it holds a path-like word that names it: "./NAME.ts", "NAME.ts", "relay/NAME", or "./NAME" with no extension, from the
+// module when it holds a path-like word (one with a slash or a module extension; a bare word like clean does not count) that names it: "./NAME.ts", "NAME.ts", "relay/NAME", or "./NAME" with no extension, from the
 // mentioning file's folder or from the repo root. A test never makes a module reachable, so a module only a test uses is dead.
 // orphans(root) walks from the entry points and returns the modules of relay/ and office/ it never reaches, sorted. A module
 // that is loaded by a name built at run time is not seen, so it goes in relay/module-reach-allowed.json with its reason.
@@ -34,6 +34,7 @@ function mentions(text: string, from: string, known: Set<string>) {
   const found = new Set<string>();
   const dir = path.posix.dirname(from);
   for (const word of text.match(WORD) || []) {
+    if (!word.includes('/') && !MODULE.test(word)) continue;
     const bases = [path.posix.normalize(path.posix.join(dir, word)), path.posix.normalize(word)];
     for (const base of bases) {
       for (const candidate of [base, `${base}.ts`, `${base}.js`, `${base}.mts`]) {

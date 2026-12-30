@@ -50,6 +50,15 @@ test('a module only a test or itself or a dead module uses is dead', () => {
   }
 });
 
+test('a bare word in a reached file is not a use of the module with that name', () => {
+  const dir = tree({ 'package.json': '{"scripts":{"x":"bun relay/server.ts"}}', 'relay/server.ts': '// the clean state of the room', 'relay/clean.ts': '', 'relay/state.ts': '' });
+  try {
+    assert.deepEqual(orphans(dir), ['relay/clean.ts', 'relay/state.ts']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a module in relay/module-reach-allowed.json is let through', () => {
   const dir = tree({ 'package.json': '{}', 'relay/tool.ts': '', 'relay/other.ts': '', 'relay/module-reach-allowed.json': '{"relay/tool.ts":"run by hand"}' });
   try {

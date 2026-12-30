@@ -26,7 +26,7 @@ type Sides = { base: Side; head: Side };
 
 const CODE = /\.(ts|js|mts)$/;
 const NOT_PRODUCT = /^(relay\/test\/|relay\/evals\/|office\/baked\/)/;
-const REASON = /^header:\s*none,\s*because\s+\S/im;
+const REASON = /^header:[ \t]*none,[ \t]*because[ \t]+\S/im;
 
 function isProduct(file: string) {
   return /^(relay|office|shared)\//.test(file) && CODE.test(file) && !file.endsWith('.d.ts') && !NOT_PRODUCT.test(file);
