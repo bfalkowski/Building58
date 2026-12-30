@@ -45,6 +45,7 @@ import { loopDelay, resetLoopDelay } from './loop-delay.ts';
 import * as skillSteps from './skill-steps.ts';
 import { oneLine } from './clean.ts';
 import * as roomHealth from './room-health.ts';
+import * as mutationScores from './mutation-scores.ts';
 import * as sessionCgroup from './session-cgroup.ts';
 import * as config from './config.ts';
 import * as storeHealth from './store-health.ts';
@@ -318,6 +319,7 @@ async function handle(req, res, channel, rest, ctx) {
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), records: jiraAudit.view(), wip: wipSnapshots.view(), egress: egressRefused.view(process.env, now) });
   data.shadow = { agreement: shadowPlan.agreement(shadow.recordsOf(), channel) };
   data.pauses = incidents.pauseMonths(channel);
+  data.mutation = mutationScores.view();
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);

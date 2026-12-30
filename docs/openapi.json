@@ -13036,6 +13036,42 @@
             ],
             "additionalProperties": true
           },
+          "mutation": {
+            "type": "object",
+            "properties": {
+              "modules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "made": {
+                      "type": "number"
+                    },
+                    "caught": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "made",
+                    "caught",
+                    "percent"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "modules"
+            ],
+            "additionalProperties": true
+          },
           "pauses": {
             "type": "object",
             "properties": {
@@ -13157,6 +13193,7 @@
           "pm",
           "health",
           "pauses",
+          "mutation",
           "dora",
           "improving",
           "moves",
