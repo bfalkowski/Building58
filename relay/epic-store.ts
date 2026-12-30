@@ -12,8 +12,8 @@ import * as files from './store.ts';
 import * as plan from './epic-plan.ts';
 
 const FILE = state.file('epics.json');
-const isLists = (v) => files.isRecord(v) && Object.values(v).every((l) => Array.isArray(l) && l.every((e) => files.isRecord(e) && Array.isArray(e.tickets)));
-const kept: Record<string, any[]> = files.load(FILE, {}, isLists);
+const isList = (l) => Array.isArray(l) && l.every((e) => files.isRecord(e) && Array.isArray(e.tickets));
+const kept: Record<string, any[]> = files.load(FILE, {}, files.isRecordOf(isList));
 
 const listOf = (channel) => kept[channel] || [];
 const save = () => files.save(FILE, kept, { compact: true });
