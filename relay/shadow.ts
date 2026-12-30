@@ -3,7 +3,8 @@
 // setting but its own switches. It reads what the room already knows, records what a rung that is off would
 // have done, and compares that with what the person did.
 //
-//   GET  /shadow                 { window, rungs: [{ rung, name, moves, on, active, since, built }], agreement: [...] }
+//   GET  /shadow                 { window, rungs: [{ rung, name, moves, on, active, since, built }], agreement: [...], bars: [...] }
+//                                bars: for each rung its bar, where shadow stands against it (met, not-yet or none) and whether the bar changed during the run
 //   POST /shadow                 { rung, on }  turns the shadow of one rung on or off
 //
 // Only the person turns a switch: a session's token gets 403 (relay/worker.ts), and so does a request that
@@ -39,6 +40,7 @@
 //
 //   handle(req, res, channel, rest, ctx)   the two routes
 //   view(channel)                          what GET /shadow answers
+//   needsOf(channel)                       the Needs you items for a rung whose bar is met (relay/shadow-bar.ts)
 //   recordsOf()                            every record read or written, for Metrics
 //   look(channel)                          one look, for the tests and the timer
 import * as state from './state.ts';
@@ -51,6 +53,7 @@ import * as tickets from './tickets.ts';
 import { approved } from './autopilot-plan.ts';
 import * as plan from './shadow-plan.ts';
 import { localOnly } from './local-only.ts';
+import * as bar from './shadow-bar.ts';
 
 const FILE = state.file('shadow.jsonl', 'RELAY_SHADOW_FILE');
 const SWITCHES = state.file('shadow.json', 'RELAY_SHADOW_SWITCHES_FILE');
@@ -102,12 +105,16 @@ function turn(channel, rung, on) {
   return [200, { ok: true, ...view(channel) }];
 }
 
+const standsOf = (channel, now = Date.now()) => plan.RUNGS.map((rung) => bar.standOf(channel, rung, records, sinceOf(channel, rung), now));
+const needsOf = (channel) => bar.needsOf(standsOf(channel).filter((s) => activeOf(channel).includes(s.rung)));
+
 function view(channel) {
   return {
     window: WINDOW_MS() / 60000,
     rungs: plan.RUNGS.map((rung) => ({ rung, name: plan.NAMES[rung], moves: plan.MOVES[rung], on: sinceOf(channel, rung) !== null, active: sinceOf(channel, rung) !== null && !rungOn(channel, rung),
       since: sinceOf(channel, rung) === null ? null : new Date(sinceOf(channel, rung)).toISOString() })),
-    agreement: plan.agreement(records, channel)
+    agreement: plan.agreement(records, channel),
+    bars: standsOf(channel)
   };
 }
 
@@ -221,4 +228,4 @@ async function handle(req, res, channel, rest, ctx) {
 }
 
 const recordsOf = () => records;
-export { handle, view, look, rungOn, recordsOf, asks };
+export { handle, view, look, rungOn, recordsOf, asks, needsOf };

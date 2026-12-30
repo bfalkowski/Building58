@@ -118,6 +118,13 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'If an Autopilot task is stuck this long, Autopilot puts it in Waiting on you and can start the next ticket. Stuck means its Dev or a reviewer is at a question, a reviewer never started, or nothing running could move it.' },
   { name: 'autopilotTickSeconds', group: 'Autopilot', tab: 'advanced', label: 'Check every', unit: 'seconds', env: 'RELAY_AUTOPILOT_TICK_MS', scale: 1 / 1000, def: 20, min: 5, max: 600,
     what: 'How often Autopilot checks its PRs and the Ready column.' },
+  ...[3, 4, 5].flatMap((rung) => [
+    { name: 'barShare' + rung, group: 'Bar for rung ' + rung, tab: 'trust', label: 'Rung ' + rung + ' bar: agreement', unit: 'percent', env: 'RELAY_BAR_SHARE_' + rung, def: 80, min: 1, max: 100,
+      what: 'The share of shadow cases that matched what you did, at the least, before the bar for rung ' + rung + ' is met. Set it before the evidence comes in. A met bar never turns the rung on: it puts one item on Needs you.' },
+    { name: 'barCases' + rung, group: 'Bar for rung ' + rung, tab: 'trust', label: 'Rung ' + rung + ' bar: cases', unit: 'cases', env: 'RELAY_BAR_CASES_' + rung, def: 20, min: 1, max: 10000,
+      what: 'The fewest settled shadow cases for rung ' + rung + '. Below this the bar is not met, whatever the share.' },
+    { name: 'barDays' + rung, group: 'Bar for rung ' + rung, tab: 'trust', label: 'Rung ' + rung + ' bar: days', unit: 'days', env: 'RELAY_BAR_DAYS_' + rung, def: 7, min: 0, max: 365, zero: true,
+      what: 'The fewest days the shadow of rung ' + rung + ' has run. A change to a bar while shadow runs is allowed, is recorded with its time, and the Trust panel says the bar changed during the run.' }]),
   { name: 'shadowMinutes', group: 'Shadow', tab: 'trust', label: 'Shadow window', unit: 'minutes', env: 'RELAY_SHADOW_MINUTES', def: 60, min: 1, max: 1440,
     what: 'While the shadow of a rung is on (it never acts), the rung records what it would start or merge. If you do the same within this time, it counts as a match. If you do not, it counts as a wrong move. If you act and the rung would not have, it counts as a miss.' },
   { name: 'prWatch', group: 'PR watch', tab: 'reviews', label: 'Watch each open PR', kind: 'bool', def: false,

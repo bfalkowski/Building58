@@ -18,15 +18,18 @@
 // It stops a PM that does not, and relay/pm-seat.ts starts it fresh. It does this once, when the second check goes unanswered.
 // While the PM is silent a new check is still saved for it, but the answer is go at once, with no wait.
 // Any answer from the PM ends the silence.
+// The limit is the pm-check row of relay/wait-ladder.ts (ticket 2007): past it the step is its default, start without the check, and no session is asked.
 // A ticket the PM is asked to check has a row in the work table (relay/waits.ts, kind pm-check, owner the PM, look again at the limit), written when it is asked and dropped when the ask ends. The asks live in memory, so a restart drops the rows too.
 import * as hooks from './hooks.ts';
 import * as lessonsModule from './lessons.ts';
 import { githubOf } from './github-repo.ts';
 import * as waits from './waits.ts';
+import { stepOf } from './wait-ladder.ts';
 import * as history from './ticket-history.ts';
 import { checkBrief } from './pm-check-brief.ts';
 import * as config from './config.ts';
 import * as terminal from './terminal.ts';
+import { DEAD } from './round-gate.ts';
 import * as delivery from './delivery.ts';
 import * as trust from './pm-trust.ts';
 import * as prs from './pm-check-prs.ts';
@@ -44,7 +47,6 @@ const CLI = path.join(import.meta.dirname, 'ticket.ts');
 const MAX_CHAIN = 3;
 const HOLDING = ['not-needed', 'duplicate', 'part-of'];
 const SILENT_AFTER = 2;
-const DEAD = ['no_hooks', 'no_prompt', 'menu', 'trust'];
 const misses = new Map<string, number>();
 const asked = new Map<any, any>();
 const chains = new Map<any, any>();
@@ -57,6 +59,7 @@ const CODE_LIMIT_MS = 60 * 1000;
 const keyOf = (channel, id) => channel + '/' + id;
 const deliveryKey = (id) => 'pm-check ' + id;
 const limitMs = () => config.get('pmCheckMinutes') * 60 * 1000;
+const overAt = (askedAt, now) => stepOf('pm-check', { since: askedAt, now }, { pmCheckMs: limitMs() }).step === 'relay-default';
 const minutes = () => Math.max(1, Math.round(config.get('pmCheckMinutes') * 10) / 10);
 
 function seat(channel) {
@@ -164,7 +167,7 @@ function consult(channel, ticket, all): Answer {
     tally.note('pm');
   }
   const left = p.askedAt + limitMs() - Date.now();
-  if (left <= 0) {
+  if (overAt(p.askedAt, Date.now())) {
     give(channel, id);
     const step = silent(channel) ? '' : missed(channel, pm);
     return GO('The PM did not answer the check of ' + id + ' within ' + minutes() + ' ' + (minutes() === 1 ? 'minute' : 'minutes') + ', so it started without it.' + step);
@@ -217,7 +220,7 @@ const holdFailed = (channel, id) => { codeSkipped.add(keyOf(channel, id)); };
 const takeHeld = (channel) => { const said = held.get(channel) || []; held.delete(channel); return said; };
 const prefer = (channel) => preferred.get(channel) || null;
 const clearPrefer = (channel) => { preferred.delete(channel); };
-const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : Date.now() - p.askedAt < limitMs()));
+const waiting = (channel) => [...asked].some(([k, p]) => k.startsWith(channel + '/') && (p.answer ? autopilotModule.isOn(channel) && Date.now() - Date.parse(p.answeredAt) < limitMs() : !overAt(p.askedAt, Date.now())));
 const forget = () => { for (const k of asked.keys()) { const at = String(k).indexOf('/'); waits.release(String(k).slice(0, at), 'pm-check', String(k).slice(at + 1)); } codeFacts.clear(); codeSkipped.clear(); misses.clear(); asked.clear(); chains.clear(); preferred.clear(); held.clear(); redirected.clear(); prs.forget(); };
 
 for (const r of waits.list()) if (r.item.kind === 'pm-check') waits.release(r.channel, 'pm-check', r.item.id);
