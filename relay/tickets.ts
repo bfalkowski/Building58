@@ -1308,6 +1308,7 @@ async function edit(channel, ticket, body, agent) {
     if (body.kind !== undefined && !open) return notReady(agent, 'kind', state);
     if (body.base !== undefined && !open) return notReady(agent, 'base', state);
     if (body.repo !== undefined && !open) return notReady(agent, 'repo', state);
+    if (want.repo && now.base && body.base === undefined && !(await tasks.hasBranch(want.repo, now.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + now.base + ' with any commits in ' + want.repo + '. Set the base too.' }];
     if (pmClears && now.mark === 'hold') {
       if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may clear a hold.' }];
       const no = pmMayClear(now, Date.now());

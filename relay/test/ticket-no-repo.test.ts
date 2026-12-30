@@ -13,7 +13,7 @@ test('a ticket with no repo says so, and the person sets the repo', async (t) =>
   const repo = makeRepo(home), at = '2026-12-30T00:00:00.000Z';
   const mk = (id, extra?) => Object.assign({ id, title: 'T ' + id, body: 'Words.', priority: 'normal', status: 'ready', createdBy: 'you', approvedBy: 'you', createdAt: at, updatedAt: at, blockedBy: [] }, extra);
   fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 5, tickets: [mk('T-1'), mk('T-2', { repo }), mk('T-3', { status: 'triage', approvedBy: 'none' }), mk('T-4', { status: 'done' })] } }));
+  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 6, tickets: [mk('T-1'), mk('T-2', { repo }), mk('T-3', { status: 'triage', approvedBy: 'none' }), mk('T-4', { status: 'done' }), mk('T-5', { base: 'gone' })] } }));
   const R = await relay(null, home);
   t.after(R.stop);
   const byId = async (id) => (await R.call('GET', '/tickets')).body.tickets.find((x) => x.id === id);
@@ -36,6 +36,10 @@ test('a ticket with no repo says so, and the person sets the repo', async (t) =>
     assert.strictEqual((await R.call('POST', '/tickets/T-1/edit', { repo: 5 })).status, 400);
     assert.strictEqual((await R.call('POST', '/tickets/T-4/edit', { repo })).status, 409);
     assert.ok(!(await byId('T-1')).repo);
+  });
+  await t.test('a base the new repo lacks is refused, and one it has is allowed', async () => {
+    assert.strictEqual((await R.call('POST', '/tickets/T-5/edit', { repo })).status, 400);
+    assert.strictEqual((await R.call('POST', '/tickets/T-5/edit', { repo, base: 'main' })).status, 200);
   });
   await t.test('the person sets the repo, the reason goes, and the ticket starts', async () => {
     const r = await R.call('POST', '/tickets/T-1/edit', { repo });
