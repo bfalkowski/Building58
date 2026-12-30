@@ -39,7 +39,8 @@ test('a check is read by conclusion, then state, then status', () => {
 test('the modules agree on a cancelled check', () => {
   const cancelled = [{ name: 'browser', status: 'COMPLETED', conclusion: 'CANCELLED', startedAt: '2026-12-01T10:00:00Z' }];
   assert.strictEqual(pipeline.stateOf(cancelled), 'red', 'pipeline: red');
-  assert.strictEqual(plan.ciOf(cancelled), 'red', 'autopilot: red');
+  assert.strictEqual(plan.ciOf(cancelled), 'pending', 'autopilot: waits for the rerun, not red and not green');
+  assert.strictEqual(plan.ciOf([...cancelled, { status: 'COMPLETED', conclusion: 'FAILURE' }]), 'red', 'autopilot: a real failure is red');
   assert.strictEqual(lookOf(cancelled), 'cancelled', 'chat announces failing only, so it says nothing');
   assert.strictEqual(lookOf([...cancelled, { conclusion: 'FAILURE' }]), 'failing');
   assert.strictEqual(managerPlan.green(cancelled, 0, 'abc'), false, 'manager: not green');
