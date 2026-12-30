@@ -213,6 +213,21 @@ function commentOnJira(sink) {
     const pr = await prOf(task);
     if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
   };
+  const seen = new Map<string, string>();
+  const release = async () => {
+    for (const channel of tasks.channels()) {
+      const mine = tasks.list(channel).filter((t) => t.ticket && t.pr && t.repo && fs.existsSync(t.repo));
+      for (const repo of new Set(mine.map((t) => t.repo))) {
+        const got = await jiraLinks.releasesOf((args) => tasks.git(repo, args)).catch(() => null);
+        if (!got || seen.get(channel + ' ' + repo) === got.version + got.prs.join()) continue;
+        seen.set(channel + ' ' + repo, got.version + got.prs.join());
+        reviews.release(got.version, got.prs);
+        for (const t of mine) if (t.repo === repo && t.state === 'done' && tasks.prMerged(channel, t)) await link(channel, t).catch(() => {});
+      }
+    }
+  };
+  release().catch(() => {});
+  setInterval(() => release().catch(() => {}), 60 * 60 * 1000).unref();
   hooks.taskEvents.on('created', comment('created'));
   hooks.taskEvents.on('pr', (channel, task) => { comment('pr')(channel, task); link(channel, task).catch(() => {}); evidence(channel, task).catch(() => {}); });
   hooks.taskEvents.on('state', (channel, task) => { comment('state')(channel, task); if (task.pr) link(channel, task).catch(() => {}); if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) merged(channel, task).catch(() => {}); });

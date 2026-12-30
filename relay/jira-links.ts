@@ -9,7 +9,9 @@
 //   safe    text goes through oneLine and the key scrub. observe never throws. A sink that refuses is logged, the link is not marked, and the next event tries again; the queue goes on (2253).
 //   producers  reviewsKept() makes the facts of a task's link: reviewer (the name of the session that posted the last counted review), reviewRounds (the task's moves to changes_requested, as relay/coo.ts counts them),
 //           findingsFixed (the findings of each counted review that asked for a fix, each head commit once, read with findingsOf of relay/round-gate.ts) and tokens (the spend rows of the ticket, relay/metrics.ts tokensOn).
-//           A fact the room does not know is left out, so a restart never writes a zero over a real value. The reviews are kept in memory only. fixVersion has no producer: no event of the relay says a release was cut (proposed as P67).
+//           A fact the room does not know is left out, so a restart never writes a zero over a real value. The reviews are kept in memory only.
+//           fixVersion comes from releasesOf(git): the newest tag of the repo (v*, newest by version) and the pull requests merged since the tag before it, read from the subjects of git log (Merge pull request #N, or (#N) of a squash).
+//           reviews.release(version, prs) keeps the tag for each of those PRs, and factsOf puts it on the link as fixVersion. The workflow of the tag is not touched: the relay reads the tags itself, and the tick of the relay reads again for the merged tasks that have no fix version yet.
 // Tests: relay/test/jira-links.test.ts, relay/test/jira-facts-produced.test.ts.
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -46,7 +48,22 @@ function linkOf(task: any, info: any = {}) {
   };
 }
 
+const numberOf = (url: any) => { const m = PR.exec(url || ''); return m ? Number(m[1]) : 0; };
+
+async function releasesOf(git: Function) {
+  const tags = (await git(['tag', '--list', 'v*', '--sort=-v:refname'])).split('\n').map((t) => t.trim()).filter((t) => /^v\d[\w.+-]*$/.test(t));
+  if (!tags.length) return null;
+  const range = tags[1] ? tags[1] + '..' + tags[0] : tags[0];
+  const prs = new Set<number>();
+  for (const line of (await git(['log', '--format=%s', range])).split('\n')) {
+    const m = /^Merge pull request #(\d+)/.exec(line) || /\(#(\d+)\)\s*$/.exec(line);
+    if (m) prs.add(Number(m[1]));
+  }
+  return { version: tags[0].replace(/^v/, ''), prs: [...prs] };
+}
+
 function reviewsKept() {
+  const released = new Map<number, string>();
   const kept = new Map<string, { reviewer: string; fixed: Map<string, number> }>();
   return {
     note(pr: string, review: { kind?: string; commit?: string; url?: string; body?: string }, reviewer?: string | null) {
@@ -55,8 +72,13 @@ function reviewsKept() {
       if (review.kind === 'fix') row.fixed.set(String(review.commit || review.url || row.fixed.size), findingsOf(review.body || '').length);
       kept.set(pr, row);
     },
+    release(version: string, prs: number[]) {
+      for (const n of prs) released.set(n, version);
+    },
     factsOf(task: any, tokens?: number) {
       const row = kept.get(task && task.pr), out: Record<string, string | number> = {};
+      const version = released.get(numberOf(task && task.pr));
+      if (version) out.fixVersion = version;
       const rounds = ((task && task.history) || []).filter((x) => x && x.type === 'moved' && x.to === 'changes_requested').length;
       if (row && row.reviewer) out.reviewer = row.reviewer;
       if (rounds) out.reviewRounds = rounds;
@@ -95,4 +117,4 @@ function create(options: { sink: any; file?: string; log?: Function }) {
   return { observe };
 }
 
-export { create, linkOf, reviewsKept };
+export { create, linkOf, reviewsKept, releasesOf };

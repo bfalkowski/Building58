@@ -5,7 +5,8 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as jira from '../ticket-stores/jira.ts';
-import { create, reviewsKept } from '../jira-links.ts';
+import { create, reviewsKept, releasesOf } from '../jira-links.ts';
+import { execFileSync } from 'child_process';
 import * as plan from '../metrics-plan.ts';
 import { start } from './fake-jira.ts';
 
@@ -44,4 +45,33 @@ test('the reviewer, rounds, findings fixed and tokens of a ticket reach its Jira
   assert.deepStrictEqual(f.issues.get(t.id).custom, { customfield_1: 'Sol', customfield_2: 2, customfield_3: 100, customfield_6: 3 });
   assert.strictEqual(f.issues.get(t.id).links.length, 1);
   assert.deepStrictEqual(kept.factsOf({ pr: PR.replace('7', '8'), history: [] }, 0), {}, 'a PR the room never saw gives no fact');
+});
+
+test('the tag of a release reaches the fix version of the tickets merged since the tag before it, and a ticket merged after it gets none', async () => {
+  const repo = fs.mkdtempSync(path.join(dir, 'repo-'));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'tag.gpgsign=false', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' });
+  git('init', '-q');
+  const commit = (subject: string) => git('commit', '-q', '--allow-empty', '-m', subject);
+  commit('Merge pull request #5 from o/old'); git('tag', 'v0.1.0');
+  commit('Merge pull request #7 from o/new'); commit('Fix a thing (#9)'); git('tag', 'v0.2.0');
+  commit('Merge pull request #11 from o/later');
+  const read = await releasesOf(async (args) => git(...args));
+  assert.deepStrictEqual(read && { version: read.version, prs: read.prs.sort() }, { version: '0.2.0', prs: [7, 9] });
+  assert.strictEqual(await releasesOf(async () => ''), null, 'no tag, no release');
+
+  const f = await start({ project: 'B58', issueTypes: ['Task'], fields: FIELDS, versions: ['0.1.0', '0.2.0'] });
+  fakes.push(f);
+  const store = jira.open({ url: f.url, project: 'p=B58', user: f.user, token: f.token, key: 'k', cacheMs: 0, fieldNames: NAMES });
+  const links = create({ sink: store, file: path.join(dir, 'links2.json'), log: () => {} });
+  const kept = reviewsKept();
+  const ticket = { title: 'A', body: 'B', status: 'started', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] };
+  const inside = await store.create('p', ticket), after = await store.create('p', ticket), old = await store.create('p', ticket);
+  kept.release(read.version, read.prs);
+  for (const [t, n] of [[inside, 7], [after, 11], [old, 5]] as const) {
+    const task: any = { id: 'x' + n, ticket: t.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/' + n, history: [] };
+    await links.observe('p', task, { state: 'MERGED', facts: kept.factsOf(task) });
+  }
+  assert.deepStrictEqual(f.issues.get(inside.id).fixVersions, ['0.2.0']);
+  assert.deepStrictEqual(f.issues.get(after.id).fixVersions, [], 'merged after the tag');
+  assert.deepStrictEqual(f.issues.get(old.id).fixVersions, [], 'merged before the tag before it');
 });
