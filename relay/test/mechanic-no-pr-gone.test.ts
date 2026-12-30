@@ -22,10 +22,10 @@ test('no-pr-gone: the hand-over of a no-PR task quotes its Dev, and the task goe
   const task = await until(taskOf, 'the ticket to start');
   await until(async () => (await R.screen(task.owner.terminal)).includes('GOT['), 'the brief');
   const say = (event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: task.owner.sessionId.slice(0, 12) }, extra));
-  await say('UserPromptSubmit');
   const file = fileOf(task.worktree, task.owner.sessionId, config);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, [{ type: 'assistant', message: { content: [{ type: 'text', text: 'Working on it.' }] } }, { type: 'assistant', message: { content: [{ type: 'text', text: 'I am blocked:\nthis checkout has no user.name or user.email.' }, { type: 'tool_use', name: 'Bash' }] } }].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  await say('UserPromptSubmit');
   await say('Stop');
   const parked = await until(async () => { const x = await taskOf(); return x.state === 'waiting_on_you' && x; }, 'the task to be handed over');
   const note = parked.history.filter((h) => h.type === 'moved').pop().note;
