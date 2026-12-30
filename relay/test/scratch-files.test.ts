@@ -29,7 +29,7 @@ const task = (worktree) => ({ id: 'abc123', pr: 'https://github.com/a/b/pull/1',
 
 test('the scratch names are in .gitignore, and no scratch file is tracked on main', () => {
   const ignored = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split('\n');
-  for (const f of SCRATCH) assert.ok(ignored.includes(f), f + ' is in .gitignore');
+  for (const f of SCRATCH) assert.ok(ignored.includes('/' + f), f + ' is anchored in .gitignore');
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0');
   assert.deepStrictEqual(tracked.filter(isScratch), []);
   assert.strictEqual(isScratch('src/.reply.md'), false, 'only a name at the top of a checkout');

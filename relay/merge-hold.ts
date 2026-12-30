@@ -21,7 +21,7 @@
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
 //     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. So is any untracked file: only
 //     tracked changes, staged or not, count as uncommitted work (2116), because a scratch file such as .reply.md is
-//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, and Autopilot
+//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, and the untracked scratch files git ignores, and Autopilot
 //     tells the Dev to delete them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.ts) does not hand a task over for commits that are not pushed until they
@@ -83,8 +83,9 @@ function scratchIn(dir) {
   if (!dir || !fs.existsSync(dir)) return [];
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
+    const tracked = new Set(execFileSync('git', ['-C', dir, 'ls-files', '-z', '--', ...SCRATCH], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0'));
     const listed = changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
-    return listed.concat(SCRATCH.filter((f) => !listed.includes(f) && fs.existsSync(path.join(dir, f))));
+    return listed.concat(SCRATCH.filter((f) => !listed.includes(f) && fs.existsSync(path.join(dir, f)) && !tracked.has(f)));
   } catch (e) { return []; }
 }
 
