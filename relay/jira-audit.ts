@@ -11,6 +11,8 @@
 //   times            the project's Start date field (RELAY_JIRA_START_FIELD) with a date, or a worklog. A project with no Start date field and no time tracking cannot hold times: the part is not audited, and the answer says so in one line.
 // The room's comments are the comments that start "office-note by". What a person typed in Jira never counts. The signature is not checked here: the audit reads, it does not trust.
 // A reviewer or tokens field with no value is not a missing part (ticket 2358 fills them): they are not in the list.
+// Doubles (doubles(o), ticket 2444): `bun relay/ticket.ts jira-audit doubles` lists the issues of the project, finished or not, that hold one room ticket: the same title and the same body, compared after whitespace is folded.
+//   One line for each group, the keys oldest first, so a double shows up (B58-212 and B58-213). Exit 0 with no double, 1 with one. It names, it never deletes or merges. An issue with a title and no body is a double of another only when both have no body.
 // Text from Jira goes through oneLine and the key scrub; the site address, the account and the token are never printed (redactJira).
 // Health (health(options)): view() is { at, days: 7, checked, complete, share, error } or null while Jira is neither the store nor the mirror, or before the first pass. It audits up to 50 tickets finished in the last 7 days,
 // at most once in RELAY_JIRA_AUDIT_MS (15 minutes), in the background; a pass that fails keeps the last answer and says the error as one line. share is complete over checked, as a whole percent, or null with nothing checked.
@@ -102,10 +104,50 @@ async function audit(count: number, o: Options = {}) {
   return { results, unaudited, complete: results.filter((r) => !r.missing.length).length };
 }
 
+const fold = (text: unknown) => String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+
+export function doublesOf(issues: Issue[]): string[][] {
+  const groups = new Map<string, Issue[]>();
+  for (const i of issues) {
+    const f = (i && i.fields) || {}, id = JSON.stringify([fold(f.summary), fold(fromAdf(f.description))]);
+    groups.set(id, [...(groups.get(id) || []), i]);
+  }
+  const num = (k: string) => Number(/(\d+)$/.exec(k)?.[1] || 0);
+  return [...groups.values()].filter((g) => g.length > 1).map((g) => g.map((i) => String(i.key)).sort((a, b) => num(a) - num(b)));
+}
+
+async function doubles(o: Options = {}): Promise<string[][]> {
+  const e = o.env || process.env, doFetch = o.doFetch || fetch;
+  const read = readJira(e);
+  if ('error' in read) throw new Error(clean(redactJira(read.error, e), 300));
+  const s = read.settings, issues: Issue[] = [];
+  const jql = 'project = ' + s.project + ' ORDER BY created ASC';
+  for (let token = ''; ;) {
+    let r: Response;
+    const path = '/search/jql?jql=' + encodeURIComponent(jql) + '&maxResults=100&fields=summary,description' + (token ? '&nextPageToken=' + encodeURIComponent(token) : '');
+    try { r = await doFetch(s.url + '/rest/api/3' + path, { redirect: 'manual', headers: { authorization: 'Basic ' + Buffer.from(s.user + ':' + s.token).toString('base64'), accept: 'application/json' }, signal: AbortSignal.timeout(30000) }); } catch (err) { throw new Error(redactJira('Jira at ' + s.host + ' did not answer (' + clean(err && (err as Error).message, 120) + ').', e)); }
+    if (!r.ok) throw new Error(redactJira('Jira at ' + s.host + ' answered ' + r.status + ' to /search/jql.', e));
+    const page: any = await r.json();
+    issues.push(...((page && page.issues) || []));
+    if (!page || page.isLast !== false || !page.nextPageToken) break;
+    token = page.nextPageToken;
+  }
+  return doublesOf(issues);
+}
+
+async function runDoubles(o: Options, out: typeof console.log): Promise<number> {
+  let found: string[][];
+  try { found = await doubles(o); } catch (e) { console.error('jira-audit: ' + clean((e as Error).message, 300)); return 2; }
+  for (const g of found) out('double  ' + g.join(', '));
+  out(found.length ? found.length + (found.length === 1 ? ' room ticket' : ' room tickets') + ' held by more than one Jira issue.' : 'No room ticket is held by more than one Jira issue.');
+  return found.length ? 1 : 0;
+}
+
 const share = (complete: number, checked: number) => (checked ? Math.round((complete / checked) * 100) : null);
 
 async function run(args: string[], o: Options = {}, out: typeof console.log = console.log): Promise<number> {
   const raw = args[0];
+  if (raw === 'doubles' && args.length === 1) return runDoubles(o, out);
   if (args.length > 1 || (raw !== undefined && !/^[1-9]\d{0,2}$/.test(raw)) || Number(raw) > 100) { console.error('Use: ticket.ts jira-audit [N], N from 1 to 100.'); return 2; }
   let r;
   try { r = await audit(raw === undefined ? 20 : Number(raw), o); } catch (e) { console.error('jira-audit: ' + clean((e as Error).message, 300)); return 2; }
@@ -137,4 +179,4 @@ function health(options: Options & { ttlMs?: number } = {}) {
   };
 }
 
-export { audit, run, health };
+export { audit, run, health, doubles };
