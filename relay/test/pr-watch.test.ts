@@ -35,7 +35,7 @@ async function office(t, env?, home?, byAutopilot = false) {
   o.finish = async (s) => { await o.say(s, 'UserPromptSubmit'); await o.say(s, 'Stop'); };
   o.terminals = async () => (await o.R.call('GET', '/terminals')).body.terminals;
   // What gh pr view prints for the PR, and the files GitHub lists for it.
-  o.answer = (pr) => writeAnswers(ghDir, JSON.stringify({ prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) },
+  o.answer = (pr, extra?) => writeAnswers(ghDir, JSON.stringify({ ...extra, prs: { [PR]: Object.assign({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN }, pr) },
     api: { 'repos/acme/widgets/pulls/7/files': o.files.map((f) => ({ filename: f })) }, logs: { 71: 'unit-log-line api_key=abcdefghijkl', 72: 'lint-log-line' } }));
   o.watch = async () => (await o.R.call('GET', '/pr-watch')).body;
   o.line = async () => (await o.watch()).prs.find((p) => p.pr === PR) || {};
@@ -165,6 +165,49 @@ test('a head whose only run GitHub cancelled is rerun once and the idle Dev is t
   assert.strictEqual(await told(o, 'The failing checks'), 0);
   o.answer({ headRefOid: h, statusCheckRollup: [named('unit', 71)] });
   await until(async () => (await told(o, 'The failing checks')) === 1, 'the Dev to be told of the real failure');
+});
+
+const CANCEL_ENV = { RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' };
+async function cancelledOffice(t, checks, extra?) {
+  const o = await office(t, CANCEL_ENV);
+  assert.strictEqual((await o.R.call('POST', '/reviews', { auto: false })).body.auto, false);
+  const h = o.commit(true);
+  o.answer({ headRefOid: h, statusCheckRollup: checks }, extra);
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await o.R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  await o.finish(o.dev);
+  o.head = h;
+  o.posts = async () => ((await o.R.call('GET', '/chat/' + o.ticket.id)).body.posts || []).map((p) => p.text);
+  return o;
+}
+test('a rerun that gh refuses, or a cancelled run with no address, goes to the person as CI did not run, once, and the Dev is told nothing', async (t) => {
+  const o = await cancelledOffice(t, [named('pipeline', 81, 'CANCELLED')], { failRerun: { 81: 'HTTP 403: Resource not accessible by integration' } });
+  await until(async () => (await o.posts()).some((x) => /^CI did not run on PR #7/.test(x)), 'the hand-over');
+  await ticks(o, 3);
+  const said = (await o.posts()).filter((x) => /^CI did not run on PR #7/.test(x));
+  assert.strictEqual(said.length, 1, 'said once');
+  assert.match(said[0], /GitHub App needs Actions: write/);
+  assert.ok(!fs.existsSync(path.join(o.ghDir, 'rerun.log')), 'nothing was rerun');
+  assert.strictEqual(await told(o, 'A check failed'), 0);
+  const q = await cancelledOffice(t, [{ __typename: 'CheckRun', name: 'pipeline', status: 'COMPLETED', conclusion: 'CANCELLED' }]);
+  await until(async () => (await q.posts()).some((x) => /no run address/.test(x)), 'the hand-over for a run with no address');
+  assert.ok(!fs.existsSync(path.join(q.ghDir, 'rerun.log')));
+});
+test('a run cancelled again after the rerun goes to the person once and is not rerun again, and an old cancel is not read as the answer', async (t) => {
+  const old = { startedAt: '2026-12-29T23:50:00Z', completedAt: '2026-12-29T23:50:04Z' };
+  const o = await cancelledOffice(t, [{ ...named('pipeline', 81, 'CANCELLED'), ...old }]);
+  const rerunLog = path.join(o.ghDir, 'rerun.log');
+  await until(async () => fs.existsSync(rerunLog), 'the rerun');
+  await ticks(o, 3);
+  assert.ok(!(await o.posts()).some((x) => /^CI did not run/.test(x)), 'the old cancel is not the answer');
+  const later = '2099-01-01T00:00:00Z';
+  o.answer({ headRefOid: o.head, statusCheckRollup: [{ ...named('pipeline', 81, 'CANCELLED'), startedAt: later, completedAt: later }] });
+  await until(async () => (await o.posts()).some((x) => /^CI did not run on PR #7.*cancelled the run again/.test(x)), 'the hand-over');
+  await ticks(o, 3);
+  assert.strictEqual((await o.posts()).filter((x) => /^CI did not run/.test(x)).length, 1, 'said once');
+  assert.strictEqual(fs.readFileSync(rerunLog, 'utf8').trim().split('\n').length, 1, 'rerun once');
+  assert.strictEqual(await told(o, 'A check failed'), 0);
 });
 
 test('a failed then passed pipeline on a task PR is kept in its history, once for each head and result', async (t) => {
