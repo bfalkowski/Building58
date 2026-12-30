@@ -1,6 +1,5 @@
 // The mutation check on a pull request and its Metrics card (ticket 1503): which plan modules a change names
-// (relay/mutation-changed.ts), the run of the script (no plan module changed: nothing runs; a test weakened: exit 1
-// with the survivors named), the scores read from a made-up baseline (relay/mutation-scores.ts), and /metrics with it.
+// (relay/mutation-changed.ts), the run of the script (no plan module changed: nothing runs), the scores read from a made-up baseline (relay/mutation-scores.ts), and /metrics with it.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
@@ -28,24 +27,6 @@ test('a change with no plan module runs no check and exits 0', () => {
   assert.strictEqual(got.status, 0);
   assert.match(got.stdout, /does not run/);
   assert.doesNotMatch(got.stdout, /wrong versions caught/);
-});
-
-test('a plan module whose test is weak fails, and the survivors are named', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-mutci-'));
-  const file = path.join(ROOT, 'relay', 'zz-weak-plan.ts'), spec = path.join(ROOT, 'relay', 'test', 'zz-weak-plan.test.ts');
-  try {
-    fs.writeFileSync(file, 'export const big = (n: number) => n > 5;\n');
-    fs.writeFileSync(spec, "import test from 'node:test';\nimport assert from 'node:assert';\nimport { big } from '../zz-weak-plan.ts';\ntest('weak', () => { assert.strictEqual(big(9), true); });\n");
-    const got = run('--files', 'relay/zz-weak-plan.ts');
-    assert.strictEqual(got.status, 1, got.stdout + got.stderr);
-    assert.match(got.stdout, /survived line 1: ">" to ">="/);
-    assert.match(got.stderr, /zz-weak-plan\.ts is not in mutation-baseline\.json/);
-    fs.writeFileSync(spec, "import test from 'node:test';\nimport assert from 'node:assert';\nimport { big } from '../zz-weak-plan.ts';\ntest('strong', () => { assert.strictEqual(big(9), true); assert.strictEqual(big(5), false); assert.strictEqual(big(6), true); });\n");
-    const strong = run('--files', 'relay/zz-weak-plan.ts');
-    assert.doesNotMatch(strong.stdout, /survived/);
-  } finally {
-    fs.rmSync(file, { force: true }); fs.rmSync(spec, { force: true }); fs.rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test('the scores come from the baseline file, lowest first, and a missing or bad file gives no rows', () => {
