@@ -54,6 +54,7 @@ test('the description starts with one line that says who filed the ticket', () =
   const first = (who) => jira.describe('B', who).content[0].content[0].text;
   assert.deepStrictEqual(['you', 'PM', 'The relay', 'Worker on 12'].map(first), ['Filed by the person.', 'Filed by the PM.', 'Filed by the relay.', 'Filed by Worker on 12.']);
   assert.deepStrictEqual(types(jira.describe('B', 'you')), ['paragraph', 'paragraph']);
+  assert.strictEqual(first(null), 'Filed by the room.');
 });
 
 test('the store writes headings and no empty paragraph, reads the same words back, and does not write the description twice', async () => {
