@@ -66,11 +66,12 @@ test('the tag of a release reaches the fix version of the tickets merged since t
   const kept = reviewsKept();
   const ticket = { title: 'A', body: 'B', status: 'started', priority: 'normal', repo: '/r', base: 'main', createdBy: 'you', blockedBy: [] };
   const inside = await store.create('p', ticket), after = await store.create('p', ticket), old = await store.create('p', ticket);
-  kept.release(read.version, read.prs);
+  kept.release('/r', read.version, read.prs);
   for (const [t, n] of [[inside, 7], [after, 11], [old, 5]] as const) {
-    const task: any = { id: 'x' + n, ticket: t.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/' + n, history: [] };
+    const task: any = { id: 'x' + n, ticket: t.id, ticketAt: 'a', state: 'done', pr: 'https://github.com/o/r/pull/' + n, history: [], repo: '/r' };
     await links.observe('p', task, { state: 'MERGED', facts: kept.factsOf(task) });
   }
+  assert.deepStrictEqual(kept.factsOf({ pr: 'https://github.com/o/r/pull/7', repo: '/other', history: [] }), {}, 'another repo with the same PR number');
   assert.deepStrictEqual(f.issues.get(inside.id).fixVersions, ['0.2.0']);
   assert.deepStrictEqual(f.issues.get(after.id).fixVersions, [], 'merged after the tag');
   assert.deepStrictEqual(f.issues.get(old.id).fixVersions, [], 'merged before the tag before it');

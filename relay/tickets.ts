@@ -217,12 +217,16 @@ function commentOnJira(sink) {
   const release = async () => {
     for (const channel of tasks.channels()) {
       const mine = tasks.list(channel).filter((t) => t.ticket && t.pr && t.repo && fs.existsSync(t.repo));
-      for (const repo of new Set(mine.map((t) => t.repo))) {
+      for (const repo of new Set<string>(mine.map((t) => t.repo))) {
+        await tasks.git(repo, ['fetch', '--tags', '--quiet']).catch(() => {});
         const got = await jiraLinks.releasesOf((args) => tasks.git(repo, args)).catch(() => null);
-        if (!got || seen.get(channel + ' ' + repo) === got.version + got.prs.join()) continue;
-        seen.set(channel + ' ' + repo, got.version + got.prs.join());
-        reviews.release(got.version, got.prs);
-        for (const t of mine) if (t.repo === repo && t.state === 'done' && tasks.prMerged(channel, t)) await link(channel, t).catch(() => {});
+        if (!got) continue;
+        reviews.release(repo, got.version, got.prs);
+        const todo = mine.filter((t) => t.repo === repo && t.state === 'done' && tasks.prMerged(channel, t));
+        const key = got.version + got.prs.join() + todo.map((t) => t.id).join();
+        if (seen.get(channel + ' ' + repo) === key) continue;
+        for (const t of todo) await link(channel, t);
+        seen.set(channel + ' ' + repo, key);
       }
     }
   };
