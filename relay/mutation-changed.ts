@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import path from 'path';
 import { planModules, testsFor } from './mutation.ts';
 
-const ROOT = path.join(import.meta.dirname, '..');
+const ROOT = process.env.MUTATION_ROOT || path.join(import.meta.dirname, '..');
 
 export function changedModules(files: string[], root = ROOT): string[] {
   const changed = new Set(files);
