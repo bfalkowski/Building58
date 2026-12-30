@@ -148,6 +148,8 @@ postgres:
 # none and refuses every request, and the setting Run each Dev session in its own container stays a no-op on Kubernetes until sessions
 # run as pods (docs/design/session-containers.md, How it maps to Kubernetes).
 sessions:
+  # The most a session container may have (HELPER_MEMORY_MB, HELPER_CPUS, HELPER_CPU_WEIGHT of the helper). Empty takes the helper's default.
+  limits: {memoryMb: "", cpus: "", cpuWeight: ""}
   securityContext:
     allowPrivilegeEscalation: false
     readOnlyRootFilesystem: true
