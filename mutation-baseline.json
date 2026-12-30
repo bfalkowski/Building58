@@ -29,7 +29,7 @@
   },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
-    "caught": 26
+    "caught": 51
   },
   "relay/failures-plan.ts": {
     "made": 72,
@@ -88,8 +88,8 @@
     "caught": 125
   },
   "relay/main-red-plan.ts": {
-    "made": 75,
-    "caught": 34
+    "made": 213,
+    "caught": 212
   },
   "relay/main-revert-plan.ts": {
     "made": 104,
@@ -108,8 +108,8 @@
     "caught": 116
   },
   "relay/metrics-plan.ts": {
-    "made": 1231,
-    "caught": 515
+    "made": 1558,
+    "caught": 940
   },
   "relay/moves-outcome-plan.ts": {
     "made": 92,
