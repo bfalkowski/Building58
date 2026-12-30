@@ -67,7 +67,7 @@ function scan() {
 function measuresOf(channel) {
   const live = terminal.all(channel).map((t) => ({ who: nameOf(t), role: roleOf(t), cwd: t.cwd, board: !!t.board, merge: !!t.merge, starts: t.starts || 0 }));
   const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-  const measures = access.measure({ env: process.env, home: os.homedir(), root: ROOT, live, claude: access.claudeSettings(claudeDir), secretCheck: { hookOn: hookOn(), found: scan() } });
+  const measures = access.measure({ env: process.env, keysOut: !!config.get('sessionKeys'), home: os.homedir(), root: ROOT, live, claude: access.claudeSettings(claudeDir), secretCheck: { hookOn: hookOn(), found: scan() } });
   const prev = of(channel).reports.slice(-1)[0] || null;
   return { measures, previous: prev ? { at: prev.at, gaps: (prev.measures && prev.measures.gaps) || [] } : null };
 }
