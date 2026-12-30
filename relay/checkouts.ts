@@ -393,7 +393,7 @@ async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Pi
   return fitPrompt(ticket, (limit, ownLimit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, ownLimit, cli: TICKET_CLI }), top, ask, sink, set); });
 }
 function fitPrompt(ticket, build) {
-  let limit = 3000, own = 2000, typed = build(limit, own);
+  let limit = 8000, own = 2000, typed = build(limit, own);
   while (ticket && typed.length > terminal.MAX_PROMPT && (limit > 0 || own > 0)) {
     const over = typed.length - terminal.MAX_PROMPT;
     if (limit > 0) limit = Math.max(0, Math.min(limit, ticket.body.length) - over);
