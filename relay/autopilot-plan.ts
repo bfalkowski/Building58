@@ -291,6 +291,7 @@ function renewal({ ticket, advice, on, now = Date.now() }: { ticket: any; advice
   if (!(Date.parse(advice.at) > Date.parse(ticket.approvedAt || ticket.createdAt))) return { renew: false, why: 'The PM answer for ' + ticket.id + ' is older than its approval.' };
   return { renew: true, why: null };
 }
+const NO_REPO_WHY = 'This ticket has no repo, so nothing can start it.';
 const RED_FILED = 'Filed by the red-main rule.';
 const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').includes(RED_FILED);
 function heldBack(t, all, now = Date.now()) {
@@ -341,7 +342,7 @@ function waitsWhy(t, all) {
 }
 function skippedWhy(all, hasTask, only) {
   const skipped = boardOrder(all.filter((t) => t.status === 'ready' && !t.repo && approved(t) && !unsettled(t, all).length && !heldBack(t, all) && !hasTask(t) && allowed(t, only)));
-  return skipped.slice(0, 3).map((t) => t.id + ': This ticket has no repo, so nothing can start it.').join(' ') + (skipped.length > 3 ? ' And ' + (skipped.length - 3) + ' more.' : '');
+  return skipped.slice(0, 3).map((t) => t.id + ': ' + NO_REPO_WHY).join(' ') + (skipped.length > 3 ? ' And ' + (skipped.length - 3) + ' more.' : '');
 }
 function whyNoneAllowed(all, hasTask, only) {
   const mine = boardOrder(all.filter((t) => allowed(t, only)));
@@ -469,4 +470,4 @@ const startRefusal = (status, out) => (status < 400 ? { act: 'start' } : SKIPS.i
 const CHECKABLE = ['start_check'];
 const offItem = (id, out, at, repo?) => ({ cause: CHECKABLE.includes(out && out.error) && repo ? { error: out.error, repo } : null, id: 'autopilot-off|' + id + '|' + at, kind: 'autopilot-off', line: 'Autopilot turned itself off: it could not start ' + id + ': ' + oneLine(out && out.message, 300) + ' No Dev starts and no PR merges until you fix that and turn Autopilot on again.' });
 
-export { approved, startRefusal, offItem, renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, skippedWhy, waitsWhy, fixTicket, canStart, RED_FILED, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, criteriaUnreadable, criteriaTell, CRITERIA_TELL, emptyNote, PROTECTED, WORDING_TICKET };
+export { approved, startRefusal, offItem, renewal, allowed, waitsOnRedMain, inconclusiveNights, INCONCLUSIVE_NIGHTS, movesToReview, waitFrom, updateTurnOf, onlyItems, conflictWords, bodyBack, emptyBodyTell, nothingMoved, MIN_BODY, EMPTY_BODY_WHY, emptyBody, lookOrder, waitsForExhibit, LEFT_OUT_MS, leftOutStep, reviewerIdle, IDLE_TELL_MS, IDLE_TELL, idleTell, baseOf, noCheckStep, NO_CHECK_MS, newsBack, droppedAsk, ownTurn, pullsRelay, stalls, BACK_REASONS, ALSO_CHECKED, PERSON_REASONS, UNCHECKED_REASONS, handedStillHolds, API_FILES, touchesApi, conflictStep, UPDATE_WAITS, updateStall, updateSettled, clearConflictCount, handedAgain, apiTurn, CONFLICT_ASKS, WAITS_FOR_REVIEW, forPr, forReviewed, forPersonMerge, lockedOf, ciOf, nextTicket, skippedWhy, waitsWhy, fixTicket, canStart, RED_FILED, NO_REPO_WHY, whyNoneAllowed, heldBack, approvalOld, proposalWords, MARKS, reviewPostFor, countsAsReview, whyNotReview, criteriaListOf, criteriaFault, criteriaUnreadable, criteriaTell, CRITERIA_TELL, emptyNote, PROTECTED, WORDING_TICKET };
