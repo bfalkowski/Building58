@@ -12,6 +12,7 @@
 // approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket. renewApproval gives a low ticket whose approval is over 14 days old a fresh one (approvedVia auto) after the PM check said start (relay/autopilot.ts renewOld).
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
+// A Triage or Ready ticket with no repo has heldBack "This ticket has no repo, so nothing can start it." (view), and the person sets its repo with the edit route (repo, a git folder; a session's token gets 403).
 // A hold the person sets has a reason and a look again day (holdReason, holdUntil, relay/ticket-hold.ts): a day with none given is 7 days on, and on that day Needs you gets one item (hold-look). The standing PM may clear a hold, with a why, only from that day on (the edit route with mark null alone). A ticket marked container (the person only) is an epic: heldBack says so, and no start, Autopilot's or the person's, takes it.
 //
 // A ticket that holds (a proposal waits for the person, or the person marked it hold) has a row in the work table (relay/waits.ts): the ticket store's update writes or drops it in the same save, and the first list of a channel adds the rows of holds found at start.
@@ -81,7 +82,7 @@ import * as wakeModule from './wake.ts';
 import { wakeFrom } from './wake.ts';
 import { holdFrom, lookAgainOf, pmMayClear, containerWhy } from './ticket-hold.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
-import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly } from './autopilot-plan.ts';
+import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly, NO_REPO_WHY } from './autopilot-plan.ts';
 import { likelyTwins } from './ticket-twins.ts';
 import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
@@ -387,7 +388,7 @@ async function view(channel, ticket, all, needs?) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { wakeState: wakeStateOf(channel, ticket, Date.now()), writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { wakeState: wakeStateOf(channel, ticket, Date.now()), writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all) || (!ticket.repo && ORDERABLE.includes(ticket.status) ? NO_REPO_WHY : null), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {
@@ -1244,8 +1245,8 @@ const onFiled = hooks.ticketFiled;
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
-const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake', 'repo'];
+const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake', 'repo'];
 const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
 function pmKindOff(channel, agent, now, kind) {
   const no = (message) => [403, { ok: false, error: 'forbidden', message }];
@@ -1283,12 +1284,19 @@ async function edit(channel, ticket, body, agent) {
     want.mark = body.mark === null || body.mark === '' ? null : String(body.mark);
     if (want.mark !== null && want.mark !== 'hold') return [400, { ok: false, error: 'bad_mark', message: 'The one mark is hold, or null to clear it. To say a ticket is replaced, reject it with "replacedBy" on its move.' }];
   }
+  if (body.repo !== undefined) {
+    const from = typeof body.repo === 'string' ? terminal.expand(clean(body.repo)) : '';
+    if (!from) return [400, { ok: false, error: 'bad_repo', message: 'Name the repo folder to work in.' }];
+    try { want.repo = await tasks.mainCheckout(from); } catch (e) {
+      return [400, { ok: false, error: 'bad_repo', message: e.code === 'ENOENT' ? 'There is no folder ' + from + '.' : 'A ticket needs a git repo: ' + from }];
+    }
+  }
   if (body.base !== undefined) {
     want.base = clean(body.base);
     if (!want.base) return [400, { ok: false, error: 'bad_base', message: 'Name the branch to start from.' }];
     const unusable = tasks.baseProblem(want.base);
     if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
-    if (!(await tasks.hasBranch(ticket.repo, want.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + want.base + ' with any commits in ' + ticket.repo + '.' }];
+    if (!(await tasks.hasBranch(want.repo || ticket.repo, want.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + want.base + ' with any commits in ' + (want.repo || ticket.repo) + '.' }];
   }
   return inTurn(channel, async () => {
     const all = await listAll(channel);
@@ -1299,6 +1307,8 @@ async function edit(channel, ticket, body, agent) {
     if (body.priority !== undefined && !open) return notReady(agent, 'priority', state);
     if (body.kind !== undefined && !open) return notReady(agent, 'kind', state);
     if (body.base !== undefined && !open) return notReady(agent, 'base', state);
+    if (body.repo !== undefined && !open) return notReady(agent, 'repo', state);
+    if (want.repo && now.base && body.base === undefined && !(await tasks.hasBranch(want.repo, now.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + now.base + ' with any commits in ' + want.repo + '. Set the base too.' }];
     if (pmClears && now.mark === 'hold') {
       if (pmCheck.seat(channel) !== agent) return [403, { ok: false, error: 'forbidden', message: 'Another PM is running, and only the standing PM, or else the newest running PM, may clear a hold.' }];
       const no = pmMayClear(now, Date.now());
@@ -1339,8 +1349,9 @@ async function edit(channel, ticket, body, agent) {
     const what = Object.keys(want).filter((k) => had(k) !== (Array.isArray(want[k]) ? want[k].join(',') : want[k]));
     if (!what.length) return [200, { ok: true, unchanged: true, edited: [], ticket: await view(channel, now, all) }];
     const title = want.title !== undefined ? want.title : now.title, base = want.base !== undefined ? want.base : now.base;
-    if (what.includes('title') || what.includes('base')) {
-      const twin = all.find((t) => t.id !== now.id && t.status !== 'done' && (agent || t.status !== 'rejected') && t.repo === now.repo && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
+    const repoNow = want.repo !== undefined ? want.repo : now.repo;
+    if (what.includes('title') || what.includes('base') || what.includes('repo')) {
+      const twin = all.find((t) => t.id !== now.id && t.status !== 'done' && (agent || t.status !== 'rejected') && t.repo === repoNow && t.title.toLowerCase() === title.toLowerCase() && (!t.base || t.base === base));
       if (twin) return [409, { ok: false, error: 'duplicate', message: twin.id + ' already has that title' + (twin.base ? ' on ' + twin.base : ' in this repo') + (twin.status === 'rejected' ? ', and the person rejected it' : '') + (what.includes('title') ? '. Use another title, or that ticket.' : '. Use that ticket, or reject one of them.'), ticket: await view(channel, twin, all) }];
     }
     const changes: Record<string, any> = {};
