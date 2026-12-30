@@ -220,7 +220,7 @@ const SETTINGS: Array<Record<string, any>> = [
   ...[['lead', 'The Lead', ''],
     ['dev', 'Devs', 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works'],
     ['reviewer', 'Reviewers', ''],
-    ['pm', 'The PM', 'mattpocock-skills:writing-for-agents'],
+    ['pm', 'The PM', 'mattpocock-skills:to-tickets, mattpocock-skills:writing-for-agents'],
     ['manager', 'The manager', ''],
     ['coo', 'The COO', 'pstack:principle-explain-the-number'],
     ['security', 'The security officer', 'pstack:principle-explain-the-number']].flatMap(([role, who, def]) => [

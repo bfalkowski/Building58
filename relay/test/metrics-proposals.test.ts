@@ -1,6 +1,7 @@
 // Metrics counts each decided proposal of a Dev or a reviewer by outcome and source, once, when the PM decides it
 // (relay/tickets.ts, relay/metrics-plan.ts). A decision that is refused counts nothing.
 import test from 'node:test';
+import { EXAMPLE } from '../ticket-form.ts';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
 
@@ -23,7 +24,7 @@ test('the Metrics count of proposals follows each decision by outcome and source
   const ids = (await R.call('GET', '/proposals')).body.proposals.map((p) => p.id);
   assert.strictEqual((await R.call('POST', '/proposals/' + ids[0], { decision: 'drop', why: 'Noise.' }, pm)).status, 200);
   assert.strictEqual((await R.call('POST', '/proposals/' + ids[0], { decision: 'drop', why: 'Noise.' }, pm)).status, 409);
-  assert.strictEqual((await R.call('POST', '/proposals/' + ids[1], { decision: 'file', why: 'Needed.', checked: true }, pm)).status, 200);
+  assert.strictEqual((await R.call('POST', '/proposals/' + ids[1], { decision: 'file', why: 'Needed.', checked: true, body: EXAMPLE }, pm)).status, 200);
   const c = await counts();
   assert.strictEqual(c.total, 2, 'the second decision of the same proposal counts nothing');
   const by = (outcome) => c.outcomes.find((o) => o.outcome === outcome);
