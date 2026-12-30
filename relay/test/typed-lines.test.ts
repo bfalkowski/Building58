@@ -44,3 +44,18 @@ test('a short answer or a slash command is not kept, and only the newest lines s
   assert.strictEqual(kept.at(-1).text, 'line number 24');
   assert.ok(history.allOf('c').find((x) => x.id === 'U-1').entries.some((e) => e.stage === 'filed'));
 });
+
+test('only a Dev with a task on a ticket keeps a typed line, and never a key', async () => {
+  const { keepTyped } = await import('../typed-line.ts');
+  const got: any[] = [];
+  const run = (t, task, text) => keepTyped({ t, task, text, safe: words.safe, add: (ticket, line) => got.push([ticket, line]) });
+  const task = { ticket: 'T-5', ticketAt: T.createdAt };
+  assert.strictEqual(run({ task: 'k1' }, task, 'Also cover b.txt.'), true);
+  assert.deepStrictEqual(got, [[{ id: 'T-5', createdAt: T.createdAt }, 'Also cover b.txt.']]);
+  assert.strictEqual(run({ task: 'k1', reviewOf: 'pr' }, task, 'Also cover b.txt.'), false, 'a reviewer');
+  assert.strictEqual(run({}, task, 'Also cover b.txt.'), false, 'a session with no task');
+  assert.strictEqual(run({ task: 'k1' }, null, 'Also cover b.txt.'), false, 'a task the relay lost');
+  assert.strictEqual(run({ task: 'k1' }, { ticket: null }, 'Also cover b.txt.'), false, 'a task with no ticket');
+  assert.strictEqual(run({ task: 'k1' }, task, 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'), false, 'a key');
+  assert.strictEqual(got.length, 1);
+});
