@@ -38,7 +38,7 @@
 // At level 6 a PR that waits only for the nightly Exhibit verdict (waitsForExhibit) is not stalled: the Dev is idle and
 // no reviewer runs by design, so the stall check leaves it, and the verdict, when it comes, lets the merge go on.
 
-import { stateOf, failedOf } from './pipeline.ts';
+import { stateOf, failedOf, cancelledOf } from './pipeline.ts';
 import { UNPUSHED } from './merge-hold.ts';
 import * as githubRepoModule from './github-repo.ts';
 import * as setupFiles from './setup-files.ts';
@@ -55,6 +55,7 @@ import { containerWhy } from './ticket-hold.ts';
 
 function ciOf(rollup) {
   const state = stateOf(rollup);
+  if (state === 'red' && cancelledOf(rollup).length > 0) return 'pending';
   return state === 'none' ? 'pending' : state;
 }
 
