@@ -24,13 +24,14 @@
 //
 // How a ticket is kept:
 //   title      the issue's summary
-//   body       the issue's description in Jira's document format (ADF). Written as ADF from the room's plain text and simple
-//              markdown: a line is a paragraph (a blank line an empty one), "# " to "###### " a heading, a run of "- " lines a
-//              bullet list, a run of "1. " lines a numbered list, a ``` fence with its closing ``` a code block, and
-//              [text](https://address) a link. Any other markdown (bold, quotes, nested lists, an unclosed fence) stays as typed
-//              text. Read back, the same shapes become the same text, so no word is lost; a description made in Jira is
-//              flattened to text with a line for each block, and what has no text left out. A body that would not read back as typed (a numbered
-//              list that does not count up by one, a code block with only blank lines) is written as plain paragraphs.
+//   body       the issue's description in Jira's document format (ADF) (ticket 2428). It starts with one line, "Filed by the person." (or the PM, the
+//              relay, a named session), since the reporter field cannot say it. Then the body as structure, with no empty paragraph: a blank line only
+//              ends a block, a part name (What to build, Acceptance criteria, Blocked by, Out of scope, with or without "#", bold or a colon) is a heading,
+//              "# " to "###### " a heading, a run of "- " or "1. " lines a list, a ``` fence a code block, `name` code, [text](https://address) and a bare
+//              https address a link, and lines that follow each other one paragraph. The exact body text is kept in the room property (_desc, with a hash of the
+//              description as flattened), so the room reads back the words it wrote; when the description no longer matches (someone edited it in Jira), the body
+//              is the description flattened to text, a line for each block. A description is written only when the body changes, so an old ticket keeps what it has.
+//              Comments and the work log still go through toAdf (a line a paragraph).
 //   status     the label b58-triage, b58-ready, b58-started, b58-done, b58-rejected or b58-parked says the room's status, and
 //              the issue is moved with a transition to the project's status that the map names. An issue that has no such
 //              label, or whose label does not fit its Jira status (someone moved it in Jira), shows the first room status the
@@ -39,7 +40,7 @@
 //   stage      building, in_review or needs_you: where a started ticket is in the room's flow (relay/jira-board.ts). With the status label b58-started the issue is moved to the project's status of that state (the map, else a status called Building, In review or Needs you, else the status of started); relay/jira-columns.ts.
 //   worker     the name of the session that has a started ticket. It is the label b58-dev-NAME, replaced when the worker changes and gone when the ticket is not started, and, when
 //              RELAY_JIRA_AGENT_FIELD (or open()'s agentField) names a text field of the project, that field's value. Only the name. No Jira user is made for it.
-//   priority   also Jira's own priority (High, Medium, Low for high, normal, low) when the project has a priority of that name, set in its own write so a screen that lacks it fails nothing
+//   priority   also Jira's own priority (High, Medium, Low for high, normal, low) when the project has a priority of that name (or when the list cannot be read), set in its own write so a screen that lacks it fails nothing. It is set when the issue has none or the room's priority changed, never over a priority a person set in Jira
 //   resolution the transition to Done carries the resolution Done, a ticket rejected as replaced or merged Duplicate, any other rejected ticket Won't Do, each only when the project has it (else the transition goes with none)
 //   the room's facts, components and fix version come with putLink: link.facts { reviewer, reviewRounds, findingsFixed, tokens, fixVersion } and link.files (the paths the PR changed). PR link and merge commit are filled from the
 //              link itself. Each field that has a setting is written in its own PUT, so one Jira refuses (a 4xx) is logged and the others go on. The components are the project's own components named relay, office, shared, docs or deploy
@@ -109,10 +110,10 @@ const TEST_LABEL = 'b58-test';
 const PROP = 'b58';
 const ISSUE = /^([A-Z][A-Z0-9_]*)-[1-9]\d{0,9}$/;
 const NOTE = /^office-note by ([^\n]{1,60})\nsig ([0-9a-f]{32})\n([\s\S]*)$/;
-const NATIVE = ['partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
+const NATIVE = ['_desc', 'partParent', 'changedOnJira', 'id', 'title', 'body', 'status', 'priority', 'blockedBy', 'notes', 'createdAt', 'updatedAt', 'issueUrl'];
 const WORKLOG = 'Time from start to merge, logged by the room.';
 const jiraTime = (ms: number) => new Date(ms).toISOString().replace('Z', '+0000');
-const BASE_FIELDS = 'summary,description,labels,status,issuelinks,created,updated,comment,issuetype,parent';
+const BASE_FIELDS = 'summary,description,priority,labels,status,issuelinks,created,updated,comment,issuetype,parent';
 const MAX_TRIES = 5, MAX_WAIT_MS = 5 * 60 * 1000, MAX_NOTE = 2000;
 const approves = (by) => by === 'you' || by === 'Lead';
 const clean = (v) => noHidden(keepLines(v));
@@ -168,6 +169,79 @@ function toAdf(text) {
   if (!text) return null;
   const doc = shaped(text);
   return fromAdf(doc) === text ? doc : plain(text);
+}
+const PART_NAMES = ['What to build', 'Acceptance criteria', 'Blocked by', 'Out of scope'];
+const PART_LINE = /^\s*(?:#{1,6}\s+|\*\*|__)?\s*(What to build|Acceptance criteria|Blocked by|Out of scope)(?:\*\*|__)?\s*(?::\s*(.*)|$)/i;
+const INLINE = /\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)|`([^`\n]+)`|(https?:\/\/[^\s<>()[\]`]*[^\s<>()[\]`.,;:!?'"])/g;
+function spans(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(INLINE)) {
+    if (m.index > at) out.push({ type: 'text', text: text.slice(at, m.index) });
+    if (m[1] !== undefined) out.push({ type: 'text', text: m[1], marks: [{ type: 'link', attrs: { href: m[2] } }] });
+    else if (m[3] !== undefined) out.push({ type: 'text', text: m[3], marks: [{ type: 'code' }] });
+    else out.push({ type: 'text', text: m[4], marks: [{ type: 'link', attrs: { href: m[4] } }] });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ type: 'text', text: text.slice(at) });
+  return out;
+}
+const item = (row) => ({ type: 'listItem', content: [{ type: 'paragraph', content: spans(row.replace(/^(- |\d+\. )/, '')) }] });
+function describeBody(text) {
+  const rows = String(text || '').split('\n'), content = [];
+  let para = [];
+  const flush = () => {
+    if (!para.length) return;
+    const kids = [];
+    para.forEach((l, i) => { if (i) kids.push({ type: 'hardBreak' }); kids.push(...spans(l)); });
+    content.push({ type: 'paragraph', content: kids });
+    para = [];
+  };
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    let m;
+    if (!row.trim()) { flush(); continue; }
+    if ((m = /^```([\w+#.-]*)\s*$/.exec(row))) {
+      const end = rows.findIndex((r, j) => j > i && r.trim() === '```');
+      if (end > 0) {
+        flush();
+        const code = rows.slice(i + 1, end).join('\n');
+        content.push({ type: 'codeBlock', ...(m[1] ? { attrs: { language: m[1] } } : {}), ...(code ? { content: [{ type: 'text', text: code }] } : {}) });
+        i = end;
+        continue;
+      }
+    }
+    if ((m = PART_LINE.exec(row))) {
+      flush();
+      const name = PART_NAMES.find((n) => n.toLowerCase() === m[1].toLowerCase());
+      content.push({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: name }] });
+      if (m[2] && m[2].trim()) rows[i] = m[2].trim(); else continue;
+      i--;
+      continue;
+    }
+    if ((m = /^(#{1,6})\s+(.+)$/.exec(row))) { flush(); content.push({ type: 'heading', attrs: { level: m[1].length }, content: spans(m[2].trim()) }); continue; }
+    const bullet = /^\s*[-*] (.+)$/.test(row), numbered = /^\s*\d{1,9}[.)] (.+)$/.test(row);
+    if (bullet || numbered) {
+      flush();
+      const pattern = bullet ? /^\s*[-*] (.+)$/ : /^\s*\d{1,9}[.)] (.+)$/;
+      const items = [];
+      let j = i;
+      for (; j < rows.length && pattern.test(rows[j]); j++) items.push(item(rows[j].trim().replace(/^(\d+)\) /, '$1. ').replace(/^\* /, '- ')));
+      content.push(Object.assign({ type: bullet ? 'bulletList' : 'orderedList', content: items }, numbered ? { attrs: { order: Number(row.trim().split(/[.)]/)[0]) } } : {}));
+      i = j - 1;
+      continue;
+    }
+    para.push(row.trim());
+  }
+  flush();
+  return { type: 'doc', version: 1, content };
+}
+const WHO = { you: 'the person', pm: 'the PM', 'the relay': 'the relay' };
+const filedBy = (createdBy) => 'Filed by ' + (WHO[String(createdBy || '').toLowerCase()] || oneLine(createdBy, 60) || 'the room') + '.';
+function describe(text, createdBy?) {
+  const doc = describeBody(text);
+  if (createdBy !== undefined) doc.content.unshift({ type: 'paragraph', content: [{ type: 'text', text: filedBy(createdBy) }] });
+  return doc.content.length ? doc : null;
 }
 function shaped(text) {
   const rows = text.split('\n'), content = [];
@@ -365,6 +439,7 @@ function open(options?) {
       return m && fits(m[2], noteSign(key, m[1], m[3])) ? [{ by: oneLine(m[1], 60), text: clean(m[3]).slice(0, MAX_NOTE), at: new Date(c.created).toISOString() }] : [];
     });
   }
+  const written = (d, doc) => (d && typeof d.body === 'string' && d.flat === hashOf(fromAdf(doc)) ? d.body : clean(fromAdf(doc)));
   function ticketOf(issue): Record<string, any> {
     const f = issue.fields, labels = f.labels || [];
     const room = trustedRoom(issue.properties && issue.properties[PROP], issue.key) || {};
@@ -372,7 +447,7 @@ function open(options?) {
     const keysIn = blockerKeys(f).map((b) => b.key);
     const rest: Record<string, any> = {};
     for (const [k, v] of Object.entries(room)) if (!NATIVE.includes(k)) rest[k] = v;
-    const text = { title: (typeof room.partPrefix === 'string' ? oneLine(room.partPrefix) + ' ' : '') + oneLine(f.summary), body: clean(fromAdf(f.description)) };
+    const text = { title: (typeof room.partPrefix === 'string' ? oneLine(room.partPrefix) + ' ' : '') + oneLine(f.summary), body: written(room._desc, f.description) };
     const status = statusOf(labels, f.status && f.status.name, issue.key);
     const changed = status === 'triage' || status === 'ready' ? differing(rest.approvedText, text) : [];
     return Object.assign(rest, text, {
@@ -580,7 +655,13 @@ function open(options?) {
     const labels = labelsOf(project, ticket, (f && f.labels) || []);
     const fields: Record<string, any> = {};
     if (!f || oneLine(f.summary) !== summary) fields.summary = summary;
-    if (!before || before.body !== ticket.body) fields.description = toAdf(ticket.body);
+    const kept = issue && trustedRoom(issue.properties && issue.properties[PROP], key);
+    let desc = (kept && kept._desc) || null;
+    if (!before || before.body !== ticket.body) {
+      const doc = describe(ticket.body, ticket.createdBy);
+      fields.description = doc;
+      desc = doc && ticket.body.length < 12000 ? { flat: hashOf(fromAdf(doc)), body: ticket.body } : null;
+    }
     if (!f || JSON.stringify(labels.slice().sort()) !== JSON.stringify(f.labels.slice().sort())) fields.labels = labels;
     if (agentId) {
       const want = workerOf(ticket), have = (f && typeof f[agentId] === 'string' && f[agentId]) || null;
@@ -598,11 +679,12 @@ function open(options?) {
       });
       if (logged) ticket.workLogged = true;
     }
-    if (!priorities || !priorities.length) priorities = await namesAt('/priority');
-    const named = priorities.find((n) => sameName(n, priorityOf(ticket.priority)));
-    if (named && !(f && f.labels.includes(LABEL + 'priority-' + ticket.priority))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
-    const room = roomOf(ticket);
-    if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(roomOf(before)) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
+    if (!priorities) priorities = await namesAt('/priority');
+    const named = priorities.length ? priorities.find((n) => sameName(n, priorityOf(ticket.priority))) : priorityOf(ticket.priority);
+    if (named && !(f && f.priority && (f.labels.includes(LABEL + 'priority-' + ticket.priority) || sameName(f.priority.name, named)))) await tolerate('the priority of ' + key, () => call('PUT', '/issue/' + key, { fields: { priority: { name: named } } }));
+    const room = Object.assign(roomOf(ticket), desc ? { _desc: desc } : {});
+    const was = Object.assign(before ? roomOf(before) : {}, kept && kept._desc ? { _desc: kept._desc } : {});
+    if (!foreign && (!before || repair || foreignRoom(issue) || JSON.stringify(was) !== JSON.stringify(room))) await call('PUT', '/issue/' + key + '/properties/' + PROP, Object.assign({}, room, { _sig: roomSign(room, key) }));
     return keep(project, ticketOf(await readOne(key)));
   }
 
@@ -644,7 +726,7 @@ function open(options?) {
       const ticket = fresh(fields);
       for (const k of ['id', 'createdAt', 'updatedAt', 'notes']) delete ticket[k];
       if (approves(ticket.approvedBy)) Object.assign(ticket, { approvedAt: new Date(clock()).toISOString(), approvedText: textHashes(ticket) });
-      const fieldsOf = (type, parent?) => ({ fields: { project: { key: keyOf(project) }, summary: ticket.title, description: toAdf(ticket.body), issuetype: { name: type }, labels: labelsOf(project, ticket, []), ...(parent ? { parent: { key: parent } } : {}) } });
+      const fieldsOf = (type, parent?) => ({ fields: { project: { key: keyOf(project) }, summary: ticket.title, issuetype: { name: type }, labels: labelsOf(project, ticket, []), ...(parent ? { parent: { key: parent } } : {}) } });
       const type = typeOf(project, ticket).type;
       const sub = await subtaskOf(project, ticket);
       const again = () => call('POST', '/issue', fieldsOf(type)).catch((e) => {
@@ -656,8 +738,8 @@ function open(options?) {
         const issue = await readOne(made.key);
         return await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
       } catch (e) {
-        await call('DELETE', '/issue/' + made.key).catch(() => {});
-        throw e;
+        const gone = await call('DELETE', '/issue/' + made.key).then(() => true, () => false);
+        throw gone || !e || typeof e !== 'object' ? e : Object.assign(e, { made: made.key });
       }
     },
     async addNote(project, id, note) {
@@ -711,4 +793,4 @@ function open(options?) {
   };
   return self;
 }
-export { open, fromAdf, toAdf, DEFAULT_MAP };
+export { open, fromAdf, toAdf, describe, describeBody, filedBy, DEFAULT_MAP };
