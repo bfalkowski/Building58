@@ -776,7 +776,7 @@
     });
   }
   function drawShadow(d) {
-    var rows = (d.shadow && d.shadow.agreement) || [], c = card('shadow', 'Shadow agreement', rows.length ? 'What each rung that is off would have done, against what you did.' : 'What each rung that is off would have done, against what you did. Shadow mode is off or has no cases yet.', true);
+    var rows = (d.shadow && d.shadow.agreement) || [], c = card('shadow', 'Shadow agreement', rows.length ? 'What each rung that is off would have done, against what you did. All cases of this channel, not only this range.' : 'What each rung that is off would have done, against what you did. Shadow mode is off or has no cases yet.', true);
     if (!rows.length) return empty(c, 'No shadow cases yet.');
     var names = { 3: 'Rung 3, the Lead starts', 4: 'Rung 4, the Lead merges', 5: 'Rung 5, Autopilot' };
     var t = document.createElement('table');

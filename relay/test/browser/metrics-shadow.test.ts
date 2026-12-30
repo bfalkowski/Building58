@@ -30,5 +30,5 @@ pageTest('Metrics shows matches, misses, wrong moves and cases for each rung and
   await rows.first().waitFor();
   const got = await rows.evaluateAll((trs) => trs.map((tr) => Array.from(tr.querySelectorAll('td')).map((td: any) => String(td.textContent)).slice(1)));
   assert.deepStrictEqual(got, [['all', '2', '1', '1', '4'], ['bug', '2', '1', '0', '3'], ['feature', '0', '0', '1', '1'], ['all', '1', '0', '0', '1'], ['bug', '1', '0', '0', '1']]);
-  assert.strictEqual(await rows.count(), 5, 'the other channel and rung 5 add no row');
+  assert.strictEqual(await rows.count(), 5, 'the other channel adds no row');
 });
