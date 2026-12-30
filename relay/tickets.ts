@@ -299,6 +299,10 @@ async function boardSync(channel, task) {
     await store.update(channel, t.id, change);
   } catch (e) { boardSent.delete(key); if (!e.waits) console.error('Ticket store (' + store.name + ') could not show who works on ' + task.ticket + ': ' + e.message); }
 }
+hooks.typedLine((channel, t, text, at) => {
+  const task = t.task && !t.reviewOf ? tasks.list(channel).find((x) => x.id === t.task) : null;
+  if (task && task.ticket) history.typed(channel, { id: task.ticket, createdAt: task.ticketAt }, text, at, t);
+});
 hooks.sessionNamed((channel, t) => {
   const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : (t.reviewOf || t.role === 'reviewer') && (t.reviewOf || t.pr) ? tasks.list(channel).find((x) => x.pr && x.pr === (t.reviewOf || t.pr)) : null;
   boardSync(channel, task);

@@ -7,6 +7,9 @@
 // file keeps each name against its session id the moment the relay gives it, so a restart shows the
 // same name, and a session that has ended keeps its name. No page can change it.
 //
+// A line the person typed to the ticket's Dev from the room page, or posted on the chat board to mention it, is
+// kept as a step 'typed' with its time, in its own words, so the review brief can fence it with the person's notes.
+//
 // Tickets from before this was kept show what their ticket and task still say, with no names or
 // sessions guessed.
 import fs from 'fs';
@@ -14,6 +17,7 @@ import * as state from './state.ts';
 import { claim } from './lockfile.ts';
 import * as hooks from './hooks.ts';
 import * as files from './store.ts';
+import { oneLine } from './clean.ts';
 import * as terminal from './terminal.ts';
 
 const FILE = state.file('ticket-history.json', 'RELAY_TICKET_HISTORY_FILE');
@@ -72,6 +76,14 @@ function add(channel, ticket, entry, session?) {
   save();
 }
 
+const MAX_TYPED = 2000;
+function typed(channel, ticket, text, at, session?) {
+  const t = oneLine(text, MAX_TYPED);
+  if (t) add(channel, ticket, { at, stage: 'typed', by: 'you', text: t }, session);
+}
+function typedBy(channel, id, at) {
+  return entriesOf(channel, id, at).filter((e) => e.stage === 'typed' && e.text).map((e) => ({ at: e.at, text: e.text }));
+}
 function ticketOfPr(channel, pr) {
   let found = null;
   for (const [key, list] of Object.entries<any>(chOf(channel).tickets)) {
@@ -126,7 +138,7 @@ function merged(saved, old) {
 function entryView(channel, e) {
   const names = chOf(channel).names, live = liveOf(channel, e.sessionId);
   const name = (e.sessionId && (names[e.sessionId] || (live && live.who))) || null;
-  const out: Record<string, any> = { at: e.at || null, stage: e.stage, by: e.by || null, role: e.role || null, name, task: e.task || null, pr: e.pr || null, from: e.from || null, to: e.to || null, what: Array.isArray(e.what) ? e.what : null, old: !!e.old };
+  const out: Record<string, any> = { at: e.at || null, stage: e.stage, by: e.by || null, role: e.role || null, name, task: e.task || null, pr: e.pr || null, from: e.from || null, to: e.to || null, what: Array.isArray(e.what) ? e.what : null, text: e.stage === 'typed' ? e.text || null : null, old: !!e.old };
   if (e.action) Object.assign(out, { action: e.action, ids: Array.isArray(e.ids) ? e.ids : [], why: e.why || null });
   if (e.answer) Object.assign(out, { answer: e.answer, of: e.of || null, why: e.why || null, rung: e.rung === undefined ? null : e.rung });
   out.session = e.sessionId ? sessionView(channel, e.sessionId, e.cwd) : null;
@@ -174,4 +186,4 @@ function allOf(channel) {
   return Object.entries<any>(chOf(channel).tickets).map(([key, entries]) => ({ id: key.slice(0, key.indexOf(' ')), entries }));
 }
 
-export { add, allOf, devSessions, view, advice, answeredOf, changedSince, roleOf, ticketOfPr, FILE };
+export { add, typed, typedBy, allOf, devSessions, view, advice, answeredOf, changedSince, roleOf, ticketOfPr, FILE };

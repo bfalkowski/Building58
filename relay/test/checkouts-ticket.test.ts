@@ -87,3 +87,18 @@ test('the whole prompt, ticket block in, stays within the prompt limit: a long t
   const short = await checkouts.promptFor('c', PR, HEAD, null, 'Review it.', '/nowhere', '');
   assert.ok(short.length <= MAX_PROMPT && short.includes('Short.'));
 });
+
+test('lines the person typed to the Dev join the person\'s notes, in time order; a session\'s note stays out', async () => {
+  tasks.list = () => taskWith({ pr: PR });
+  store(filed(FIRST, { notes: [
+    { by: 'you', at: '2026-12-02T10:00:00.000Z', text: 'A note by the person.' },
+    { by: 'Dev', role: 'dev', at: '2026-12-02T11:00:00.000Z', text: 'A note by a session.' }
+  ] }));
+  history.typedBy = (channel, id, at) => (id === 'T-9' && at === FIRST ? [{ at: '2026-12-01T12:00:00.000Z', text: 'Also cover b.txt.' }, { at: '2026-12-03T10:00:00.000Z', text: '  ' }] : []);
+  assert.deepStrictEqual((await checkouts.ticketOf('c', PR)).own, [
+    { at: '2026-12-01T12:00:00.000Z', text: 'Also cover b.txt.' },
+    { at: '2026-12-02T10:00:00.000Z', text: 'A note by the person.' }
+  ]);
+  history.typedBy = () => [];
+  assert.deepStrictEqual((await checkouts.ticketOf('c', PR)).own.map((n) => n.text), ['A note by the person.']);
+});

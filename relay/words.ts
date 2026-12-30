@@ -8,6 +8,7 @@
 //   note     a note the person added to a ticket from the room page
 //   reject   the reason the person gave when they moved a ticket to Rejected
 //   comment  a comment or review on a PR by the repo's owner, that is not by the room's own login
+// typing returns the lines it kept, so the caller can put them on a ticket's history (relay/ticket-history.ts).
 // Which sources never count: text the relay typed into a session, a session's own text and notes, a note by the
 // relay, and anything written by another GitHub account. They are never put here, so no quote of them is found.
 // A second kind of words is not the person's: the room's own review of a PR. Its lines that say blocking are kept as
@@ -80,15 +81,17 @@ function unkeyed(data: string): string {
   }
   return out;
 }
-function typing(id: string, data: string, now = Date.now()) {
-  if (typeof data !== 'string' || !data) return;
+function typing(id: string, data: string, now = Date.now()): string[] {
+  const done: string[] = [];
+  if (typeof data !== 'string' || !data) return done;
   let line = lines.get(id) || '';
   for (const ch of unkeyed(data)) {
-    if (ch === '\r' || ch === '\n') { if (line.trim()) record('typed', null, line, now); line = ''; }
+    if (ch === '\r' || ch === '\n') { if (line.trim() && record('typed', null, line, now)) done.push(oneLine(line, MAX_TEXT)); line = ''; }
     else if (ch === '\x7f' || ch === '\b') line = line.slice(0, -1);
     else if (ch >= ' ') line = (line + ch).slice(-MAX_LINE);
   }
   if (line) lines.set(id, line); else lines.delete(id);
+  return done;
 }
 function reviewed(pr: string, body: string, now = Date.now()) {
   for (const l of String(body || '').split('\n')) if (/^\s*(?:[-*]|\d+[.)])\s/.test(l) && /\bblocking\b/i.test(l)) record('review', pr, l, now);
@@ -102,5 +105,6 @@ function fromItem(pr: string, item: { self: boolean; owner: boolean; body: strin
   }
   return item.owner && body.trim() && record('comment', pr, body, now) ? 'comment' : null;
 }
+const safe = (text: string) => !secret(String(text || ''));
 const reset = () => { kept = null; lines.clear(); };
-export { record, found, typing, reviewed, fromItem, reset, FILE };
+export { record, found, typing, safe, reviewed, fromItem, reset, FILE };
