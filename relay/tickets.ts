@@ -220,7 +220,7 @@ function commentOnJira(sink) {
     const pr = await prOf(task);
     if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
   };
-  const release = jiraLinks.releaseTick({ channels: tasks.channels, tasksOf: tasks.list, git: tasks.git, merged: (channel, t) => tasks.prMerged(channel, t), reviews, link, exists: (r) => fs.existsSync(r) });
+  const release = jiraLinks.releaseTick({ channels: () => tasks.channels(), tasksOf: (channel) => tasks.list(channel), git: (repo, args) => tasks.git(repo, args), merged: (channel, t) => tasks.prMerged(channel, t), reviews, link, exists: (r) => fs.existsSync(r) });
   release().catch(() => {});
   setInterval(() => release().catch(() => {}), 60 * 60 * 1000).unref();
   hooks.taskEvents.on('created', comment('created'));
