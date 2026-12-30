@@ -4,6 +4,7 @@
 // work is. Without needsYou, as from a relay that does not send it, the task's state decides.
 // office/tickets.js draws with them, on the room page and on office/board.html, and relay/test/board.test.ts
 // checks them.
+// A started ticket whose mergedToEpic is its epic shows "merged to the epic" (mergedToEpicText).
 (function (root) {
   'use strict';
   const COLUMNS = [
@@ -91,6 +92,7 @@
     if (!at || isNaN(d.getTime())) return 'time not recorded';
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
+  const mergedToEpicText = (t) => (t.status === 'started' && t.epic && t.mergedToEpic === t.epic ? 'merged to the epic ' + t.epic : '');
   const waitsOnYou = (t) => columnOf(t) === 'waiting_on_you' || !!t.proposal;
 
   const alsoWith = (names, assignee) => (names || []).filter((n) => !(assignee && assignee.name === n));
@@ -113,6 +115,6 @@
     return { text: 'Built from the issue as of ' + when, changed: changed.length ? 'The issue changed after Start: the ' + changed.join(' and the ') + '.' : '' };
   }
 
-  const api = { COLUMNS, issueLinkOf, builtFromOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, noteTime, waitsOnYou };
+  const api = { COLUMNS, issueLinkOf, builtFromOf, DONE_SHOWN, PRIORITIES, GROUP_FROM, NO_LABEL, priorityOf, labelsOf, groupsOf, stateOf, columnOf, matches, filtering, repos, cardsOf, peopleOn, alsoWith, proposalText, closedText, mergedToEpicText, noteTime, waitsOnYou };
   root.BoardModel = api;
 })(window);
