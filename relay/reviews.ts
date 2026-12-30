@@ -23,7 +23,7 @@
 //   ticket; the diff of the commit its checkout holds, which the relay recorded when it started the review, not the
 //   branch's newest head, so a push during the review changes nothing it reads; and the bar for a blocking finding.
 //   Every brief here (first, follow-up, reply, the Lead's) gets that part, since the checkout adds it to each prompt.
-//   While low-load mode is on (relay/low-load.ts), no automatic review starts, first or follow-up: the tick skips them and the hold counts as no
+//   While low-load mode is on (relay/low-load.ts), no automatic review starts, first or follow-up: the tick skips them (a first review the person asked for is not skipped) and the hold counts as no
 //   try, so MAX_TRIES is not used up. A first review that arrives meanwhile waits as held. They start once the mode ends. Get a review is not held.
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
@@ -433,6 +433,7 @@ function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
     if (!r.first || starting.has(channel + ' ' + pr)) continue;
     if (!r.first.asked && !switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
+    if (lowLoad.on() && !r.first.asked) continue;
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
     if (deskFree(channel) && hooks.autopilotView.fn.owed(channel)) continue;
     if (r.first.desk && !deskTurn(channel, pr, r)) continue;
@@ -558,7 +559,7 @@ function tick() {
   if (!ctx || pause.isPaused()) return;
   for (const [channel, c] of Object.entries(store)) {
     if (!c || !c.prs) continue;
-    if (!lowLoad.on()) firstReviews(channel, c);
+    firstReviews(channel, c);
     owedFollowUps(channel, c);
     const pending = new Map(Object.entries(c.prs).filter(([pr, r]) => r.pending && !starting.has(channel + ' ' + pr)).map(([pr, r]) => [pr, r.pending]));
     if (!pending.size) continue;
