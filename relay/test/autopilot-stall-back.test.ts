@@ -301,11 +301,11 @@ test('a reviewer idle past the stall time with no review posted does not hold th
   const { R, dev, taskOf, say, openPr, parked, lastMove, ap } = await rig(t);
   const wt = (await taskOf()).worktree;
   await openPr();
-  await say(dev, 'Stop');
   const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: prBrief(PR) });
   assert.strictEqual(r.status, 201, JSON.stringify(r.body));
   await say(r.body.sessionId, 'UserPromptSubmit');
   await say(r.body.sessionId, 'Stop');
+  await say(dev, 'Stop');
   const p = await parked();
   assert.match(lastMove(p).note, /^Autopilot: Nothing moved it for \d+ minutes \(Waiting for the review\.\)\. Its reviewer is idle and has posted no review: open its session to see why\.$/);
   assert.ok((await ap()).notes.some((n) => /waits on you: .*Its reviewer is idle and has posted no review/.test(n.text)), 'the Autopilot view says it too');
