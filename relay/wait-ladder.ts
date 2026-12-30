@@ -44,7 +44,7 @@ function stepOf(wait, f, limits: Partial<typeof LIMITS> = LIMITS) {
   if (row.fallback && !f.defaultAt && now - askBase >= (row.ask ? askMs : 0)) return { step: 'relay-default', action: row.fallback };
   if (row.fallback && !f.defaultAt) return { step: 'wait', dueAt: askBase + askMs };
   const from = f.defaultAt || askBase;
-  if (!row.fallback && row.ask && now - askBase < ASK_MS) return { step: 'wait', dueAt: askBase + askMs };
+  if (!row.fallback && row.ask && now - askBase < askMs) return { step: 'wait', dueAt: askBase + askMs };
   const pushedAt = f.pushedAt || 0;
   if (!pushedAt) return { step: 'person', push: true, since: from };
   if (now - (f.remindedAt || pushedAt) >= REMIND_MS) return { step: 'person', push: false, remind: true, since: from };

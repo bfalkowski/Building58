@@ -32,3 +32,9 @@ test('the PM check and the manager sign: no session is asked for the check, and 
   assert.strictEqual(stepOf('manager-sign', { since: 0, now: 60 * MIN }).step, 'ask-session');
   assert.strictEqual(stepOf('manager-sign', { since: 0, now: 600 * MIN, answered: true }).step, 'done');
 });
+
+test('a row with no default and a short askMs reaches the person at askMs, not at the long default', () => {
+  const askedAt = 60 * MIN;
+  assert.strictEqual(stepOf('manager-sign', { since: 0, now: askedAt + MIN - 1, askedAt }, { askMs: MIN }).step, 'wait');
+  assert.strictEqual(stepOf('manager-sign', { since: 0, now: askedAt + MIN, askedAt }, { askMs: MIN }).push, true);
+});
