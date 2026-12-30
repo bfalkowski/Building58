@@ -4,11 +4,15 @@
 // findingsOf(body) reads a posted review: each finding that is blocking or fix now, with the id f1, f2 and so on in
 // the order it appears, its tag (technical unless the line says functional) and whether the line says blocking.
 // A finding marked follow-up is already a follow-up and is not asked.
+// A technical finding goes to the Lead only. If the Lead has not answered a blocking one in GATE_MINUTES it is asked once more
+// (chaseLead in relay/autopilot.ts). If it is still silent GATE_MINUTES after that, the relay tests the Lead's terminal
+// (terminal.notSafeToType, a state in DEAD means it takes no input) and brings the Lead back fresh (terminal.replaceLead). A terminal that takes input is tested again on each tick, and a paused room brings nobody back. RELAY_GATE_MINUTES sets GATE_MINUTES for tests.
 import { oneLine } from './clean.ts';
 import { parse } from './findings-plan.ts';
 
-const GATE_FROM = 3, GATE_MINUTES = 10;
+const GATE_FROM = 3, GATE_MINUTES = Number(process.env.RELAY_GATE_MINUTES) > 0 ? Number(process.env.RELAY_GATE_MINUTES) : 10;
 const FIX = 'fix', FOLLOW = 'follow-up';
+const DEAD = ['no_hooks', 'no_prompt', 'menu', 'trust'];
 
 const deciderOf = (finding) => (finding.tag === 'functional' ? 'pm' : 'lead');
 const gated = (round) => round >= GATE_FROM;
@@ -32,6 +36,13 @@ function gateOf({ round, findings, answers, askedAt, now }) {
   return { gated: true, open, fix, followUp, mergeReady: !open.length && !fix.length };
 }
 
+function chaseStep(gate, open, now) {
+  if (!open.some((o) => o.to === 'lead')) return null;
+  const wait = GATE_MINUTES * 60000;
+  if (!gate.repeatedAt) return now - gate.askedAt >= wait ? 'repeat' : null;
+  return !gate.freshAt && now - gate.repeatedAt >= wait ? 'test' : null;
+}
+
 const gateOfVerdict = (v, now) => gateOf({ round: v.gate.round, findings: v.gate.findings, answers: v.gate.answers, askedAt: v.gate.askedAt, now });
 function gatedVerdict(v, now) {
   if (!v || !v.gate || v.kind !== 'fix' || !v.posted) return v;
@@ -49,4 +60,4 @@ const askText = (cli, pr, f, round) => oneLine('Round ' + round + ' of PR ' + pr
 
 const fixText = (pr, fix, findings) => oneLine('The gate on PR ' + pr + ' is decided. Fix only ' + fix.map((id) => id + ' (' + (findings.find((f) => f.id === id) || {}).text + ')').join('; ') + ' in this PR. Every other finding of that review is a follow-up: leave it. Run the tests and push.', 1200);
 
-export { gatedVerdict, gateOfVerdict, findingsOf, askText, fixText, gateOf, deciderOf, gated, GATE_FROM, GATE_MINUTES, FIX, FOLLOW };
+export { gatedVerdict, gateOfVerdict, findingsOf, askText, fixText, gateOf, chaseStep, deciderOf, gated, GATE_FROM, GATE_MINUTES, FIX, FOLLOW, DEAD };
