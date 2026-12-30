@@ -41,6 +41,7 @@ const TAGS = {
   autopilot: ['Autopilot', 'Autopilot, which starts and merges work by itself, and the verdicts and fixes it asks for.'],
   chat: ['Chat', 'The chat channels: #office, one for each ticket, and fun ones.'],
   checkouts: ['Checkouts', 'Sessions that start in a new checkout of their own, and cleaning a checkout up.'],
+  epics: ['Epics', 'Tickets that share one branch and land on main in one PR that only the person merges.'],
   failures: ['Failures', 'The shared channel for a failure that blocks two or more PRs, and the Lead\'s rerun and stuck items.'],
   floor: ['Floor', 'What the Lead sees of each session at work, and the Lead stopping one.'],
   games: ['Games', 'The games there are, their rounds, and each seat\'s actions.'],

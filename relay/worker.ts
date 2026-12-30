@@ -71,7 +71,7 @@ if (office) {
   }
 }
 const LEAD_CHANNEL = office ? ((ONE ? [ONE] : worlds()).find((x) => x.sessions) || {}).channel || null : null;
-const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'acceptanceRun', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about', 'waitsRoute'].map((k) => office[k]) : [];
+const ROUTES = office ? ['terminal', 'tasks', 'checkouts', 'reviews', 'autopilot', 'config', 'rules', 'tickets', 'huddles', 'chat', 'floor', 'update', 'coo', 'metrics', 'jams', 'lessons', 'failures', 'leadStuck', 'leadCommands', 'security', 'acceptanceRun', 'prWatch', 'managerWatch', 'games', 'needsYou', 'ready', 'oldRelays', 'pause', 'shadow', 'about', 'waitsRoute', 'epics'].map((k) => office[k]) : [];
 
 const PORT = Number(process.env.PORT || (ONE && ONE.port) || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -526,6 +526,7 @@ server.listen(PORT, HOST, async () => {
     office.needsAlert.begin();
     office.gates.begin();
     office.quietRoom.begin();
+    office.epics.begin();
     office.storeHealth.begin();
     office.awake.begin({ log });
     hooksOpen = true;
