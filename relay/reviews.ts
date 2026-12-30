@@ -28,6 +28,8 @@
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
+//   Either review also waits while the PR's description has a line that says a part is not built and names no ticket or proposal
+//   (relay/unbuilt-plan.ts): the Dev is told once for each set of such lines, and the review starts once the description names one.
 //   Either review also waits for the Dev's own code-review (relay/self-review.ts, passes): until the Dev's transcript shows a
 //   call of the pre-PR review skill after the head's last commit of its own, the relay types the skill into the Dev's
 //   session once for each head and the PR's line says it waits. A merge of main alone needs none. The hand-over to the
@@ -111,6 +113,7 @@ import * as pipeline from './pipeline.ts';
 import * as failing from './failing-checks.ts';
 import * as mainMerge from './main-merge.ts';
 import * as selfReview from './self-review.ts';
+import * as unbuilt from './unbuilt-plan.ts';
 import * as seatSteps from './seat-steps.ts';
 import fs from 'fs';
 import { execFile } from 'child_process';
@@ -324,6 +327,7 @@ function passes(channel, pr, rec, held, lastHead) {
     if (rec.conflictAt) { rec.conflictAt = null; delivery.drop(channel, 'conflict ' + pr); save(); }
     if (rec.red) { rec.red = null; rec.redSet = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
     if (g.why) say(channel, 'PR ' + number(pr) + ': ' + g.why);
+    if (unbuiltHolds(channel, pr, rec, held, p.body)) return false;
     return !selfReviewHolds(channel, pr, rec, held, p.head);
   }
   if (g.conflict) { if (rec.conflictAt !== p.head) conflicted(channel, pr, rec, held, p.head); return false; }
@@ -382,6 +386,19 @@ function selfReviewHolds(channel, pr, rec, held, head, o: Record<string, any> = 
     save();
     say(channel, 'PR ' + number(pr) + ' waits for its Dev\'s code-review. The Dev was asked to run it.', 'wait', dev.id);
   }
+  return true;
+}
+function unbuiltHolds(channel, pr, rec, held, body, o: Record<string, any> = {}) {
+  const lines = typeof body === 'string' ? unbuilt.unbuiltOf(body) : [];
+  if (!lines.length) { if (rec.unbuilt) { delete rec.unbuilt; delivery.drop(channel, 'unbuilt ' + pr); save(); } return false; }
+  rec.why = 'Its description says a part is not built and names no ticket for it.';
+  const key = lines.join('\n');
+  if (rec.unbuilt === key) return true;
+  rec.unbuilt = key; save();
+  const dev = o.dev || (held.dev && terminal.find(channel, held.dev));
+  if (!dev || dev.exited) { say(channel, 'PR ' + number(pr) + ' says a part is not built and names no ticket for it, so no review started, and nobody could be told: its Dev\'s session has ended.', 'off'); return true; }
+  delivery.save(channel, { key: 'unbuilt ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP, text: unbuilt.typedText(pr, lines) });
+  say(channel, 'PR ' + number(pr) + ' says a part is not built and names no ticket for it, so no review started. Its Dev was told.', 'wait', dev.id);
   return true;
 }
 function gone(channel, pr, rec, why) {
@@ -895,4 +912,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, unbuiltHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
