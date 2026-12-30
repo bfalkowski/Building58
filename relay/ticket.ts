@@ -18,7 +18,7 @@
 // "Proposed to the PM as P3". The PM files it, adds it as a note on a ticket, or drops it, with a reason, and the relay tells the session.
 // Only the PM reads the list and decides (the PM files to Ready only a kind the person lists in The PM may approve):
 //   bun relay/ticket.ts proposals
-//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked
+//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked --body - (the proposal rewritten in the ticket form, relay/ticket-form.ts)
 //   bun relay/ticket.ts decide P3 note --ticket T-5 --why 'Part of T-5'
 //   bun relay/ticket.ts decide P3 drop --why 'Done on main in PR 400'
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so

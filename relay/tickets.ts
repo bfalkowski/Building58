@@ -19,7 +19,7 @@
 // Triage otherwise, as the PM, with a note), note (on a named ticket) or drop, each with a reason, and the relay tells the proposing session (delivery).
 // Not proposed: the person's own create, the PM's, the manager's, the relay's, a jam, and a ticket the red-main rule files. RELAY_PROPOSALS=0 turns it off for the tests.
 // A proposal the PM leaves past its limit is filed in Triage by the relay (sweepProposals). // Each new proposal wakes the PM, and relay/proposal-wait.ts puts one with no decision on Needs you after 30 minutes.
-// See relay/test/proposals.test.ts.
+// The PM files a session's proposal only in the ticket form (relay/ticket-form.ts): decide file takes the rewritten body, and a body that lacks a part is refused with 400 needs_form and the form. A proposal of the relay's own is exempt until its templates fill the parts (ticket 2431). See relay/test/proposals.test.ts.
 //
 // Parked: a ticket that waits, from Triage or Ready, with a reason (parkedReason, one line). It keeps its approval, priority, order
 // and blockers, still blocks what waits for it, and nothing starts it: the start routes take a Ready ticket only. Only the person
