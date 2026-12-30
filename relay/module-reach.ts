@@ -2,7 +2,7 @@
 // entry point. A module is a .ts, .js or .mts file under relay/, office/ or shared/, outside relay/test/ and not a .d.ts.
 // An entry point is any file that is not a module and not a test: package.json, the workflows, the git hooks, docker/, deploy/,
 // the Dockerfile, compose.yaml, setup.sh, index.html, the .html pages, world.json and plugins.json. A file mentions a
-// module when it holds a path-like word that names it: "./x.ts", "x.ts", "relay/x.ts", or "./x" with no extension, from the
+// module when it holds a path-like word that names it: "./NAME.ts", "NAME.ts", "relay/NAME", or "./NAME" with no extension, from the
 // mentioning file's folder or from the repo root. A test never makes a module reachable, so a module only a test uses is dead.
 // orphans(root) walks from the entry points and returns the modules of relay/ and office/ it never reaches, sorted. A module
 // that is loaded by a name built at run time is not seen, so it goes in relay/module-reach-allowed.json with its reason.

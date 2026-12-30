@@ -4,7 +4,7 @@
 // office/baked/, and not a .d.ts. The header block is the run of // lines (or one /* */ block) at the top of the file, after
 // a #! line, blank lines inside it included. A changed product file passes when one of these holds:
 //   its header block differs between the base and the head (a new file with a header passes this way),
-//   a test file the pull request adds or changes, under relay/test/, names it: "./x", "../x.ts", "relay/x.ts" in a string,
+//   a test file the pull request adds or changes, under relay/test/, names it: "./NAME", "../NAME.ts" or "relay/NAME" in a string,
 //   the change leaves the code as it was: the file with its comment lines and blank lines removed is the same on both sides
 //   (a rename, a comment, a space), or the file is deleted,
 //   a commit of the pull request has a line "header: none, because <reason>": the exception list, one reason for the whole
