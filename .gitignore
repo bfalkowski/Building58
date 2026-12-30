@@ -6,3 +6,5 @@ test-results/
 /trailer*.mp4
 /trailer-*.png
 .env
+.reply.md
+.pr-body.md
