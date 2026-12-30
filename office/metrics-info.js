@@ -422,6 +422,12 @@
       good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
       bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
     },
+    'card:health-mutation': {
+      measures: 'For each plan module (relay/*-plan.ts), the share of small wrong versions of its code that its own tests catch.',
+      counted: 'From mutation-baseline.json (relay/mutation-scores.ts), which relay/mutation.ts writes. A wrong version is the code with one operator changed, such as > for >=, && for ||, or a line removed. Caught means a test failed. The score is caught over made, rounded down to a tenth. A pull request that changes a plan module or its test runs the check, and fails when a score goes down.',
+      good: 'A high score, and no module going down. A score of 100 means no wrong version survives.',
+      bad: 'A low score means tests that pass whatever the code does on those lines. Run bun relay/mutation.ts the-module --survivors, and add the assertion that fails for each survivor.'
+    },
     'card:usd-day': {
       measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',
       counted: 'From the spend rows the relay keeps for each session (relay/metrics-plan.ts, spendOf, and relay/prices.ts for the price table). A session counts on the day it was first seen, priced by the model of each turn. The merged count is the PRs merged that day. A day with no merge has no value. A plan with a flat fee is not a bill.',

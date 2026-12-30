@@ -26,7 +26,8 @@
 //   bun relay/mutation.ts <plan module> ...   only those modules
 //   bun relay/mutation.ts --update        writes the scores found, and refuses (exit 1) to write a lower one
 //   bun relay/mutation.ts --survivors     also prints each mutant that survived, with its line
-// MUTATION_JOBS sets how many mutants run at once (the cores minus one).
+// MUTATION_JOBS sets how many mutants run at once (the cores minus one). MUTATION_ROOT names another project folder, with
+// its own relay/ and mutation-baseline.json, for the tests of relay/mutation-changed.ts.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -34,7 +35,7 @@ import { spawn } from 'child_process';
 import ts from 'typescript';
 import { withoutRoom } from './test/helpers.ts';
 
-const ROOT = path.join(import.meta.dirname, '..');
+const ROOT = process.env.MUTATION_ROOT || path.join(import.meta.dirname, '..');
 const BASELINE = 'mutation-baseline.json';
 const PRELOAD = path.join(import.meta.dirname, 'mutation-preload.ts');
 const TESTS: Record<string, string[]> = {

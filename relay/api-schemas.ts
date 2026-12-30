@@ -295,8 +295,9 @@ const SCHEMAS = {
       ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since'])),
       records: orNull(obj({ at: orNull(S()), days: N(), checked: N(), complete: N(), share: orNull(N()), error: orNull(S()) }, ['at', 'days', 'checked', 'complete', 'share', 'error']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
+    mutation: obj({ modules: list(obj({ module: S(), made: N(), caught: N(), percent: N() }, ['module', 'made', 'caught', 'percent'])) }, ['modules']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves', 'shadow']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'mutation', 'dora', 'improving', 'moves', 'shadow']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

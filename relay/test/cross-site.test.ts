@@ -20,6 +20,7 @@ const ROUTES: Record<string, any[]> = {
   checkouts: ['POST', '/checkouts/abcdef/clean', {}],
   config: ['POST', '/settings', {}],
   coo: ['POST', '/officers/coo/ask', { text: 'hi' }],
+  epics: ['POST', '/epics', { name: 'x', tickets: [] }],
   failures: ['POST', '/rerun', {}],
   floor: ['POST', '/floor/stop', {}],
   games: ['POST', '/play', {}],
