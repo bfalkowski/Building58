@@ -291,7 +291,7 @@ function renewal({ ticket, advice, on, now = Date.now() }: { ticket: any; advice
   return { renew: true, why: null };
 }
 const RED_FILED = 'Filed by the red-main rule.';
-const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
+const redFiled = (t) => t.createdBy === 'you' && String(t.body || '').includes(RED_FILED);
 function heldBack(t, all, now = Date.now()) {
   if (t.container === true) return containerWhy;
   if (redFiled(t)) return null;

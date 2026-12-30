@@ -506,6 +506,8 @@ test('the rerun note and the raise to high count from the notes on the ticket', 
 
 test('ownTicket is a ticket the relay filed with its opening line, and testOf falls back to the workflow and then CI', () => {
   assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: plan.FILED_BY + '\nmore' }), true);
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'A very long title the relay cut at a word\n\n' + plan.FILED_BY + '\nmore' }), true, 'a cut title leads the body');
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'A person wrote this.' }), false);
   assert.strictEqual(plan.ownTicket({ createdBy: 'pm', body: plan.FILED_BY }), false);
   assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'other' }), false);
   assert.strictEqual(plan.ownTicket(null), false);
