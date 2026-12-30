@@ -65,6 +65,7 @@
 // Anyone with the Jira settings in the environment (RELAY_JIRA_URL, _PROJECT, _USER and _TOKEN, the room's .env) can ask which part of the record of a finished ticket is missing, with no session or relay needed
 // (relay/jira-audit.ts): the PR link, evidence, review verdict, CI line, agent or times. It reads Jira and writes nothing. Exit 0 when all are complete, 1 when one misses a part, 2 when Jira cannot be read:
 //   bun relay/ticket.ts jira-audit [N]      (N finished tickets, 20 by default)
+//   bun relay/ticket.ts jira-audit doubles  (lists Jira issues that hold one room ticket: same title and body)
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
 //   bun relay/ticket.ts tired
 // Only a session you made the Lead can also move things on the board:
