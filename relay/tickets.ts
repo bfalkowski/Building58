@@ -301,7 +301,7 @@ async function boardSync(channel, task) {
 }
 hooks.typedLine((channel, t, text, at) => {
   const task = t.task && !t.reviewOf ? tasks.list(channel).find((x) => x.id === t.task) : null;
-  if (task && task.ticket) history.typed(channel, { id: task.ticket, createdAt: task.ticketAt }, text, at, t);
+  if (task && task.ticket && words.safe(text)) history.typed(channel, { id: task.ticket, createdAt: task.ticketAt }, text, at, t);
 });
 hooks.sessionNamed((channel, t) => {
   const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : (t.reviewOf || t.role === 'reviewer') && (t.reviewOf || t.pr) ? tasks.list(channel).find((x) => x.pr && x.pr === (t.reviewOf || t.pr)) : null;

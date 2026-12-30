@@ -45,7 +45,6 @@ import * as config from './config.ts';
 import { lookOf } from './ci-conclusion.ts';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
-import * as words from './words.ts';
 const KEEP = () => config.get('chatKeep');
 const MAX_TEXT = 500, MAX_FUN = 10, CLOSED_EVERY = 10;
 const GAP = { ticket: 5 * 1000, failure: 5 * 1000, fun: 60 * 1000 };
@@ -283,7 +282,7 @@ async function post(channel, name, body, agent) {
   const p = add(room, { from, by: agent ? 'session' : 'person', text });
   if (targets.length === 1) {
     p.mention = nameOf(targets[0]); mention(channel, targets[0], room);
-    if (!agent && words.safe(text)) for (const fn of hooks.typedLine.fns) { try { fn(channel, targets[0], text, p.at || new Date().toISOString()); } catch (e) { console.error('Could not keep a typed line: ' + e.message); } }
+    if (!agent) for (const fn of hooks.typedLine.fns) { try { fn(channel, targets[0], text, p.at || new Date().toISOString()); } catch (e) { console.error('Could not keep a typed line: ' + e.message); } }
   }
   else if (targets.length > 1) p.note = 'It mentions ' + targets.length + ' sessions, so nobody was told. Mention one at a time.';
   if (report.nobody.length) p.note = (p.note ? p.note + ' ' : '') + clean(nobodyNote(channel, report.nobody, targets.length === 1), MAX_TEXT);
