@@ -1,11 +1,11 @@
 # Exhibit on this repo's PRs, once a night, in shadow mode.
 # It is not on pull_request: a comment on each PR would wake each PR's Dev, for a verdict that needs no
-# action, and the tests would run twice for each PR. Each night it checks every merged PR of this repo
-# that has no stored exhibit for its merge head yet (at most the cap, newest first, and the summary says how
-# many wait), and the open PRs updated lately, with `exhibit check --shadow`. It writes each verdict to the job
-# summary and stores each exhibit on the exhibit-data branch. A night that failed or ran over the cap is made
-# up on a later night. It posts no comment on any PR. Nothing waits on it: it is not a required check, and the
-# relay does not read it.
+# action, and the tests would run twice for each PR. Each night it checks every merged PR of this repo from
+# EXHIBIT_FIRST_PR on that has no stored exhibit for its merge head yet (at most the cap, newest first, and
+# the summary says how many wait), and the open PRs from there on updated lately, with `exhibit check
+# --shadow`. It writes each verdict to the job summary and stores each exhibit on the exhibit-data branch. A
+# night that failed or ran over the cap is made up on a later night. It posts no comment on any PR. Nothing
+# waits on it: it is not a required check, and the relay does not read it.
 #
 # Exhibit's GitHub Action reads github.event.pull_request, which a scheduled run does not have. So this
 # workflow runs the Exhibit CLI directly, from a checkout of the Exhibit repo at the commit below. The commit
@@ -39,8 +39,10 @@ concurrency:
 
 env:
   EXHIBIT_COMMIT: baf1fa560066594d09b194e52b35762eabf9474f
-  # The first PR with a stored exhibit. A merged PR before it is not checked.
-  EXHIBIT_FIRST_PR: '402'
+  # The first PR after Exhibit v0.3.1 and the mutation rule (PRs 2458 and 2459). A PR before it, open or
+  # merged, is not checked. The results from before v0.3.1 are on the branch exhibit-data-archive-pre-v0.3.1.
+  # Do not use them for analysis of Exhibit v0.3 or later. With a lower number the run would check those PRs again.
+  EXHIBIT_FIRST_PR: '2460'
 
 jobs:
   plan:
