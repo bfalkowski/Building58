@@ -295,8 +295,10 @@ for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dir
       assert.ok(screen.includes('PASTED GOT[You are the product manager'), 'the brief went in as one paste');
       const brief = screen.match(/GOT\[(You are the product manager[^\]\r\n]*)\]/)[1];
       assert.ok(brief.endsWith('The idea: A radio'), 'the idea comes last, so a cut line loses only its tail');
-      for (const part of ['CLAUDE.md', 'docs/constitution.md', 'CLAUDE.md and docs/constitution.md, each if there is one', 'What to build', 'Acceptance criteria', 'seams to test at', 'Blocked by', 'Out of scope', 'not file paths'])
+      for (const part of ['CLAUDE.md', 'docs/constitution.md', 'CLAUDE.md and docs/constitution.md, each if there is one', 'not file paths'])
         assert.ok(brief.includes(part), 'the brief names ' + part);
+      for (const heading of ['## Why', '## What to build', '## Acceptance criteria', '## How to verify', '## Blocked by', '## Out of scope'])
+        assert.ok(screen.includes('GOT[' + heading + ']'), 'the form is on lines of its own: ' + heading);
       assert.match(brief, /Do not change any code, commit, or open a pull request/);
       assert.match(brief, /stop once they are filed/);
       assert.ok(brief.includes("ticket.ts create \"Title\" --body - <<'EOF'"), 'the body goes on stdin in a quoted heredoc (T-49)');
