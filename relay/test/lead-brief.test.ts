@@ -368,6 +368,15 @@ test('the unstick prompt tells the Lead to send a kind with ticket.ts stuck, whi
   } finally { fake('config.ts', {}); }
 });
 
+test('the Lead\'s brief leaves out stopping posted reviewers, which the relay does (review-end.test.ts)', () => {
+  const { leadBrief } = require('../lead-brief.ts');
+  for (const opts of ALL) {
+    const brief = leadBrief('/r', opts);
+    assert.doesNotMatch(brief, /posted reviewers/, JSON.stringify(opts));
+    assert.ok(brief.includes('stop idle Devs of merged PRs'), JSON.stringify(opts));
+  }
+});
+
 test('the Lead\'s brief says the relay does the known unstick fixes only while the mechanic is on', () => {
   const { leadBrief } = require('../lead-brief.ts');
   const brief = (mechanic) => leadBrief('/r', { unstick: true, mechanic });
