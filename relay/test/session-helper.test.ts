@@ -191,3 +191,11 @@ test('a stop or a sweep with an id that is not plain removes nothing, not even t
   assert.deepStrictEqual((await h.stop('live') as any).ok, true, 'a plain id still stops');
   assert.ok(!fs.existsSync(path.join(holders, 'live')));
 });
+
+test('with no runtime socket the helper still answers, and refuses start, stop and sweep with the reason', async () => {
+  const h = helper.refusing('no runtime socket');
+  for (const r of [await h.start(good()), await h.stop('abc'), await h.sweep([])]) {
+    assert.deepStrictEqual(r, { ok: false, why: 'no runtime socket' });
+  }
+  assert.strictEqual((helper.helperOf(fakeRuntime().docker, cfg).plan(good()) as any).ok, true, 'the control: with a runtime a good request plans');
+});

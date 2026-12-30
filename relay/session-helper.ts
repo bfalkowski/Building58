@@ -20,6 +20,8 @@
 // Its network is its own and internal. The egress service and the room are joined to it, as `egress` and `room`, so the
 // proxy sees the session by network, and the session reaches the proxy and the relay's forwarder and nothing else.
 // A start for an id that already has a network is refused and touches nothing, so a second start cannot end a live session.
+// With no runtime socket (a Kubernetes pod, deploy/k8s) it still listens and refuses every request with the reason, so the room's
+// session never starts outside a container and says why.
 // Every container and network it makes has the label building58.session=<id>. Any failure on the way removes what was made.
 // Tests: relay/test/session-helper.test.ts (a fake runtime), relay/test/session-container-real.test.ts (the real one).
 import fs from 'fs';
@@ -217,14 +219,20 @@ function serve(socket, helper, uid) {
   return server;
 }
 
+const refusing = (why) => { const answer: any = async () => ({ ok: false, why }); return { plan: answer, start: answer, stop: answer, sweep: answer }; };
+
 if (import.meta.main) {
   const env = process.env;
-  const docker = dockerOf(env.DOCKER_SOCKET || '/var/run/docker.sock');
-  configOf(docker, env).then((cfg) => {
-    const helper = helperOf(docker, cfg);
-    serve(env.HELPER_SOCKET || '/run/session-helper/helper.sock', helper, Number(env.HELPER_CLIENT_UID) || RELAY_UID);
-    for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));
-  }, (e) => { console.error('Start helper: ' + e.message); process.exit(1); });
+  const runtime = env.DOCKER_SOCKET || '/var/run/docker.sock';
+  const socket = env.HELPER_SOCKET || '/run/session-helper/helper.sock', uid = Number(env.HELPER_CLIENT_UID) || RELAY_UID;
+  const quit = () => { for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0)); };
+  if (!fs.existsSync(runtime)) {
+    serve(socket, refusing('this room has no container runtime socket at ' + runtime + ', so it cannot start a session container'), uid);
+    quit();
+  } else {
+    const docker = dockerOf(runtime);
+    configOf(docker, env).then((cfg) => { serve(socket, helperOf(docker, cfg), uid); quit(); }, (e) => { console.error('Start helper: ' + e.message); process.exit(1); });
+  }
 }
 
-export { plan, helperOf, dockerOf, configOf, serve, rootOf, ROOTS, FIXED, HOLDER_DIR, nameOf };
+export { plan, helperOf, refusing, dockerOf, configOf, serve, rootOf, ROOTS, FIXED, HOLDER_DIR, nameOf };

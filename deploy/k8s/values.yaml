@@ -51,6 +51,9 @@ persistence:
   repos: {size: 20Gi, storageClass: ""}
   egress: {size: 1Gi, storageClass: ""}
   postgres: {size: 10Gi, storageClass: ""}
+  shared: {size: 1Gi, storageClass: ""}
+  helper: {size: 1Gi, storageClass: ""}
+  holders: {size: 1Gi, storageClass: ""}
 
 room:
   env:
@@ -64,6 +67,8 @@ room:
     EGRESS_LOG: /home/node/egress/refused.log
     RELAY_UPDATE_MARK_FILE: /home/node/.office-world/update-restart
     RELAY_UPDATE_MARK_SECONDS: "300"
+    ROOM_SESSION_HELPER_SOCKET: /run/session-helper/helper.sock
+    ROOM_SESSION_HOLDERS: /run/session-holders
   resources:
     limits:
       cpu: "4"
@@ -138,6 +143,18 @@ postgres:
     periodSeconds: 5
     timeoutSeconds: 5
     failureThreshold: 12
+
+# The start helper of compose.yaml (relay/session-helper.ts). A Kubernetes pod has no container runtime socket, so it runs here with
+# none and refuses every request, and the setting Run each Dev session in its own container stays a no-op on Kubernetes until sessions
+# run as pods (docs/design/session-containers.md, How it maps to Kubernetes).
+sessions:
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsUser: 0
+    capabilities:
+      drop: [ALL]
+      add: [CHOWN]
 
 front:
   securityContext:
