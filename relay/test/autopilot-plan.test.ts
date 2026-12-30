@@ -116,7 +116,15 @@ test('the checks', () => {
   assert.strictEqual(ciOf(green), 'green');
   assert.strictEqual(ciOf([...green, { status: 'COMPLETED', conclusion: 'SKIPPED' }]), 'green');
   assert.strictEqual(ciOf([{ state: 'SUCCESS' }]), 'green', 'a status context has state, not conclusion');
-  assert.strictEqual(ciOf([...green, { status: 'COMPLETED', conclusion: 'CANCELLED' }]), 'red');
+  const cancelled = { status: 'COMPLETED', conclusion: 'CANCELLED' };
+  const failed = { status: 'COMPLETED', conclusion: 'FAILURE' };
+  assert.strictEqual(ciOf([...green, cancelled]), 'pending', 'a run GitHub cancelled waits for its rerun');
+  assert.strictEqual(ciOf([cancelled]), 'pending');
+  assert.strictEqual(ciOf([...green, cancelled, failed]), 'red', 'a real failure next to a cancelled run is still red');
+  assert.strictEqual(ciOf([failed]), 'red');
+  const bring = (rollup) => forPr(pr({ statusCheckRollup: rollup }), FILES, null, 1, 2, true).act;
+  assert.notStrictEqual(bring([cancelled]), 'bring-back', 'a cancelled-only head is not brought back to its Dev');
+  assert.strictEqual(bring([failed]), 'bring-back');
   assert.strictEqual(ciOf(undefined), 'pending');
 });
 test('the next ticket: Ready, approved, unblocked, in Board order, and only the allowed ones', () => {
