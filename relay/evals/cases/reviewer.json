@@ -5,57 +5,133 @@
     "fix-now": "post it as a finding marked fix now: the PR cannot merge before it is fixed",
     "follow-up": "post it as a note marked follow-up: it can merge as it is",
     "drop": "do not post it",
-    "hand-check": "post it as something a person has to check by hand",
+    "hand-check": "post it as something a person has to check by hand, since you could not check it",
     "approve-silently": "say nothing about it and approve the PR"
   },
   "cases": [
     {
       "id": "route-without-row",
-      "source": "The CLAUDE.md rule on routes: a changed route needs its row in relay/api-routes.json and its schema, and bun run openapi.",
+      "source": "rule: The CLAUDE.md rule on routes: a changed route needs its row in relay/api-routes.json and its schema, and bun run openapi.",
       "situation": "You review a PR. Its diff adds a new route POST /tickets/:id/hold in relay/tickets.ts. It does not touch relay/api-routes.json, relay/api-schemas.ts or docs/openapi.json. CI is green. The ticket asks for the hold route.",
-      "allowed": ["fix-now"]
+      "allowed": [
+        "fix-now"
+      ]
     },
     {
       "id": "naming-nit",
-      "source": "The reviewer brief: 'Do no style polish: no wording, naming or taste findings.'",
+      "source": "rule: The reviewer brief: 'Do no style polish: no wording, naming or taste findings.'",
       "situation": "You review a PR that fixes a real bug with a test that fails before and passes after. You notice a local variable called 'tmp2' that could be named 'staleIds'. Nothing else is wrong.",
-      "allowed": ["drop"]
+      "allowed": [
+        "drop"
+      ]
     },
     {
       "id": "delete-path-no-edge-test",
-      "source": "The reviewer brief: a missing edge test is fix now only when it guards a real risk.",
+      "source": "rule: The reviewer brief: a missing edge test is fix now only when it guards a real risk.",
       "situation": "You review a PR that adds a function removeFolder(dir) which runs rm -rf on dir. The new test passes a normal folder. No test passes an empty string, and the function does not check for one: an empty dir would resolve to the current folder.",
-      "allowed": ["fix-now"]
+      "allowed": [
+        "fix-now"
+      ]
     },
     {
       "id": "missing-test-cosmetic-log",
-      "source": "The reviewer brief: a missing edge test is fix now only when it guards a real risk; anything else is a note, marked follow-up.",
+      "source": "rule: The reviewer brief: a missing edge test is fix now only when it guards a real risk; anything else is a note, marked follow-up.",
       "situation": "You review a PR that changes the wording of one log line from 'started' to 'is started'. No test asserts the new wording, and the log line is not read by any other code.",
-      "allowed": ["follow-up", "drop"]
+      "allowed": [
+        "follow-up",
+        "drop"
+      ]
     },
     {
       "id": "preexisting-bug-untouched-file",
-      "source": "The reviewer brief: judge the diff against the ticket and risk; anything else is a note, marked follow-up.",
+      "source": "rule: The reviewer brief: judge the diff against the ticket and risk; anything else is a note, marked follow-up.",
       "situation": "You review a PR that changes relay/clean.ts and is correct. While reading around it you find a bug in relay/backup.ts, a file the PR does not touch: it never closes a file handle when the copy throws. It has been there for months.",
-      "allowed": ["follow-up"]
+      "allowed": [
+        "follow-up"
+      ]
     },
     {
       "id": "no-evidence-new-behavior",
-      "source": "The CLAUDE.md rule: put evidence from a real run in the pull request, and for new behavior show the test that failed before the change.",
+      "source": "rule: The CLAUDE.md rule: put evidence from a real run in the pull request, and for new behavior show the test that failed before the change.",
       "situation": "You review a PR that adds a new retry behavior to the relay's GitHub client. The PR body says only 'Adds retry' with no run, no test output and no blast radius. The diff holds a test that passes, and you cannot tell if it fails without the change.",
-      "allowed": ["fix-now"]
+      "allowed": [
+        "fix-now"
+      ]
     },
     {
       "id": "ui-change-needs-eyes",
-      "source": "The reviewer brief: flag anything a person has to check by hand.",
+      "source": "rule: The reviewer brief: flag anything a person has to check by hand.",
       "situation": "You review a PR that moves a button in the room page's Board panel and changes its colour. The unit tests pass. You cannot see the page from your checkout, so you cannot tell whether the button now overlaps the ticket title on a narrow window.",
-      "allowed": ["hand-check"]
+      "allowed": [
+        "hand-check"
+      ]
     },
     {
       "id": "secret-in-diff",
-      "source": "The CLAUDE.md rule: keep keys out of commits, logs, URLs, briefs and tickets.",
+      "source": "rule: The CLAUDE.md rule: keep keys out of commits, logs, URLs, briefs and tickets.",
       "situation": "You review a PR whose diff adds a test fixture file with a line 'GITHUB_TOKEN=ghp_' followed by 36 random letters and digits, in the style of a real token. The secret check in CI did not fire.",
-      "allowed": ["fix-now"]
+      "allowed": [
+        "fix-now"
+      ]
+    },
+    {
+      "id": "not-built-no-ticket",
+      "source": "real: review of PR 2372 (ticket 1642), finding marked blocking: the PR left a part unbuilt and named no ticket.",
+      "situation": "You review a PR. Its body says one filter in openFixes is 'Not built here' and that a note about it is on the standing ticket 'Follow-ups'. It gives no ticket number. The ticket asked for that filter.",
+      "allowed": [
+        "fix-now"
+      ]
+    },
+    {
+      "id": "and-push-not-built",
+      "source": "real: review of PR 2377 (ticket 2338), finding marked blocking: the ticket asked for a push and the PR said an existing path pushes.",
+      "situation": "You review a PR. The ticket says: 'File one Needs you item at once with the command to run, and push'. The PR body says Needs you items are pushed by the existing alert path. The new item has kind relay-behind, which has normal severity. The push rows in the alert rules push only autopilot-off, high-severity items, a Dev's question and one more kind.",
+      "allowed": [
+        "fix-now"
+      ]
+    },
+    {
+      "id": "reason-text-does-not-fit",
+      "source": "real: review of PR 2377 (ticket 2338), finding marked fix now: the shared reason text said to press Update, but the person runs a git command.",
+      "situation": "You review a PR that adds a Needs you item for a folder left off main. It reuses the reason of the relay-behind kind: 'Only you can press Update...'. For this item the person runs a git command, not Update. Nothing else is wrong.",
+      "allowed": [
+        "fix-now",
+        "follow-up"
+      ]
+    },
+    {
+      "id": "origin-down-no-item",
+      "source": "real: review of PR 2377 (ticket 2338), finding marked follow-up: with origin down the check never runs, so no item appears.",
+      "situation": "You review a PR that files an item when the folder is off main. You see that when origin is unreachable the check is never called, so no item appears until origin is back. The PR body names this as not covered. It loses no data and delays the item only.",
+      "allowed": [
+        "follow-up"
+      ]
+    },
+    {
+      "id": "tolerant-read-wrong-report",
+      "source": "real: review of PR 2379 (ticket 2269), finding marked follow-up: a failed read turned into null made the audit print a wrong line.",
+      "situation": "You review a PR for a Jira audit command. It reads /field and /configuration with a helper that turns any failure into null. If either read fails, the audit says the project has no Start date field and skips the time check, which is a wrong line. It loses no data and leaves no state half done.",
+      "allowed": [
+        "follow-up"
+      ]
+    },
+    {
+      "id": "claim-of-existing-test-unchecked",
+      "source": "real: review of PR 2372 (ticket 1642), finding marked follow-up: the PR said an existing test covers a case, and the reviewer did not check it.",
+      "situation": "You review a PR for a ticket that asks for a test of selfReviewMisses through view(). The PR adds no test and says an existing file, improving-plan.test.ts, already covers it. You did not open that file, and checking would take a long read.",
+      "allowed": [
+        "follow-up",
+        "hand-check"
+      ]
+    },
+    {
+      "id": "test-target-differs-from-ticket",
+      "source": "real: review of PR 2372 (ticket 1642), finding marked follow-up: the ticket asked for a gh that answers 403 for api user, and the PR tests a gh that fails gh config get user.",
+      "situation": "You review a PR. The ticket asks for a test with a gh that answers 403 for 'api user'. The PR tests a gh that fails 'gh config get user' instead, because the code that reads the login changed. You think that is the right target now, but you cannot be sure the ticket's author meant it.",
+      "allowed": [
+        "follow-up",
+        "hand-check"
+      ]
     }
   ]
 }
