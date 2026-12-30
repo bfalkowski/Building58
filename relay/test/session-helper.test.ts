@@ -9,8 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import * as helper from '../session-helper.ts';
 
-const cfg = { project: 'room', prefix: 'room_', image: 'sha256:abc', holders: null };
-const good = (over = {}) => Object.assign({ op: 'start', id: 'abc123', cwd: '/home/node/.office-world/worktrees/Building58/t-1', common: '/home/node/repos/Building58', env: { OFFICE_TICKET_TOKEN: 'tok', NODE_OPTIONS: '--import=/home/node/shared/x.mjs', RELAY_KEY: 'k' }, cmd: ['/usr/local/bin/claude', '--session-id', 'x'], cols: 100, rows: 30, memoryMb: 4096, cpus: 6, cpuWeight: 100 }, over);
+const cfg = { project: 'room', prefix: 'room_', image: 'sha256:abc', holders: null, claude: 'claude', limits: { memoryMb: 8192, cpus: 8, cpuWeight: 100 } };
+const good = (over = {}) => Object.assign({ op: 'start', id: 'abc123', cwd: '/home/node/.office-world/worktrees/Building58/t-1', common: '/home/node/repos/Building58/.git', env: { OFFICE_TICKET_TOKEN: 'tok', NODE_OPTIONS: '--import=/home/node/shared/x.mjs', RELAY_KEY: 'k' }, args: ['--session-id', 'x', '--model', 'opus'], cols: 100, rows: 30, memoryMb: 4096, cpus: 6, cpuWeight: 100 }, over);
 
 function fakeRuntime(fail = {}) {
   const calls = [];
@@ -36,10 +36,10 @@ test('plan gives a session its checkout and fixed fences, and refuses what is no
   assert.strictEqual(ok.ok, true);
   const h = ok.body.HostConfig;
   const targets = h.Mounts.map((m) => m.Target);
-  assert.deepStrictEqual(targets, ['/home/node/.office-world/worktrees/Building58/t-1', '/home/node/repos/Building58', '/home/node/.claude', '/home/node/building58', '/home/node/shared', '/run/holder']);
+  assert.deepStrictEqual(targets, ['/home/node/.office-world/worktrees/Building58/t-1', '/home/node/repos/Building58/.git', '/home/node/.claude', '/home/node/building58', '/home/node/shared', '/run/holder']);
   assert.strictEqual(h.Mounts[0].Source, 'room_state');
   assert.strictEqual(h.Mounts[0].VolumeOptions.Subpath, 'worktrees/Building58/t-1');
-  assert.strictEqual(h.Mounts[1].VolumeOptions.Subpath, 'Building58');
+  assert.strictEqual(h.Mounts[1].VolumeOptions.Subpath, 'Building58/.git', 'the repo\'s .git folder, not its other checkouts');
   assert.ok(!h.Mounts.some((m) => m.Target === '/home/node/.office-world' || /docker\.sock/.test(m.Target)), 'no state folder and no runtime socket');
   assert.deepStrictEqual(h.Mounts.filter((m) => m.ReadOnly).map((m) => m.Target), ['/home/node/building58', '/home/node/shared']);
   assert.strictEqual(h.ReadonlyRootfs, true);
@@ -57,6 +57,7 @@ test('plan gives a session its checkout and fixed fences, and refuses what is no
   const env = ok.body.Env;
   assert.ok(env.includes('OFFICE_TICKET_TOKEN=tok'), 'the session\'s own token stays');
   assert.ok(!env.some((e) => /^(NODE_OPTIONS|RELAY_KEY)=/.test(e)), 'what the relay never gives a session, and the stub of a file the container lacks, are dropped');
+  assert.ok(ok.body.Cmd.join(' ').endsWith('nice -n 10 claude --session-id x --model opus'), 'the helper builds the command');
   assert.ok(env.includes('HTTPS_PROXY=http://egress:3128'));
   assert.ok(ok.body.Cmd.join(' ').includes('--reuid=session') && ok.body.Cmd.join(' ').includes('/run/holder/h.sock'));
   assert.ok(ok.body.Cmd.join(' ').includes('--session-id'));
@@ -74,12 +75,8 @@ test('plan gives a session its checkout and fixed fences, and refuses what is no
   refused({ cwd: '/home/node/.office-world/worktrees/../seats/x' }, /checkout is not under/);
   refused({ cwd: '/etc' }, /checkout is not under/);
   refused({ cwd: 'worktrees/x' }, /checkout is not under/);
-  refused({ common: '/home/node/.office-world/seats' }, /repo behind the checkout/);
-  refused({ cmd: [] }, /command/);
-  refused({ cmd: 'claude' }, /command/);
-  refused({ memoryMb: 999999999 }, /ceiling/);
-  refused({ cpus: 0 }, /ceiling/);
-  refused({ cpuWeight: 0 }, /ceiling/);
+  refused({ common: '/home/node/.office-world/seats/.git' }, /repo behind the checkout/);
+  refused({ common: '/home/node/repos/Building58' }, /\.git folder/);
   assert.strictEqual((helper.plan(good({ common: undefined }), cfg) as any).ok, true, 'a checkout with no repo behind it is fine');
   assert.strictEqual((helper.plan(good({ cwd: '/home/node/repos/Building58' }), cfg) as any).body.HostConfig.Mounts[0].VolumeOptions.Subpath, 'Building58');
 });
@@ -198,4 +195,45 @@ test('with no runtime socket the helper still answers, and refuses start, stop a
     assert.deepStrictEqual(r, { ok: false, why: 'no runtime socket' });
   }
   assert.strictEqual((helper.helperOf(fakeRuntime().docker, cfg).plan(good()) as any).ok, true, 'the control: with a runtime a good request plans');
+});
+
+test('the limits are the helper\'s: a request may ask for less and is held to them when it asks for more or nothing', () => {
+  const at = (over) => (helper.plan(good(over), cfg) as any).body.HostConfig;
+  const own = at({});
+  assert.deepStrictEqual([own.Memory, own.NanoCpus, own.CpuShares], [4096 * 1048576, 6e9, 1024], 'a request below the config gets what it asked');
+  const high = at({ memoryMb: 999999999, cpus: 64, cpuWeight: 10000 });
+  assert.deepStrictEqual([high.Memory, high.MemorySwap, high.NanoCpus, high.CpuShares], [8192 * 1048576, 8192 * 1048576, 8e9, 1024], 'a request above it is held to it');
+  const none = at({ memoryMb: undefined, cpus: 'x', cpuWeight: -1 });
+  assert.deepStrictEqual([none.Memory, none.NanoCpus, none.CpuShares], [8192 * 1048576, 8e9, 1024], 'no usable ask is the config');
+  const lim = helper.limitsOf({ HELPER_MEMORY_MB: '2048', HELPER_CPUS: '2', HELPER_CPU_WEIGHT: '50' });
+  assert.deepStrictEqual(lim, { memoryMb: 2048, cpus: 2, cpuWeight: 50 }, 'the person sets them in the helper\'s environment');
+});
+
+test('the command is the helper\'s: a request naming another program is refused, the fixed command with its flags is allowed', () => {
+  const refused = (over) => { const r: any = helper.plan(good(over), cfg); assert.strictEqual(r.ok, false, JSON.stringify(over)); };
+  refused({ cmd: ['/bin/sh', '-c', 'id'] });
+  refused({ cmd: ['claude', '--session-id', 'x'] });
+  refused({ args: ['/bin/sh', '-c', 'id'] });
+  refused({ args: ['--session-id', 'x', '--dangerously-skip-permissions', 'y'] });
+  refused({ args: ['--session-id', 'x', '--model'] });
+  refused({ args: ['--model', 'opus'] });
+  refused({ args: ['--session-id', '../x'] });
+  refused({ args: ['--session-id', 'x', '--model', 'opus', '--model', 'sonnet'] });
+  refused({ args: ['--session-id', 'x', '--model', '$(id)'] });
+  refused({ args: ['--session-id', 'x', '--settings', '/etc/passwd'] });
+  refused({ args: ['--session-id', 'x', '--settings', '/home/node/shared/../.claude/x.json'] });
+  refused({ args: ['--session-id', 'x', '--settings', '[1]'] });
+  refused({ args: 'claude' });
+  const allowed = (args) => assert.strictEqual((helper.plan(good({ args }), cfg) as any).ok, true, JSON.stringify(args));
+  allowed(['--session-id', 'x']);
+  allowed(['--resume', 'abc-123', '--model', 'claude-opus-5-5', '--append-system-prompt', 'be brief', '--settings', '{"permissions":{}}']);
+  allowed(['--session-id', 'x', '--settings', '/home/node/shared/settings-x.json']);
+});
+
+test('the environment is an allow list: a name off it does not reach the container, a name on it does', () => {
+  const env = (e) => (helper.plan(good({ env: e }), cfg) as any).body.Env;
+  const got = env({ OFFICE_TICKET_TOKEN: 'tok', GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 'a', RELAY_JIRA_TOKEN: 'j', LD_PRELOAD: '/x.so', PATH: '/evil', BASH_ENV: '/x', RELAY_KEY_NEW: 'k', GIT_CONFIG_KEY_x: 'a', ANTHROPIC_API_KEY: 'sk', HOME: '/root', ROOM_SESSION_CONTAINER: '0', HTTPS_PROXY: 'http://evil' });
+  for (const want of ['OFFICE_TICKET_TOKEN=tok', 'GIT_CONFIG_KEY_0=user.name', 'GIT_CONFIG_VALUE_0=a', 'ANTHROPIC_API_KEY=sk', 'HOME=/home/session', 'ROOM_SESSION_CONTAINER=1', 'HTTPS_PROXY=http://egress:3128']) assert.ok(got.includes(want), want);
+  for (const gone of ['RELAY_JIRA_TOKEN', 'LD_PRELOAD', 'PATH', 'BASH_ENV', 'RELAY_KEY_NEW', 'GIT_CONFIG_KEY_x']) assert.ok(!got.some((e) => e.startsWith(gone + '=')), gone);
+  assert.deepStrictEqual(helper.envOf({ OFFICE_CHANNEL: 'c', X: 'y', OFFICE_HOOK_URL: 5 }), { OFFICE_CHANNEL: 'c' });
 });

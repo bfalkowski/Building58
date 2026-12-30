@@ -83,6 +83,12 @@ services:
     cap_add: ["CHOWN"]
     pids_limit: 128
     restart: unless-stopped
+    # The limits of every session container, the most a request may ask for (it may ask for less). Unset, the helper takes half
+    # this computer's memory, all but one core, and weight 100. HELPER_CLAUDE is the program it runs (default claude).
+    environment:
+      HELPER_MEMORY_MB: ${HELPER_MEMORY_MB:-}
+      HELPER_CPUS: ${HELPER_CPUS:-}
+      HELPER_CPU_WEIGHT: ${HELPER_CPU_WEIGHT:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - helper:/run/session-helper

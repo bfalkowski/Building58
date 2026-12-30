@@ -4,11 +4,12 @@
 //
 // The relay never holds the container runtime's socket. It asks the start helper (relay/session-helper.ts, its own
 // compose service) over ROOM_SESSION_HELPER_SOCKET, with one line of JSON and one line back:
-//   { op: 'start', id, cwd, common?, env, cmd, cols, rows, memoryMb, cpus, cpuWeight }  ->  { ok, why? }
+//   { op: 'start', id, cwd, common?, env, args, cols, rows, memoryMb, cpus, cpuWeight }  ->  { ok, why? }
 //   { op: 'stop', id }  ->  { ok }            (it ends the container and removes its network, and may be sent twice)
 //   { op: 'sweep', keep: [id] }  ->  { ok, removed }   (removes every session container not in keep)
-// The helper fixes the image, the mounts, the user and the network. A request names its session, its checkout, its command
-// and environment, and its limits up to the helper's ceilings.
+// The helper fixes the image, the mounts, the user, the network, the program and the limits. A request names its session, its
+// checkout, the arguments of claude (the session id to start or resume, --model, --append-system-prompt, --settings), the
+// environment names the helper allows, and limits it may ask to lower: it is held to the helper's own (relay/session-helper.ts).
 //
 // scope(role) says which roles run in a container. The first build is Devs only; reviewers come next, and the Lead, the
 // manager and the security officer stay outside until the Devs have run for a week with the setting on.
@@ -16,7 +17,8 @@
 // (inside() points the hook and ticket URLs at the room's forwarder, which the session's network reaches), and the limits
 // of part 1's settings, as cpus, cpuWeight and memoryMb. A setting on with no helper socket fails closed: the session
 // does not start, and says why, so it never quietly runs outside a container.
-// commonOf(cwd) is the repo behind a worktree, which the container mounts too, since git needs it.
+// commonOf(cwd) is the .git folder of the repo behind a worktree, which the container mounts too, since git needs it. Only that
+// folder: the repo's own files and other checkouts are not mounted.
 // holderSock(holders, id) is where the pty holder in the container listens, in a folder both sides mount.
 import { execFileSync } from 'child_process';
 import net from 'net';
@@ -38,8 +40,7 @@ function limitsOf(get, role, cores?) {
 function commonOf(cwd) {
   try {
     const dir = execFileSync('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
-    const repo = path.dirname(dir);
-    return repo === cwd || !dir ? null : repo;
+    return !dir || path.basename(dir) !== '.git' || path.dirname(dir) === cwd ? null : dir;
   } catch (e) { return null; }
 }
 
@@ -52,7 +53,7 @@ function inside(env, port?) {
 
 function requestOf(m, env?) {
   const c = m.container;
-  return { op: 'start', id: m.id, cwd: m.cwd, common: m.common || undefined, env: inside(m.env, Number((env || process.env).ROOM_FORWARD_PORT) || FORWARD_PORT), cmd: m.cmd, cols: m.cols, rows: m.rows, memoryMb: c.memoryMb, cpus: c.cpus, cpuWeight: c.cpuWeight };
+  return { op: 'start', id: m.id, cwd: m.cwd, common: m.common || undefined, env: inside(m.env, Number((env || process.env).ROOM_FORWARD_PORT) || FORWARD_PORT), args: m.claudeArgs, cols: m.cols, rows: m.rows, memoryMb: c.memoryMb, cpus: c.cpus, cpuWeight: c.cpuWeight };
 }
 
 function call(socket, req, ms?) {

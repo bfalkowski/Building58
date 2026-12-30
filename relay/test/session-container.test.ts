@@ -5,7 +5,7 @@ import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import test from 'node:test';
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
@@ -123,4 +123,18 @@ test('a session that asked for a container never runs outside one: no helper, or
   const control = await withHost(t, { ROOM_SESSION_HELPER_SOCKET: undefined, ROOM_SESSION_HOLDERS: undefined, MARK: mark });
   control.send(spawnMsg('dddd4444'));
   await until(() => fs.existsSync(mark), 'a session with no container, as before, runs its command');
+});
+
+test('requestOf sends the claude arguments and no command, and commonOf names only the .git folder behind a worktree', () => {
+  const m = { id: 'a1', cwd: '/w', env: { OFFICE_HOOK_URL: 'http://127.0.0.1:1/x' }, cmd: ['/bin/sh'], claudeArgs: ['--session-id', 'x'], cols: 80, rows: 24, container: { memoryMb: 1, cpus: 1, cpuWeight: 1 } };
+  const r: any = sc.requestOf(m, {});
+  assert.deepStrictEqual(r.args, ['--session-id', 'x']);
+  assert.strictEqual(r.cmd, undefined, 'the relay names no program');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'common-'));
+  const repo = path.join(dir, 'repo'), tree = path.join(dir, 'tree');
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
+  fs.mkdirSync(repo);
+  git('init', '-q'); git('commit', '-q', '--allow-empty', '-m', 'x'); git('worktree', 'add', '-q', tree);
+  assert.strictEqual(fs.realpathSync(sc.commonOf(tree)), fs.realpathSync(path.join(repo, '.git')));
+  assert.strictEqual(sc.commonOf(repo), null, 'a checkout that is its own repo has none');
 });
