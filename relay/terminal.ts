@@ -544,7 +544,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
     const container = sessionContainer.limitsOf(config.get, role);
     const cgroup = container ? null : sessionCgroup.limitsOf(config.get);
-    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}, container ? { container, common: sessionContainer.commonOf(cwd) } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
+    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}, container ? { container, common: sessionContainer.commonOf(cwd), claudeArgs: args } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
   saveSessions();

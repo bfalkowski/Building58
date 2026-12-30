@@ -6,7 +6,11 @@
 // It starts real sessions through the real host and the real helper and checks, from inside each one, that its checkout is
 // there and the state folder is not, that it holds no key of the relay, that it reaches no host but through the proxy and is refused
 // one off the list, and that it is held to its memory limit; and, from outside, that nothing is left after it ends.
+// A request names no command, so the helper must run with HELPER_CLAUDE=/opt/building58/relay/test/container-probe.sh (a stand-in
+// for claude that runs the script this test leaves in the checkout), and REAL_CONTAINER_PROBE=1 says it does.
+import fs from 'fs';
 import net from 'net';
+import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import { createRequire } from 'node:module';
@@ -16,7 +20,7 @@ const require = createRequire(import.meta.url);
 const { until } = require('./helpers.ts');
 
 const cwd = process.env.REAL_CONTAINER_CWD, helper = sc.helperOf(), holders = sc.holdersOf();
-const ready = !!(cwd && helper && holders);
+const ready = !!(cwd && helper && holders && process.env.REAL_CONTAINER_PROBE === '1');
 
 function connect(socket) {
   return new Promise<any>((resolve, reject) => {
@@ -35,12 +39,15 @@ async function run(t, id, script, limits) {
   assert.strictEqual(await host.ready, true);
   const c = await connect(host.socket);
   t.after(() => c.close());
-  c.send({ op: 'spawn', id, cwd, env: { PATH: process.env.PATH, ROOM_ROLE: 'dev', OFFICE_TICKET_TOKEN: 'real-test' }, cmd: ['/bin/sh', '-c', script], cols: 120, rows: 30, meta: { channel: 'real-test' }, container: limits });
+  const file = path.join(cwd, '.container-probe.sh');
+  fs.writeFileSync(file, script);
+  t.after(() => fs.rmSync(file, { force: true }));
+  c.send({ op: 'spawn', id, cwd, env: { ROOM_ROLE: 'dev', OFFICE_TICKET_TOKEN: 'real-test' }, cmd: ['/bin/sh'], claudeArgs: ['--session-id', id], cols: 120, rows: 30, meta: { channel: 'real-test' }, container: limits });
   const exit = await until(() => c.got.find((m) => m.op === 'exit' && m.id === id), 'the session to end');
   return { exit, out: c.output(id) };
 }
 
-test('a session runs in its own container with its checkout and no state folder, and the container is gone when it ends', { skip: !ready && 'needs the start helper and REAL_CONTAINER_CWD (the real server)' }, async (t) => {
+test('a session runs in its own container with its checkout and no state folder, and the container is gone when it ends', { skip: !ready && 'needs the start helper, REAL_CONTAINER_CWD and REAL_CONTAINER_PROBE (the real server)' }, async (t) => {
   const script = [
     'echo "host=$(hostname)"',
     'echo "user=$(id -u)"',
@@ -68,7 +75,7 @@ test('a session runs in its own container with its checkout and no state folder,
   assert.deepStrictEqual(after, { ok: true, removed: 0 }, 'no container and no network was left for a sweep to remove');
 });
 
-test('a session that takes more memory than its limit is ended, and the room\'s share is not touched', { skip: !ready && 'needs the start helper and REAL_CONTAINER_CWD (the real server)' }, async (t) => {
+test('a session that takes more memory than its limit is ended, and the room\'s share is not touched', { skip: !ready && 'needs the start helper, REAL_CONTAINER_CWD and REAL_CONTAINER_PROBE (the real server)' }, async (t) => {
   const { exit, out } = await run(t, 'real0002', 'python3 -c "x = bytearray(600 * 1024 * 1024); print(\\"survived\\")"; echo "code=$?"', { memoryMb: 128, cpus: 1, cpuWeight: 100 });
   assert.ok(!/survived/.test(out), out);
   assert.notStrictEqual(exit.code, undefined);

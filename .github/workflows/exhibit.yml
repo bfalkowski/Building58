@@ -9,7 +9,7 @@
 #
 # Exhibit's GitHub Action reads github.event.pull_request, which a scheduled run does not have. So this
 # workflow runs the Exhibit CLI directly, from a checkout of the Exhibit repo at the commit below. The commit
-# is the release v0.2.0 (ebd40a23d084dacbd65d1009875038110a7f4c21), the first on Bun. The workflow checks that it got that
+# is the release v0.3.0 (d72c76af1d4e66f4f5609112ae0afaecf962d384). The workflow checks that it got that
 # commit and no other. A tag can move and a commit cannot, and the publish job runs this code with a write
 # token. To move to a newer release, change EXHIBIT_COMMIT and this comment in a PR of its own.
 name: Exhibit
@@ -38,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  EXHIBIT_COMMIT: ebd40a23d084dacbd65d1009875038110a7f4c21
+  EXHIBIT_COMMIT: d72c76af1d4e66f4f5609112ae0afaecf962d384
   # The first PR with a stored exhibit. A merged PR before it is not checked.
   EXHIBIT_FIRST_PR: '402'
 

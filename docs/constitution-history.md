@@ -1314,6 +1314,30 @@ ticket on Needs you.
 names the check ticket that it stands in for, or says why no check can catch the mistake. A finding
 raised a second time in review asks for a check ticket, not only a fix.
 
+## Catch-up of 2026-12-30
+
+Tickets 2048 and 1762. Between 2026-12-27 and 2026-12-30 these changes merged as code with tests,
+and each left a note on ticket 2048 with the words this file and `CLAUDE.md` owed. Only the person
+merges a change to those two files, so the words waited while the code went live. This pull request
+adds them in one pass. The failure behind the catch-up itself: for three days the rule text said
+less than the relay enforced, so a session that read the rules did not learn of a gate until it hit
+it.
+
+| Change | Ticket and PR | The failure behind it |
+| --- | --- | --- |
+| The `tests removed:` line | 1893, PR 2045 | A PR could delete or skip a test under `control: none` with no reason for the test itself. |
+| The manager's retro and past pauses | 1987, PR 2054 | The manager paused again with no look at what its earlier pauses did. |
+| The relay parks a ticket that changed on GitHub | 2024, PR 2064 | A ticket-changed gate with no answer stopped Autopilot until the person came. |
+| The person's merge slot | 1937, PR 2047 | A PR that only the person merges fell behind main again and again while other merges went in. |
+| Holds have a reason and a day, the PM clears a due hold, containers | 2117, PR 2129 | Tickets sat on hold with no reason and no day to look again. |
+| A permission prompt nobody answers is refused | 2118, PR 2132 | A session waited for hours at a prompt with no person there. |
+| A question left too long gets its first option | 2130, PR 2195 | The same wait, at a question. |
+| The rung for Dockerfile, compose and CI PRs | 2140, PR 2206 | Every setup PR waited for the person, also at night. The rung is off by default. |
+| A Dev's first `gh pr create` waits for its code review | 2203, PR 2226 | Devs opened PRs with no self-review, and the reviewer found what the Dev could have. |
+| One hidden scenario by hand | 1588, PR 2366 | The store for hidden checks existed and nothing used it. |
+| The written bar of a rung | 1381, PR 2409 | With no bar set before the evidence, the go or no-go could be fitted to the result. |
+| New behavior at the plan level, wiring end to end | 1762, from 1754 | End to end tests of rules were slow and flaky under load. |
+
 ## Open questions
 
 These are not decided. Do not settle them in passing. Settle each one with a ticket that a person

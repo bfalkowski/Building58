@@ -121,3 +121,7 @@ The person took all five recommended choices: 1(b), 2(a), 3(a), 4 as written (th
 - Paste the measured start time and memory (the commands above) into this note.
 - Add `relay/api-routes.json` rows and a setting only for the new setting, and a `docs/manual/session-containers.md` page.
 - Name the compose change and the helper's image to the person, and wait.
+
+## Change after part 5b (ticket 2400)
+
+Choice 1b said the request never sets the image, mounts or limits. Part 5b let it name the command, the environment and limits up to ceilings that were no limit. Now: the helper owns the limits (`HELPER_MEMORY_MB`, `HELPER_CPUS`, `HELPER_CPU_WEIGHT`, a request may ask for less); it builds the command itself (`nice`, then `claude`), and a request gives only `--resume` or `--session-id`, `--model`, `--append-system-prompt` and `--settings`; the environment is an allow list of names. A worktree's repo is mounted as its `.git` folder only. Claude Code's folder is still mounted whole (read and write): its sign-in, settings and plugins share it with every session's transcripts, and a mount of only its own project folder needs a run on the real server.
