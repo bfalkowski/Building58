@@ -288,7 +288,7 @@ for (const [name, store] of [['local', ''], ['memory', path.join(import.meta.dir
       assert.strictEqual(r.status, 201, JSON.stringify(r.body));
       const pm = (await call('GET', '/terminals')).body.terminals.find((x) => x.id === r.body.terminal);
       assert.strictEqual(pm.role, 'pm');
-      const screen = await until(async () => { const s = await R.screen(pm.id); return /GOT\[[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
+      const screen = await until(async () => { const s = await R.screen(pm.id); return /GOT\[[^\]\r\n]*\]/.test(s) && /GOT\[How the Board shows the refusal\.[^\]\r\n]*\]/.test(s) && s; }, 'the whole brief');
       assert.match(screen, /product manager[\s\S]*ticket\.ts create[\s\S]*A radio/);
       // Claude Code reads about 1024 bytes at a time (T-34). The brief is longer than that since it says
       // how to order the work (T-46), so the relay types it as one paste, which arrives whole.
