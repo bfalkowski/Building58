@@ -7,6 +7,11 @@
 // adds readBlock of office/reviews.js: the commit the checkout holds, and the title and cleaned body of the PR's ticket (a
 // line that there is none when the ticket store has none), so a push during the review changes what the reviewer reads.
 //
+// After the ticket, readBlock adds the notes the person wrote on the ticket (by 'you', no role), newest kept, in a second
+// fence, up to 2000 characters, with a line that says how many older ones are left out and that they count as part of the ask.
+// Notes from sessions and comments on the GitHub issue stay out. The person's follow-up lines typed to the Dev are not stored
+// anywhere the relay can read, so the reviewer does not get them.
+//
 // cleanTicket removes control characters from the ticket and keeps it whole. readBlock of office/reviews.js cuts it to 3000
 // characters with fitTicket: the acceptance criteria whole first, then What to build, then the rest from the start, and a
 // line outside the fence says how many characters are left out and to run ticket.ts show. promptFor builds the whole prompt
@@ -370,7 +375,7 @@ function pmBaseOf(channel, cwd) {
   const c = cwd && listOf(channel).find((x) => x.kind === 'pm' && (cwd === x.path || cwd.startsWith(x.path + path.sep)));
   return c ? c.base : null;
 }
-const MAX_TICKET_TEXT = 20000;
+const MAX_TICKET_TEXT = 20000, MAX_OWN_NOTE = 2000;
 async function ticketOf(channel, pr) {
   const task = tasks.list(channel).find((x) => x.ticket && (x.pr === pr || x.history.some((h) => h.type === 'pr' && h.pr === pr)));
   const filed = task ? null : history.ticketOfPr(channel, pr);
@@ -381,16 +386,19 @@ async function ticketOf(channel, pr) {
   return cleanTicket(t);
 }
 const TICKET_CLI = path.join(import.meta.dirname, 'ticket.ts');
-const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
+const ownNotes = (t) => (Array.isArray(t.notes) ? t.notes : []).filter((n) => n && n.text && n.by === 'you' && !n.role).map((n) => ({ at: oneLine(n.at, 40), text: keepLines(n.text, MAX_OWN_NOTE).trim() })).filter((n) => n.text);
+const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim(), own: ownNotes(t) });
 async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[], set?: string) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, cli: TICKET_CLI }), top, ask, sink, set); });
+  return fitPrompt(ticket, (limit, ownLimit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, ownLimit, cli: TICKET_CLI }), top, ask, sink, set); });
 }
 function fitPrompt(ticket, build) {
-  let limit = 3000, typed = build(limit);
-  while (ticket && typed.length > terminal.MAX_PROMPT && limit > 0) {
-    limit = Math.max(0, Math.min(limit, ticket.body.length) - (typed.length - terminal.MAX_PROMPT));
-    typed = build(limit);
+  let limit = 3000, own = 2000, typed = build(limit, own);
+  while (ticket && typed.length > terminal.MAX_PROMPT && (limit > 0 || own > 0)) {
+    const over = typed.length - terminal.MAX_PROMPT;
+    if (limit > 0) limit = Math.max(0, Math.min(limit, ticket.body.length) - over);
+    else own = Math.max(0, own - over);
+    typed = build(limit, own);
   }
   return typed;
 }

@@ -27,7 +27,7 @@ const taskWith = (extra) => [{ id: 'k1', ticket: 'T-9', ticketAt: FIRST, pr: nul
 test('the task that has the PR names its ticket, by its pr or by a pr in its history', async () => {
   store(filed(FIRST));
   tasks.list = () => taskWith({ pr: PR });
-  assert.deepStrictEqual(await checkouts.ticketOf('c', PR), { id: 'T-9', title: 'The fix', body: 'Make a.txt say hello.' });
+  assert.deepStrictEqual(await checkouts.ticketOf('c', PR), { id: 'T-9', title: 'The fix', body: 'Make a.txt say hello.', own: [] });
   tasks.list = () => taskWith({ pr: 'https://github.com/acme/widgets/pull/1', history: [{ type: 'pr', pr: PR }] });
   assert.strictEqual((await checkouts.ticketOf('c', PR)).id, 'T-9');
   tasks.list = () => taskWith({ pr: 'https://github.com/acme/widgets/pull/1', history: [{ type: 'pr', pr: 'https://github.com/acme/widgets/pull/2' }] });
