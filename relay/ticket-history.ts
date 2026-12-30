@@ -76,10 +76,14 @@ function add(channel, ticket, entry, session?) {
   save();
 }
 
-const MAX_TYPED = 2000;
+const MAX_TYPED = 2000, MIN_TYPED = 4, KEEP_TYPED = 10;
 function typed(channel, ticket, text, at, session?) {
   const t = oneLine(text, MAX_TYPED);
-  if (t) add(channel, ticket, { at, stage: 'typed', by: 'you', text: t }, session);
+  if (t.length < MIN_TYPED || t.startsWith('/')) return;
+  add(channel, ticket, { at, stage: 'typed', by: 'you', text: t }, session);
+  const list = chOf(channel).tickets[keyOf(ticket.id, ticket.createdAt)] || [];
+  const extra = list.filter((e) => e.stage === 'typed').slice(0, -KEEP_TYPED);
+  if (extra.length) { for (const e of extra) list.splice(list.indexOf(e), 1); save(); }
 }
 function typedBy(channel, id, at) {
   return entriesOf(channel, id, at).filter((e) => e.stage === 'typed' && e.text).map((e) => ({ at: e.at, text: e.text }));

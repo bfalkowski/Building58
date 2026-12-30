@@ -31,3 +31,16 @@ test('a typed line is kept on its own ticket with its time', () => {
   assert.deepStrictEqual(history.typedBy('c', 'T-1', T.createdAt), [{ at: '2026-12-01T12:00:00.000Z', text: 'Also cover b.txt.' }]);
   assert.deepStrictEqual(history.typedBy('c', 'T-1', 'another createdAt'), [], 'a reused number is another ticket');
 });
+
+test('a short answer or a slash command is not kept, and only the newest lines stay without pushing out other steps', () => {
+  const U = { id: 'U-1', createdAt: T.createdAt };
+  history.add('c', U, { stage: 'filed', by: 'you' });
+  history.typed('c', U, '1', '2026-12-02T00:00:00.000Z');
+  history.typed('c', U, '/clear', '2026-12-02T00:00:01.000Z');
+  for (let i = 0; i < 25; i++) history.typed('c', U, 'line number ' + i, '2026-12-02T01:00:' + String(i).padStart(2, '0') + '.000Z');
+  const kept = history.typedBy('c', 'U-1', T.createdAt);
+  assert.strictEqual(kept.length, 10);
+  assert.strictEqual(kept[0].text, 'line number 15');
+  assert.strictEqual(kept.at(-1).text, 'line number 24');
+  assert.ok(history.allOf('c').find((x) => x.id === 'U-1').entries.some((e) => e.stage === 'filed'));
+});
