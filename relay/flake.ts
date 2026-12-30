@@ -1,3 +1,4 @@
+// A head whose newest runs were only cancelled (pipeline.cancelledOnly) is not red here: it is not told to its Dev (relay/ci-cancelled.ts reruns it).
 // A task PR that is red only on a known flaky test (T-500). Each pass looks at each open task PR whose checks failed on
 // their head commit. If every failed check shows failing tests that an open flaky ticket names (a ticket of kind flaky
 // or with the label flaky that names the test, or one whose title does), and the PR does not change that test's file,
@@ -121,7 +122,8 @@ async function tell(channel, task, p) {
 }
 
 async function look(channel, task) {
-  const pr = task.pr, p = pipeline.of(pr), rec = recs[pr];
+  const pr = task.pr, seen = pipeline.of(pr), rec = recs[pr];
+  const p = pipeline.cancelledOnly(seen) ? Object.assign({}, seen, { state: 'pending' }) : seen;
   const call = plan.decide({ p, rec, now: Date.now() });
   const sent = recs['told ' + pr];
   if (sent && (!p || p.state !== 'red')) { delete recs['told ' + pr]; save(); }
