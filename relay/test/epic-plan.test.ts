@@ -12,6 +12,8 @@ import { canStart, nextTicket } from '../autopilot-plan.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'epic-store-'));
 process.env.RELAY_STATE_DIR = dir;
+for (const k of ['RELAY_TICKET_MIRROR', 'RELAY_TICKET_REPO', 'RELAY_STORE', 'RELAY_TICKET_FOLDER', 'RELAY_JIRA_URL', 'RELAY_JIRA_USER', 'RELAY_JIRA_TOKEN']) delete process.env[k];
+process.env.RELAY_TICKET_STORE = 'local';
 const { taskBody } = await import('../tickets.ts');
 const store = await import('../epic-store.ts');
 
@@ -108,6 +110,10 @@ test('the landing body lists each ticket and its PR, and Needs you shows the lan
   const items = plan.itemsOf([epic({ landing: { url: 'https://github.com/o/r/pull/9', number: 9 }, conflict: { why: 'CONFLICT in a.ts' }, red: { workflow: 'CI', url: 'https://x/run/1' } }), epic({ id: 'E2', state: 'landed', landing: { url: 'u', number: 1 } })]);
   assert.deepStrictEqual(items.map((i) => i.id), ['epic-conflict E1', 'epic-red E1', 'epic-landing E1']);
   assert.ok(items.every((i) => i.kind === 'epic'));
+  const rejected = plan.itemsOf([epic({ rejected: ['2'] })]);
+  assert.deepStrictEqual(rejected.map((i) => i.id), ['epic-rejected E1']);
+  assert.match(rejected[0].line, /2 was rejected/);
+  assert.deepStrictEqual(plan.itemsOf([epic({ rejected: [] })]), []);
   const closed = plan.itemsOf([epic({ landing: { url: 'https://github.com/o/r/pull/9', number: 9 }, landingClosed: true })]);
   assert.match(closed[0].line, /closed without merging/);
   assert.doesNotMatch(items[2].line, /closed without merging/);

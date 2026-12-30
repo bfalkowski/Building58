@@ -30,7 +30,7 @@
 //   syncStep(facts)                       { act: 'merge-main' | 'none' }: merge the base in when the branch is behind it. A conflict is tried again at
 //                                         each pass, so it clears once the person merged the base into the branch.
 //   landingRefused(epics, ref)            true when ref (a PR number or link) is the landing PR of an epic, whoever asks.
-//   itemsOf(epics)                        the Needs you items: [{ id, kind: 'epic', line }].
+//   itemsOf(epics)                        the Needs you items: [{ id, kind: 'epic', line }], for a conflict, a red run, a rejected ticket (which keeps the epic from landing) and the landing PR.
 import { oneLine } from './clean.ts';
 
 const MIN_TICKETS = 2;
@@ -93,6 +93,7 @@ function itemsOf(epics) {
   const out = [];
   for (const e of open(epics)) {
     if (e.conflict) out.push({ id: 'epic-conflict ' + e.id, kind: 'epic', line: 'Epic ' + oneLine(e.name, 80) + ': merging ' + (e.from || 'main') + ' into ' + e.branch + ' conflicts (' + oneLine(e.conflict.why, 200) + '). Resolve it on the branch, then the relay keeps it current again.' });
+    if (e.rejected && e.rejected.length) out.push({ id: 'epic-rejected ' + e.id, kind: 'epic', line: 'Epic ' + oneLine(e.name, 80) + ': ' + e.rejected.join(', ') + ' was rejected, so the epic cannot land. Reject the epic\'s other tickets, or put the ticket back, or take it out of the work by hand.' });
     if (e.red) out.push({ id: 'epic-red ' + e.id, kind: 'epic', line: 'Epic ' + oneLine(e.name, 80) + ': the newest run on ' + e.branch + ' is red (' + oneLine(e.red.workflow, 80) + ' ' + oneLine(e.red.url, 200) + ').' });
     if (e.landing && e.landingClosed) out.push({ id: 'epic-landing ' + e.id, kind: 'epic', line: 'Epic ' + oneLine(e.name, 80) + ': the landing PR ' + oneLine(e.landing.url, 200) + ' was closed without merging. The relay does not open another. Reopen it, or reject the tickets.' });
     else if (e.landing) out.push({ id: 'epic-landing ' + e.id, kind: 'epic', line: 'Epic ' + oneLine(e.name, 80) + ': every ticket is merged to ' + e.branch + '. Review the landing PR ' + oneLine(e.landing.url, 200) + ' and merge it yourself. The Lead does not merge it, and the tickets stay out of Done until you do.' });

@@ -5,10 +5,11 @@
 //                          cannot reach the route): checks createProblem, cuts epic/<id>-<name> from the tickets' base on the remote and in the
 //                          repo, writes it as the base of each ticket (tickets.setBase), then keeps the epic. A failure leaves nothing half done: the
 //                          bases already written go back and the branch is deleted, so the epic exists whole or not at all.
+//   (setBase is the ticket's base writer, a parameter so a test can fail one step.)
 //   look(channel, epic)    one pass for one open epic: merge the base into the branch when the branch is behind (a merge in a temporary
 //                          worktree, never a rebase; a conflict is kept on the epic and shown on Needs you), read the newest runs on the
 //                          branch (red is kept and shown), open the landing PR once every ticket is merged to the branch, and close the epic when the
-//                          landing PR merged. A pass that cannot reach git or gh changes nothing.
+//                          landing PR merged. A rejected ticket of the epic is kept on it (rejected) and shown on Needs you, since the epic cannot land. A pass that cannot reach git or gh, or cannot read the landing PR, changes nothing.
 //   sweep()                look at each open epic of each channel, every 5 minutes (RELAY_EPIC_TICK_MS for a test), one at a time.
 //   GET /channels/{channel}/epics   the epics of the channel.
 // The landing PR is opened by the relay and merged only by the person. Needs you shows it (kind epic, a gate with the digest and reminders of
@@ -36,7 +37,7 @@ async function undo(channel, repo, remote, branch, done) {
   await quiet(() => tasks.git(repo, ['branch', '-D', branch]));
 }
 
-async function make(channel, body): Promise<[number, any]> {
+async function make(channel, body, setBase = tickets.setBase): Promise<[number, any]> {
   const name = oneLine(String(body.name || ''), 120);
   const ids = Array.isArray(body.tickets) ? body.tickets.map((x) => String(x).trim()).filter(Boolean) : [];
   const all = await tickets.listAll(channel);
@@ -57,7 +58,7 @@ async function make(channel, body): Promise<[number, any]> {
   }
   const done = [];
   try {
-    for (const t of list) { await tickets.setBase(channel, t.id, branch); done.push([t.id, t.base || from]); }
+    for (const t of list) { await setBase(channel, t.id, branch); done.push([t.id, t.base || from]); }
     store.add(channel, { id, name, branch, repo, from, remote, tickets: list.map((t) => t.id), state: 'open', landing: null, conflict: null, red: null, createdAt: new Date().toISOString() });
   } catch (e) {
     await undo(channel, repo, remote, branch, done);
@@ -122,10 +123,13 @@ async function look(channel, epic) {
     if (red !== undefined && JSON.stringify(red) !== JSON.stringify(epic.red)) store.change(channel, epic.id, { red });
   }
   const all = await tickets.listAll(channel);
+  const rejected = epic.tickets.filter((id) => (all.find((t) => t.id === id) || {}).status === 'rejected');
+  if (JSON.stringify(rejected) !== JSON.stringify(epic.rejected || [])) store.change(channel, epic.id, { rejected });
   const merged = {};
   for (const id of epic.tickets) merged[id] = plan.mergedTo(epic, tasks.ofTicket(channel, all.find((t) => t.id === id) || { id }));
   const landing = epic.landing ? { state: await landingState(epic) } : null;
-  const step = plan.landingStep(epic, { merged, landing: landing && landing.state ? landing : null });
+  if (landing && !landing.state) return;
+  const step = plan.landingStep(epic, { merged, landing });
   if (step.act === 'landed') { store.change(channel, epic.id, { state: 'landed', conflict: null, red: null }); await tickets.listAll(channel); return; }
   if (step.act === 'closed') { if (!epic.landingClosed) store.change(channel, epic.id, { landingClosed: true }); return; }
   if (step.act !== 'open') return;
