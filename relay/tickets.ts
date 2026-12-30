@@ -12,6 +12,7 @@
 // approveByItself (Autopilot's setting Approve Triage tickets by itself, relay/auto-approve.ts) does the same with approvedVia auto and autoApprovedAt, once for each ticket. renewApproval gives a low ticket whose approval is over 14 days old a fresh one (approvedVia auto) after the PM check said start (relay/autopilot.ts renewOld).
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
+// A Triage or Ready ticket with no repo has heldBack "This ticket has no repo, so nothing can start it." (view), and the person sets its repo with the edit route (repo, a git folder; a session's token gets 403).
 // A hold the person sets has a reason and a look again day (holdReason, holdUntil, relay/ticket-hold.ts): a day with none given is 7 days on, and on that day Needs you gets one item (hold-look). The standing PM may clear a hold, with a why, only from that day on (the edit route with mark null alone). A ticket marked container (the person only) is an epic: heldBack says so, and no start, Autopilot's or the person's, takes it.
 //
 // A ticket that holds (a proposal waits for the person, or the person marked it hold) has a row in the work table (relay/waits.ts): the ticket store's update writes or drops it in the same save, and the first list of a channel adds the rows of holds found at start.
@@ -82,7 +83,6 @@ import { wakeFrom } from './wake.ts';
 import { holdFrom, lookAgainOf, pmMayClear, containerWhy } from './ticket-hold.ts';
 import { boardOrder, firstRank, lastRank, placeNear } from './ticket-order.ts';
 import { heldBack, approvalOld, proposalWords, allowed as allowedByOnly, NO_REPO_WHY } from './autopilot-plan.ts';
-const OPEN_STATES = ['triage', 'ready'];
 import { likelyTwins } from './ticket-twins.ts';
 import * as filingPlan from './filing-plan.ts';
 import { writeLine } from './needs-you-plan.ts';
@@ -388,7 +388,7 @@ async function view(channel, ticket, all, needs?) {
   const board = task && task.state !== 'done' && (needs === undefined ? needsYouOf(channel) : needs);
   const look = board ? board.get(task.id) || { needsYou: null, reviewRuns: false } : null;
   const failed = writeErrors(channel, Date.now()).find((w) => w.id === ticket.id);
-  return Object.assign({}, ticket, { wakeState: wakeStateOf(channel, ticket, Date.now()), writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all) || (!ticket.repo && OPEN_STATES.includes(ticket.status) ? NO_REPO_WHY : null), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
+  return Object.assign({}, ticket, { wakeState: wakeStateOf(channel, ticket, Date.now()), writeError: failed ? writeLine(failed) : null, changedLine: changedLine(ticket), builtFrom: builtFromOf(ticket), assignee, history: steps, approved: personApproved(ticket), approvedVia: personApproved(ticket) && (ticket.approvedVia === 'PM' || ticket.approvedVia === 'auto' || ticket.approvedVia === 'assignee') ? ticket.approvedVia : null, notes: Array.isArray(ticket.notes) ? ticket.notes : [], proposal: ticket.proposal || undefined, heldBack: partsHeld.get(channel + '/' + ticket.id) || heldBack(ticket, all) || (!ticket.repo && ORDERABLE.includes(ticket.status) ? NO_REPO_WHY : null), waitingFor: waitingFor(ticket, all), rejectedBlockers: blockersOf(ticket, all, ['rejected']), headToHead: sideBySide, task: task ? Object.assign({ id: task.id, state: task.state, branch: task.branch, pr: task.pr, by: startedBy(task), startedAt: task.createdAt, pipeline: task.pipeline, waitsOn: task.waitsOn || null }, look) : null });
 }
 async function followTasks(channel, list) {
   for (const t of list) {

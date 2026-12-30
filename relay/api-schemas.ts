@@ -56,7 +56,7 @@ const SCHEMAS = {
     wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'])),
     wakeState: orNull(S({ enum: ['met', 'not-met', 'unknown', null], description: 'Only in Parked with a wake condition: met, not met, or unknown when the relay cannot find the PR, run or ticket it names. Unknown is never met.' })),
     createdBy: orNull(S()),
-    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
+    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal, a low-priority approval over 14 days old, or no repo on a Triage or Ready ticket.' })),
     mark: orNull(S({ enum: ['hold'] })),
     holdReason: orNull(S({ description: 'Why it is on hold, one line.' })),
     holdUntil: orNull(S({ description: 'The day, YYYY-MM-DD, the hold is looked at again: Needs you gets one item then.' })),

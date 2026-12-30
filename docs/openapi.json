@@ -7287,7 +7287,7 @@
               "string",
               "null"
             ],
-            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old."
+            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal, a low-priority approval over 14 days old, or no repo on a Triage or Ready ticket."
           },
           "mark": {
             "type": [
