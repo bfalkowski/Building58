@@ -23,6 +23,11 @@ test('a "Not built" line with no ticket is refused, and the same line with a tic
   assert.deepStrictEqual(unbuiltOf('Left for later: the retry, proposal P4'), []);
 });
 
+test('a lowercase word with a digit is not an id', () => {
+  assert.strictEqual(unbuiltOf('Not built: step-2 and p1 of the retry').length, 1);
+  assert.deepStrictEqual(unbuiltOf('Not built: the retry, Ticket 12'), []);
+});
+
 test('the text the Dev gets names each line', () => {
   const { typedText } = require('../unbuilt-plan.ts');
   assert.match(typedText('pull/9', ['Not built: the fault harness case']), /"Not built: the fault harness case"/);
