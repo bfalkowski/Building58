@@ -146,6 +146,27 @@ test('a red head with named failing checks tells the idle Dev each check with it
   await until(async () => (await R.screen(o.dev.id)).includes('lint-log-line'), 'the Dev to be told the changed set');
   assert.strictEqual(await told(o, 'The failing checks'), 2, 'a changed set is one more');
 });
+test('a head whose only run GitHub cancelled is rerun once and the idle Dev is told nothing, and a real failure is told', async (t) => {
+  const o = await office(t, { RELAY_PIPELINE_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1' });
+  const R = o.R;
+  assert.strictEqual((await R.call('POST', '/reviews', { auto: false })).body.auto, false);
+  const h = o.commit(true);
+  o.answer({ headRefOid: h, statusCheckRollup: [named('pipeline', 81, 'CANCELLED')] });
+  await o.say(o.dev, 'PostToolUse', { pr_url: PR, cwd: o.wt });
+  await until(async () => (await R.call('GET', '/tasks/' + o.task.id)).body.task.pr === PR, 'the task to have its PR');
+  assert.strictEqual((await R.call('POST', '/settings', { values: { prWatch: true } })).status, 200);
+  await o.finish(o.dev);
+  const rerunLog = path.join(o.ghDir, 'rerun.log');
+  await until(async () => fs.existsSync(rerunLog), 'the relay to rerun the cancelled run');
+  await ticks(o, 3);
+  assert.strictEqual(fs.readFileSync(rerunLog, 'utf8').trim().split('\n').length, 1, 'one rerun, not one for each pass');
+  assert.match(fs.readFileSync(rerunLog, 'utf8'), /^81 -R acme\/widgets/);
+  assert.strictEqual(await told(o, 'A check failed'), 0, 'a cancelled run is not a failed check');
+  assert.strictEqual(await told(o, 'The failing checks'), 0);
+  o.answer({ headRefOid: h, statusCheckRollup: [named('unit', 71)] });
+  await until(async () => (await told(o, 'The failing checks')) === 1, 'the Dev to be told of the real failure');
+});
+
 test('a failed then passed pipeline on a task PR is kept in its history, once for each head and result', async (t) => {
   const o = await office(t);
   const ci = async () => (await o.R.call('GET', '/tasks/' + o.task.id)).body.task.history.filter((x) => x.type === 'ci').map((x) => [x.head, x.result]);

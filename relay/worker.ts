@@ -517,6 +517,7 @@ server.listen(PORT, HOST, async () => {
     office.failures.begin();
     office.flake.begin();
     office.networkRerun.begin();
+    office.ciCancelled.begin();
     office.mainRed.begin();
     office.mainRevert.begin();
     office.swarm.begin({ port: PORT, key: KEY, log, command: (c, cmd) => sendCommand(channel(c), cmd) });

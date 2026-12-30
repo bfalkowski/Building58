@@ -17,6 +17,8 @@
 // A green rollup without it (aggregate false) makes a review wait as a PR with no checks does.
 // A check name can appear once for each run on the commit. Only the newest run of each name counts
 // (startedAt, then completedAt), so a cancelled older run does not turn a passed newer run red.
+// A red pipeline whose newest runs are all cancelled or passed, none running, keeps them as cancelled (cancelledOf). It is not
+// a failed pipeline: no Dev is told to fix it, and relay/ci-cancelled.ts reruns it once.
 // It keeps the name and address of each failed check too (failed), for the shared failure channels (relay/failures.ts).
 // It also keeps whether the PR is still open (open: false once it merged or closed), since a review
 // that waits for a PR that is gone never starts.
@@ -64,6 +66,14 @@ function failedOf(rollup) {
   return out;
 }
 
+function cancelledOf(rollup) {
+  const checks = newestRuns(rollup);
+  if (checks.some((c) => !['pass', 'skipped', 'cancelled'].includes(classify(c)))) return [];
+  return checks.filter((c) => classify(c) === 'cancelled').map((c) => ({ name: String(c.name || c.context || '').slice(0, 80), url: String(c.detailsUrl || c.targetUrl || '').slice(0, 300), completedAt: Date.parse(c.completedAt) || 0 }));
+}
+
+const cancelledOnly = (p) => !!p && p.state === 'red' && !!p.cancelled && p.cancelled.length > 0;
+
 function gate(p, { heldAt, lastHead, now, grace }) {
   const waited = (since) => now - Math.max(since || 0, heldAt || 0) >= grace;
   if (!p) return { go: false, why: 'Asking GitHub about its checks.' };
@@ -73,6 +83,7 @@ function gate(p, { heldAt, lastHead, now, grace }) {
   if (lastHead && p.head === lastHead && !waited(0)) return { go: false, why: 'Waiting for GitHub to see the push.' };
   if (p.state === 'green' && p.aggregate === false) return waited(p.since) ? { go: true, why: 'It has no pipeline check, so the review starts with its other checks passed.' } : { go: false, why: 'Waiting for its pipeline check to appear.' };
   if (p.state === 'green') return { go: true };
+  if (cancelledOnly(p)) return { go: false, cancelled: true, why: 'GitHub cancelled its run, so the relay reruns it.' };
   if (p.state === 'red') return { go: false, red: true, why: 'A check failed.' };
   if (p.state === 'pending') return { go: false, why: 'Its checks are running.' };
   return waited(p.since) ? { go: true, why: 'It has no checks, so the review starts with no pipeline.' } : { go: false, why: 'No checks have started yet.' };
@@ -91,7 +102,7 @@ async function view(pr, cwd, fresh) {
   try {
     const p = await gh.pr(pr, cwd, { fresh });
     const prState = String(p.state || 'OPEN').toUpperCase();
-    return { state: stateOf(p.statusCheckRollup), failed: failedOf(p.statusCheckRollup), failing: failingOf(p.statusCheckRollup), aggregate: hasAggregate(p.statusCheckRollup), conflict: p.mergeStateStatus === 'DIRTY' || p.mergeable === 'CONFLICTING', head: String(p.headRefOid || ''), prState, open: prState === 'OPEN' };
+    return { state: stateOf(p.statusCheckRollup), failed: failedOf(p.statusCheckRollup), cancelled: cancelledOf(p.statusCheckRollup), failing: failingOf(p.statusCheckRollup), aggregate: hasAggregate(p.statusCheckRollup), conflict: p.mergeStateStatus === 'DIRTY' || p.mergeable === 'CONFLICTING', head: String(p.headRefOid || ''), prState, open: prState === 'OPEN' };
   } catch (e) {
     return { state: 'unknown', error: e instanceof SyntaxError ? 'gh sent something unreadable' : e.message.slice(0, 160) };
   }
@@ -130,4 +141,4 @@ function begin() {
   config.every('pipelinePollSeconds', poll, 1000);
 }
 
-export { newestRuns, onClosed, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };
+export { newestRuns, onClosed, cancelledOf, cancelledOnly, failingOf, hasAggregate, stateOf, failedOf, gate, watch, of, soon, summary, on, begin, poll };

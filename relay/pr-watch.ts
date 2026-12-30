@@ -23,6 +23,7 @@
 // A red head's message names each failing check with its link and the last 20 lines of its log (relay/failing-checks.ts), and goes again when the set of failing checks changes.
 // Each look also keeps the pipeline's result for the PR's head in the task's history (type ci, head, result red
 // or green; a pending pipeline is not kept), once for each head and result, so the COO counts PRs CI sent back.
+// A head whose newest runs were only cancelled (pipeline.cancelledOf) is not told to its Dev: relay/ci-cancelled.ts reruns it.
 // For a head whose failed checks the pipeline read names (relay/pipeline.ts), the tell of a red head is the flake sweep's (relay/flake.ts), which reruns a red merge commit first, so the watch does not tell it.
 // Each action is kept by PR, head commit and cause in RELAY_PR_WATCH_FILE, so a second look, or a look after a
 // restart, does not do it again. With RELAY_TEST_SETTLED=1 each look that ran ends with the settled line tick:pr-watch (relay/settled.ts). A task that Autopilot moves is left to it. The watch merges nothing.
@@ -164,7 +165,8 @@ async function lookAt(channel, task, now) {
   Object.assign(rec, plan.track(rec, move, head, now, config.get('prWatchSeconds') * 1000));
   const checks = move.cause === 'red' ? pipeline.failedOf(pr.statusCheckRollup) : [];
   const key = plan.keyOf(move, head, unpushed) + (checks.length ? ' ' + failing.signatureOf('', checks) : '');
-  if (move.act && !rec.done[key]) {
+  const cancelled = move.cause === 'red' && pipeline.cancelledOf(pr.statusCheckRollup).length > 0;
+  if (move.act && !cancelled && !rec.done[key]) {
     await act(channel, task, move, { head, dev, unpushed, review: reviews.stateOf(channel, task.pr), checks });
     rec.done[key] = new Date(now).toISOString();
   }
