@@ -93,6 +93,7 @@ import * as jiraAssign from './jira-assign.ts';
 import * as pmCheck from './pm-check.ts';
 import { ANSWERS } from './pm-check-brief.ts';
 import * as parts from './parts.ts';
+import { mergedAtOf } from './merged-at.ts';
 import * as replacedMarks from './replaced-marks.ts';
 import * as waits from './waits.ts';
 import * as mainRedPlan from './main-red-plan.ts';
@@ -245,11 +246,12 @@ if (mirrorCompare && process.env.RELAY_TICKET_COMPARE !== 'off') mirrorCompare.b
 
 const notNeededOf = (t) => !!(t && t.proposal && t.proposal.commit);
 
-const partsHeld = new Map(), prTexts = new Map();
+const partsHeld = new Map(), partsSince = new Map(), prTexts = new Map();
+const partsHeldOf = (channel, now) => parts.needsItems([...partsSince].filter(([key]) => key.startsWith(channel + '/') && partsHeld.has(key)).map(([key, since]) => ({ channel, ticket: key.slice(channel.length + 1), since, line: partsHeld.get(key) })).filter((h) => !/[/]/.test(h.ticket) && (typeof store.statusOf !== 'function' || store.statusOf(channel, h.ticket) === 'started')), now);
 async function partsOwed(channel, task, ticket) {
   const key = channel + '/' + ticket.id;
   const link = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d{0,9}$/.test(task.pr || '') ? task.pr : null;
-  if (!link) { partsHeld.delete(key); return null; }
+  if (!link) { partsHeld.delete(key); partsSince.delete(key); return null; }
   if (!prTexts.has(link)) {
     const got = await gh(['pr', 'view', link, '--json', 'title,body'], task.repo);
     let text = null;
@@ -259,7 +261,7 @@ async function partsOwed(channel, task, ticket) {
   }
   const all = await store.list(channel), text = prTexts.get(link);
   const line = parts.owed(ticket, all, text);
-  if (line) { partsHeld.set(key, line); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else { partsHeld.delete(key); dropAsk(channel, ticket); }
+  if (line) { partsHeld.set(key, line); if (!partsSince.has(key)) partsSince.set(key, Date.parse(mergedAtOf(task)) || Date.now()); askForParts(channel, ticket, parts.missing(ticket, all, text)); } else { partsHeld.delete(key); partsSince.delete(key); dropAsk(channel, ticket); }
   return line;
 }
 const PARTS_FROM = { role: 'relay', sessionId: null };
@@ -1672,5 +1674,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, wakeItemsOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, partsHeldOf, wakeItemsOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });
