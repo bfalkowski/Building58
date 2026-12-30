@@ -458,7 +458,8 @@ async function outsideWarning(channel, repo) {
 async function fileAsManager(channel, { title, body, repo }: Record<string, any>) {
   const main = await tasks.mainCheckout(repo);
   const base = await tasks.defaultBranch(main);
-  return inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(body).slice(0, MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'] }, { role: 'manager', cwd: main }));
+  const cut = ticketForm.cutTitle(clean(title), MAX_TITLE);
+  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(body), MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'] }, { role: 'manager', cwd: main }));
 }
 async function closeAlert(channel, id, why) {
   const text = oneLine(why, MAX_WHY);
@@ -1670,7 +1671,10 @@ const startingNow = (channel) => leadStarting.has(channel) || [...starting].some
 const startBy = (channel, ticket, by, ctx) => startTicket(channel, ticket, {}, ctx, null, by);
 const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { ...taskBody(channel, ticket, by), swarm: { n, of } }, ctx);
 
-const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => inTurn(channel, () => file(channel, { title: clean(title).replace(/\s+/g, ' ').slice(0, MAX_TITLE), text: clean(text).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
+const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => {
+  const cut = ticketForm.cutTitle(clean(title), MAX_TITLE);
+  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(text), MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
+};
 
 async function noteAsRelay(channel, id, text) {
   const ticket = (await listAll(channel)).find((t) => t.id === id);

@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
 
+const PLACEHOLDER = /name it here|\bTODO\b|\bTBD\b|<[a-z ]+>|\(name /i;
+
 test('a Dev files with a priority and a kind, and one follow-ups ticket for each PR', async (t) => {
   const R = await H.relay({});
   t.after(R.stop);
@@ -38,6 +40,8 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     const first = await file({ title: 'Follow-ups of PR 12', priority: 'low', kind: 'tests' }, dev);
     assert.strictEqual(first.status, 201, JSON.stringify(first.body));
     assert.strictEqual(first.body.ticket.title, 'Follow-ups', 'the first one files the standing ticket');
+    assert.match(first.body.ticket.body, /^From "Follow-ups of PR 12"\./);
+    assert.doesNotMatch(first.body.ticket.body, PLACEHOLDER, 'the relay line holds no template text');
     const before = await count();
     for (const title of ['follow-ups of PR #12', 'Follow-ups of PR 13', 'Follow-ups']) {
       const again = await file({ title, priority: 'low', kind: 'docs' }, dev);
@@ -51,6 +55,8 @@ test('a Dev files with a priority and a kind, and one follow-ups ticket for each
     const first = await file({ title: 'CLAUDE.md and constitution updates for 1500', priority: 'low', kind: 'docs' }, dev);
     assert.strictEqual(first.status, 201, JSON.stringify(first.body));
     assert.strictEqual(first.body.ticket.title, 'Constitution catch-up');
+    assert.match(first.body.ticket.body, /^From "CLAUDE\.md and constitution updates for 1500"\./);
+    assert.doesNotMatch(first.body.ticket.body, PLACEHOLDER, 'the relay line holds no template text');
     const again = await file({ title: 'CLAUDE.md and constitution updates', priority: 'low', kind: 'docs' }, dev);
     assert.strictEqual(again.status, 409);
     assert.strictEqual(again.body.ticket, first.body.ticket.id);

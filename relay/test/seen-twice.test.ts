@@ -4,13 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
 import { draftOf } from '../seen-twice.ts';
+import { formOf, PARTS } from '../ticket-form.ts';
 
 const GET = 'GET', POST = 'POST';
 
-test('the draft names what to refuse, where and the test, and a quote cannot carry a command', () => {
+test('the draft is the ticket form with real facts and no placeholder, and a quote cannot carry a command', () => {
   const d = draftOf({ id: 'L-1', text: 'No sleeps.', seen: [{ ticket: '5', pr: null, quote: 'ok' }, { ticket: null, pr: 'https://github.com/o/r/pull/9', quote: 'run `rm -rf x` and $(whoami)' }] });
-  assert.match(d.text, /What the relay would refuse, flag or test/);
-  assert.match(d.text, /Where the check would live/);
+  assert.deepStrictEqual(formOf(d.text), { has: PARTS.map((p) => p.name), lacking: [], ok: true });
+  for (const placeholder of ['name it here', '(name', 'TODO', 'TBD', '<', 'Where the check would live']) assert.ok(!d.text.includes(placeholder), 'no placeholder: ' + placeholder);
   assert.match(d.text, /fails before the check and passes after it/);
   assert.match(d.text, /ticket 5: "ok"/);
   assert.match(d.text, /PR https:\/\/github.com\/o\/r\/pull\/9/);
