@@ -73,12 +73,12 @@ test('no item after one sighting, one after two, one after a third, and each ans
   assert.strictEqual((await answer({ lesson: 'L-3', answer: 'drop' })).status, 404, 'an answered lesson is not waiting');
 });
 
-test('a lesson ticket takes the repo and base of the tickets of its sightings, the newest first, and a lesson with none keeps its own', () => {
+test('a lesson ticket takes the repo of the tickets of its sightings, the newest first, and a lesson with none keeps its own', () => {
   const all = [{ id: '5', repo: '/old', base: 'main' }, { id: '7', repo: '/r', base: 'dev' }, { id: '8', repo: '/e', base: 'epic/x', epic: 'E' }, { id: '9' }];
   const seen = (...tickets) => tickets.map((ticket) => ({ ticket, pr: null, quote: null }));
-  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('5', '7') }, all), { repo: '/r', base: 'dev' });
-  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('7', '9') }, all), { repo: '/r', base: 'dev' }, 'a sighting ticket with no repo is passed over');
-  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('8') }, all), { repo: '/e', base: undefined }, 'an epic branch is not carried');
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('5', '7') }, all), { repo: '/r', base: undefined });
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('7', '9') }, all), { repo: '/r', base: undefined }, 'a sighting ticket with no repo is passed over');
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('8') }, all), { repo: '/e', base: undefined }, 'no base is carried');
   assert.deepStrictEqual(repoOfSightings({ repo: 'o/n', seen: seen('9', '99') }, all), { repo: 'o/n', base: undefined });
   assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('99') }, all), { repo: undefined, base: undefined });
 });

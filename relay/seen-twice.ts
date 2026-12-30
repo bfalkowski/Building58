@@ -12,8 +12,8 @@
 // Three answers, POST /needs-you/seen-twice {lesson, answer, title, text, priority, kind}, the person only:
 //   file    files the ticket in Triage (priority high unless the person picks another, kind feature or jam), then sets
 //           it as the lesson's check. A ticket that is filed and not linked says so, with its id, and the lesson stays.
-//           The ticket carries the repo (and, unless it is an epic's, the base) of the newest sighting's ticket that has
-//           one (repoOfSightings), else the lesson's repo, so it can start once approved.
+//           The ticket carries the repo of the newest sighting's ticket that has
+//           one (repoOfSightings), else the lesson's repo, so it can start once approved. The base stays the repo's default, as a sighting's base may be gone.
 //   cannot  marks the lesson cannot check, so it is proposed no more.
 //   drop    retires the lesson, with the reason "dropped at Seen twice".
 // 404 no_lesson for a lesson that is not waiting, 400 bad_param for another answer, priority or kind.
@@ -34,7 +34,7 @@ const waiting = (l: any) => !l.retired && !l.check && !l.cannotCheck && l.seen.l
 function repoOfSightings(l: any, all: any[]) {
   for (const s of [...l.seen].reverse()) {
     const t = s.ticket ? all.find((x: any) => String(x.id) === String(s.ticket) && x.repo) : null;
-    if (t) return { repo: t.repo, base: t.epic ? undefined : t.base };
+    if (t) return { repo: t.repo, base: undefined };
   }
   return { repo: l.repo === 'all' ? undefined : l.repo, base: undefined };
 }

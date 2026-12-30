@@ -1410,8 +1410,8 @@ async function maybeStartOnce(channel, skip: Set<string>) {
     let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) {
-      const skipped = plan.skippedWhy(all, (t) => !!tasks.ofTicket(channel, t), c.only);
-      const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.' + (skipped ? ' Skipped, outside that list: ' + skipped : '');
+      const skipped = c.only ? '' : plan.skippedWhy(all, (t) => !!tasks.ofTicket(channel, t), c.only);
+      const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.' + (skipped ? ' Not startable: ' + skipped : '');
       const left = config.get('autopilotApproveTriage') ? await tickets.leftOutByItself(channel, c.only).catch(() => []) : [];
       c.idle = left.length ? none + ' Left in Triage, not approved by itself: ' + left.slice(0, 3).map(([id, why]) => why.startsWith(id + ' ') ? why : id + ': ' + why).join(' ') + (left.length > 3 ? ' And ' + (left.length - 3) + ' more.' : '') : none;
       return;
