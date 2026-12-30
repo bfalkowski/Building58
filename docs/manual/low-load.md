@@ -15,7 +15,11 @@ Each minute the room looks at memory pressure and CPU pressure, the share of tim
 - The relay's slow timers run at half their rate: the GitHub pass, the PR watch, the mechanic, the main CI check, the PM sort and the manager's watch. A timer wakes up twice as far apart. The new rate applies from the timer's next wait, so a timer already waiting finishes that wait first.
 - Sessions that are working keep working. Nothing is stopped or killed.
 
-It holds every start Autopilot makes, the ticket that fixes a red main included, as the server check does (host-load.md). A review that waits to start is not held by this mode yet.
+It holds every start Autopilot makes, the ticket that fixes a red main included, as the server check does (host-load.md).
+
+## Reviews
+
+While the mode is on, no automatic review starts, a first review or a follow-up. The review waits as if its pipeline had not passed yet, and it starts by itself when the mode ends. The wait is not a failed try: it does not count toward the 3 tries after which a review goes to the person. A review you ask for with Get a review is not held.
 
 ## When it stays off
 

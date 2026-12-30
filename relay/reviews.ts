@@ -23,6 +23,8 @@
 //   ticket; the diff of the commit its checkout holds, which the relay recorded when it started the review, not the
 //   branch's newest head, so a push during the review changes nothing it reads; and the bar for a blocking finding.
 //   Every brief here (first, follow-up, reply, the Lead's) gets that part, since the checkout adds it to each prompt.
+//   While low-load mode is on (relay/low-load.ts), no automatic review starts, first or follow-up: the tick skips them (a first review the person asked for is not skipped) and the hold counts as no
+//   try, so MAX_TRIES is not used up. A first review that arrives meanwhile waits as held. They start once the mode ends. Get a review is not held.
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
@@ -115,6 +117,7 @@ import { execFile } from 'child_process';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as lessonsModule from './lessons.ts';
+import * as lowLoad from './low-load.ts';
 const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
@@ -418,10 +421,10 @@ function holdFirst(channel, pr, from, t, at) {
   chOf(channel).prs[pr] = { count: 0, head: null, pending: null, waits: false, from, first: { from, dev: t ? t.id : null, at } };
   save();
   pipeline.soon(pr, from);
-  say(channel, 'PR ' + number(pr) + ' is open. Its review starts once its pipeline passes.', 'wait');
+  say(channel, 'PR ' + number(pr) + ' is open. Its review starts once ' + (pipeline.on() ? 'its pipeline passes.' : 'low-load mode ends.'), 'wait');
 }
 function queueFirst(channel, pr, from, t, at = Date.now()) {
-  if (pipeline.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
+  if (pipeline.on() || lowLoad.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
 }
 const startingIn = (channel) => startingOf(channel).length;
 const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.workerDesks();
@@ -430,6 +433,7 @@ function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
     if (!r.first || starting.has(channel + ' ' + pr)) continue;
     if (!r.first.asked && !switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
+    if (lowLoad.on() && !r.first.asked) continue;
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
     if (deskFree(channel) && hooks.autopilotView.fn.owed(channel)) continue;
     if (r.first.desk && !deskTurn(channel, pr, r)) continue;
@@ -568,7 +572,7 @@ function tick() {
     const counts = Object.fromEntries(Object.entries(c.prs).map(([pr, r]) => [pr, r.count]));
     const { start, full } = followUps(pending, terms, counts, Date.now(), MAX_AUTO_REVIEWS());
     for (const pr of full) waitOnPerson(channel, pr);
-    for (const s of start) {
+    for (const s of lowLoad.on() ? [] : start) {
       const rec = c.prs[s.pr];
       if (!passes(channel, s.pr, rec, rec.pending, rec.pending.same ? null : rec.head) || !rec.pending) continue;
       if (deskFree(channel) && deskTurn(channel, s.pr, rec)) followUp(channel, s.pr, s.from); else needsDesk(channel, s.pr, rec, rec.pending);
