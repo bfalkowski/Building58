@@ -30,7 +30,9 @@ test('a lowercase word with a digit is not an id', () => {
 
 test('the text the Dev gets names each line', () => {
   const { typedText } = require('../unbuilt-plan.ts');
-  assert.match(typedText('pull/9', ['Not built: the fault harness case']), /"Not built: the fault harness case"/);
+  const text = typedText('pull/9', ['Not built: a', 'Left for later: b']);
+  assert.match(text, /^The review of pull\/9 has not started: its description says a part is not built and names no ticket for it\. /);
+  assert.match(text, /edit the description with gh pr edit\. "Not built: a" "Left for later: b"$/);
 });
 
 test('each phrase counts, and a line that says nothing of the kind is left alone', () => {
