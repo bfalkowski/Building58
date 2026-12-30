@@ -32,7 +32,8 @@
 //   log     the first failure of a write, and one more each hour it keeps failing, is one line in the log, with the Jira token taken out.
 //   map     { channel: { roomId: mirrorId } } in the same file. A ticket is made in the mirror once: a create (or the first update
 //           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
-//           the mirror's answer and that save is the one way a ticket could be made twice.
+//           the mirror's answer and that save is the one way a ticket could be made twice. A create the mirror made but could not finish (and could not delete) carries the key
+//           in the error (made), the map keeps it, and the retry of the create sends an update, so no second issue is made (ticket 2428).
 //   ids     blockedBy, closedFor and fromTicket of a write are turned to mirror ids when it is sent; an id not in the map keeps its room id. A write whose title is "N part K: ..." carries partParent, the mirror id of ticket N, when N is in the map, so the part gets its parent in Jira (ticket 2258, part 4; relay/jira-relations.ts).
 //   parents once, at the first attach with this file, each part already in the map whose parent is in the map gets an update of its title (ticket 2258, part 5), which sends partParent, so the part gets its parent in Jira and loses the prefix "N part K: " in its summary.
 //           parented in the file says it was done; backfillParts() does it again on request and returns how many it queued.
@@ -125,7 +126,11 @@ function attach(store: any, mirror: any, options: Options = {}) {
   async function make(w: Write, fields: Record<string, any>) {
     const map = mapOf(w.channel);
     if (map[w.id]) return map[w.id];
-    const made = await mirror.create(w.channel, toMirrorIds(w.channel, without(fields)));
+    let made;
+    try { made = await mirror.create(w.channel, toMirrorIds(w.channel, without(fields))); } catch (e) {
+      if (e && typeof e.made === 'string') { map[w.id] = e.made; save(); }
+      throw e;
+    }
     map[w.id] = made.id;
     save();
     return made.id;
@@ -181,7 +186,11 @@ function attach(store: any, mirror: any, options: Options = {}) {
     if (w.kind === 'link') return sendLink(w);
     const map = mapOf(w.channel);
     if (w.kind === 'create' || !map[w.id]) {
-      if (w.kind === 'create') { await make(w, w.fields); return; }
+      if (w.kind === 'create') {
+        if (map[w.id]) await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, without(w.fields)));
+        else await make(w, w.fields);
+        return;
+      }
       const now = await store.get(w.channel, w.id);
       if (now) await make(w, now);
       return;
