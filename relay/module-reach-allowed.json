@@ -1,0 +1,8 @@
+{
+  "relay/move-tickets.ts": "run by hand to move open tickets to GitHub issues (docs/jira.md)",
+  "relay/copy-tickets.ts": "used by relay/move-tickets.ts, which is run by hand",
+  "relay/move-rehearsal.ts": "run by hand to rehearse the move to k3s (docs/kubernetes-move.md)",
+  "relay/page-ids.ts": "run by hand to write shared/page-ids.d.ts; relay/test/page-ids.test.ts fails when it is stale",
+  "relay/evals/decision-evals.ts": "run by hand against real models; the room never loads it",
+  "relay/evals/decision-score.ts": "used by relay/evals/decision-evals.ts, which is run by hand"
+}
