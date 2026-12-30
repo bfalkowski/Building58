@@ -1040,6 +1040,9 @@ function typeInto(t, data) {
     if (t.reviewOf) keepReviewer(t);
   }
 }
+function lineTyped(channel, t, typed) {
+  for (const text of typed) for (const fn of hooks.typedLine.fns) { try { fn(channel, t, text, new Date().toISOString()); } catch (e) { console.error('Could not keep a typed line: ' + e.message); } }
+}
 function keys(req, socket, head, channel, id, port) {
   const refuse = (status, words, error, message) => websocket.refuse(socket, status, words, error, message);
   const deny = localOnly(req, port);
@@ -1056,7 +1059,7 @@ function keys(req, socket, head, channel, id, port) {
       const refused = guarded ? guarded(channel, t, 'input') : null;
       if (refused) { conn.close(1008, refused); return; }
       typeInto(t, data);
-      words.typing(channel + '/' + t.id, data);
+      lineTyped(channel, t, words.typing(channel + '/' + t.id, data));
     },
     closed() { t.keySockets.delete(conn); }
   });
@@ -1144,7 +1147,7 @@ async function handle(req, res, channel, rest, ctx) {
     const body = await ctx.readJson(req);
     if (t.exited) { ctx.problem(res, 409, 'ended', 'That session has ended.'); return true; }
     typeInto(t, body.data);
-    if (!ctx.agent) words.typing(channel + '/' + t.id, body.data);
+    if (!ctx.agent) lineTyped(channel, t, words.typing(channel + '/' + t.id, body.data));
     ctx.send(res, 200, { ok: true }); return true;
   }
   if (req.method === 'POST' && verb === 'resize') {

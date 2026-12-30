@@ -130,6 +130,7 @@ import * as autopilotModule from './autopilot.ts';
 import * as floorModule from './floor.ts';
 import * as headToHead from './head-to-head.ts';
 import * as words from './words.ts';
+import { keepTyped } from './typed-line.ts';
 import { isTicketId } from './ticket-id.ts';
 
 const STATUSES = ['triage', 'ready', 'parked', 'started', 'done', 'rejected'];
@@ -299,6 +300,10 @@ async function boardSync(channel, task) {
     await store.update(channel, t.id, change);
   } catch (e) { boardSent.delete(key); if (!e.waits) console.error('Ticket store (' + store.name + ') could not show who works on ' + task.ticket + ': ' + e.message); }
 }
+hooks.typedLine((channel, t, text, at) => {
+  const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : null;
+  keepTyped({ t, task, text, safe: words.safe, add: (ticket, line) => history.typed(channel, ticket, line, at, t) });
+});
 hooks.sessionNamed((channel, t) => {
   const task = t.task ? tasks.list(channel).find((x) => x.id === t.task) : (t.reviewOf || t.role === 'reviewer') && (t.reviewOf || t.pr) ? tasks.list(channel).find((x) => x.pr && x.pr === (t.reviewOf || t.pr)) : null;
   boardSync(channel, task);

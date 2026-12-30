@@ -280,7 +280,10 @@ async function post(channel, name, body, agent) {
   const from = agent ? nameOf(agent) + (agent.lead && agent.who ? ' (Lead)' : '') : 'the person';
   const report = mentionReport(channel, text), targets = report.found.filter((t) => t !== agent);
   const p = add(room, { from, by: agent ? 'session' : 'person', text });
-  if (targets.length === 1) { p.mention = nameOf(targets[0]); mention(channel, targets[0], room); }
+  if (targets.length === 1) {
+    p.mention = nameOf(targets[0]); mention(channel, targets[0], room);
+    if (!agent) for (const fn of hooks.typedLine.fns) { try { fn(channel, targets[0], text, p.at || new Date().toISOString()); } catch (e) { console.error('Could not keep a typed line: ' + e.message); } }
+  }
   else if (targets.length > 1) p.note = 'It mentions ' + targets.length + ' sessions, so nobody was told. Mention one at a time.';
   if (report.nobody.length) p.note = (p.note ? p.note + ' ' : '') + clean(nobodyNote(channel, report.nobody, targets.length === 1), MAX_TEXT);
   save();

@@ -383,11 +383,21 @@ async function ticketOf(channel, pr) {
   if (!on || !hooks.findTicket.fn) return null;
   const t = await hooks.findTicket.fn(channel, on.id).catch(() => null);
   if (!t || (on.at && t.createdAt && on.at !== t.createdAt)) return null;
-  return cleanTicket(t);
+  return cleanTicket(t, history.typedBy(channel, on.id, on.at || t.createdAt));
 }
 const TICKET_CLI = path.join(import.meta.dirname, 'ticket.ts');
 const ownNotes = (t) => (Array.isArray(t.notes) ? t.notes : []).filter((n) => n && n.text && n.by === 'you' && !n.role).map((n) => ({ at: oneLine(n.at, 40), text: keepLines(n.text, MAX_OWN_NOTE).trim() })).filter((n) => n.text);
-const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim(), own: ownNotes(t) });
+const typedNotes = (typed) => typed.map((n) => ({ at: oneLine(n.at, 40), text: keepLines(n.text, MAX_OWN_NOTE).trim() })).filter((n) => n.text);
+const merged = (notes, typed) => {
+  const out = notes.slice();
+  for (const n of typed) {
+    let i = out.length;
+    while (i > 0 && out[i - 1].at > n.at) i--;
+    out.splice(i, 0, n);
+  }
+  return out;
+};
+const cleanTicket = (t, typed = []) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim(), own: merged(ownNotes(t), typedNotes(typed)) });
 async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[], set?: string) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
   return fitPrompt(ticket, (limit, ownLimit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, ownLimit, cli: TICKET_CLI }), top, ask, sink, set); });
