@@ -21,7 +21,7 @@
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
 //     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. So is any untracked file: only
 //     tracked changes, staged or not, count as uncommitted work (2116), because a scratch file such as .reply.md is
-//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, and the untracked scratch files git ignores, and Autopilot
+//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, with the scratch files git ignores, and Autopilot
 //     tells the Dev to delete them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.ts) does not hand a task over for commits that are not pushed until they
