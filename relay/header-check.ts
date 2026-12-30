@@ -65,12 +65,8 @@ function names(test: string, file: string) {
   return new RegExp(`[/'"\`]${base}(\\.(ts|js|mts))?['"\`]`).test(test);
 }
 
-function hasReason(messages: string) {
-  return REASON.test(messages);
-}
-
 function problems(changes: Change[], sides: Sides, messages = ''): { file: string; why: string }[] {
-  if (hasReason(messages)) return [];
+  if (REASON.test(messages)) return [];
   const tests = changes.filter((c) => c.status !== 'D' && isTest(c.to)).map((c) => sides.head.get(c.to) || '');
   const out: { file: string; why: string }[] = [];
   for (const c of changes) {
