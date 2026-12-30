@@ -82,6 +82,8 @@ The person (or a session the person allows) can measure it on the real server wi
 
 The 5b ticket should paste those figures into this note before it builds.
 
+Measured by the watch on the real server on 2026-12-29 with these commands (the room image, throwaway containers): start time 0.23 to 0.38 s with no network (8 runs), 0.31 to 0.36 s with its own network (5 runs); memory of an idle container 412 KiB. A container is cheap next to a session's 340 MB.
+
 ## How it maps to Kubernetes
 
 One session is one pod, created by the host in the room's namespace through the Kubernetes API (a ServiceAccount allowed to create and delete pods named `session-<id>` and nothing else).
@@ -109,6 +111,10 @@ The two designs share one session-start interface in the host, with two drivers 
 5. **Scope of the first build.** Devs only first (recommended), since they are the ones whose tests stalled the relay on 2026-12-28. Reviewers next. The Lead, the manager and the security officer stay as they are until the Devs have run for a week with the setting on.
 
 Recommended: 1(b), 2(a), 3(a), 4 as written, 5 as written.
+
+## Decision (2026-12-29)
+
+The person took all five recommended choices: 1(b), 2(a), 3(a), 4 as written (the setting stays off until 2302 is merged, and the cgroup test 2326 is covered by the limits test of the build) and 5 as written. The build is ticket 2300, behind the setting Run each Dev session in its own container; its page is `docs/manual/session-containers.md`.
 
 ## What 5b must do before it builds
 

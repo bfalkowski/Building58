@@ -115,6 +115,10 @@ function endJob(id, pid) { send({ op: 'end', id, pid }); return knows('end'); }
 function spawn(opts, handlers) {
   if (!ready || !conn || conn.destroyed) return null;
   sessions.set(opts.id, { handlers });
+  if (opts.container && !(hostVersion >= host.CONTAINER_VERSION)) {
+    setImmediate(() => { sessions.delete(opts.id); handlers.out(Buffer.from('\r\nThis session was to run in a container, and the session host speaks version ' + hostVersion + ' of its messages, from before containers. Stop and start the office to use the new host. The session did not start.\r\n')); handlers.exit(1, null); });
+    return io(opts.id);
+  }
   send(Object.assign({ op: 'spawn' }, opts));
   return io(opts.id);
 }

@@ -91,6 +91,7 @@ const ENABLED = process.env.RELAY_TERMINAL === '1';
 const CLAUDE = process.env.CLAUDE_CMD || 'claude';
 import * as priority from './priority.ts';
 import * as sessionCgroup from './session-cgroup.ts';
+import * as sessionContainer from './session-container.ts';
 const HOOK_KEY = 'sessions-use-their-token';
 const KEEP = 256 * 1024;
 const desks = () => config.get('desks');
@@ -537,8 +538,9 @@ function start(channel, body, ctx, onExit?, own?): any {
     }, !!config.get('sessionKeys'));
     if (own && own.round) { delete env.GAMES_REPO; delete env.GAMES_HOME; }
     const cmd = priority.lowered(role, own && own.round ? seatBoundary.wrap([CLAUDE].concat(args), { seatDir: cwd, sessionId, stateDir: stateModule.dir() }) : [CLAUDE].concat(args));
-    const cgroup = sessionCgroup.limitsOf(config.get);
-    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
+    const container = sessionContainer.limitsOf(config.get, role);
+    const cgroup = container ? null : sessionCgroup.limitsOf(config.get);
+    t.io = link.spawn(Object.assign({ id, cwd, env, cmd, cols, rows, meta: { channel, sessionId, token, cwd } }, cgroup ? { cgroup } : {}, container ? { container, common: sessionContainer.commonOf(cwd) } : {}), { out: emitOut, exit: ended, limit: (why) => { for (const fn of hooks.sessionCgroup.fns) fn(channel, id, { kind: 'none', why }); } });
   }
   if (lead && (!kept || kept.owesBrief || (!resume && !adopted))) briefLead(channel, t);
   saveSessions();

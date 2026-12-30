@@ -91,6 +91,10 @@ must print nothing.
 an installed release, checks in a real cluster that a direct request from the room fails, the same request through the egress proxy to an
 allowed host succeeds, and a pod of another namespace cannot reach the room or Postgres. It needs a cluster that enforces NetworkPolicy.
 
+## The start helper in a pod
+
+The chart has the `sessions` service of `compose.yaml` (the start helper of `docs/manual/session-containers.md`), with its volumes `shared`, `helper` and `holders`, so the chart and the compose file keep the same parts. A pod has no container runtime socket, and this chart gives it none, so the helper runs idle and refuses every request with that reason. The setting **Run each Dev session in its own container** then does nothing useful on Kubernetes: a Dev session that asks for a container does not start, and says why. It never runs outside one. Sessions as pods are a later part (`docs/design/session-containers.md`, How it maps to Kubernetes). A network policy lets nothing reach or leave the helper's pod.
+
 ## Update and rollback in a pod
 
 Update works as in compose: it pulls new relay code into the Building58 volume (`/home/node/building58`, the `building58` claim) and

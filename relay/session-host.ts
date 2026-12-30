@@ -64,6 +64,12 @@
 //                  and every program it starts run in their own cgroup, end together, and an exit says oom: { memoryMb } when
 //                  the system ended them for memory. With no cgroup, or one that cannot be made, the session runs as before and
 //                  says so in its output. An older host ignores the field, so VERSION stays.
+//                  A spawn may carry container: { memoryMb, cpus, cpuWeight } (VERSION 5, relay/session-container.ts): the session runs in its own
+//                  container, started by the start helper (ROOM_SESSION_HELPER_SOCKET), with its pty holder inside it. The host dials the
+//                  holder's socket in ROOM_SESSION_HOLDERS and speaks the same frames. It never starts the session outside a container
+//                  when it was asked for one: with no helper, a refusal or no holder socket in CONTAINER_START_MS the session ends with
+//                  exit code 1 and says why. The host stops the container (and its network) when the session ends and when the host
+//                  ends. A container's pids are not this host's, so jobs, signals by pid and the memory-kill note do not apply to it.
 //                  { op: 'end', id, pid }  ends one job of that session (relay/jobs.ts), and only a job, never the session
 //                  { op: 'handoff' }  from the supervisor, never the relay: hand every session to a new host. The reply is
 //                  { op: 'handoff', ok, why, socket, pid, count }. { op: 'adopt', ... }, { op: 'commit' } and { op: 'watch' }
@@ -82,16 +88,19 @@ import path from 'path';
 import * as jobs from './jobs.ts';
 import * as sessionUser from './session-user.ts';
 import * as cgroups from './session-cgroup.ts';
+import * as containers from './session-container.ts';
 
 const KEEP = 256 * 1024;
 const BRIDGE = path.join(import.meta.dirname, 'pty-bridge.py');
 const HOLDER = path.join(import.meta.dirname, 'pty-holder.py');
 const ENDING = 3000;
 const HANDOFF_ACK_MS = 5000;
-const VERSION = 4;
+const VERSION = 5;
+const CONTAINER_VERSION = 5;
+const CONTAINER_START_MS = 60000;
 const OPS = { list: 1, spawn: 1, write: 1, resize: 1, hangup: 1, kill: 1, end: 3, handoff: 4, adopt: 4, commit: 4, watch: 4 };
 const HEAD = 5;
-const CODE = ['session-host.ts', 'jobs.ts', 'session-user.ts', 'session-cgroup.ts', 'pty-holder.py'];
+const CODE = ['session-host.ts', 'jobs.ts', 'session-user.ts', 'session-cgroup.ts', 'session-container.ts', 'pty-holder.py'];
 
 const ackMs = () => (Number(process.env.RELAY_HOST_HANDOFF_MS) > 0 ? Number(process.env.RELAY_HOST_HANDOFF_MS) : HANDOFF_ACK_MS);
 const frame = (kind, payload?) => { const body = payload === undefined ? Buffer.alloc(0) : Buffer.isBuffer(payload) ? payload : Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload)); const h = Buffer.alloc(HEAD); h.write(kind, 0, 'latin1'); h.writeUInt32BE(body.length, 1); return Buffer.concat([h, body]); };
@@ -157,10 +166,12 @@ function serve(socket) {
   function finish(s, code) {
     if (s.exited) return;
     s.exited = true; s.code = code;
+    if (s.ct) halt(s);
     const oom = ended(s);
     if (client && !client.destroyed && !handing) { send(Object.assign({ op: 'exit', id: s.id, code }, oom ? { oom } : {})); drop(s); }
   }
   const say = (s, text) => out(s, Buffer.from(text));
+  const halt = (s) => { const helper = containers.helperOf(); return helper ? containers.call(helper, { op: 'stop', id: s.id }, 20000) : Promise.resolve(null); };
   function ended(s) {
     if (s.oom) return s.oom;
     if (!s.cg) return null;
@@ -192,7 +203,7 @@ function serve(socket) {
       holderLink(conn, (kind, payload) => {
         if (kind === 'T') {
           const info = JSON.parse(payload.toString());
-          s.pid = info.pid; s.child = { pid: info.pid, kill: (sig) => holderSend(s, 'S', { signal: os.constants.signals[sig || 'SIGTERM'] }) };
+          s.pid = s.ct ? null : info.pid; s.child = { pid: info.pid, kill: (sig) => holderSend(s, 'S', { signal: os.constants.signals[sig || 'SIGTERM'] }) };
           if (s.conn && s.conn !== conn) s.conn.destroy();
           s.conn = conn; s.attached = true; settled = true; resolve();
         } else if (kind === 'N') fail(new Error('the holder serves a newer host'));
@@ -211,8 +222,25 @@ function serve(socket) {
     if (s.conn && !s.conn.destroyed) s.conn.write(f); else if (!s.attached && !s.exited) s.early.push(f);
   }
 
+  function startInContainer(m) {
+    const helper = containers.helperOf(), holders = containers.holdersOf();
+    const s: any = { id: m.id, meta: m.meta, cols: m.cols, rows: m.rows, sock: holders ? containers.holderSock(holders, m.id) : null, holder: null, out: [], outSize: 0, offset: 0, exited: false, code: null, conn: null, attached: false, early: [], child: null, cg: null, ct: true };
+    sessions.set(m.id, s);
+    const refuse = (why) => { say(s, '\r\nCould not start the container: ' + why + '\r\n'); send({ op: 'limit', id: m.id, why: 'container: ' + why }); finish(s, 1); };
+    if (!helper || !holders) { refuse('this room has no start helper (ROOM_SESSION_HELPER_SOCKET and ROOM_SESSION_HOLDERS), so the session does not run outside a container.'); return; }
+    const until = Date.now() + CONTAINER_START_MS;
+    containers.call(helper, containers.requestOf(m), CONTAINER_START_MS).then(async (r) => {
+      if (!r.ok) throw new Error(r.why || 'the helper refused');
+      const probe = await dial(s.sock, until, () => (s.exited ? 'the session ended' : null));
+      probe.destroy();
+      await attach(s, 1, 0);
+      for (const f of s.early.splice(0)) s.conn.write(f);
+    }).catch((err) => { halt(s); if (!s.exited) refuse(err.message); });
+  }
+
   function start(m) {
     if (sessions.has(m.id)) return;
+    if (m.container) { startInContainer(m); return; }
     const run = sessionUser.launch(['python3', BRIDGE, String(m.cols), String(m.rows)].concat(m.cmd), m.env);
     const note: any = { late: [] };
     const cg = place(m, note);
@@ -253,11 +281,11 @@ function serve(socket) {
     else if (m.op === 'write') holderSend(s, 'W', Buffer.from(String(m.data), 'base64'));
     else if (m.op === 'resize') { s.cols = m.cols; s.rows = m.rows; holderSend(s, 'R', m.cols + ' ' + m.rows); }
     else if (m.op === 'hangup') holderSend(s, 'H');
-    else if (m.op === 'end') jobs.endIn(s, Number(m.pid), () => {});
+    else if (m.op === 'end') { if (!s.ct) jobs.endIn(s, Number(m.pid), () => {}); }
     else if (m.op === 'kill') holderSend(s, 'S', { signal: os.constants.signals[m.signal || 'SIGTERM'] || 15 });
   }
 
-  jobs.watch(() => [...sessions.values()].filter((s) => !s.exited), (s, j) => { s.jobs = j; send({ op: 'jobs', id: s.id, count: j.count, since: j.since, stuck: j.stuck }); });
+  jobs.watch(() => [...sessions.values()].filter((s) => !s.exited && !s.ct), (s, j) => { s.jobs = j; send({ op: 'jobs', id: s.id, count: j.count, since: j.since, stuck: j.stuck }); });
 
   function probe(sock, until) {
     return dial(sock, until).then((c) => new Promise<void>((resolve, reject) => {
@@ -270,11 +298,11 @@ function serve(socket) {
   function adopt(m, conn) {
     if (!adopting || incoming || !Array.isArray(m.sessions)) { tell(conn, { op: 'nak', why: 'this host takes no sessions' }); return; }
     const list = m.sessions;
-    const bad = list.find((x) => !x || typeof x.id !== 'string' || typeof x.sock !== 'string' || path.dirname(x.sock) !== folder);
+    const bad = list.find((x) => !x || typeof x.id !== 'string' || typeof x.sock !== 'string' || (x.ct ? path.dirname(path.dirname(x.sock)) !== containers.holdersOf() : path.dirname(x.sock) !== folder));
     if (bad) { tell(conn, { op: 'nak', why: 'a session in the snapshot is not one of this folder\'s' }); return; }
     incoming = { epoch: Number(m.epoch) || 1, sessions: list.map((x) => {
       const buf = Buffer.from(String(x.out || ''), 'base64');
-      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, cg: typeof x.cg === 'string' ? x.cg : null, snap: x };
+      return { id: x.id, meta: x.meta, cols: x.cols, rows: x.rows, sock: x.sock, out: buf.length ? [buf] : [], outSize: buf.length, offset: Number(x.offset) || 0, exited: !!x.exited, code: x.exited ? x.code : null, conn: null, attached: false, early: [], child: null, cg: typeof x.cg === 'string' ? x.cg : null, ct: !!x.ct, snap: x };
     }) };
     const until = Date.now() + ackMs();
     Promise.all(incoming.sessions.filter((s) => !s.snap.exited).map((s) => probe(s.sock, until))).then(
@@ -320,7 +348,7 @@ function serve(socket) {
       const phase = (what) => withLimit(Promise.race([what, new Promise((_, no) => child.once('exit', () => no(new Error(exitedEarly))))]), limit, 'no answer from the new host within ' + limit + ' ms');
       link = await phase(dial(newSocket, Date.now() + limit, () => exitedEarly));
       const reader = lines(link);
-      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code, cg: s.cg || null })) }) + '\n');
+      link.write(JSON.stringify({ op: 'adopt', epoch: next, sessions: snapshot.map((s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, out: Buffer.concat(s.out).toString('base64'), offset: s.offset, sock: s.sock, exited: s.exited, code: s.code, cg: s.cg || null, ct: !!s.ct })) }) + '\n');
       const answer = async () => { for (;;) { const m = await reader.next(); if (m.op === 'ack' || m.op === 'nak' || m.op === 'done') return m; } };
       const ack = await phase(answer());
       if (ack.op !== 'ack') throw new Error(ack.op === 'nak' ? 'the new host refused: ' + ack.why : 'the new host answered ' + ack.op);
@@ -356,7 +384,11 @@ function serve(socket) {
       if (watcher === conn) { watcher = null; end(); }
     });
   });
-  server.listen(socket, () => { fs.chmodSync(socket, 0o600); process.stdout.write('ready\n'); });
+  server.listen(socket, () => {
+    fs.chmodSync(socket, 0o600);
+    const swept = !adopting && containers.helperOf() ? containers.call(containers.helperOf(), { op: 'sweep', keep: [] }, 30000) : Promise.resolve(null);
+    swept.then(() => process.stdout.write('ready\n'));
+  });
 
   let ending = false;
   function end() {
@@ -373,7 +405,7 @@ function serve(socket) {
       for (const s of sessions.values()) if (s.cg) { cgroups.stop(s.cg, s.id); cgroups.sweep(s.cg); }
       clearInterval(timer);
       quiet(() => fs.rmSync(folder, { recursive: true, force: true }));
-      process.exit(0);
+      Promise.allSettled([...sessions.values()].filter((s) => s.ct).map(halt)).then(() => process.exit(0));
     }, 50);
   }
   if (!adopting) { process.stdin.on('end', end); process.stdin.on('error', end); process.stdin.resume(); }
@@ -436,4 +468,4 @@ function codeOnDisk(dir?) {
 
 if (import.meta.main) serve(process.argv[2]);
 
-export { launch, codeOnDisk, VERSION, OPS, HANDOFF_ACK_MS };
+export { launch, codeOnDisk, VERSION, CONTAINER_VERSION, OPS, HANDOFF_ACK_MS };

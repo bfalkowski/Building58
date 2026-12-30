@@ -76,9 +76,12 @@ spec:
             - {name: building58, mountPath: /home/node/building58}
             - {name: state, mountPath: /home/node/.office-world}
             - {name: claude, mountPath: /home/node/.claude}
+            - {name: shared, mountPath: /home/node/shared}
+            - {name: helper, mountPath: /run/session-helper}
+            - {name: holders, mountPath: /run/session-holders}
             - {name: repos, mountPath: /home/node/repos}
       volumes:
-        {{- range $v := list "egress" "building58" "state" "claude" "repos" }}
+        {{- range $v := list "egress" "building58" "state" "claude" "repos" "shared" "helper" "holders" }}
         - name: {{ $v }}
           persistentVolumeClaim:
             claimName: {{ $v }}
