@@ -30,6 +30,7 @@
 //   POST /pause/test-notification  the person only: sends one test push and answers { ok, message }
 //   GET /pause/test-notification   the person only: answers { ok, set, name, host, onEgress, ignored, tested } for Settings (alert.status), never the topic or token
 //   onPause(fn) / onResume(fn)  fn(state) runs after a pause starts; fn(state, heldMs) after it ends
+import path from 'path';
 import * as state from './state.ts';
 import * as files from './store.ts';
 import * as plan from './pause-plan.ts';
@@ -42,6 +43,7 @@ import * as jamsModule from './jams.ts';
 import * as config from './config.ts';
 import * as waits from './waits.ts';
 import * as incidents from './incidents.ts';
+const TICKET = path.join(import.meta.dirname, 'ticket.ts');
 
 const FILE = state.file('pause.json', 'RELAY_PAUSE_FILE');
 const MAX_WAIT = 24 * 60 * 60 * 1000;
@@ -141,7 +143,7 @@ function managerPause(body, channel) {
   if (!why) return { status: 400, body: { ok: false, error: 'bad_param', message: 'Say why: what you saw, in one line.' } };
   if (saved.on) return { status: 409, body: { ok: false, error: 'already_paused', message: 'The room is already paused. ' + reasonOf(saved.on) } };
   const past = incidents.pastCount(channel);
-  if (past.total > 0 && !PAST_PAUSES.test(why)) return { status: 400, body: { ok: false, error: 'past_pauses', message: 'The manager has paused the room ' + past.total + ' time' + (past.total === 1 ? '' : 's') + ' before. Read bun relay/ticket.ts incidents pauses, then say in --why what the past pauses taught you (for example "past pauses: 2 of 3 judged needed, and this is like the first").' } };
+  if (past.total > 0 && !PAST_PAUSES.test(why)) return { status: 400, body: { ok: false, error: 'past_pauses', message: 'The manager has paused the room ' + past.total + ' time' + (past.total === 1 ? '' : 's') + ' before. Read bun ' + TICKET + ' incidents pauses, then say in --why what the past pauses taught you (for example "past pauses: 2 of 3 judged needed, and this is like the first").' } };
   const now = Date.now(), today = saved.managerAt.filter((x) => now - x < DAY);
   if (today.length >= MANAGER_PER_DAY) return { status: 429, body: { ok: false, error: 'limit', message: 'The manager paused the room ' + today.length + ' times in the last day already (the most is ' + MANAGER_PER_DAY + '). The rest is the person\'s.' } };
   return pause({ why: 'manager', past, reason: why, evidence: body && body.evidence, by: 'the manager' }, channel);
@@ -181,7 +183,7 @@ async function handle(req, res, channel, rest, ctx) {
     if (!ctx.agent || ctx.agent.role !== 'manager' || ctx.agent.lead) { ctx.problem(res, 403, 'manager_only', 'Only the manager writes a retro on a pause. The person answers on Needs you.'); return true; }
     const body = await ctx.readJson(req) || {};
     if (!incidents.NEEDED.includes(body.needed)) { ctx.problem(res, 400, 'bad_param', '"needed" is yes, partly or no.'); return true; }
-    if (!incidents.retroPause(channel, String(body.id || ''), { needed: body.needed, why: body.why })) { ctx.problem(res, 404, 'gone', 'No resumed pause has that id. Read bun relay/ticket.ts incidents pauses.'); return true; }
+    if (!incidents.retroPause(channel, String(body.id || ''), { needed: body.needed, why: body.why })) { ctx.problem(res, 404, 'gone', 'No resumed pause has that id. Read bun ' + TICKET + ' incidents pauses.'); return true; }
     ctx.send(res, 200, { ok: true, message: 'Kept beside the person\'s verdict, which counts when they differ.' });
     return true;
   }

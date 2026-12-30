@@ -380,10 +380,11 @@ async function ticketOf(channel, pr) {
   if (!t || (on.at && t.createdAt && on.at !== t.createdAt)) return null;
   return cleanTicket(t);
 }
+const TICKET_CLI = path.join(import.meta.dirname, 'ticket.ts');
 const cleanTicket = (t) => ({ id: oneLine(t.id, 40), title: oneLine(t.title, 200), body: keepLines(t.body, MAX_TICKET_TEXT).trim() });
 async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Piece[], set?: string) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit }), top, ask, sink, set); });
+  return fitPrompt(ticket, (limit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, cli: TICKET_CLI }), top, ask, sink, set); });
 }
 function fitPrompt(ticket, build) {
   let limit = 3000, typed = build(limit);
@@ -395,7 +396,7 @@ function fitPrompt(ticket, build) {
 }
 async function readBlockOf(channel, pr, commit) {
   const ticket = await ticketOf(channel, pr).catch(() => null);
-  return pageScript('reviews.js').readBlock({ ticket, head: commit });
+  return pageScript('reviews.js').readBlock({ ticket, head: commit, cli: TICKET_CLI });
 }
 function noteReviewer(channel, pr, id, by) {
   const task = tasks.list(channel).find((x) => x.ticket && (x.pr === pr || x.history.some((h) => h.type === 'pr' && h.pr === pr)));
