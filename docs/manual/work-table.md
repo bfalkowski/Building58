@@ -38,7 +38,7 @@ Every 5 minutes Autopilot looks again at each task in Waiting on you whose reaso
 | Reason | Goes back when |
 | --- | --- |
 | `stalled` | the Dev pushed, a review posted, or the stall waited on a red main and main is green |
-| `ci-red` | a newer head is green or in CI, or the same head is green now (a rerun turned it green); a same head that is red, running or has no checks stays |
+| `ci-red` | a newer head is green or in CI, or the same head is green now (a rerun turned it green); a same head that is running or has no checks stays; a red head clears when its Dev is not running, so Autopilot brings the Dev back, unless the person stopped the Dev after the hand-over |
 | `conflict-dropped` | the PR no longer conflicts with main |
 | `dev-gone` | its Dev is running again |
 | `work-left-out` | the checkout has no change to a tracked file and nothing unpushed |

@@ -30,6 +30,7 @@
 //   stop-hook-lost        a Dev ends its turn while the relay restarts and its Stop hook is lost: the relay still shows it as working, and its screen shows the idle prompt (ticket 1968, part 3)
 //   pr-behind-main        a PR with a merge verdict is behind main again after each update, 3 to 27 times (the cap of 20 hands it over)
 //   handed-ci-red         a task is handed over for CI that failed on its reviewed commit; 3 to 8 minutes later a newer commit is in CI, or the same commit is green after a rerun (tickets 2116, 2359)
+//   handed-ci-red-dev-ends a task is handed over for red CI while its Dev runs; 3 to 8 minutes later the Dev's session ends and the check is still red (ticket 2361)
 //   handed-uncommitted    a task is handed over for an uncommitted checkout; 3 to 8 minutes later the Dev pushed, or only a scratch file is left (2116)
 //   handed-stalled-main   a task is handed over for "nothing moved it" while main was red; 3 to 8 minutes later main is green (2116)
 //   handed-update-stuck   a task is handed over because GitHub's update with main never changed the head; 3 to 8 minutes later the PR is not behind main (2131)
@@ -57,7 +58,7 @@ import * as swarmPlan from '../swarm-plan.ts';
 import * as turnEnded from '../turn-ended.ts';
 import { fakeClock } from './fake-clock.ts';
 
-const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'triage-mixed', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed', 'handed-exhibit', 'handed-review-unlisted'];
+const FAULTS = ['dev-ends-no-pr', 'filter-excludes-all', 'main-red-unknown', 'protected-file-pr', 'dev-says-blocked', 'main-red-known-flaky', 'triage-not-approved', 'triage-mixed', 'pm-never-answers', 'relay-restarts', 'push-refused', 'pr-behind-main', 'main-red-one-test', 'main-red-fix-held', 'stop-hook-lost', 'handed-ci-red', 'handed-ci-red-dev-ends', 'handed-uncommitted', 'handed-stalled-main', 'handed-update-stuck', 'handed-update-failed', 'handed-update-workflow', 'handed-main-kept-moving', 'handed-queue-removed', 'handed-merge-failed', 'handed-exhibit', 'handed-review-unlisted'];
 const LIMIT_MIN = 30;
 const MINUTE = 60000;
 const TURN_EVERY = 4 * MINUTE;
@@ -85,6 +86,7 @@ const before2044: Rules = { ...realRules, swarm: null };
 const before2060: Rules = { ...realRules, canStart: null };
 const before1968: Rules = { ...realRules, idleFound: null };
 const before2116: Rules = { ...realRules, handedStillHolds: null };
+const before2361: Rules = { ...realRules, handedStillHolds: (a) => (a.reason === 'ci-red' && autopilot.ciOf(a.pr.statusCheckRollup) === 'red' ? null : autopilot.handedStillHolds(a)) };
 const before2187: Rules = { ...realRules, quiet: null };
 const PASS_EVERY = 5;
 const IDLE_SCREEN = '❯';
@@ -186,12 +188,12 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       room.downUntil = clock.now() + RESTART_MIN * MINUTE;
       return true;
     }
-    if (kind === 'handed-ci-red' || kind === 'handed-uncommitted' || kind === 'handed-stalled-main' || kind === 'handed-update-stuck' || kind === 'handed-update-failed' || kind === 'handed-update-workflow' || kind === 'handed-main-kept-moving' || kind === 'handed-queue-removed' || kind === 'handed-merge-failed' || kind === 'handed-exhibit' || kind === 'handed-review-unlisted') {
-      const k = open.find((x) => x.pr && !x.handed && !x.protectedFile && !x.behind);
+    if (kind === 'handed-ci-red' || kind === 'handed-ci-red-dev-ends' || kind === 'handed-uncommitted' || kind === 'handed-stalled-main' || kind === 'handed-update-stuck' || kind === 'handed-update-failed' || kind === 'handed-update-workflow' || kind === 'handed-main-kept-moving' || kind === 'handed-queue-removed' || kind === 'handed-merge-failed' || kind === 'handed-exhibit' || kind === 'handed-review-unlisted') {
+      const k = open.find((x) => x.pr && !x.handed && !x.protectedFile && !x.behind && (!['handed-ci-red', 'handed-ci-red-dev-ends'].includes(kind) || x.devAlive));
       if (!k) return false;
       const endAt = clock.now() + (3 + Math.floor(rng() * 6)) * MINUTE, head = k.pr.headRefOid;
       const base = { kind, endAt, ended: false, held: 0, missed: 0, head };
-      if (kind === 'handed-ci-red') { k.pr = { ...k.pr, statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }] }; k.handed = { ...base, reason: 'ci-red', why: 'CI failed on the reviewed commit.' }; }
+      if (kind === 'handed-ci-red' || kind === 'handed-ci-red-dev-ends') { k.pr = { ...k.pr, statusCheckRollup: [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }] }; k.handed = { ...base, reason: 'ci-red', why: 'CI failed on the reviewed commit.' }; }
       if (kind === 'handed-uncommitted') k.handed = { ...base, reason: 'work-left-out', why: 'Its Dev stopped, but its checkout has uncommitted changes, so the PR does not hold all its work.', checkout: 'dirty' };
       if (kind === 'handed-stalled-main') k.handed = { ...base, reason: 'stalled', why: 'Nothing moved it for 30 minutes (Waiting: main is red (CI https://github.com/o/r/actions/runs/1)).', main: 'red' };
       if (kind.startsWith('handed-update-')) { k.pr = { ...k.pr, mergeStateStatus: 'BEHIND' }; k.handed = { ...base, reason: kind.replace('handed-', ''), why: 'GitHub did not update the PR with main.' }; }
@@ -250,6 +252,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
       if (!h.ended && now >= h.endAt) {
         h.ended = true;
         if (h.kind === 'handed-ci-red') { const same = rng() < 0.3, ok = rng() < 0.5; k.pr = { ...k.pr, headRefOid: same ? h.head : h.head + 'n', statusCheckRollup: same || ok ? green(now) : [] }; }
+        if (h.kind === 'handed-ci-red-dev-ends') k.devAlive = false;
         if (h.kind === 'handed-uncommitted') h.checkout = 'clean';
         if (h.kind === 'handed-exhibit') h.exhibit = { verdict: 'meets_policy', commit: h.head };
         if (h.kind === 'handed-review-unlisted') h.review = 'merge';
@@ -258,7 +261,7 @@ function runRoom({ seed = 1, kinds = FAULTS, minutes = 480, rules = realRules, o
         if (h.kind === 'handed-queue-removed' || h.kind === 'handed-merge-failed') k.pr = { ...k.pr, headRefOid: h.head + 'n', mergeStateStatus: 'CLEAN', statusCheckRollup: rng() < 0.5 ? green(now) : [] };
         if (h.kind.startsWith('handed-update-')) k.pr = { ...k.pr, headRefOid: h.head + 'n', mergeStateStatus: 'CLEAN' };
       }
-      const why = rules.handedStillHolds ? rules.handedStillHolds({ reason: h.reason, head: h.head, pr: { ...k.pr, url: 'https://github.com/o/r/pull/' + k.ticket }, devRunning: false, review: h.review || null, why: h.why, main: h.main || null, checkout: h.checkout || null, exhibit: h.exhibit || null }) : null;
+      const why = rules.handedStillHolds ? rules.handedStillHolds({ reason: h.reason, head: h.head, pr: { ...k.pr, url: 'https://github.com/o/r/pull/' + k.ticket }, devRunning: k.devAlive, review: h.review || null, why: h.why, main: h.main || null, checkout: h.checkout || null, exhibit: h.exhibit || null }) : null;
       if (why) {
         if (!h.ended) earlyRelease.add(k.ticket);
         k.handed = null; k.pr = { ...k.pr, statusCheckRollup: green(now) }; k.verdict = null; k.verdictAt = now + 2 * MINUTE; moved(k);
@@ -420,5 +423,5 @@ function gapsCheck(broken, listed) {
   return { unlisted: broken.filter((k) => !known.includes(k)), fixed: known.filter((k) => !broken.includes(k)) };
 }
 
-export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, before2116, before2187, FAULTS, LIMIT_MIN };
+export { gapsCheck, runRoom, describe, scheduleOf, realRules, before1909, before1925, before2044, before2060, before1968, before2116, before2361, before2187, FAULTS, LIMIT_MIN };
 export type { Rules };

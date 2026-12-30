@@ -13,7 +13,6 @@ const ghDir = path.join(dir, 'gh');
 fs.mkdirSync(ghDir);
 const CH = 'room', PR = 'https://github.com/acme/widgets/pull/7';
 const OLD = 'a'.repeat(40), NEW = 'b'.repeat(40);
-const RED = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'FAILURE' }];
 Object.assign(process.env, { RELAY_STATE_DIR: dir, GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_GH_FRESH_MS: '0' });
 const handedAt = '2026-12-04T10:00:00.000Z';
 const handed = (extra?) => ({ verdicts: [], conflictAt: null, handedOver: 'CI failed on the reviewed commit.', handedOverAt: handedAt, handedOverHead: OLD, handedReason: 'ci-red', ...extra });
@@ -30,8 +29,8 @@ const task = () => tasks.list(CH)[0];
 const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'autopilot.json'), 'utf8'))[CH];
 const moves = () => task().history.filter((h) => h.type === 'moved');
 
-test('a PR handed over for red CI stays with the person while the head is the same or CI is not green', async () => {
-  for (const [head, rollup] of [[OLD, RED], [NEW, RED], [OLD, []]]) {
+test('a PR handed over for red CI stays with the person while the head is the same and CI has no check', async () => {
+  for (const [head, rollup] of [[OLD, []]]) {
     answer(head, rollup);
     await autopilot.look(CH);
     assert.strictEqual(task().state, 'waiting_on_you', head.slice(0, 1) + ' ' + JSON.stringify(rollup));

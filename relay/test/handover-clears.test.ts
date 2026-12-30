@@ -20,12 +20,21 @@ test('stalled clears when a review was posted since, with no push', () => {
 test('ci-red clears when CI is green on a newer head, not on the same head or a red one', () => {
   assert.match(check('ci-red', pr({ headRefOid: NEW })), /^CI is green on bbbbbbb/);
   assert.match(check('ci-red', pr()), /^CI is green on aaaaaaa, the same commit that failed: it is green now$/, 'the same commit, green after a rerun');
-  for (const [what, rollup] of [['red', red], ['running', [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '' }]], ['no checks', []]] as any[]) assert.strictEqual(check('ci-red', pr({ statusCheckRollup: rollup })), null, 'the same commit, ' + what);
+  for (const [what, rollup] of [['red', red], ['running', [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '' }]], ['no checks', []]] as any[]) assert.strictEqual(check('ci-red', pr({ statusCheckRollup: rollup }), { devRunning: true }), null, 'the same commit, ' + what + ', the Dev runs');
   assert.strictEqual(check('ci-red', pr({ state: 'CLOSED' })), null, 'closed');
   assert.strictEqual(check('ci-red', pr(), { head: null }), null, 'no recorded head, so no same commit to compare');
-  assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: red })), null);
+  assert.strictEqual(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: red }), { devRunning: true }), null);
   assert.match(check('ci-red', pr({ headRefOid: NEW, statusCheckRollup: [] })), /^CI is running on bbbbbbb, a newer commit than the one that failed$/, 'a newer commit in CI');
   assert.strictEqual(check('ci-red', pr({ headRefOid: OLD, statusCheckRollup: [] })), null, 'the same commit, CI running again');
+});
+test('2361: ci-red with a red check on the head clears when the Dev is gone, not while it runs or after the person stopped it', () => {
+  for (const [what, extra] of [['the same head', {}], ['a newer head', { headRefOid: NEW }]] as any[]) {
+    assert.match(check('ci-red', pr({ ...extra, statusCheckRollup: red })), /^CI is red on [ab]{1}\w{6} and its Dev is not running, so its Dev is brought back to fix it$/, what);
+    assert.strictEqual(check('ci-red', pr({ ...extra, statusCheckRollup: red }), { devRunning: true }), null, what + ', the Dev runs');
+    assert.strictEqual(check('ci-red', pr({ ...extra, statusCheckRollup: red }), { stopped: true }), null, what + ', the person stopped the Dev');
+  }
+  assert.strictEqual(check('ci-red', pr({ statusCheckRollup: [] })), null, 'no check on the same head stays');
+  assert.match(check('ci-red', pr(), { stopped: true }), /green now/, 'a stop does not hold back a green commit');
 });
 test('conflict-dropped clears when the conflict is gone', () => {
   assert.match(check('conflict-dropped', pr()), /^PR 7 no longer conflicts with main$/);
