@@ -317,8 +317,8 @@ async function giveVerdict(channel, agent, kind) {
 }
 const gateKey = (pr, id) => 'gate ' + pr + ' ' + id;
 const GATE_KEEP = 12 * 60 * 60 * 1000;
-function askGate(channel, pr, v, f) {
-  const text = roundGate.askText(tickets.CLI, pr, f, v.gate.round);
+function askGate(channel, pr, v, f, again?) {
+  const text = (again ? 'Asked again: no answer in ' + roundGate.GATE_MINUTES + ' minutes. ' : '') + roundGate.askText(tickets.CLI, pr, f, v.gate.round);
   const to = f.tag === 'functional' ? pmCheckModule.seat(channel) : { lead: true };
   if (!to) return;
   delivery.save(channel, Object.assign({ key: gateKey(pr, f.id), text, expiresAt: Date.now() + GATE_KEEP }, to.lead ? { to: 'lead' } : { terminal: to.id, sessionId: to.sessionId }));
@@ -336,12 +336,30 @@ async function openGate(channel, pr, v) {
   for (const f of findings) askGate(channel, pr, v, f);
   note(channel, 'Round ' + round + ' of PR ' + number(pr) + ' is gated: ' + findings.length + (findings.length === 1 ? ' finding goes' : ' findings go') + ' to the Lead or the PM.');
 }
+function chaseLead(channel, pr, v, open) {
+  const g = v.gate, now = Date.now(), step = roundGate.chaseStep(g, open, now);
+  if (step === 'repeat') {
+    for (const o of open.filter((x) => x.to === 'lead')) askGate(channel, pr, v, g.findings.find((f) => f.id === o.id), true);
+    g.repeatedAt = now; save();
+    note(channel, 'The Lead has not answered the gate on PR ' + number(pr) + ' in ' + roundGate.GATE_MINUTES + ' minutes, so it is asked once more.');
+  }
+  if (step !== 'test') return;
+  const lead = terminal.leadOf(channel), problem = lead && terminal.notSafeToType(lead), head = 'The Lead has not answered the gate on PR ' + number(pr) + ' after a second ask';
+  if (!lead) { g.freshAt = now; save(); note(channel, head + ', and no Lead is running.'); return; }
+  if (!problem || !roundGate.DEAD.includes(problem)) {
+    if (!g.liveNoted) { g.liveNoted = true; save(); note(channel, head + '. Its terminal is not dead (' + (problem || 'ready') + '), so it is tested again.'); }
+    return;
+  }
+  if (!terminal.replaceLead(channel, ctx)) return;
+  g.freshAt = now; save();
+  note(channel, head + ', and its terminal did not take input (' + problem + '), so it is brought back fresh.');
+}
 function settleGates(channel) {
   for (const [pr, rec] of Object.entries(chOf(channel).prs)) {
     const v = rec.verdicts.filter((x) => x.posted).slice(-1)[0];
     if (!v || !v.gate || v.gate.settled || v.kind !== 'fix') continue;
     const g = gateOfVerdict(v, Date.now());
-    if (g.open.length) { for (const o of g.open.filter((x) => !v.gate.asked[x.id])) askGate(channel, pr, v, v.gate.findings.find((f) => f.id === o.id)); continue; }
+    if (g.open.length) { for (const o of g.open.filter((x) => !v.gate.asked[x.id])) askGate(channel, pr, v, v.gate.findings.find((f) => f.id === o.id)); chaseLead(channel, pr, v, g.open); continue; }
     v.gate.settled = true; save();
     for (const f of v.gate.findings) delivery.drop(channel, gateKey(pr, f.id));
     holdPushes(channel);

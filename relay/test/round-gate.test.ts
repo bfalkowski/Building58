@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync, execFile } from 'child_process';
-import { gateOf, findingsOf, GATE_MINUTES } from '../round-gate.ts';
+import { gateOf, chaseStep, findingsOf, GATE_MINUTES } from '../round-gate.ts';
 import { sameOwnChanges, noteMerge, roundsLine } from '../main-merge.ts';
 
 const F = [{ id: 'a', tag: 'technical' }, { id: 'b', tag: 'functional' }];
@@ -72,4 +72,17 @@ test('a blocking finding on a removed test goes back to the Dev in rounds 1 and 
   }
   const r3 = gateOf({ round: 3, findings: found, answers: {}, askedAt: 0, now: 99 * 60000 });
   assert.deepStrictEqual([r3.open, r3.mergeReady], [[{ id: 'f1', to: 'lead' }], false], 'blocking stays open for the Lead, even after 10 minutes');
+});
+
+test('a silent Lead is asked once more after the gate minutes, then its terminal is tested once, and a technical finding never waits on the PM', () => {
+  const MIN = 60000, now = 100 * MIN;
+  const gate = (o) => Object.assign({ askedAt: now - 5 * MIN }, o);
+  const lead = [{ id: 'f1', to: 'lead' }], pm = [{ id: 'f2', to: 'pm' }];
+  assert.strictEqual(chaseStep(gate({}), lead, now), null, 'control: 5 minutes is too early');
+  assert.strictEqual(chaseStep(gate({ askedAt: now - 10 * MIN }), lead, now), 'repeat');
+  assert.strictEqual(chaseStep(gate({ askedAt: now - 10 * MIN }), pm, now), null, 'a finding for the PM is not chased through the Lead');
+  assert.strictEqual(chaseStep(gate({ askedAt: now - 30 * MIN, repeatedAt: now - 5 * MIN }), lead, now), null, 'one repeat, then it waits again');
+  assert.strictEqual(chaseStep(gate({ askedAt: now - 30 * MIN, repeatedAt: now - 10 * MIN }), lead, now), 'test');
+  assert.strictEqual(chaseStep(gate({ askedAt: now - 30 * MIN, repeatedAt: now - 20 * MIN, freshAt: now - 10 * MIN }), lead, now), null, 'the test is made once');
+  assert.deepStrictEqual(gateOf({ round: 3, findings: [{ id: 'f1', tag: 'technical', blocking: true }], answers: {}, askedAt: 0, now: 99 * MIN }).open, [{ id: 'f1', to: 'lead' }]);
 });

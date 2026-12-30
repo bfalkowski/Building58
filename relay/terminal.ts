@@ -9,6 +9,9 @@
 // A start with own.rules (a Dev's rules, relay/tasks.ts) passes them as --append-system-prompt, on a resume too, so a
 // compaction does not drop them (ticket 1367, relay/test/rules-in-flag.test.ts).
 //
+// A Lead, PM or manager brought back after a relay restart (a resume with no host session to take over) is not counted as spoken to with no hook heard, so a saved message reaches it (relay/test/lead-restart-check.test.ts, pm-restart-check.test.ts).
+// replaceLead(channel, ctx) stops the Lead and, when it has ended, starts a new one with no saved conversation (the gate chase in relay/autopilot.ts).
+//
 // A session taken back as working is checked first (turnEndedWhileAway, relay/turn-ended.ts): if its transcript's last turn
 // ended, or its screen shows its idle prompt, the Stop hook was lost in the restart and it is idle (ticket 1968,
 // relay/test/restart-lost-stop.test.ts). A Notification of type idle_prompt makes a working session idle too, and
@@ -438,7 +441,7 @@ function start(channel, body, ctx, onExit?, own?): any {
   if (fresh) clearSavedGrants(channel);
   if (resume) forgetFailed(channel, resume);
   const talked = adopted ? !!adopted.talked : !!resume;
-  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : restoring && body.role === 'pm' ? !!(restoring.spoke && !restoring.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
+  const t: Record<string, any> = { id, channel, cwd, from: body.from || null, title: body.title ? String(body.title).slice(0, 80) : null, task: body.task || null, role: body.role || null, pr: body.pr || null, token, lead, standing: !!(own && own.standing) || !!(kept && kept.standing), board, merge, starts, startsLeft, talked, spoke: adopted ? !!(adopted.spoke || adopted.talked) : restoring && (body.role === 'pm' || body.role === 'manager' || lead) ? !!(restoring.spoke && !restoring.talked) : talked, subagents: adopted ? adopted.subagents : undefined, state: 'idle', message: null, drafting: false, sinceKey: null, screen: screens.open(cols, rows), shown: '', shownAt: 0, fed: 0, hiddenAt: 0, lastEnterAt: 0, lastActAt: Date.now(), lastOutAt: 0, tail: '', sessionId, startedAt: new Date().toISOString(), hooks: global ? 'global' : 'session', cols, rows,
     io: null, out: [], outSize: 0, viewers: new Set(), keySockets: new Set(), exited: false, exitCode: null, pendingOut: [], flush: null, reviewOf: (own && own.reviewOf) || null, info: !!(own && own.info) || undefined, round: (own && own.round) || null, posted: null, ending: null };
   if (restoring && resume && !adopted) { t.restoredAt = Date.now(); t.tries = restoring.tries || 0; }
   if (restoring) {
@@ -478,6 +481,7 @@ function start(channel, body, ctx, onExit?, own?): any {
     keepReviewer(t);
     if (t.refresh) endRefresh(t, 'The Lead\'s session ended before the refresh finished.', false);
     if (t.lead) offerBack(channel, t, code);
+    if (t.lead && t.thenFresh) { offered.delete(channel); startLead(channel, t.cwd, t.thenFresh); }
     setTimeout(() => {
       flushOut(t);
       for (const v of t.viewers) sse(v, 'exit', { code: t.exitCode, stopped: !!t.stopped });
@@ -973,6 +977,12 @@ function reviewDone(channel, t) {
   tell(reviewDoneFns, channel, t, 'After a posted review');
   stop(t);
 }
+function replaceLead(channel, ctx) {
+  const t = leadOf(channel);
+  if (!t || pause.isPaused()) return false;
+  t.thenFresh = ctx; stop(t);
+  return true;
+}
 function stop(t) {
   if (t.exited) return;
   t.stopped = true; t.io.hangup(); setTimeout(() => { if (!t.exited) t.io.kill('SIGTERM'); }, 1500);
@@ -1207,4 +1217,4 @@ const everyone = () => [...channels.values()].flatMap((terms) => [...terms.value
 
 const isClosing = () => closing;
 const isUpdating = () => updating();
-export { keepReviewer, refusePermission, answerQuestion, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };
+export { keepReviewer, refusePermission, answerQuestion, sameToken, newTicket, takeTicket, noteUsageLimit, checkUsageLimit, checkSignInTail, checkSignInTranscript, setLead, screenOf, markIdle, isClosing, isUpdating, desks, workerDesks, workersOf, seated, guard, setRoster, rebriefLead, startLead, holdSeats, handle, keys, noteHook, heldByOther, onEnd, onNamed, onSessionMoved, onReviewDone, onReviewPosted, onReviewTurnEnd, onReviewBack, reviewFound, onWork, workOfTerm, questionOnScreen, readRows, noteTyping, menuOf, MENU_WAIT, onPromptAnswered, stop, replaceLead, holdWhileUpdating, owePrompt, failedIn, close, connectHost, stillRunning, dropUnclaimed, takeLastRun, bringingBack, markFailed, start, find, all, everyone, leadOf, notSafeToType, typeSettle, typeIfSafe, nudge, noteShown, redraw, expand, localOnly, agentFor, runningIn, leadIn, leadEndedOf, useStart, ENABLED, wipLimit, MAX_PROMPT };

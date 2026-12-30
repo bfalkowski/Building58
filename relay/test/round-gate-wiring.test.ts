@@ -142,3 +142,58 @@ test('the 10-minute default: no answer is a follow-up unless blocking, all follo
   assert.strictEqual(gatedVerdict({ kind: 'merge', commit: 'c', posted: 'u', gate: { round: 3, askedAt: 0, findings, answers: {} } }, 0).kind, 'merge');
   assert.strictEqual(gatedVerdict({ kind: 'fix', commit: 'c', posted: 'u' }, 0).kind, 'fix');
 });
+
+test('a Lead that takes no input is asked once more, tested, and brought back fresh; the ask reaches the new Lead', async (t) => {
+  const ghDir = fs.mkdtempSync(path.join(os.tmpdir(), 'office-gh-'));
+  const env = { GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_REVIEW_GRACE_MS: '200', RELAY_REVIEW_POLL_SECONDS: '3600', RELAY_GATE_MINUTES: '0.03' };
+  const first = await relay(env, null, { autoReview: true });
+  let R = first;
+  t.after(async () => { try { await R.stop(); await first.stop(); } finally { removeDir(ghDir); } });
+  const repo = makeRepo(R.home), origin = path.join(R.home, 'origin.git');
+  sh(R.home, 'init', '-q', '--bare', origin);
+  fs.writeFileSync(path.join(R.home, '.gitconfig'), '[url "' + origin + '"]\n\tinsteadOf = https://github.com/acme/widgets.git\n');
+  sh(repo, 'remote', 'add', 'origin', 'https://github.com/acme/widgets.git');
+  sh(repo, 'push', '-q', origin, 'HEAD:refs/heads/' + sh(repo, 'symbolic-ref', '--short', 'HEAD'));
+  const ticket = (await R.call('POST', '/tickets', { title: 'Hard one', repo })).body.ticket;
+  await R.kill();
+  const dir = path.join(R.home, '.office-world');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'autopilot.json'), JSON.stringify({ t: { on: true, only: ticket.id, day: '2026-01-01', merged: 0, notes: [], prs: { [PR]: { verdicts: [], conflictAt: null, handedOver: null, roundsFrom: -2 } } } }));
+  R = await relay(env, first.home, { autoReview: true });
+  const terminals = async () => (await R.call('GET', '/terminals')).body.terminals;
+  const say = (s, event, extra?) => R.hook(Object.assign({ hook_event_name: event, session_id: s.sessionId.slice(0, 12) }, extra));
+  const x = await until(async () => (await R.call('GET', '/tasks')).body.tasks[0], 'the task'), wt = x.worktree;
+  const dev = (await terminals()).find((y) => y.id === x.worker.terminal);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'change\n');
+  sh(wt, 'commit', '-qam', 'change');
+  pushHead(wt, origin); sh(wt, 'update-ref', 'refs/remotes/origin/pr', 'HEAD');
+  const head = sh(wt, 'rev-parse', 'HEAD');
+  writeAnswers(ghDir, JSON.stringify({
+    prs: { [PR]: { state: 'OPEN', headRefOid: head, mergeStateStatus: 'CLEAN', statusCheckRollup: GREEN } },
+    api: { 'repos/acme/widgets/pulls/7/files': [{ filename: 'a.txt' }], 'repos/acme/widgets/issues/7/comments': [], 'repos/acme/widgets/issues/comments/101': { body: '## Review\n\n- [test-missing] blocking, technical: relay/a.js:3 has no test\n\nVerdict: fix' } }
+  }));
+  const lead = (await R.call('POST', '/terminals', { cwd: repo })).body;
+  await R.call('POST', '/terminals/' + lead.id + '/input', { data: 'hello\r' });
+  assert.strictEqual((await R.call('POST', '/terminals/lead', { terminal: lead.id })).status, 200);
+  await until(async () => (await terminals()).find((y) => y.id === lead.id).hooksSilent, 'control: the Lead was typed to and no hook came');
+  await say(dev, 'PostToolUse', { pr_url: PR, cwd: wt });
+  const r = await until(async () => (await terminals()).find((y) => y.role === 'reviewer' && y.pr === PR), 'a reviewer');
+  const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
+  assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'fix' }, token)).status, 200);
+  await say(r, 'UserPromptSubmit');
+  await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-101' } });
+  await say(r, 'Stop');
+  const notes = async () => (await R.call('GET', '/autopilot')).body.notes.map((n) => n.text);
+  await until(async () => (await notes()).some((n) => /is gated: 1 finding goes/.test(n)), 'the gate to open');
+  await until(async () => (await notes()).some((n) => /so it is asked once more/.test(n)), 'the repeat');
+  const saved = () => JSON.parse(fs.readFileSync(path.join(dir, 'deliveries.json'), 'utf8')).t || [];
+  assert.match(saved().find((d) => d.key === 'gate ' + PR + ' f1').text, /^Asked again: /);
+  await until(async () => (await notes()).some((n) => /did not take input \(no_hooks\), so it is brought back fresh/.test(n)), 'the fresh Lead');
+  const back = await until(async () => (await terminals()).find((y) => y.lead && y.id !== lead.id && y.running), 'a new Lead');
+  assert.notStrictEqual(back.sessionId, lead.sessionId, 'fresh, not the old conversation');
+  assert.strictEqual(back.hooksSilent, false);
+  assert.strictEqual((await notes()).filter((n) => /so it is asked once more/.test(n)).length, 1, 'asked once more, once');
+  const backT = { 'X-Office-Token': await until(() => { try { return sessionToken(back.sessionId); } catch (e) { return null; } }, 'the new Lead\'s token') };
+  assert.strictEqual((await R.call('POST', '/autopilot/gate', { pr: PR, id: 'f1', answer: 'follow-up' }, backT)).status, 200, 'the new Lead decides the finding');
+  await until(async () => (await notes()).some((n) => /the gate on PR #7 is decided/.test(n)), 'the gate to settle');
+});
