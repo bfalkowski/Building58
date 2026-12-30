@@ -9,7 +9,7 @@
 // RETRY_MS. When it files a ticket it also sends one push through relay/alert.ts, once per failed commit across all channels: the room runs
 // old code, the PR that broke it and the error in one line, no key or token; the record keeps alerted, so a restart or another channel sends no
 // new one. With no push channel set (NTFY_TOPIC or RELAY_ALERT_URL) nothing is
-// sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). Tests: relay/test/rollback-ticket.test.ts, relay/test/update-limit.test.ts.
+// sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). idsOf(channel) gives the ids it filed, which Autopilot starts outside the tickets at once limit (relay/rollback-first-plan.ts). Tests: relay/test/rollback-ticket.test.ts, relay/test/update-limit.test.ts.
 import { formBody } from './ticket-form.ts';
 import * as state from './state.ts';
 import * as steps from './update-steps.ts';
@@ -120,4 +120,6 @@ async function look(dir, back) {
   }));
 }
 
-export { look, pushOf, FILE, RETRY_MS };
+const idsOf = (channel) => new Set(Object.values(recs).filter((r) => r.channel === channel).map((r) => r.ticket));
+
+export { look, pushOf, idsOf, FILE, RETRY_MS };

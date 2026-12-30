@@ -142,6 +142,8 @@ import * as hostLoad from './host-load.ts';
 import * as lowLoad from './low-load.ts';
 import * as claudeUsage from './claude-usage.ts';
 import * as mainRedPlan from './main-red-plan.ts';
+import * as rollbackFirst from './rollback-first-plan.ts';
+import * as rollbackTicket from './rollback-ticket.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
 import * as reviews from './reviews.ts';
@@ -1395,7 +1397,8 @@ async function maybeStartOnce(channel, skip: Set<string>) {
   if (noPrHold.holdsStarts(c.noPrHold)) { c.idle = noPrHold.idleOf(c.noPrHold.hold); return; }
   const openTasks = tasks.list(channel).filter((t) => open(channel, t));
   const redFix = await redFixOf(channel, c.only);
-  if (!mainRedPlan.startsFirst(openTasks.length, AT_ONCE(), redFix)) {
+  const rollbackFix = redFix ? null : rollbackFirst.fixOf(await tickets.listAll(channel), (t) => !!tasks.ofTicket(channel, t), rollbackTicket.idsOf(channel));
+  if (!rollbackFirst.startsFirst(openTasks.length, AT_ONCE(), redFix || rollbackFix)) {
     const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
     const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits for the person or is done frees one.';
     if (c.idle !== why) { c.idle = why; note(channel, why); }
@@ -1407,7 +1410,7 @@ async function maybeStartOnce(channel, skip: Set<string>) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
+    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || (rollbackFix && !skip.has(rollbackFix.id) && rollbackFix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) {
       const skipped = c.only ? '' : plan.skippedWhy(all, (t) => !!tasks.ofTicket(channel, t), c.only);
