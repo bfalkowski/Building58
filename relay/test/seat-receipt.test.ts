@@ -48,13 +48,13 @@ test('each role brief has the same text with a sink as without, and its named pa
   sink = [];
   const args = { idea: 'an idea', mayOrder: true, notes: 'N ', cli: '/c', skills: 'SK ', sink: undefined };
   assert.strictEqual(pmBrief({ ...args, sink }), pmBrief(args));
-  assert.deepStrictEqual(sink.map((x) => x.name), ['role', 'order', 'wait', 'idea']);
+  assert.deepStrictEqual(sink.map((x) => x.name), ['role', 'order', 'wait', 'idea', 'form']);
   sink = [];
   assert.strictEqual(standingBrief({ ...args, sink }), standingBrief(args));
-  assert.deepStrictEqual(sink.map((x) => x.name), ['role', 'wait']);
+  assert.deepStrictEqual(sink.map((x) => x.name), ['role', 'wait', 'form']);
   sink = [];
   assert.strictEqual(ideaForSeat({ ...args, repo: '/r', sink }), ideaForSeat({ ...args, repo: '/r' }));
-  assert.deepStrictEqual(sink.map((x) => x.name), ['intro', 'role', 'order', 'wait', 'idea']);
+  assert.deepStrictEqual(sink.map((x) => x.name), ['intro', 'role', 'order', 'wait', 'idea', 'form']);
 
   for (const make of [cooBrief, securityBrief]) {
     sink = [];
