@@ -1,7 +1,8 @@
 // The red-main rule (article 5): while main is red, a session's ticket of kind jam or flaky that names a test or test file
 // failing in the newest red run goes to Ready, approved, with a note, and Autopilot starts it first. Any other ticket from a
 // session, and any ticket filed while main is green, goes to Triage. Pure part on made-up data, then through a real relay with
-// a fake `claude` and a fake `gh`.
+// a fake `claude` and a fake `gh`. On a loaded machine the relay reads the red and files its own fix ticket before the session files its
+// jam, and then that ticket is the one fix that starts, so the test counts the jam, the flaky ticket and the relay's own together.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -67,8 +68,10 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const jam = await filed({ title: 'Coffee jam', body: 'The test "' + TEST + '" fails.', kind: 'jam' });
   assert.deepStrictEqual([jam.status, jam.approvedBy, jam.createdBy === 'you'], ['ready', 'you', false]);
   assert.strictEqual((await get(jam.id)).notes[0].text, 'Approved by the red-main rule: it names ' + TEST + ', failing on main in ' + RUN + '.');
-  await until(async () => (await taskTickets()).some((x) => x === jam.id || x === flaky.id), 'a fix to start');
-  assert.deepStrictEqual((await taskTickets()).filter((x) => x === jam.id || x === flaky.id).length, 1, 'one fix starts, and the other fix does not jump the queue');
+  const fixIds = async () => (await R.call('GET', '/tickets')).body.tickets.filter((x) => x.id === jam.id || x.id === flaky.id || String(x.body).startsWith('Filed by the red-main rule.')).map((x) => x.id);
+  const building = async () => { const ids = await fixIds(); return (await taskTickets()).filter((x) => ids.includes(x)); };
+  await until(async () => (await building()).length > 0, 'a fix to start');
+  assert.strictEqual((await building()).length, 1, 'one fix starts, and no other fix jumps the queue: the relay files its own when it reads the red before the session files its jam, and then that one is the fix');
   assert.ok((await taskTickets()).includes(next.id), 'Next work started too: a red main does not stop starts (ticket 2027)');
   assert.ok(!(await taskTickets()).includes(other.id), 'Triage stays');
 });
