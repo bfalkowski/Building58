@@ -311,8 +311,11 @@ const SCHEMAS = {
   Shadow: okWith({
     window: N({ description: 'Minutes the person has to do what a rung would, before it counts as a wrong move.' }),
     rungs: list(obj({ rung: N(), name: S(), moves: list(S({ enum: ['start', 'merge'] })), on: B, active: B, since: orNull(S()) }, ['rung', 'name', 'moves', 'on', 'active', 'since'])),
-    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases']))
-  }, ['window', 'rungs', 'agreement']),
+    agreement: list(obj({ rung: N(), kind: S({ description: 'A ticket kind, unknown, or all.' }), matches: N(), misses: N(), wrongMoves: N(), cases: N() }, ['rung', 'kind', 'matches', 'misses', 'wrongMoves', 'cases'])),
+    bars: list(obj({ rung: N(), state: S({ enum: ['met', 'not-yet', 'none'], description: 'Where shadow stands against the bar: met, not-yet, or none (no shadow run).' }), share: N({ description: 'Percent of settled cases that matched.' }), cases: N(), matches: N(), days: N(),
+      bar: obj({ share: N(), cases: N(), days: N(), setAt: orNull(S({ description: 'When the bar was last set, or null while it is the default.' })) }, ['share', 'cases', 'days', 'setAt']),
+      changedDuringRun: B }, ['rung', 'state', 'share', 'cases', 'matches', 'days', 'bar', 'changedDuringRun']))
+  }, ['window', 'rungs', 'agreement', 'bars']),
   MergeRequest: obj({ pr: S({ description: 'The PR number or link.' }), why: S({ description: 'One line on why this PR merges now.' }) }, ['pr', 'why'], { examples: [{ pr: '7', why: 'Reviewed, green, no hold.' }] })
 };
 
