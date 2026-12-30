@@ -74,7 +74,7 @@ test('each kind of push has a title of 50 and a body of 120 at most, the title i
 
   const rb = rollback.pushOf('1999', { failed: 'a'.repeat(40), running: 'b'.repeat(40) });
   await alert.send(rb.body, undefined, { title: rb.title });
-  assert.strictEqual(hook.got[5].title, 'B58: 1999 Update rolled back');
+  assert.strictEqual(hook.got[5].title, 'B58: 1999 Room runs old code');
 
   for (const m of hook.got) fits(m);
   const pushes = log.lines.filter((l) => /^Push /.test(l));

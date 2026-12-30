@@ -25,8 +25,9 @@ test('a later failed commit adds a note while the ticket is open and files a new
   });
   fake('chat.ts', { channels: () => ['room'], announce() {} });
   Object.assign(tasks, { mainCheckout: async () => '/nowhere', defaultBranch: async () => 'main' });
-  let now = Date.now();
-  t.mock.method(Date, 'now', () => now);
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const later = (ms) => t.mock.timers.tick(ms);
   const back = (failed, at, tries = 2) => ({ failed, running: 'good', why: 'it stopped', log: [], at, tries });
   const console_error = console.error; console.error = () => {}; t.after(() => { console.error = console_error; });
 
@@ -36,7 +37,7 @@ test('a later failed commit adds a note while the ticket is open and files a new
   assert.strictEqual(filed.length, 1, 'tried once at the limit');
   await look('/nowhere', back('c1', '2026-01-01T00:00:01Z'));
   assert.strictEqual(filed.length, 1, 'a refused filing is not tried again at once');
-  now += RETRY_MS + 1; refuse = false;
+  later(RETRY_MS + 1); refuse = false;
   await look('/nowhere', back('c1', '2026-01-01T00:00:01Z'));
   assert.strictEqual(filed.length, 2, 'it is tried again after RETRY_MS');
   assert.strictEqual(filed[1].kind, 'jam');
@@ -47,7 +48,7 @@ test('a later failed commit adds a note while the ticket is open and files a new
   await look('/nowhere', back('c2', '2026-01-01T00:01:00Z'));
   assert.strictEqual(filed.length, 2, 'main is still broken, so no new ticket');
   assert.strictEqual(notes.length, 0, 'the note was not filed, since the store threw');
-  now += RETRY_MS + 1;
+  later(RETRY_MS + 1);
   await look('/nowhere', back('c2', '2026-01-01T00:01:00Z'));
   assert.strictEqual(notes.length, 1, 'a note that failed is tried again, not lost');
   assert.match(notes[0].text, /now from c2/);
