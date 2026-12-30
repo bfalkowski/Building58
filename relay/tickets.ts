@@ -531,7 +531,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
   const origin = fromPr ? tasks.list(channel).find((x) => x.ticket && typeof x.pr === 'string' && x.pr.toLowerCase() === String(fromPr).toLowerCase()) : null;
-  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, ticketForm.needsDetail(text) ? { needsDetail: true } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   if (!isTicketId(ticket.id)) {
     await store.update(channel, ticket.id, { status: 'rejected' }).catch(() => null);
     return [502, { ok: false, error: 'bad_id', message: 'The ticket store gave the new ticket the id ' + JSON.stringify(String(ticket.id).slice(0, 80)) + ', which is not safe in a route or a branch name (letters, digits, dashes and underscores, 64 at most, a letter or digit first). The ticket is rejected.' }];
@@ -544,6 +544,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
     }
   }
   filed(channel, ticket, agent, ticket.createdAt);
+  metricsModule.noteForm(!ticket.needsDetail);
   if (agent && !counted && source !== 'relay') metricsModule.noteFiled(source);
   return [201, { ok: true, ticket: await view(channel, ticket, all.concat(ticket)), likely: likelyTwins(ticket, live) }];
 }
@@ -1343,6 +1344,7 @@ async function edit(channel, ticket, body, agent) {
     const others = all.filter((t) => t.id !== now.id);
     if (what.includes('priority')) Object.assign(changes, { rank: want.kind === JAM ? firstRank(others, want.priority, Date.now()) : lastRank(others, want.priority, Date.now()) }, setBy(agent, 'priority'));
     else if (what.includes('kind') && want.kind === JAM && (now.priority || 'normal') === 'high') changes.rank = firstRank(others, 'high', Date.now());
+    if (what.includes('body') && now.needsDetail && !ticketForm.needsDetail(want.body)) changes.needsDetail = false;
     const approvalTaken = !!agent && now.status === 'ready' && personApproved(now) && (what.includes('title') || what.includes('body'));
     if (approvalTaken) Object.assign(changes, { approvedBy: 'none', approvedVia: null });
     if (agent && (what.includes('title') || what.includes('body'))) changes.textEditedByAgent = true;

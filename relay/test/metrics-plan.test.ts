@@ -757,3 +757,15 @@ test('noteTrace keeps one row for a session and changes it only when a count or 
   assert.strictEqual(store.traces[1].ticket, null);
   assert.strictEqual(store.traces.length, 2);
 });
+
+test('the share of tickets filed with all parts of the form is counted from made-up tickets, and is null with none (ticket 2432)', () => {
+  const store = plan.blank();
+  for (const [whole, hours] of [[true, 1], [true, 2], [false, 3], [false, 4], [true, 24 * 20]] as [boolean, number][]) assert.strictEqual(plan.noteForm(store, whole, ago(hours)), true);
+  assert.strictEqual(plan.noteForm(store, 'yes' as any, ago(1)), false, 'only true or false is a ticket');
+  assert.strictEqual(plan.noteForm(store, true, NaN), false);
+  const built = plan.build({ ...INPUT, forms: store.forms, range: '7d' });
+  assert.deepStrictEqual(built.form, { total: 4, whole: 2, needDetail: 2, share: 50 }, 'the ticket older than the range is not counted');
+  assert.deepStrictEqual(plan.formsOf([{ at: ago(1), whole: true }, { at: ago(1), whole: true }, { at: ago(1), whole: false }], ago(24)), { total: 3, whole: 2, needDetail: 1, share: 66.7 });
+  assert.deepStrictEqual(plan.build({ ...INPUT, range: '7d' }).form, { total: 0, whole: 0, needDetail: 0, share: null });
+  assert.deepStrictEqual(plan.shape({ forms: 'bad' }).forms, []);
+});
