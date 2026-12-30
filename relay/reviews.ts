@@ -81,7 +81,7 @@
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
-// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 8000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
+// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 16000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
 // That follow-up is also asked for by the relay mechanic (oweAnswer, relay/mechanic.ts) when the Dev answered with a description edit or a
 // marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
 // review limit, and at the limit hands the PR to the person like oweReply does.

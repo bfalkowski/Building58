@@ -12,7 +12,7 @@
 // Notes from sessions and comments on the GitHub issue stay out. The person's follow-up lines typed to the Dev are not stored
 // anywhere the relay can read, so the reviewer does not get them.
 //
-// cleanTicket removes control characters from the ticket and keeps it whole. readBlock of office/reviews.js cuts it to 3000
+// cleanTicket removes control characters from the ticket and keeps it whole. readBlock of office/reviews.js cuts it to 8000
 // characters with fitTicket: the acceptance criteria whole first, then What to build, then the rest from the start, and a
 // line outside the fence says how many characters are left out and to run ticket.ts show. promptFor builds the whole prompt
 // and, when it runs past terminal.MAX_PROMPT with the ticket block in, asks readBlock for a smaller limit until it fits (the
@@ -393,7 +393,7 @@ async function promptFor(channel, pr, commit, first, prompt, top, ask, sink?: Pi
   return fitPrompt(ticket, (limit, ownLimit) => { if (sink) sink.length = 0; return reviewPrompt(first, prompt, pageScript('reviews.js').readBlock({ ticket, head: commit, limit, ownLimit, cli: TICKET_CLI }), top, ask, sink, set); });
 }
 function fitPrompt(ticket, build) {
-  let limit = 3000, own = 2000, typed = build(limit, own);
+  let limit = 8000, own = 2000, typed = build(limit, own);
   while (ticket && typed.length > terminal.MAX_PROMPT && (limit > 0 || own > 0)) {
     const over = typed.length - terminal.MAX_PROMPT;
     if (limit > 0) limit = Math.max(0, Math.min(limit, ticket.body.length) - over);

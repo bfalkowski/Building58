@@ -904,7 +904,7 @@
           "Checkouts"
         ],
         "summary": "Create checkout",
-        "description": "Start a session in a new checkout. A prompt can have up to 8000 characters, and a longer one is refused with bad_prompt. For a review of a PR, the relay then adds the reviewer's brief, and the verdict ask unless the body has auto. Those do not count toward the limit. A review of a PR can send unlessAt, the commit its last review read. While the PR is still at that commit, nobody starts and the answer says unchanged.\n\nTokens: the relay key only.",
+        "description": "Start a session in a new checkout. A prompt can have up to 16000 characters, and a longer one is refused with bad_prompt. For a review of a PR, the relay then adds the reviewer's brief, and the verdict ask unless the body has auto. Those do not count toward the limit. A review of a PR can send unlessAt, the commit its last review read. While the PR is still at that commit, nobody starts and the answer says unchanged.\n\nTokens: the relay key only.",
         "operationId": "createCheckout",
         "x-tokens": [],
         "responses": {
@@ -5258,7 +5258,7 @@
           "Sessions"
         ],
         "summary": "Start session",
-        "description": "Start a session. The body can have a prompt, up to 8000 characters, which the relay types as the session's first prompt. A longer one is refused with bad_prompt.\n\nTokens: the relay key only.",
+        "description": "Start a session. The body can have a prompt, up to 16000 characters, which the relay types as the session's first prompt. A longer one is refused with bad_prompt.\n\nTokens: the relay key only.",
         "operationId": "startSession",
         "x-tokens": [],
         "responses": {

@@ -1003,7 +1003,7 @@ function hookCheckoutInfo() {
   return Object.assign(c, { fix: c.match ? null : 'cd ' + dir + ' && RELAY_KEY=<your relay key> bun run office:hooks' });
 }
 
-const MAX_PROMPT = 8000;
+const MAX_PROMPT = 16000;
 function startPrompted(channel, body, ctx) {
   const prompt = body.prompt ? String(body.prompt) : '';
   if (prompt.length > MAX_PROMPT) return { status: 400, body: { ok: false, error: 'bad_prompt', message: 'Keep the prompt to ' + MAX_PROMPT + ' characters.' } };

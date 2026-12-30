@@ -83,7 +83,7 @@ test('a ticket with criteria gets the ask, a follow-up gets its own line', () =>
 });
 
 test('the first and the follow-up prompt stay within the prompt limit with a long ticket', () => {
-  const body = 'Why: ' + 'w'.repeat(3000) + '\nWhat to build:\n- ' + 'b'.repeat(3000) + '\nAcceptance criteria:\n' + Array.from({ length: 7 }, (_, i) => '- criterion ' + i + ' ' + 'c'.repeat(100)).join('\n') + '\nNotes: ' + 'n'.repeat(5000);
+  const body = 'Why: ' + 'w'.repeat(9000) + '\nWhat to build:\n- ' + 'b'.repeat(9000) + '\nAcceptance criteria:\n' + Array.from({ length: 7 }, (_, i) => '- criterion ' + i + ' ' + 'c'.repeat(100)).join('\n') + '\nNotes: ' + 'n'.repeat(9000);
   const ticket = cleanTicket({ id: 'T-9', title: 't', body });
   for (const brief of [prBrief(PR), followBrief(PR, HEAD)]) {
     const typed = fitPrompt(ticket, (limit) => reviewPrompt(true, brief, readBlock({ ticket, head: HEAD, limit }), process.cwd(), ' Reply here.'));

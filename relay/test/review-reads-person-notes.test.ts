@@ -22,17 +22,17 @@ test('the person note is in the brief, fenced, and the session note is not; no n
   assert.strictEqual(none, readBlock({ ticket: { id: 'T-1', title: 'A', body: 'Body' }, head: HEAD }));
 });
 
-test('notes past the cap are cut, newest kept, with the left out line, and the prompt fits 8000', () => {
+test('notes past the cap are cut, newest kept, with the left out line, and the prompt fits 16000', () => {
   const notes = Array.from({ length: 30 }, (_, i) => mine('note ' + i + ' ' + 'z'.repeat(1500), '2026-12-' + String(i % 28 + 1).padStart(2, '0') + 'T00:00:00Z'));
-  const t = cleanTicket({ id: 'T-1', title: 'A', body: 'b'.repeat(9000), notes });
+  const t = cleanTicket({ id: 'T-1', title: 'A', body: 'b'.repeat(12000), notes });
   const block = readBlock({ ticket: t, head: HEAD });
   assert.match(block, /note 29 /);
   assert.doesNotMatch(block, /note 0 /);
   assert.match(block, /\d+ older notes are left out/);
   const own = block.slice(block.indexOf('<<<PERSON NOTES'));
   assert.ok(own.length < 2400, 'own block ' + own.length);
-  const typed = fitPrompt(t, (limit, ownLimit) => 'p'.repeat(7000) + readBlock({ ticket: t, head: HEAD, limit, ownLimit }));
-  assert.ok(typed.length <= 8000, 'prompt ' + typed.length);
+  const typed = fitPrompt(t, (limit, ownLimit) => 'p'.repeat(15000) + readBlock({ ticket: t, head: HEAD, limit, ownLimit }));
+  assert.ok(typed.length <= 16000, 'prompt ' + typed.length);
   assert.ok(typed.includes('older notes') || typed.includes('left out for space'));
 });
 

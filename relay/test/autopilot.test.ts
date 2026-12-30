@@ -15,6 +15,7 @@ const pushHold = require('../push-hold.ts');
 
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const PR = 'https://github.com/acme/widgets/pull/7';
+const realNow = () => new Date(performance.timeOrigin + performance.now()).toISOString();
 const GREEN = [{ name: 'pipeline', status: 'COMPLETED', conclusion: 'SUCCESS' }];
 const markOf = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(pushHold.gitDirOf(wt), pushHold.MARK), 'utf8')); } catch (e) { return null; } };
 // The Dev's push: GitHub gets the commit as the PR's head, and the checkout has a remote branch that holds
@@ -133,6 +134,7 @@ test('Autopilot runs a ticket from Ready to merged', async (t) => {
     // in that time overlap the merge: they must not merge it again, count it twice, or ask the Dev to merge main.
     await sleep(600);
     answer({ state: 'OPEN', headRefOid: h2, mergeStateStatus: 'DIRTY', statusCheckRollup: GREEN });
+    await until(async () => (await ap()).prs.some((p) => p.act === 'wait'), 'a look that sees the merge while GitHub shows it open');
     await sleep(1200);
     assert.strictEqual(merged().split('\n').filter(Boolean).length, 1, 'merged once while GitHub still showed it open');
     const settling = await ap();
@@ -194,16 +196,16 @@ test('a ticket filed before the merge and made a bug after it marks a fix after 
   const early = (await R.call('POST', '/tickets', { title: 'a.txt looks odd', body: 'Since T-12, a.txt looks odd.', repo })).body.ticket;
   assert.strictEqual(early.kind || null, null);
   await R.kill();
-  const mergedAt = new Date().toISOString();
+  const mergedAt = realNow();
   assert.ok(early.createdAt < mergedAt, 'the ticket is filed before the merge');
   const kept = { task: 'a1b2c3', ticket: 'T-12', kind: 'feature', pr: PR, startedAt: early.createdAt, briefedAt: null, prAt: null, verdicts: [], mergedAt, mergedBy: 'Autopilot', handed: null, blocked: null, fixAfter: null };
   fs.writeFileSync(path.join(R.home, '.office-world', 'autopilot.json'), JSON.stringify({ t: { on: false, only: null, day: null, merged: 0, prs: {}, notes: [], runs: { a1b2c3: kept } } }));
   R = await relay(null, first.home);
   const run = async () => (await R.call('GET', '/autopilot')).body.runs.recent.find((x) => x.task === 'a1b2c3');
   assert.deepStrictEqual([(await run()).fixAfter, (await run()).outcome], [null, 'success']);
-  const before = new Date().toISOString();
+  const before = realNow();
   assert.strictEqual((await R.call('POST', '/tickets/' + early.id + '/edit', { kind: 'bug' })).status, 200);
-  const after = new Date().toISOString();
+  const after = realNow();
   const marked = await run();
   assert.ok(marked.fixAfter, 'the kind change marked a fix after the merge');
   assert.strictEqual(marked.fixAfter.ticket, early.id);
@@ -288,9 +290,9 @@ test('Get a review asks for a verdict, and its merge verdict merges, while one w
   });
 
   await t.test('the brief and the ask do not count toward the prompt limit, which is only for what the page sends', async () => {
-    const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(8000) });
+    const r = await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(16000) });
     assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-    assert.strictEqual((await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(8001) })).status, 400);
+    assert.strictEqual((await R.call('POST', '/checkouts', { from: wt, pr: PR, prompt: 'x'.repeat(16001) })).status, 400);
   });
 });
 
@@ -1021,7 +1023,7 @@ for (const how of ['comment', 'review']) {
     const token = { 'X-Office-Token': await until(() => { try { return sessionToken(r.sessionId); } catch (e) { return null; } }, 'its token') };
     assert.strictEqual((await R.call('POST', '/autopilot/verdict', { kind: 'merge' }, token)).status, 200);
     await say(r, 'UserPromptSubmit');
-    const now = new Date().toISOString();
+    const now = realNow();
     if (how === 'comment') {
       await say(r, 'PostToolUse', { tool_name: 'Bash', posted: { pr: 7, repo: 'acme/widgets', kind: 'comment', url: PR + '#issuecomment-201' } });
       api['repos/acme/widgets/issues/7/comments'] = [{ id: 201, html_url: PR + '#issuecomment-201', body: 'No findings. Verdict: merge.', created_at: now }];

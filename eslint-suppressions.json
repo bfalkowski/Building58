@@ -130,7 +130,7 @@
       "count": 20
     },
     "local/no-wall-clock": {
-      "count": 11
+      "count": 7
     }
   },
   "relay/test/board-first-load.test.ts": {
