@@ -1,6 +1,6 @@
 # Shadow agreement on the Metrics page
 
-The card **Shadow agreement** on the Trouble floor of Metrics shows how close a rung that is off comes to what the person does (article 5, `docs/manual/shadow-lead.md`). It reads the shadow records the relay keeps (`shadow.jsonl`) and is in `GET /channels/{channel}/metrics` as `shadow.agreement`. Shadow never acts, and the card sets no bar: it turns no rung on.
+The card **Shadow agreement** on the Trouble floor of Metrics shows how close a rung that is off comes to what the person does (article 5, `docs/manual/shadow-lead.md`). It reads the shadow records the relay keeps and is in `GET /channels/{channel}/metrics` as `shadow.agreement`. Shadow never acts, and the card sets no bar: it turns no rung on.
 
 One row for each rung and each ticket kind (feature, bug, jam, and so on, or `unknown` when a record has none), and one row `all` for the rung. Each row has four numbers:
 
