@@ -1,4 +1,4 @@
-// Epics at work (ticket 1427): the branch, the keeping of it, the landing PR and the routes. How an epic works is in relay/epic-plan.ts, and the
+// Epics at work: the branch, the keeping of it, the landing PR and the routes. How an epic works is in relay/epic-plan.ts, and the
 // state is in relay/epic-store.ts. This file runs git and gh and calls those.
 //
 //   make(channel, body)    the person's call (POST /channels/{channel}/epics {"name", "tickets": [ids]}; 401 for any session's token, which also
@@ -28,7 +28,7 @@ import { oneLine } from './clean.ts';
 
 const EVERY_MS = Number(process.env.RELAY_EPIC_TICK_MS) > 0 ? Number(process.env.RELAY_EPIC_TICK_MS) : 5 * 60 * 1000;
 const idOf = (channel) => 'E' + (store.listOf(channel).reduce((m, e) => Math.max(m, Number(String(e.id).slice(1)) || 0), 0) + 1);
-const quiet = (fn) => fn().then(() => true, () => false);
+const quiet = (fn) => fn().then(() => true, (e) => { console.error('Epic undo step failed: ' + oneLine(e.message, 200)); return false; });
 
 async function undo(channel, repo, remote, branch, done) {
   for (const [id, base] of done) await quiet(() => tickets.setBase(channel, id, base));
@@ -46,7 +46,7 @@ async function make(channel, body): Promise<[number, any]> {
   const repo = list[0].repo, from = list[0].base || 'main', id = idOf(channel), branch = plan.branchOf(id, name);
   if (await tasks.hasBranch(repo, branch)) return [409, { ok: false, error: 'branch_exists', message: 'There is already a branch ' + branch + ' in ' + repo + '.' }];
   const checked = await tasks.checkRemote(repo, from);
-  if (['unreachable'].includes(checked.state)) return [502, { ok: false, error: 'no_remote', message: 'The relay cannot reach ' + checked.remote + ' to cut ' + branch + ' from ' + from + '. Try again in a moment.' }];
+  if (checked.state === 'unreachable') return [502, { ok: false, error: 'no_remote', message: 'The relay cannot reach ' + checked.remote + ' to cut ' + branch + ' from ' + from + '. Try again in a moment.' }];
   try { await tasks.git(repo, ['branch', '--no-track', branch, checked.start]); } catch (e) { return [500, { ok: false, error: 'git', message: 'Git could not cut ' + branch + ': ' + oneLine(e.message, 300) }]; }
   const remote = checked.remote && checked.state !== 'no_remote' ? checked.remote : null;
   if (remote) {

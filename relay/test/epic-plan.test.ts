@@ -38,7 +38,6 @@ test('the branch is named from the id and the name, with letters, digits and das
 });
 
 test('a blocker merged to the epic is settled for a sibling, and a blocker outside the epic still waits for main', () => {
-  const e = epic({ tickets: ['1', '2'] });
   const first = tk('1', { status: 'started', epic: 'E1', mergedToEpic: 'E1' });
   const second = tk('2', { blockedBy: ['1'], epic: 'E1' });
   assert.deepStrictEqual(unsettled(second, [first, second]), [], 'the sibling merged to the epic: startable');
@@ -51,7 +50,6 @@ test('a blocker merged to the epic is settled for a sibling, and a blocker outsi
   assert.deepStrictEqual(unsettled(notInEpic, [first, notInEpic]), ['1'], 'a ticket outside the epic waits for main');
   const doneOnMain = tk('9', { status: 'done' });
   assert.deepStrictEqual(unsettled(blockedOnOutside, [doneOnMain, blockedOnOutside]), [], 'done on main still settles');
-  assert.ok(e);
 });
 
 test('Autopilot may start the blocked sibling once the first merges to the epic, not before', () => {

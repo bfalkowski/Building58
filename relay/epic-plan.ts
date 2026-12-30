@@ -1,4 +1,4 @@
-// Epics: tickets that share one integration branch (constitution article 2, the epic line; ticket 1427). A plain set of functions with no
+// Epics: tickets that share one integration branch (constitution articles 2 and 11, the epic line). A plain set of functions with no
 // side effects and no clock of its own, so the tests run them with the facts they hand them. relay/epics.ts keeps the epics, runs git
 // and gh, and acts on the answers here.
 //
