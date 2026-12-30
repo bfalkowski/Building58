@@ -5,7 +5,8 @@
 // formOf(body) reads the lines that start with 1 to 6 # and a part's name (any case, an optional colon at the end) and says
 // which parts have text under them: { has, lacking, ok }. A heading with nothing under it before the next heading counts
 // as missing. Text before the first heading, or under no heading, belongs to no part. A heading inside a fenced block
-// does not count. lackingWords(form) is the sentence the relay says to the PM. TEMPLATE (the six headings, each with a
+// does not count. cutTitle(full, max) cuts a long title at a word outside any bracket or double quote and gives the full sentence as lead,
+// which withLead puts first in the body; formBody(parts) writes the form from the facts given and leaves out a part with none. lackingWords(form) is the sentence the relay says to the PM. TEMPLATE (the six headings, each with a
 // line on what goes under it) and EXAMPLE (a short filled ticket) are what the PM's three briefs show as lines of their
 // own (relay/pm-brief.ts), so the brief and the check cannot differ. See relay/test/ticket-form.test.ts.
 const PARTS = [
@@ -71,4 +72,30 @@ const rewriteBrief = (cli) => 'A proposal is a session\'s own words, so rewrite 
   'Put the session\'s facts (files, PR, test names) under "## ' + NOTES + '" as the last part, and keep every one. ' +
   'Where the proposal gives no fact for a part, say what you found by reading the board and the repo, or write "none"; do not make one up. ';
 
-export { PARTS, NOTES, TEMPLATE, EXAMPLE, FORM_BRIEF, rewriteBrief, formOf, lackingWords };
+const OPENERS = '([{', CLOSERS = ')]}', QUOTES = '"\u201c\u201d';
+
+function cutTitle(full, max) {
+  const whole = String(full || '').replace(/\s+/g, ' ').trim();
+  if (whole.length <= max) return { title: whole, lead: '' };
+  let depth = 0, quoted = false, at = -1, fallback = -1;
+  for (let i = 0; i < whole.length && i <= max; i++) {
+    const c = whole[i];
+    if (OPENERS.includes(c)) depth++;
+    else if (CLOSERS.includes(c)) depth = Math.max(0, depth - 1);
+    else if (QUOTES.includes(c)) quoted = !quoted;
+    else if (c === ' ') { fallback = i; if (!depth && !quoted && i > 0) at = i; }
+  }
+  const end = at > 0 ? at : fallback > 0 ? fallback : max;
+  return { title: whole.slice(0, end).replace(/[\s,;:-]+$/, ''), lead: whole };
+}
+
+const withLead = (lead, text) => (lead ? lead + '\n\n' + text : text);
+
+function formBody(parts) {
+  const out = PARTS.filter((p) => String(parts[p.name] || '').trim()).map((p) => '## ' + p.name + '\n' + String(parts[p.name]).trim());
+  const notes = String(parts[NOTES] || '').trim();
+  if (notes) out.push('## ' + NOTES + '\n' + notes);
+  return out.join('\n\n');
+}
+
+export { PARTS, NOTES, TEMPLATE, EXAMPLE, FORM_BRIEF, rewriteBrief, formOf, lackingWords, cutTitle, withLead, formBody };

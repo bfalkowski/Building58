@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { formOf } from '../ticket-form.ts';
 import test from 'node:test';
 import assert from 'node:assert';
 import http from 'http';
@@ -64,6 +65,8 @@ test('a rollback files one ticket per failed commit, and the folder stays on mai
     assert.strictEqual(full.priority, 'high');
     assert.strictEqual(full.kind, 'bug');
     assert.match(full.title, new RegExp(broken.slice(0, 7)));
+    assert.deepStrictEqual(formOf(full.body).lacking, []);
+    assert.doesNotMatch(full.body, /name it here|TODO|TBD/);
     assert.match(full.body, new RegExp('Failed commit: ' + broken));
     assert.match(full.body, /PRs it brought in: commit [0-9a-f]{7}/);
     assert.match(full.body, /Why the check failed: .*stopped with exit code 1/);

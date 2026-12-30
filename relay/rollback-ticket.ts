@@ -10,6 +10,7 @@
 // and a link, no key or token) to the room's one push channel, once per failed commit across all channels: the record keeps
 // alerted, so a second rollback, a restart or another channel sends no new one. With no push channel set (NTFY_TOPIC or RELAY_ALERT_URL) nothing is
 // sent and the ticket is still filed. A failed send is not tried again (relay/alert.ts). Tests: relay/test/rollback-ticket.test.ts.
+import { formBody } from './ticket-form.ts';
 import * as state from './state.ts';
 import * as steps from './update-steps.ts';
 import { oneLine } from './clean.ts';
@@ -45,19 +46,21 @@ async function broughtIn(dir, back) {
 
 async function filing(dir, back) {
   const log = scrub((back.log || []).join('\n')).split('\n').slice(-40).join('\n').slice(-MAX_LOG);
-  const lines = [
-    'An Update took the relay to ' + back.failed + ', the new relay failed its check, and Update went back to ' + back.running + ', the last commit that passed. The room runs old code until main is fixed.',
-    '',
+  const failedRun = [
     'Failed commit: ' + back.failed,
     'PRs it brought in: ' + await broughtIn(dir, back),
     'Why the check failed: ' + oneLine(scrub(back.why), 400),
-    '',
-    'Fix it on main with a new pull request. Once origin\'s main moves past ' + short(back.failed) + ', the relay tries the new main by itself and puts the folder back on main. It never tries ' + short(back.failed) + ' again by itself.',
-    '',
-    log ? 'The last lines the relay printed:' : 'The relay\'s last lines were not kept for this rollback.'
-  ];
-  if (log) lines.push('```', log, '```');
-  return { title: 'Main fails the relay\'s check at ' + short(back.failed), text: scrub(lines.join('\n')), priority: 'high', kind: 'bug', triage: true };
+  ].join('\n');
+  const text = formBody({
+    'Why': 'An Update took the relay to ' + back.failed + ', the new relay failed its check, and Update went back to ' + back.running + ', the last commit that passed. The room runs old code until main is fixed.\n\n' + failedRun,
+    'What to build': 'Fix it on main with a new pull request. Once origin\'s main moves past ' + short(back.failed) + ', the relay tries the new main by itself and puts the folder back on main. It never tries ' + short(back.failed) + ' again by itself.',
+    'Acceptance criteria': '- [ ] The relay\'s check passes on the new main.',
+    'How to verify': 'Run Update on the fixed main and read that it stays on the new commit.',
+    'Blocked by': 'none',
+    'Out of scope': 'none',
+    'Notes from the session': log ? 'The last lines the relay printed:\n```\n' + log + '\n```' : '',
+  });
+  return { title: 'Main fails the relay\'s check at ' + short(back.failed), text: scrub(text), priority: 'high', kind: 'bug', triage: true };
 }
 
 async function repoOf(dir) {

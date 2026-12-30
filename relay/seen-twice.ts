@@ -4,8 +4,8 @@
 // (relay/lessons.ts). It shows while Use lessons is on, since an answer writes the lesson.
 //
 // The item carries the two newest sightings (the ticket or PR, and the quote) and a drafted ticket for a relay check:
-// a title, and a body that says what the relay would refuse, flag or test, where (the file or route that would hold
-// the check), and the test that fails before the check and passes after it. The person edits both before they answer.
+// a title, and a body in the ticket form (relay/ticket-form.ts) with the sightings, what the relay would refuse, flag or test, and the
+// test that fails before the check and passes after it. It names no file, since the lesson holds none. The person edits both before they answer.
 // Every quote goes through oneLine and keepLines (relay/clean.ts), loses backticks and "$(" so it cannot run as a
 // command, and the final text is refused with 400 holds_a_secret when the secret check finds a key in it.
 //
@@ -19,6 +19,7 @@ import * as lessons from './lessons.ts';
 import * as config from './config.ts';
 import * as ticketsModule from './tickets.ts';
 import { oneLine, keepLines, noHidden } from './clean.ts';
+import { formBody } from './ticket-form.ts';
 
 const TITLE_MAX = 120, BODY_MAX = 6000, SHOWN = 2;
 const KINDS = ['feature', 'jam'];
@@ -33,8 +34,14 @@ function draftOf(l: any) {
   const mistake = plain(l.text, 300);
   return {
     title: 'Relay check: ' + mistake.replace(/[.\s]+$/, ''),
-    text: 'The room saw this mistake twice (lesson ' + l.id + '): ' + mistake + '\n\nSightings:\n' + said
-      + '\n\nWhat the relay would refuse, flag or test: the mistake above, stopped by a rule the relay runs, not by a line in a brief.\n\nWhere the check would live: the file or route in relay/ that holds it (name it here).\n\nThe test: one test that fails before the check and passes after it, with an input the check must refuse next to one it must allow.'
+    text: formBody({
+      'Why': 'The room saw this mistake twice (lesson ' + l.id + '): ' + mistake + '\n\nSightings:\n' + said,
+      'What to build': 'A rule the relay runs stops this mistake: ' + mistake + ' The check refuses, flags or tests it, so no line in a brief has to.',
+      'Acceptance criteria': '- [ ] One test fails before the check and passes after it, with an input the check must refuse next to one it must allow.',
+      'How to verify': 'Run the test on main before the change and see it fail, then after the change and see it pass.',
+      'Blocked by': 'none',
+      'Out of scope': 'A new line in a brief or a lesson: those cover the gap only until the check merges.',
+    })
   };
 }
 
