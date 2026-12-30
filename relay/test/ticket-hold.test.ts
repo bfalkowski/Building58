@@ -44,3 +44,10 @@ test('a container is never work: nothing starts it and it names why', () => {
   assert.strictEqual(nextTicket([epic], () => false, null), null);
   assert.strictEqual(nextTicket([epic, base], () => false, null).id, '1');
 });
+
+test('a parts-held item is one Needs you item for its ticket, and one without a ticket is dropped', () => {
+  const [item] = listOf({ seats: [], tasks: [], partsHeld: [{ id: 'parts-held|c/2099|1', ticket: '2099', line: 'x' }] });
+  assert.strictEqual(item.kind, 'parts-held');
+  assert.strictEqual(item.ticket, '2099');
+  assert.deepStrictEqual(listOf({ seats: [], tasks: [], partsHeld: [{ id: 'x', line: 'x' }] }), []);
+});
