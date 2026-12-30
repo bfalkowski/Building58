@@ -50,6 +50,7 @@ import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
 import * as jiraComments from './jira-comments.ts';
 import * as jiraLinks from './jira-links.ts';
+import { samePr } from './desk.ts';
 import * as jiraAttachments from './jira-attachments.ts';
 import * as jiraBoard from './jira-board.ts';
 import * as ticketCompare from './ticket-compare.ts';
@@ -218,7 +219,7 @@ function commentOnJira(sink) {
   hooks.reviewVerdict((channel, pr, v) => {
     const task = tasks.list(channel).find((x) => x.pr === pr);
     if (!task) return;
-    reviews.note(pr, v, (terminal.all(channel).find((t) => t.reviewOf === pr && t.who) || {}).who);
+    reviews.note(pr, v, (terminal.all(channel).filter((t) => samePr(t.reviewOf, pr) && t.who).pop() || {}).who);
     link(channel, task).catch(() => {});
     evidence(channel, task, v.commit).then(() => comments.review(channel, task, v)).catch(() => {});
   });
