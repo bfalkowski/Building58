@@ -99,9 +99,14 @@ test('Update goes back to the last good commit when the new relay fails its chec
   await t.test('the folder stays on main after a rollback, and the next update starts with no person once main has moved past the failed commit', async () => {
     await settled();
     assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main');
+    const failed = good().rollback.failed;
+    const retry = await R.call('POST', '/update', {});
+    assert.strictEqual(retry.status, 202, 'a commit that failed once is tried again');
+    await waitFor(() => (good().rollbacks || []).filter((r) => r.failed === failed).length >= 2, 'the second rollback', 90000);
+    await settled();
     const stale = await R.call('POST', '/update', {});
     assert.strictEqual(stale.status, 409); assert.notStrictEqual(stale.body.error, 'not_main');
-    assert.match(stale.body.message, /the one that failed its check/);
+    assert.match(stale.body.message, /failed its check 2 times, so Update does not try it again/);
     fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replace('throw new Error(\'a broken relay\');\n', ''));
     second = push('relay/floor.ts', '// fixed\n', 'main fixed');
     const r = await R.call('POST', '/update', {});

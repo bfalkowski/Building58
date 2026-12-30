@@ -3,6 +3,10 @@
 // changes relay files ends the relay, and the next relay carries the loop on once its check passes
 // (relay/rollback.ts). A record for another folder reads as none. resume is pure, so its rules are
 // tested on their own.
+// A commit that failed its check TRIES times (rollback.history, strikes) is not tried again. route(all, history) drops it and
+// every step before the head, so a newer head goes in past it at one step, and take is empty when the head itself is out of tries.
+// blockedWords says why, for the log and for the answer to Update. A newer head is taken only when it changes a relay file against the blocked
+// commit (relay/update.ts, startLoop), since a head that does not carries the same broken code.
 import fs from 'fs';
 import * as state from './state.ts';
 import * as files from './store.ts';
@@ -28,6 +32,17 @@ async function list(dir, from, to) {
 const name = (s) => (s.pr ? 'PR ' + s.pr : 'commit ' + s.sha.slice(0, 7));
 const names = (list) => list.map(name).join(', ');
 
+const TRIES = 2;
+const strikes = (history, sha) => (Array.isArray(history) ? history : []).filter((r) => r && r.failed === sha).length;
+function route(all, history) {
+  const blockedAt = all.map((s) => strikes(history, s.sha) >= TRIES).lastIndexOf(true);
+  if (blockedAt < 0) return { take: all, blocked: null, jump: false };
+  const after = all.slice(blockedAt + 1);
+  return { take: after.slice(-1), blocked: all[blockedAt], jump: after.length > 0 };
+}
+const blockedWords = (blocked, newer) => name(blocked) + ' (' + blocked.sha.slice(0, 7) + ') failed its check ' + TRIES + ' times, so Update does not try it again. '
+  + (newer ? 'The newer main changes no relay file since it, so it holds the same code.' : 'It waits until a newer commit changes a relay file.');
+
 function read(dir) {
   try { const s = files.load(FILE(), null); return s && s.dir === dir && Array.isArray(s.steps) ? s : null; } catch (e) { return null; }
 }
@@ -46,4 +61,4 @@ function resume(loop, { loaded, back = undefined, now }) {
   return { go: 'drop', why: 'this relay runs ' + String(loaded).slice(0, 7) + ', not ' + step.sha.slice(0, 7) + ', the step it restarted for' };
 }
 
-export { FILE, LIMIT, STALE, list, prOf, name, names, read, write, clear, resume };
+export { TRIES, strikes, route, blockedWords, FILE, LIMIT, STALE, list, prOf, name, names, read, write, clear, resume };

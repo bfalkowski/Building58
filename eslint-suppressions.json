@@ -724,11 +724,6 @@
       "count": 2
     }
   },
-  "relay/test/rollback-ticket-plan.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
   "relay/test/rollback-ticket.test.ts": {
     "local/no-fixed-wait": {
       "count": 1

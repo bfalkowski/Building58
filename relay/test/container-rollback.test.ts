@@ -91,8 +91,13 @@ test('a container room goes back to its last good commit, keeps its sessions, re
     return Object.values(all).flat().some((i: any) => i.kind === 'rollback' && i.commit === broken);
   }, 'an incident of kind rollback');
   const again = await R.call('POST', '/update', {});
-  assert.strictEqual(again.status, 409);
-  assert.strictEqual(again.body.error, 'pull_failed');
+  assert.strictEqual(again.status, 202, 'a commit that failed once is tried again');
+  await waitFor(() => (JSON.parse(fs.readFileSync(stateFile('good-commit.json'), 'utf8')).rollbacks || []).filter((r) => r.failed === broken).length >= 2, 'the second rollback');
+  await waitFor(async () => (await R.call('GET', '/update')).body.update === null, 'the update to end');
+  const third = await R.call('POST', '/update', {});
+  assert.strictEqual(third.status, 409);
+  assert.strictEqual(third.body.error, 'pull_failed');
+  assert.match(third.body.message, /failed its check 2 times/);
 });
 
 for (const { value, ran } of [{ value: '1', ran: true }, { value: '0', ran: false }]) {

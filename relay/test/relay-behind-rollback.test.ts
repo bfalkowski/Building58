@@ -9,7 +9,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert');
 
-test('the poll skips the commit that failed and takes a newer main', async (t) => {
+test('the poll tries the commit that failed once more, skips it after two failures and takes a newer main', async (t) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-')));
   const was = { dir: process.env.RELAY_UPDATE_DIR, file: process.env.RELAY_GOOD_FILE, state: process.env.RELAY_STATE_DIR };
   process.env.RELAY_UPDATE_DIR = path.join(home, 'folder'); process.env.RELAY_GOOD_FILE = path.join(home, 'good-commit.json'); process.env.RELAY_STATE_DIR = home;
@@ -25,9 +25,13 @@ test('the poll skips the commit that failed and takes a newer main', async (t) =
   const look = async (target) => { await behind.check(target, 1000); await behind.check(target, 2000); };
 
   await look('bad1');
-  assert.strictEqual(started.length, 0, 'not the commit that failed');
+  assert.strictEqual(started.length, 1, 'control: the commit that failed once is tried again');
+  rollback.noteRollback('bad1', 'good1', 'it stopped with exit code 1', ['a line']);
+  behind.reset();
+  await look('bad1');
+  assert.strictEqual(started.length, 1, 'not the commit that failed twice');
   await look('new1');
-  assert.strictEqual(started.length, 1, 'a main that moved past it');
+  assert.strictEqual(started.length, 2, 'a main that moved past it');
 });
 
 test('without a rollback the poll starts an Update for a newer main as before', async (t) => {
