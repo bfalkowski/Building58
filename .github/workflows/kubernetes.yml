@@ -29,9 +29,10 @@ on:
 permissions:
   contents: read
 
+# A run that is going is never cancelled, as in ci.yml (ticket 2403).
 concurrency:
   group: kubernetes-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   K3D_VERSION: v5.9.0

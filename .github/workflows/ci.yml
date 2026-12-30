@@ -22,11 +22,14 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request cancels its run that is still going, which tested an old commit.
+# A run that is going is never cancelled. For a pull request, GitHub keeps one run going and one run waiting:
+# a newer push takes the place of the waiting run, so the newest commit always gets a run. A push while a
+# run is going waits for that run of the old commit to end. Before, a new request cancelled the run that was
+# going, and on PR 2375 GitHub cancelled the only run of the newest commit this way (ticket 2403).
 # A run on main, scheduled or by hand is never cancelled, so each merge to main gets its own result.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   # Every line of every tracked file, not just what a pull request adds, so a secret already on main is
