@@ -2,7 +2,7 @@
 // about it. main-moves.js calls check on each look at origin. An update that Autopilot or a person starts
 // is left to finish, and one the same target sees twice in a row starts here, so a merge in a clone of
 // another folder, or one made while the relay was down, still reaches the room. It tries each target once
-// every RETRY_MS. It never starts one for the commit an Update went back from (relay/rollback.ts), even when a person
+// every RETRY_MS. It never starts one for a commit an Update went back from TRIES times (relay/update-steps.ts, relay/rollback.ts), even when a person
 // checked out main since, only for a main that moved past it, and it tries again to file that commit's ticket (relay/rollback-ticket.ts).
 // behindOf is what Needs you says: a relay more than BEHIND_MS behind main, or at once, with held and the files, when an
 // Update the relay started by itself held a change to the room's setup for the person (relay/update.ts heldOf).
@@ -13,6 +13,7 @@
 import * as tasks from './tasks.ts';
 import * as update from './update.ts';
 import * as rollback from './rollback.ts';
+import * as steps from './update-steps.ts';
 
 const BEHIND_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
@@ -37,8 +38,7 @@ async function check(target, now = Date.now()) {
   if (!running || !target || running === target) { seen = null; measured = null; return null; }
   if (update.updating()) return null;
   update.fileRollbackTicket();
-  const back = rollback.read().rollback;
-  if (back && back.failed === target && back.running === running) return null;
+  if (steps.strikes(rollback.history(), target) >= steps.TRIES) return null;
   measured = (await measure(running, target)) || measured || { running, target, date: 'an earlier commit', merges: 0, since: now };
   if (measured.running !== running) measured = { running, target, date: 'an earlier commit', merges: 0, since: now };
   const again = seen && seen.target === target;

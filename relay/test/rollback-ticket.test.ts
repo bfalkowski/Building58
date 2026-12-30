@@ -1,4 +1,4 @@
-// After a rollback the relay files one ticket for the failed commit and, once origin's main moves past it,
+// After the second rollback on a commit the relay files one jam ticket and sends one push, and once origin's main moves past it,
 // takes the new main by itself (relay/rollback-ticket.ts, relay/update.ts, relay/relay-behind.ts). The relay here
 // is a copy of this one in a git folder of its own, and a commit that throws at start is the relay that fails its check.
 import { createRequire } from 'node:module';
@@ -46,24 +46,33 @@ test('a rollback files one ticket per failed commit, and the folder stays on mai
   const answered = (fn, what) => waitFor(async () => { const v = await fn(); return v === undefined ? null : { v }; }, what).then((r) => r.v);
   const tickets = () => answered(async () => (await R.call('GET', '/tickets')).body.tickets, 'the ticket list');
   const ticketOf = (id) => answered(async () => (await R.call('GET', '/tickets/' + id)).body.ticket, 'the ticket');
+  const settledNow = async () => (await R.call('GET', '/update')).body.update === null;
   const settled = () => waitFor(async () => (await R.call('GET', '/update')).body.update === null, 'the update to end');
   const post = (body) => answered(async () => (await R.call('POST', '/update', body)), 'Update to answer');
-  const rolledBackFrom = (sha, ats?) => waitFor(async () => { const g = good().rollback; return g && g.failed === sha && g.at !== ats && g; }, 'the rollback from ' + sha.slice(0, 7));
 
   await waitFor(() => good().commit === first && /passed its check/.test(R.output()), 'the first commit to pass');
   assert.deepStrictEqual(await tickets(), []);
 
-  let broken, firstRollback;
-  await t.test('one rollback files one ticket in Triage, with the commit, the reason and the last lines, and no key', async () => {
+  const strikes = (sha) => (good().rollbacks || []).filter((r) => r.failed === sha).length;
+  const struck = (sha, n) => waitFor(() => strikes(sha) >= n && good().rollback && good().rollback.failed === sha, n + ' rollback(s) from ' + sha.slice(0, 7));
+
+  let broken;
+  await t.test('one rollback files no ticket and sends no push, since Update tries the commit once more', async () => {
     broken = push('relay/floor.ts', BROKEN, 'a broken relay');
-    assert.strictEqual((await post({})).status, 202);
-    firstRollback = await rolledBackFrom(broken);
+    await post({});
+    await struck(broken, 1);
     assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), first);
+  });
+
+  await t.test('the second rollback on the same commit files one jam ticket in Ready with the commit, the reason and the last lines, and sends one push', async () => {
+    await settled();
+    await post({});
+    await struck(broken, 2);
     const [ticket] = await waitFor(async () => { const l = await tickets(); return l.length && l; }, 'the ticket');
     const full = await ticketOf(ticket.id);
-    assert.strictEqual(full.status, 'triage');
+    assert.strictEqual(full.status, 'ready');
     assert.strictEqual(full.priority, 'high');
-    assert.strictEqual(full.kind, 'bug');
+    assert.strictEqual(full.kind, 'jam');
     assert.match(full.title, new RegExp(broken.slice(0, 7)));
     assert.deepStrictEqual(formOf(full.body).lacking, []);
     assert.doesNotMatch(full.body, /name it here|TODO|TBD/);
@@ -74,60 +83,48 @@ test('a rollback files one ticket per failed commit, and the folder stays on mai
     assert.doesNotMatch(full.body + JSON.stringify(good()), /a1B2a1B2|test-key-for-the-relay-tests/);
     assert.match(full.body, /room link \?key=\[removed\]/);
     assert.strictEqual((await tickets()).length, 1);
-    await waitFor(() => hooked.length, 'the alert');
+    await waitFor(() => hooked.length, 'the push');
     assert.strictEqual(hooked.length, 1);
     const a = JSON.parse(hooked[0]);
     assert.strictEqual(a.room, 'Building58');
-    assert.match(a.what, new RegExp(': Open the room: Update went back to [0-9a-f]{7} after ' + broken.slice(0, 7) + ' failed[.]$'));
-    assert.match(a.what, /^T-1 Update rolled back/);
+    assert.match(a.what, /^T-1 Room runs old code: Open the room: it runs old code, since [0-9a-f]{7} stops the relay at start: /);
     assert.match(a.link, /^http:\/\/localhost:/);
     assert.doesNotMatch(hooked[0], /a1B2a1B2|test-key|sk-/);
   });
 
-  await t.test('and the relay does not start an Update for the commit that failed', async () => {
+  await t.test('Update does not try the commit a third time, says why, and sends no second push', async () => {
     await settled();
     const r = await post({});
     assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error, 'pull_failed');
-    assert.doesNotMatch(R.output(), /so the main poll starts an update/);
-  });
-
-  await t.test('a second rollback on the same commit adds a note and files no new ticket', async () => {
-    sh(dir, 'reset', '-q', '--hard', broken);
-    assert.strictEqual((await post({})).status, 202);
-    const second = await rolledBackFrom(broken, firstRollback.at);
-    assert.notStrictEqual(second.at, firstRollback.at);
-    const [only] = await tickets();
-    const noted = await waitFor(async () => { const x = await ticketOf(only.id); return (x.notes || []).length && x; }, 'the note');
+    assert.match(r.body.message, /failed its check 2 times, so Update does not try it again/);
+    assert.strictEqual(strikes(broken), 2);
     assert.strictEqual((await tickets()).length, 1);
-    assert.match(noted.notes[0].text, /went back again from/);
-    assert.match(noted.notes[0].text, /no new ticket/);
-    assert.strictEqual(hooked.length, 1, 'no new alert for the same commit');
-    assert.doesNotMatch(R.output(), /so the main poll starts an update/, 'the poll did not take the commit that failed again');
+    assert.strictEqual(hooked.length, 1);
   });
 
-  const polled = () => R.output().split('so the main poll starts an update').length - 1;
   await t.test('a later commit that fails while the ticket is open adds a note, not a ticket', async () => {
     await settled();
     const again = push('relay/floor.ts', BROKEN, 'still broken');
-    await rolledBackFrom(again);
+    await post({});
+    await struck(again, 1);
     const [only] = await tickets();
-    const noted = await waitFor(async () => { const x = await ticketOf(only.id); return (x.notes || []).length >= 2 && x; }, 'the second note');
-    assert.match(noted.notes[1].text, new RegExp('now from ' + again));
-    assert.match(noted.notes[1].text, /no new ticket/);
+    const noted = await waitFor(async () => { const x = await ticketOf(only.id); return (x.notes || []).length >= 1 && x; }, 'the note');
+    assert.match(noted.notes[0].text, new RegExp('now from ' + again));
+    assert.match(noted.notes[0].text, /no new ticket/);
     assert.strictEqual((await tickets()).length, 1);
-    assert.strictEqual(polled(), 1, 'the poll tried the main that moved past the failed commit, once');
+    assert.strictEqual(hooked.length, 1);
   });
 
-  await t.test('a new commit on origin\'s main brings one Update, which passes', async () => {
+  await t.test('a fix on origin\'s main is taken at one step, past the broken commits, with no person', async () => {
     await settled();
     assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main', 'the folder stays on main after the rollback');
     fs.writeFileSync(path.join(src, 'relay/floor.ts'), fs.readFileSync(path.join(src, 'relay/floor.ts'), 'utf8').replaceAll(BROKEN, ''));
     const fixed = commitAll(src, 'the fix'); sh(src, 'push', '-q', 'origin', 'main');
-    await waitFor(() => good().commit === fixed && !good().rollback, 'the fix to pass its check');
+    await waitFor(async () => { await post({}); return sh(dir, 'rev-parse', 'HEAD') === fixed && (await settledNow()); }, 'the fix to pass its check', 90000);
     assert.strictEqual(sh(dir, 'symbolic-ref', '--short', 'HEAD'), 'main');
     assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), fixed);
-    assert.strictEqual(polled(), 2, 'one more Update, for the fix');
     assert.strictEqual((await R.call('GET', '/update')).body.rollback, null);
     assert.strictEqual((await tickets()).length, 1, 'no new ticket');
+    assert.strictEqual(hooked.length, 1, 'no new push');
   });
 });
