@@ -1,0 +1,169 @@
+{
+  "exhibit_version": "0.3.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "6719e6a95cc025d0232fe6bbc658d896b1de6e654d776f3b64039e8f1169640a"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 2405,
+  "base": "37a3909dee25b90bd6cffbe368d2a9af4a3aabbc",
+  "head": "58b8df61648ec1ac33105d466ea08baaad3c38b8",
+  "classification": {
+    "kinds": [
+      "code",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": true,
+    "fix_signal": "label:bug",
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "changed_lines": 17,
+    "size_tiers": [],
+    "person_paths": [],
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 3885,
+          "failed": 0,
+          "skipped": 7,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 3881,
+          "failed": 0,
+          "skipped": 7,
+          "flaky": 0
+        },
+        "failed_on_head": [],
+        "failed_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1663842
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/autopilot-plan.test.ts",
+          "relay/test/ci-conclusion.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/autopilot-plan.test.ts > the checks",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ci-conclusion.test.ts > the modules agree on a cancelled check",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/autopilot-plan.test.ts > a Dev who merged main, and whose PR conflicts again because main moved, is asked again and not counted as failing (T-419)",
+          "relay/test/autopilot-plan.test.ts > a PR only a person merges says where it is, and ready only when Autopilot would merge it",
+          "relay/test/autopilot-plan.test.ts > a PR that deletes a test file is not handed to the person for that alone (1893)",
+          "relay/test/autopilot-plan.test.ts > a card moved back after main kept moving starts the count of merges of main over (T-419)",
+          "relay/test/autopilot-plan.test.ts > a code-only PR merges while the grouped wording PR waits for the person",
+          "relay/test/autopilot-plan.test.ts > a conflict brings the Dev back whatever review is owed (T-529)",
+          "relay/test/autopilot-plan.test.ts > a conflict names the task's base, and main when the base is not given",
+          "relay/test/autopilot-plan.test.ts > a conflicting PR with no review yet asks its Dev to merge main, since no review starts on a conflict (T-529)",
+          "relay/test/autopilot-plan.test.ts > a fix verdict or a conflict whose Dev is not running brings the Dev back",
+          "relay/test/autopilot-plan.test.ts > a low ticket approved over 14 days ago waits for a fresh yes (T-1737)",
+          "relay/test/autopilot-plan.test.ts > a merge pulls into the relay folder only when the merged PR is in the relay's own repo",
+          "relay/test/autopilot-plan.test.ts > a merge pulls into the relay folder when the task is in another clone of the relay's GitHub repo, on the relay's branch",
+          "relay/test/autopilot-plan.test.ts > a merge verdict covers only the commit the reviewer read",
+          "relay/test/autopilot-plan.test.ts > a merge verdict on a task at changes_requested moves it to in_review; a fix verdict and a protected file do not",
+          "relay/test/autopilot-plan.test.ts > a merged PR is done, and a conflict goes back to the Dev",
+          "relay/test/autopilot-plan.test.ts > a merged ticket that stays open for a missing part frees the tickets it blocks",
+          "relay/test/autopilot-plan.test.ts > a reviewed, green, clean PR merges",
+          "relay/test/autopilot-plan.test.ts > a stale low ticket gets a fresh approval only after the PM says start (2117 part 3)",
+          "relay/test/autopilot-plan.test.ts > a stale verdict with a red head brings a gone Dev back, since the red gate holds the follow-up review",
+          "relay/test/autopilot-plan.test.ts > a task handed over for a reason is not handed over again at the same PR head and the same main (1432)",
+          "relay/test/autopilot-plan.test.ts > a turn that ends with no new merge of main counts as a failed ask, and the second one goes to the person (T-419)",
+          "relay/test/autopilot-plan.test.ts > after the cap of merges in a row that each conflicted again, the reason says main kept moving (T-419)",
+          "relay/test/autopilot-plan.test.ts > an empty or short PR description stops a merge, and a person can still merge it",
+          "relay/test/autopilot-plan.test.ts > commits after a merge verdict go to the person at once when no review can start",
+          "relay/test/autopilot-plan.test.ts > fixes get one more round, then the person decides",
+          "relay/test/autopilot-plan.test.ts > it skips a ticket on hold or shaped by an open design ticket (T-204)",
+          "relay/test/autopilot-plan.test.ts > it waits for a review, for the post, and for CI",
+          "relay/test/autopilot-plan.test.ts > level 6: inconclusive waits for the next night, then goes to the person; needs_person goes at once",
+          "relay/test/autopilot-plan.test.ts > level 6: the waits for the nightly run are named, and a failed read or a hand-over is not one",
+          "relay/test/autopilot-plan.test.ts > level 6: with Exhibit read, a merge also needs meets_policy at the head",
+          "relay/test/autopilot-plan.test.ts > news for a Dev that is not running brings it back from any wait, and never from a hand-over (ticket 1736)",
+          "relay/test/autopilot-plan.test.ts > no check for 15 minutes leads to one reopen, then Needs you",
+          "relay/test/autopilot-plan.test.ts > red CI on a PR whose Dev is not running brings the Dev back to fix it",
+          "relay/test/autopilot-plan.test.ts > the next ticket can come from a label in the allowed list",
+          "relay/test/autopilot-plan.test.ts > the next ticket: Ready, approved, unblocked, in Board order, and only the allowed ones",
+          "relay/test/autopilot-plan.test.ts > the no check count restarts on a new head and clears when checks, a draft or a close appear",
+          "relay/test/autopilot-plan.test.ts > the person merges CLAUDE.md and the constitution, and a failed or closed PR",
+          "relay/test/autopilot-plan.test.ts > two ready PRs that touch docs/openapi.json merge one at a time, each after its Dev merged main (T-419)",
+          "relay/test/autopilot-plan.test.ts > waitFrom reads the hand-over reason and time from the PR record, else from the run entry, else nothing",
+          "relay/test/autopilot-plan.test.ts > when no review can start, a fix verdict goes to the person at once, never to a wait",
+          "relay/test/autopilot-plan.test.ts > with an allowed list and nothing to start, the idle note names why each allowed ticket waits (T-291)",
+          "relay/test/ci-conclusion.test.ts > a check is read by conclusion, then state, then status",
+          "relay/test/ci-conclusion.test.ts > main CI skips a cancelled run and a failed one is red",
+          "relay/test/ci-conclusion.test.ts > no module reads a conclusion by itself",
+          "relay/test/ci-conclusion.test.ts > the classifier answers for each conclusion"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1738124
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 137
+    }
+  ],
+  "verdict": "meets_policy",
+  "gaps": [],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-30T15:41:20.308Z"
+}
