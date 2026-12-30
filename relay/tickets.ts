@@ -195,6 +195,7 @@ const store = outbox || chosen;
 if (outbox) { storeHealth.setTicketStore(outbox); outbox.kick(); }
 function commentOnJira(sink) {
   const links = jiraLinks.create({ sink });
+  const reviews = jiraLinks.reviewsKept();
   const attachments = jiraAttachments.create({ sink });
   const comments = jiraComments.create({ store: sink, who: (channel, task) => jiraBoard.workerOf(task, terminal.all(channel)) });
   const comment = (kind) => (channel, task) => { comments.observe(channel, task, kind, kind === 'state' && task.state === 'done' && !!task.pr && tasks.prMerged(channel, task)).catch(() => {}); };
@@ -204,7 +205,7 @@ function commentOnJira(sink) {
   };
   const link = async (channel, task) => {
     const pr = await prOf(task);
-    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}) });
+    await links.observe(channel, task, { merged: task.state === 'done' && tasks.prMerged(channel, task), ...(pr ? { title: pr.title, state: pr.state, branch: pr.headRefName, mergeCommit: pr.mergeCommit, files: (pr.files || []).map((f) => f && f.path) } : {}), facts: reviews.factsOf(task, metrics.tokensOn(task.ticket)) });
   };
   const evidence = async (channel, task, head?) => { const pr = await prOf(task); if (pr) { await comments.evidence(channel, task, { body: pr.body, head: head || pr.headRefOid }); await attachments.observe(channel, task, { body: pr.body }); } };
   const merged = async (channel, task) => {
@@ -217,6 +218,8 @@ function commentOnJira(sink) {
   hooks.reviewVerdict((channel, pr, v) => {
     const task = tasks.list(channel).find((x) => x.pr === pr);
     if (!task) return;
+    reviews.note(pr, v, (terminal.all(channel).find((t) => t.reviewOf === pr && t.who) || {}).who);
+    link(channel, task).catch(() => {});
     evidence(channel, task, v.commit).then(() => comments.review(channel, task, v)).catch(() => {});
   });
 }
