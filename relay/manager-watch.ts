@@ -158,6 +158,16 @@ async function sweep(channel, now) {
   c.explains = c.explains.filter((x) => now - x.at < EXPLAIN_MS && (!x.tied || c.open[x.key]) && !noteRefs.settled({ tickets: x.tickets || [], prs: x.prs || [] }, closed));
 }
 
+function chaseSigns(c, now) {
+  for (const [key, rec] of Object.entries<any>(c.open)) {
+    const step = stepOf('manager-sign', { since: rec.at, now, askedAt: rec.askedAt, pushedAt: rec.lateAt, answered: c.explains.some((x) => x.key === key) });
+    if (step.step === 'ask-session') {
+      rec.askedAt = now;
+      c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key, kind: 'sign-unanswered', ticket: rec.ticket, reason: oneLine('Nobody has explained "' + rec.reason + '" for ' + Math.round((now - rec.at) / 60000) + ' minutes. Say on Needs you what the person must know.', 300), say: 'unanswered' });
+      c.notes = c.notes.slice(-NOTES_KEPT);
+    } else if (step.step === 'person' && step.push) rec.lateAt = now;
+  }
+}
 const looked = new Map<any, any>();
 let looking = false;
 async function look(channel, now) {
@@ -194,14 +204,7 @@ async function look(channel, now) {
       }
     }
   }
-  for (const [key, rec] of Object.entries<any>(c.open)) {
-    const step = stepOf('manager-sign', { since: rec.at, now, askedAt: rec.askedAt, pushedAt: rec.lateAt, answered: c.explains.some((x) => x.key === key) });
-    if (step.step === 'ask-session') {
-      rec.askedAt = now;
-      c.notes.push({ seq: ++c.seq, at: new Date(now).toISOString(), key, kind: 'sign-unanswered', ticket: rec.ticket, reason: oneLine('Nobody has explained "' + rec.reason + '" for ' + Math.round((now - rec.at) / 60000) + ' minutes. Say on Needs you what the person must know.', 300), say: 'unanswered' });
-      c.notes = c.notes.slice(-NOTES_KEPT);
-    } else if (step.step === 'person' && step.push) rec.lateAt = now;
-  }
+  chaseSigns(c, now);
   for (const f of found.filter((x) => x.kind === 'waiting-long' && !c.open[x.key].jammed)) {
     await fileJam(channel, c, f, board);
   }
@@ -332,4 +335,4 @@ function begin(relayCtx) {
 }
 
 const lowerings = (channel) => chOf(channel).lowered;
-export { handle, begin, tick, fileJam, wakeManager, chOf, seatView, needsItems, lowerings, save };
+export { handle, begin, tick, fileJam, wakeManager, chOf, seatView, needsItems, lowerings, save, chaseSigns };

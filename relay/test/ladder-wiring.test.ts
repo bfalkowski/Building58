@@ -38,3 +38,22 @@ test('a row with no default and a short askMs reaches the person at askMs, not a
   assert.strictEqual(stepOf('manager-sign', { since: 0, now: askedAt + MIN - 1, askedAt }, { askMs: MIN }).step, 'wait');
   assert.strictEqual(stepOf('manager-sign', { since: 0, now: askedAt + MIN, askedAt }, { askMs: MIN }).push, true);
 });
+
+test('an open sign nobody explains wakes the manager once, then flags its Needs you item; an explained sign does neither', async () => {
+  const { chaseSigns, chOf, needsItems } = await import('../manager-watch.ts');
+  const c = chOf('sign-wiring'), T = Date.parse('2026-01-01T00:00:00Z'), H = 60 * MIN;
+  c.open = { a: { at: T, reason: 'T-1 is stuck.', tickets: [], tasks: [], prs: [] }, b: { at: T, reason: 'T-2 is stuck.', tickets: [], tasks: [], prs: [] } };
+  c.explains = [{ key: 'b', at: T, text: 'seen' }];
+  chaseSigns(c, T + H - 1);
+  assert.strictEqual(c.notes.length, 0, 'control: inside the limit nothing is pushed');
+  chaseSigns(c, T + H);
+  assert.deepStrictEqual(c.notes.map((n) => [n.key, n.kind]), [['a', 'sign-unanswered']], 'one note, and none for the explained sign');
+  chaseSigns(c, T + H + 1);
+  assert.strictEqual(c.notes.length, 1, 'asked once');
+  assert.ok(!c.open.a.lateAt);
+  chaseSigns(c, T + H + 10 * MIN);
+  assert.strictEqual(c.open.a.lateAt, T + H + 10 * MIN);
+  const a = needsItems('sign-wiring').find((x) => x.key === 'a'), b = needsItems('sign-wiring').find((x) => x.key === 'b');
+  assert.match(a.text, /has not explained it in time/);
+  assert.doesNotMatch(b.text, /in time/);
+});
