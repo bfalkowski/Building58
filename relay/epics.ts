@@ -127,7 +127,7 @@ async function look(channel, epic) {
   const landing = epic.landing ? { state: await landingState(epic) } : null;
   const step = plan.landingStep(epic, { merged, landing: landing && landing.state ? landing : null });
   if (step.act === 'landed') { store.change(channel, epic.id, { state: 'landed', conflict: null, red: null }); await tickets.listAll(channel); return; }
-  if (step.act === 'closed') { store.change(channel, epic.id, { landing: null }); return; }
+  if (step.act === 'closed') { if (!epic.landingClosed) store.change(channel, epic.id, { landingClosed: true }); return; }
   if (step.act !== 'open') return;
   const rows = epic.tickets.map((id) => { const t = all.find((x) => x.id === id) || { id, title: '' }; const task = tasks.ofTicket(channel, t); return { id, title: t.title, pr: task && task.pr }; });
   const out = await door.run(['pr', 'create', '--base', epic.from, '--head', epic.branch, '--title', 'Epic ' + epic.id + ': ' + oneLine(epic.name, 100), '--body', plan.landingBody(epic, rows)], { cwd: epic.repo, timeout: 60000 });

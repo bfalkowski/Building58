@@ -110,6 +110,9 @@ test('the landing body lists each ticket and its PR, and Needs you shows the lan
   const items = plan.itemsOf([epic({ landing: { url: 'https://github.com/o/r/pull/9', number: 9 }, conflict: { why: 'CONFLICT in a.ts' }, red: { workflow: 'CI', url: 'https://x/run/1' } }), epic({ id: 'E2', state: 'landed', landing: { url: 'u', number: 1 } })]);
   assert.deepStrictEqual(items.map((i) => i.id), ['epic-conflict E1', 'epic-red E1', 'epic-landing E1']);
   assert.ok(items.every((i) => i.kind === 'epic'));
+  const closed = plan.itemsOf([epic({ landing: { url: 'https://github.com/o/r/pull/9', number: 9 }, landingClosed: true })]);
+  assert.match(closed[0].line, /closed without merging/);
+  assert.doesNotMatch(items[2].line, /closed without merging/);
 });
 
 test('the base is merged into the branch only when it is behind and not already in conflict', () => {
