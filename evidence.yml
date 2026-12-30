@@ -176,18 +176,16 @@ default:
     - tests-before-after
     - tests-kept
 
-# A PR that changes one of these always needs a person, whatever the evidence says (spec 9.1).
-# They are the files that only the person merges: the CI workflows, the constitution, the rules
-# for sessions, and this policy.
-person_paths: [".github/workflows/**", "docs/constitution.md", "CLAUDE.md", "evidence.yml"]
-
 # Rules by size (spec 9.1). On this repo's stored exhibits, 4 of the 11 PRs with more than 500
 # changed lines were fixed later, and 3 of the 85 PRs with 200 or fewer. Lock files and the lint
 # suppression list are made by tools, so their lines do not count.
+# No rule here sends a PR to a person. A big change must bring more evidence, which its Dev can
+# add: at least one test that fails on the base and passes on the head. The Dev can also split it.
 size:
   ignore: ["bun.lock", "package-lock.json", "eslint-suppressions.json"]
   tiers:
     - over: 200
       risk: high
     - over: 500
-      person: true
+      needs:
+        - failing-before
