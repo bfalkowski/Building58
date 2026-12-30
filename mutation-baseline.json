@@ -203,6 +203,10 @@
     "made": 85,
     "caught": 74
   },
+  "relay/rollback-first-plan.ts": {
+    "made": 5,
+    "caught": 5
+  },
   "relay/rollback-signals-plan.ts": {
     "made": 75,
     "caught": 58
