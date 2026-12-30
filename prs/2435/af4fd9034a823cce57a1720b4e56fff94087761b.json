@@ -1,0 +1,155 @@
+{
+  "exhibit_version": "0.3.0",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "e11b57ca112cc12dc437100d4863a462e8d56a61747afad21e62a88e3d58ffa8"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 2435,
+  "base": "d32d9a5ff61ea567d4fab47267ae4a4c2cc096e8",
+  "head": "af4fd9034a823cce57a1720b4e56fff94087761b",
+  "classification": {
+    "kinds": [
+      "code",
+      "relay-tests"
+    ],
+    "risk": "high",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "changed_lines": 379,
+    "size_tiers": [
+      200
+    ],
+    "person_paths": [],
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "base": {
+          "passed": 3919,
+          "failed": 0,
+          "skipped": 7,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 3911,
+          "failed": 0,
+          "skipped": 7,
+          "flaky": 0
+        },
+        "failed_on_head": [],
+        "failed_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1725809
+    },
+    {
+      "type": "tests-kept",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "missing",
+      "details": {
+        "ran_on_base": 3919,
+        "removed": [
+          "relay/test/autopilot-low-load.test.ts > the mode on holds the start and says why, and the setting off lets the ticket start",
+          "relay/test/config-every.test.ts > a slow timer waits twice as long while the pace is 2, a plain timer does not, and the pace applies on the next wait",
+          "relay/test/jira-facts-produced.test.ts > the tag of a release reaches the fix version of the tickets merged since the tag before it, and a ticket merged after it gets none",
+          "relay/test/low-load-plan.test.ts > CPU pressure alone also counts, and a value at its top tenth is not above it",
+          "relay/test/low-load-plan.test.ts > a dip inside the range restarts the 5 minutes",
+          "relay/test/low-load-plan.test.ts > a gap of more than 3 minutes between looks, or a first look after a start, does not join old minutes to new ones",
+          "relay/test/low-load-plan.test.ts > a learning baseline keeps the mode off and says why, also after the machine key changed, and turns an on mode off at once",
+          "relay/test/low-load-plan.test.ts > back inside the normal range for 10 minutes turns it off, and a spike inside those 10 minutes starts the count again",
+          "relay/test/low-load-plan.test.ts > holdLine speaks only while the mode is on, and shape drops what is not a state",
+          "relay/test/low-load-plan.test.ts > pressure above the top tenth for 5 minutes turns the mode on once, with the numbers and the normal range",
+          "relay/test/low-load-plan.test.ts > the setting off and a machine with no pressure reading both keep it off with a reason",
+          "relay/test/parts.test.ts > a PR that quotes \"part 1 of 3\" in a sentence has no parts, one that states it does",
+          "relay/test/parts.test.ts > a parts hold shows on Needs you once it is a day old, not before",
+          "relay/test/parts.test.ts > prText keeps only the part a PR states of itself",
+          "relay/test/parts.test.ts > prText reads a title that starts with the part and a bold first line, not a sentence that ends with it",
+          "relay/test/review-reads-person-notes.test.ts > a note that closes the fence or gives an order stays inside it",
+          "relay/test/review-reads-person-notes.test.ts > notes past the cap are cut, newest kept, with the left out line, and the prompt fits 8000",
+          "relay/test/review-reads-person-notes.test.ts > the person note is in the brief, fenced, and the session note is not; no notes gives the old brief",
+          "relay/test/session-container.test.ts > requestOf sends the claude arguments and no command, and commonOf names only the .git folder behind a worktree",
+          "relay/test/session-helper.test.ts > the command is the helper's: a request naming another program is refused, the fixed command with its flags is allowed",
+          "relay/test/session-helper.test.ts > the environment is an allow list: a name off it does not reach the container, a name on it does",
+          "relay/test/session-helper.test.ts > the limits are the helper's: a request may ask for less and is held to them when it asks for more or nothing",
+          "relay/test/ticket-hold.test.ts > a parts-held item is one Needs you item for its ticket, and one without a ticket is dropped"
+        ],
+        "skipped": []
+      },
+      "author": "builder",
+      "duration_ms": 3
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 826
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-kept",
+      "status": "missing",
+      "how_to_fix": "23 tests that ran on the base are not in the head's results: relay/test/autopilot-low-load.test.ts > the mode on holds the start and says why, and the setting off lets the ticket start; relay/test/config-every.test.ts > a slow timer waits twice as long while the pace is 2, a plain timer does not, and the pace applies on the next wait; relay/test/jira-facts-produced.test.ts > the tag of a release reaches the fix version of the tickets merged since the tag before it, and a ticket merged after it gets none; relay/test/low-load-plan.test.ts > CPU pressure alone also counts, and a value at its top tenth is not above it; relay/test/low-load-plan.test.ts > a dip inside the range restarts the 5 minutes; relay/test/low-load-plan.test.ts > a gap of more than 3 minutes between looks, or a first look after a start, does not join old minutes to new ones; relay/test/low-load-plan.test.ts > a learning baseline keeps the mode off and says why, also after the machine key changed, and turns an on mode off at once; relay/test/low-load-plan.test.ts > back inside the normal range for 10 minutes turns it off, and a spike inside those 10 minutes starts the count again; relay/test/low-load-plan.test.ts > holdLine speaks only while the mode is on, and shape drops what is not a state; relay/test/low-load-plan.test.ts > pressure above the top tenth for 5 minutes turns the mode on once, with the numbers and the normal range; relay/test/low-load-plan.test.ts > the setting off and a machine with no pressure reading both keep it off with a reason; relay/test/parts.test.ts > a PR that quotes \"part 1 of 3\" in a sentence has no parts, one that states it does; relay/test/parts.test.ts > a parts hold shows on Needs you once it is a day old, not before; relay/test/parts.test.ts > prText keeps only the part a PR states of itself; relay/test/parts.test.ts > prText reads a title that starts with the part and a bold first line, not a sentence that ends with it; relay/test/review-reads-person-notes.test.ts > a note that closes the fence or gives an order stays inside it; relay/test/review-reads-person-notes.test.ts > notes past the cap are cut, newest kept, with the left out line, and the prompt fits 8000; relay/test/review-reads-person-notes.test.ts > the person note is in the brief, fenced, and the session note is not; no notes gives the old brief; relay/test/session-container.test.ts > requestOf sends the claude arguments and no command, and commonOf names only the .git folder behind a worktree; relay/test/session-helper.test.ts > the command is the helper's: a request naming another program is refused, the fixed command with its flags is allowed; and 3 more. Put them back. If the change renamed a test, or the test was right to go, a person must confirm it."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 3,
+    "hidden": 0
+  },
+  "flaky_tests": [],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2026-12-30T12:11:16.086Z"
+}
