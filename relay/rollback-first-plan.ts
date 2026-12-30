@@ -12,7 +12,7 @@ import * as plan from './autopilot-plan.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 
 const fixOf = (all, hasTask, ids) => {
-  const mine = (t) => ids.has(t.id);
+  const mine = (t) => ids.has(t.id) && t.status !== 'done' && t.status !== 'rejected';
   return plan.fixTicket(all, hasTask, null, mine);
 };
 

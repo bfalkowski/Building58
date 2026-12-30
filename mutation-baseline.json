@@ -204,8 +204,8 @@
     "caught": 74
   },
   "relay/rollback-first-plan.ts": {
-    "made": 1,
-    "caught": 1
+    "made": 5,
+    "caught": 5
   },
   "relay/rollback-signals-plan.ts": {
     "made": 75,
