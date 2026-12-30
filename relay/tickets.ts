@@ -73,7 +73,8 @@ import * as chat from './chat.ts';
 import * as history from './ticket-history.ts';
 import * as config from './config.ts';
 import * as pmNotes from './pm-notes.ts';
-import { pmBrief, standingBrief, ideaForSeat } from './pm-brief.ts';
+import { pmBrief, standingBrief, ideaForSeat, proposalBrief } from './pm-brief.ts';
+import * as ticketForm from './ticket-form.ts';
 import * as wakeModule from './wake.ts';
 import { wakeFrom } from './wake.ts';
 import { holdFrom, lookAgainOf, pmMayClear, containerWhy } from './ticket-hold.ts';
@@ -558,7 +559,7 @@ function addProposal(channel, fields, agent) {
   if (made.full) return [429, { ok: false, error: 'proposals_full', message: 'The PM has ' + made.full + ' proposals to decide. Add this finding as a note on the closest open ticket instead: ticket.ts note <id> --body - <<\'EOF\'.' }];
   const p = made.proposal;
   if (!made.again) metricsModule.noteFiled(sourceOf(agent));
-  if (!made.again) chatModule.announce(channel, '@PM A session proposed a ticket, ' + p.id + (p.fromPr ? ', and the review of ' + p.fromPr + ' waits on it, so decide it now' : '') + '. Run ticket.ts proposals, then decide each one with ticket.ts decide.');
+  if (!made.again) chatModule.announce(channel, '@PM A session proposed a ticket, ' + p.id + (p.fromPr ? ', and the review of ' + p.fromPr + ' waits on it, so decide it now' : '') + '. Run ticket.ts proposals, rewrite each body into the ticket form, then decide it with ticket.ts decide.');
   return [202, { ok: true, proposed: true, again: !!made.again, proposal: proposals.view(p), message: 'Proposed to the PM as ' + p.id + '; it will be filed, added to a ticket or dropped, with a reason.' }];
 }
 const agentName = (t) => (t.role === 'manager' ? 'Manager' : t.role === 'pm' ? 'PM' : t.role === 'coo' ? 'COO' : t.role === 'relay' ? 'The relay' : t.lead ? 'Lead' : t.title ? 'Worker on ' + t.title : 'Session ' + t.sessionId.slice(0, 8)).slice(0, 60);
@@ -1453,8 +1454,12 @@ async function decideProposal(channel, p, body, agent) {
       if (!added[1].ok) return added;
       outcome = 'noted'; ticketId = on.id; said = 'It was added as a note on ' + on.id + '. Why: ' + why;
     } else {
+      const text = body.body === undefined ? p.text : String(body.body).trim();
+      if (text.length > MAX_BODY) return [400, { ok: false, error: 'bad_body', message: 'Keep the body to ' + MAX_BODY + ' characters.' }];
+      const form = ticketForm.formOf(text);
+      if (p.source !== 'relay' && !form.ok) return [400, { ok: false, error: 'needs_form', lacking: form.lacking, message: proposalBrief({ id: p.id, cli: CLI, lacking: ticketForm.lackingWords(form) }) }];
       const made = await inTurn(channel, async () => {
-        const filed = await file(channel, { title: p.title, text: p.text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true, counted: true }, agent);
+        const filed = await file(channel, { title: p.title, text, priority: p.priority, repo: p.repo, base: p.base, blockedBy: p.blockedBy, shapes: p.shapes, kind: p.kind, labels: p.labels, fromPr: p.fromPr || null, direct: true, counted: true }, agent);
         if (filed[0] !== 201) return filed[0] === 200 && filed[1].duplicate ? [409, { ok: false, error: 'duplicate', ticket: filed[1].ticket.id, message: 'Ticket ' + filed[1].ticket.id + ' has this title already. Add the proposal to it as a note, or drop it.' }] : filed;
         const all = await listAll(channel), now = all.find((t) => t.id === filed[1].ticket.id) || filed[1].ticket;
         let ready = false;

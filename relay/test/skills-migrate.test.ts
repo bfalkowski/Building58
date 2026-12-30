@@ -23,7 +23,7 @@ test('an old skills list with an extra entry is migrated to the extra field once
     const first = run();
     assert.strictEqual(first.dev, 'my-plugin:thing', 'the entry a person typed is kept, the coded ones are not copied');
     assert.strictEqual(first.reviewer, '', 'a list of only coded skills leaves no extras');
-    assert.strictEqual(first.pm, 'mattpocock-skills:writing-for-agents', 'a bad old list is dropped and the default stands');
+    assert.strictEqual(first.pm, 'mattpocock-skills:to-tickets, mattpocock-skills:writing-for-agents', 'a bad old list is dropped and the default stands');
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.deepStrictEqual(Object.keys(saved).filter((k) => /Skills$/.test(k)).sort(), ['devExtraSkills', 'reviewerExtraSkills'], 'the old keys are gone');
     assert.strictEqual(saved.wipLimit, 2);

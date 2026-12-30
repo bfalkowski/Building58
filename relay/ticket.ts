@@ -330,8 +330,9 @@ async function main() {
   }
   if (cmd === 'decide' && args[0] && args[1]) {
     const f = flags(args.slice(2));
-    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked, or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
-    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket }) })).json();
+    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked --body - (the proposal rewritten in the ticket form), or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
+    if (f.bodyFrom && !(await readBody(f))) return 1;
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket, body: f.body }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
     return 0;
