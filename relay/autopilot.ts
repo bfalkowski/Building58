@@ -2,6 +2,8 @@
 // person turns on and off with one switch.
 // Each counted review verdict calls hooks.reviewVerdict with the review text (judgePost); relay/tickets.ts makes one Jira comment from it (ticket 2257, part 2).
 //
+// When a merge is held for uncommitted changes to a tracked file (not a scratch file, relay/scratch-files.ts), tellDirty tells the Dev once which files are dirty, before the task goes to waiting on you.
+//
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
 // merge, no hand-over. Autopilot's own on and off state is not changed, and it carries on when the room resumes.
 // When it turned itself off for a start the start check refused (c.off.cause, start_check), each look asks the start check again (reviveOff); once it passes Autopilot is on, the autopilot-off item is gone and the chat says so. Another cause stays for the person.
@@ -162,7 +164,7 @@ import * as chat from './chat.ts';
 import { livenessOf, stuckJobsOf } from './liveness.ts';
 import * as nudge from './nudge.ts';
 import { BUILDING } from './building-states.ts';
-import { holdOf, unpushedIn, changesWorkflows, unsavedWork, scratchIn, UNPUSHED } from './merge-hold.ts';
+import { holdOf, unpushedIn, changesWorkflows, unsavedWork, scratchIn, dirtyIn, UNPUSHED } from './merge-hold.ts';
 import * as runs from './autopilot-runs.ts';
 import * as stopReason from './stop-reason.ts';
 import * as seatSteps from './seat-steps.ts';
@@ -734,12 +736,22 @@ function tellScratch(channel, task, dev) {
   const text = 'Your checkout has untracked files that are not part of the PR: ' + told + '. Delete the ones that are scratch. They do not hold the merge, so if one is work, git add it and push it now.';
   delivery.save(channel, { key: 'autopilot-scratch ' + task.id, terminal: dev.id, sessionId: dev.sessionId, text, beforeTurn: true, expiresAt: Date.now() + 60 * 60 * 1000 });
 }
+function tellDirty(channel, task, dev) {
+  if (!dev || dev.exited || !task.worktree) return;
+  const files = dirtyIn(task.worktree), rec = recOf(channel, task.pr);
+  if (!files.length) { if (rec.dirtyTold) { rec.dirtyTold = null; save(); } return; }
+  const told = files.slice(0, 5).map((f) => oneLine(f, 80)).join(', ');
+  if (rec.dirtyTold === told) return;
+  rec.dirtyTold = told; save();
+  const text = 'Your checkout has uncommitted changes that hold the merge: ' + told + '. Commit and push them, or restore them with git checkout, so the PR holds all your work.';
+  delivery.save(channel, { key: 'autopilot-dirty ' + task.id, terminal: dev.id, sessionId: dev.sessionId, text, beforeTurn: true, expiresAt: Date.now() + 60 * 60 * 1000 });
+}
 function mergeTest(channel, task, rec, decide, head, dev = terminal.find(channel, task.owner && task.owner.terminal)) {
   if (judging(rec)) return { act: 'wait', cond: 'review-not-posted', why: JUDGING };
   const v = latest(rec), d = decide(v && task.pr ? mainMerge.coveredVerdict(v, reviews.coveredHead(channel, task.pr, v.commit)) : v, !dev || dev.exited);
   const hold = d.act === 'merge' && holdOf(task, dev, Date.now(), undefined, head);
   if (hold && hold.reason === 'news-untold') return { act: 'bring-back', for: 'news', cond: 'merge-hold', why: 'There is review news its Dev was never told, and its session has ended, so Autopilot brings it back to tell it.' };
-  if (hold && hold.reason === 'work-left-out') return { ...graceFor(channel, task, rec, hold, head), cond: 'merge-hold' };
+  if (hold && hold.reason === 'work-left-out') { tellDirty(channel, task, dev); return { ...graceFor(channel, task, rec, hold, head), cond: 'merge-hold' }; }
   if (rec.leftSeen && d.act === 'merge') { rec.leftSeen = null; save(); }
   if (d.act === 'merge' && !hold) tellScratch(channel, task, dev);
   return hold ? { ...hold, cond: 'merge-hold' } : d;
@@ -1952,4 +1964,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { tellDirty, setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

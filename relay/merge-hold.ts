@@ -21,7 +21,7 @@
 //     not hold them. An untracked copy that iCloud made of a tracked file, named like it plus " 2"
 //     (relay/icloud-copies.ts), is no change: it holds nothing, and Needs you names it. So is any untracked file: only
 //     tracked changes, staged or not, count as uncommitted work (2116), because a scratch file such as .reply.md is
-//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, and Autopilot
+//     not work and held PR 2093. scratchIn(dir) lists the untracked files that are no iCloud copy, with the scratch files git ignores, and Autopilot
 //     tells the Dev to delete them. Commits the PR's head on GitHub already has count as pushed, whatever the checkout's
 //     copies of the remote branches say: a push from outside the room leaves those stale.
 //     Autopilot (relay/autopilot.ts) does not hand a task over for commits that are not pushed until they
@@ -39,6 +39,7 @@ import * as config from './config.ts';
 import { TOLD_HOLD } from './stop-verdict.ts';
 import * as pushHold from './push-hold.ts';
 import * as icloudCopies from './icloud-copies.ts';
+import { SCRATCH, isScratch } from './scratch-files.ts';
 
 function onPrHead(git, head) {
   try {
@@ -58,13 +59,20 @@ function changedPaths(status) {
   return out;
 }
 
+const trackedChanges = (raw) => changedPaths(raw('--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=no')).filter((c) => !isScratch(c.file));
+
+function dirtyIn(dir) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  try { return trackedChanges((...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).map((c) => c.file); } catch (e) { return []; }
+}
+
 function unsavedWork(dir, head = null) {
   const raw = (...args) => execFileSync('git', ['-C', dir].concat(args), { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   const git = (...args) => raw(...args).trim();
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
     icloudCopies.note(dir, [...copies]);
-    if (changedPaths(raw('--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=no')).length) return 'its checkout has uncommitted changes';
+    if (trackedChanges(raw).length) return 'its checkout has uncommitted changes';
     if (head && onPrHead(git, head)) return null;
     const n = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes'));
     return n ? 'its checkout has ' + n + ' commit' + (n === 1 ? '' : 's') + ' that ' + (n === 1 ? 'is' : 'are') + ' not pushed' : null;
@@ -75,7 +83,9 @@ function scratchIn(dir) {
   if (!dir || !fs.existsSync(dir)) return [];
   try {
     const copies = new Set(icloudCopies.copiesIn(dir));
-    return changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
+    const tracked = new Set(execFileSync('git', ['-C', dir, 'ls-files', '-z', '--', ...SCRATCH], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0'));
+    const listed = changedPaths(execFileSync('git', ['-C', dir, '--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).filter((c) => c.code === '??' && !copies.has(c.file)).map((c) => c.file);
+    return listed.concat(SCRATCH.filter((f) => !listed.includes(f) && fs.existsSync(path.join(dir, f)) && !tracked.has(f)));
   } catch (e) { return []; }
 }
 
@@ -136,4 +146,4 @@ function holdOf(task, dev, now, unsaved = unsavedWork, head = null) {
   return null;
 }
 
-export { holdOf, unsavedWork, scratchIn, unpushedIn, changesWorkflows, UNPUSHED };
+export { holdOf, unsavedWork, scratchIn, dirtyIn, unpushedIn, changesWorkflows, UNPUSHED };
