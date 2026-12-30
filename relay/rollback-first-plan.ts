@@ -7,7 +7,7 @@
 //                              (approved, not blocked, not held) and only the at-once limit is waived.
 //   startsFirst(open, limit, fix)   true when the fix exists or open is under the limit
 //
-// Tests: relay/test/rollback-first.test.ts.
+// Tests: relay/test/rollback-first-plan.test.ts.
 import * as plan from './autopilot-plan.ts';
 import * as mainRedPlan from './main-red-plan.ts';
 
