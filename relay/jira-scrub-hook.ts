@@ -1,20 +1,26 @@
 #!/usr/bin/env bun
-// Takes the Jira site address out of what a session posts with gh pr create and gh pr comment (ticket 2393, part of 2284). A session runs gh itself, so
+// Takes the Jira site address out of what a session posts with gh pr create, comment, edit and review (ticket 2393, part of 2284). A session runs gh itself, so
 // its PR body or comment does not pass the relay, and the repo is public. It is a PreToolUse hook that every session's settings hold (relay/terminal.ts),
 // not async, since an async hook cannot change the command. A session has no RELAY_JIRA_ variable (relay/session-env.ts), so merge() puts the host of the
 // relay's RELAY_JIRA_URL in front of the hook's command, and the hook runs jiraSite of relay/scrub.ts with it.
-// It changes two things: the command text (a body or a heredoc inside it), returned as updatedInput, and the file named by --body-file or -F, rewritten in
+// It changes two things, only in the parts of the command that are such a gh call (split on && || ; | and newline): the command text (a body or a heredoc inside it), returned as updatedInput, and the file named by --body-file or -F, rewritten in
 // place with the same words. A file it cannot read or write, a command that is not gh pr create or gh pr comment, bad input or no host to look for
 // lets the command through. The hook exits 0 whatever happens. Tests: relay/test/jira-scrub-hook.test.ts.
 import fs from 'fs';
 import path from 'path';
 import { jiraSite } from './scrub.ts';
 
-const POST = /^\s*(?:\w+=\S*\s+)*gh\s+pr\s+(?:create|comment)(?:\s|$)/;
+const POST = /^\s*(?:\w+=\S*\s+)*gh\s+(?:(?:-R|--repo)(?:\s+|=)\S+\s+)?pr\s+(?:create|comment|edit|review)(?:\s|$)/;
 const FILE = /(?:--body-file|-F)(?:\s+|=)(?:"([^"]+)"|'([^']+)'|([^\s"';&|]+))/g;
 
+const SPLIT = /(&&|\|\||[;|\n])/;
+
 function isPost(command) {
-  return command.split(/&&|\|\||[;|\n]/).some((part) => POST.test(part));
+  return command.split(SPLIT).some((part) => POST.test(part));
+}
+
+function onPosts(command, fn) {
+  return command.split(SPLIT).map((part) => (POST.test(part) ? fn(part) : part)).join('');
 }
 
 function scrubFiles(command, cwd) {
@@ -36,8 +42,7 @@ function answer(input) {
   if (!p || p.hook_event_name !== 'PreToolUse' || p.tool_name !== 'Bash' || !p.tool_input || typeof p.tool_input.command !== 'string') return '';
   const command = p.tool_input.command;
   if (!isPost(command)) return '';
-  scrubFiles(command, p.cwd || process.cwd());
-  const clean = jiraSite(command);
+  const clean = onPosts(command, (part) => { scrubFiles(part, p.cwd || process.cwd()); return jiraSite(part); });
   if (clean === command) return '';
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: Object.assign({}, p.tool_input, { command: clean }) } });
 }
