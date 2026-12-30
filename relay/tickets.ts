@@ -4,6 +4,8 @@
 // namedBy): while main is red, a session's ticket of kind jam or flaky that names a test, or the file of a test, that the newest
 // red run on the ticket's repo and base failed is Ready and approved, with a note that says so, and Autopilot starts it first.
 // See relay/test/main-red-rule.test.ts.
+// A ticket in an open epic (relay/epic-plan.ts, relay/epic-store.ts) has epic, its base is the epic branch (setBase), and once its task merged into that branch it has mergedToEpic and stays Started: listAll
+// keeps it out of Done until the epic's landing PR merges, and a blocker with mergedToEpic is settled for a sibling in the same epic (relay/blockers.ts). See relay/test/epic-plan.test.ts.
 // A second exception, The PM may approve (setting pmMayApprove, empty by default): the standing PM moves a Triage ticket of a listed kind
 // to Ready through POST /tickets/{id}/pm-approve, as the person approves it (approvedBy you) with approvedVia PM, a note and a history step.
 // startByAssignee (a Jira store with RELAY_JIRA_ROOM_USER set, relay/jira-assign.ts) moves a ticket a person assigned to the room's user to Ready, approvedVia assignee, with a note.
@@ -105,6 +107,8 @@ import * as proposalWait from './proposal-wait.ts';
 import * as mainCi from './main-ci.ts';
 import * as pipeline from './pipeline.ts';
 import * as followPlan from './ticket-follow-plan.ts';
+import * as epicStore from './epic-store.ts';
+import * as epicPlan from './epic-plan.ts';
 import { settled } from './settled.ts';
 import * as needsYouModule from './needs-you.ts';
 import * as mainRedModule from './main-red.ts';
@@ -350,7 +354,7 @@ function inTurn(channel, fn) {
 const clean = (v) => jiraSite(noHidden(keepLines(v))).trim();
 
 const blockersOf = (ticket, all, statuses) => (ticket.blockedBy || []).filter((id) => { const b = all.find((x) => x.id === id); return b && statuses.includes(b.status); });
-const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']).filter((id) => !all.find((x) => x.id === id).codeOnMain);
+const waitingFor = (ticket, all) => blockersOf(ticket, all, ['triage', 'ready', 'parked', 'started']).filter((id) => !all.find((x) => x.id === id).codeOnMain && !epicPlan.settledIn(ticket, all.find((x) => x.id === id)));
 const startedBy = (task) => task.by || ((task.history || []).find((h) => h.type === 'created') || {}).by || 'you';
 const changedOnGitHub = (channel) => (typeof store.changedTickets === 'function' ? store.changedTickets(channel) : []);
 const triagedOf = (channel) => (typeof store.triaged === 'function' ? store.triaged(channel) : []);
@@ -385,7 +389,7 @@ async function followTasks(channel, list) {
     const task = tasks.ofTicket(channel, t);
     const done = !!task && task.state === 'done' && !notNeededOf(t) && t.status === 'started';
     const change = done ? await closeChange(channel, task, t) : null;
-    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: !!change && change.status === 'started' });
+    const should = followPlan.statusOf({ ticketStatus: t.status, hasTask: !!task, taskState: task && task.state, notNeeded: notNeededOf(t), partsOwed: (!!change && change.status === 'started') || (!!task && task.state === 'done' && epicStore.holds(channel, t.id)) });
     if (!should || (should === t.status && !(change && !!change.codeOnMain !== !!t.codeOnMain))) continue;
     try { Object.assign(t, await store.update(channel, t.id, Object.assign({ status: should }, change ? { codeOnMain: change.codeOnMain } : {}), { pr: task && task.pr })); } catch (e) { if (!e.waits) console.error('Ticket store (' + store.name + ') could not move ' + t.id + ' to ' + should + ': ' + e.message); }
   }
@@ -401,7 +405,7 @@ async function listAll(channel, options?) {
   if (!unmarked.has(channel) && list.some((t) => t.mark === 'replaced')) {
     if (await replacedMarks.sweep(channel, list, (c, id, changes) => store.update(c, id, changes))) { unmarked.add(channel); list = await store.list(channel, options); }
   } else unmarked.add(channel);
-  return followTasks(channel, list);
+  return epicStore.decorate(channel, await followTasks(channel, list), (t) => tasks.ofTicket(channel, t));
 }
 
 async function create(channel, body, agent) {
@@ -435,6 +439,15 @@ async function create(channel, body, agent) {
   const strange = agent ? await outsideWarning(channel, repo) : null;
   const [status, out] = await inTurn(channel, () => file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels }, agent));
   return [status, strange && status === 201 ? Object.assign(out, { warning: strange }) : out];
+}
+async function setBase(channel, id, base) {
+  return inTurn(channel, async () => {
+    const t = (await listAll(channel)).find((x) => x.id === id);
+    if (!t) throw new Error('No ticket ' + id + '.');
+    if (!['triage', 'ready'].includes(t.status) || tasks.ofTicket(channel, t) || starting.has(channel + '/' + id)) throw new Error(id + ' has started, so its base cannot move.');
+    if (t.base === base) return t;
+    return Object.assign(t, await store.update(channel, id, { base }));
+  });
 }
 async function ownRepo() { try { return await tasks.mainCheckout(path.join(import.meta.dirname, '..')); } catch (e) { return null; } }
 async function outsideWarning(channel, repo) {
@@ -1677,5 +1690,5 @@ async function startByAssignee(channel) {
   const changes = await store.changes(channel, undefined, room);
   return inTurn(channel, () => jiraAssign.run({ store, project: channel, changes, room, me, busy: (t) => starting.has(channel + '/' + t.id) || !!tasks.ofTicket(channel, t), approved: (t) => history.add(channel, t, { stage: 'approved', by: 'Assignee' }) }));
 }
-export { taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, partsHeldOf, wakeItemsOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
+export { setBase, taskBody, startByAssignee, mirror, mirrorCompare, cutover, sweepProposals, approveByItself, leftOutByItself, renewApproval, holdByRelay, parkAsRelay, storeFile, storeName, noteAsRelay, raiseByRelay, fileAsRelay, prOfAgent, closeForFailure, seatPm, handle, fileAsManager, closeAlert, noteAsManager, listAll, writeErrors, changedOnGitHub, triagedOf, holdLookOf, partsHeldOf, wakeItemsOf, readyCountOf, readySampleOf, unreadNotes, board, onChange, onFiled, startBy, startSwarm, startingNow, holdStarts, heldWhy, CLI, KINDS, MAX_LABELS };
 hooks.taskEvents.on('pr', (channel, task) => { kindLabel.onPr(channel, task, ticketsModule); });

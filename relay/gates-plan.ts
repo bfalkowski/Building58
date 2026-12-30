@@ -2,7 +2,7 @@
 // side effects, so the tests run it without a relay. relay/gates.ts keeps the state and sends.
 //
 //   gatesOf(items, channel) -> [{ id, kind, line, short, link, answers }]   the items of Needs you that are gates, in the order Needs you shows them.
-//   A gate is a merge item (an open PR that only the person may merge, such as one that changes a protected file), a triage or
+//   A gate is an epic item (the landing PR of an epic, or a conflict or a red run on its branch, relay/epic-plan.ts), a merge item (an open PR that only the person may merge, such as one that changes a protected file), a triage or
 //   triage-full item (tickets in Triage that wait for approval), a workflow-push item (a workflow commit the room's App cannot push), a
 //   ticket-changed item (a ticket the person approved that changed on GitHub: approve the new text or reject it, a decision a ticket asks
 //   for) or a rollback-signal item (a risky change that landed and may need a rollback). Each one waits on the person.
@@ -23,7 +23,7 @@
 //   a ready gate the last digest did not name sends a digest at once, without the collect time, since the slot is short. gatesOf takes the set of ready PR links for it.
 //   digestOf(gates, link) -> { title, body, click }: "waits on you for 3 things", then one short line for each gate, cut to the push's size.
 import { readyLine } from './person-slot-plan.ts';
-const GATE_KINDS = ['merge', 'triage-full', 'triage', 'workflow-push', 'ticket-changed', 'rollback-signal'];
+const GATE_KINDS = ['merge', 'triage-full', 'triage', 'workflow-push', 'ticket-changed', 'rollback-signal', 'epic'];
 const DEFAULTS = { 'ticket-changed': 'park' };
 const ANSWERS = {
   merge: ['merge the PR', 'close the PR', 'dismiss'],
@@ -31,7 +31,8 @@ const ANSWERS = {
   'triage-full': ['approve', 'ask the PM to change it', 'dismiss'],
   'workflow-push': ['push it yourself', 'dismiss'],
   'ticket-changed': ['approve the new text', 'reject the ticket', 'dismiss'],
-  'rollback-signal': ['roll back', 'keep the change', 'dismiss']
+  'rollback-signal': ['roll back', 'keep the change', 'dismiss'],
+  epic: ['merge the landing PR', 'fix the epic branch', 'dismiss']
 };
 const numberOf = (pr) => '#' + String(pr || '').split('/').pop();
 
@@ -40,6 +41,7 @@ function shortOf(i) {
   if (i.kind === 'workflow-push') return 'Push a workflow commit' + (i.pr ? ' for PR ' + numberOf(i.pr) : '');
   if (i.kind === 'ticket-changed') return 'Decide ticket ' + (i.ticket || '') + ' that changed on GitHub';
   if (i.kind === 'rollback-signal') return 'Decide on a rollback' + (i.pr ? ' of PR ' + numberOf(i.pr) : '');
+  if (i.kind === 'epic') return 'Look at an epic';
   return 'Approve tickets in Triage';
 }
 
