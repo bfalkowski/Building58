@@ -213,6 +213,9 @@ function commentOnJira(sink) {
     const pr = await prOf(task);
     if (pr) await comments.ci(channel, task, { checks: pr.statusCheckRollup, url: ((pr.statusCheckRollup || []).find((c) => c.detailsUrl) || {}).detailsUrl });
   };
+  const release = jiraLinks.releaseTick({ channels: tasks.channels, tasksOf: tasks.list, git: tasks.git, merged: (channel, t) => tasks.prMerged(channel, t), reviews, link, exists: (r) => fs.existsSync(r) });
+  release().catch(() => {});
+  setInterval(() => release().catch(() => {}), 60 * 60 * 1000).unref();
   hooks.taskEvents.on('created', comment('created'));
   hooks.taskEvents.on('pr', (channel, task) => { comment('pr')(channel, task); link(channel, task).catch(() => {}); evidence(channel, task).catch(() => {}); });
   hooks.taskEvents.on('state', (channel, task) => { comment('state')(channel, task); if (task.pr) link(channel, task).catch(() => {}); if (task.state === 'done' && task.pr && tasks.prMerged(channel, task)) merged(channel, task).catch(() => {}); });
