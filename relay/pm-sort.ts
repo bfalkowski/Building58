@@ -97,7 +97,7 @@ function tick() {
 
 function begin() {
   ticked = Date.now();
-  config.every('pmSortHours', tick, 0, UNIT_MS);
+  config.every('pmSortHours', tick, 0, UNIT_MS, undefined, true);
   ticketsModule.onChange((channel) => noteGrowth(channel));
   config.onChange((names) => { if (names.includes('pmSortHours')) ticked = Date.now(); });
 }

@@ -237,7 +237,7 @@ async function act(channel, task, move, f) {
 
 function begin(relayCtx, clock = realClock) {
   ctx = relayCtx;
-  config.every('prWatchSeconds', tick, 5000, 1000, clock);
+  config.every('prWatchSeconds', tick, 5000, 1000, clock, true);
 }
 
 function redIdleItems(channel) {

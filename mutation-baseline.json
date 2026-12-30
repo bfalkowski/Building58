@@ -79,6 +79,10 @@
     "made": 113,
     "caught": 85
   },
+  "relay/low-load-plan.ts": {
+    "made": 159,
+    "caught": 125
+  },
   "relay/main-red-plan.ts": {
     "made": 75,
     "caught": 34

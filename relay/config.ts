@@ -159,6 +159,8 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'While this is on and the 5-hour or the weekly usage of the account (the bars on the Floor) is above the level below, no new ticket starts: Autopilot says so in its idle line and a start by the Lead is refused with 409 usage_hold. Your own start from the room page is not held. A window with no fresh reading holds nothing. It stops no work that is running. It is off until you turn it on, since it decides when work starts (article 5).' },
   { name: 'usageHoldPercent', group: 'Spend', tab: 'trust', label: 'Hold new starts above this usage', unit: 'percent', def: 90, min: 1, max: 100,
     what: 'The share of the 5-hour or weekly limit that may be used before new starts are held. It does nothing while Hold new starts above a usage level is off.' },
+  { name: 'lowLoad', group: 'Autopilot', tab: 'advanced', label: 'Low-load mode', kind: 'bool', def: true,
+    what: 'While this is on, and memory pressure or CPU pressure has stayed above the top tenth of this machine\'s own normal for 5 minutes, the room eases off: Autopilot starts no new Dev, and the relay\'s slow timers (the GitHub pass, the PR watch, the mechanic, the main CI check, the PM sort and the manager\'s watch) run at half their rate. It goes back once pressure has been inside the normal range for 10 minutes. Running sessions go on and nothing is stopped. It stays off, and says why, while the baseline of this machine is still learning. #office says when it turns on or off, and Metrics marks the times. Off: it never holds anything.' },
   { name: 'managerLowersTrust', group: 'The manager', tab: 'trust', label: 'Let the manager lower the trust level', kind: 'bool', def: false,
     what: 'While this is on and the manager\'s watch finds a stall that work cannot get past (the same check failing on commit after commit, or Autopilot handing task after task to you; one already there when you turn this on does not count), the relay lowers the trust level by one, for example from Autopilot (5) to the Lead merges (4). It only lowers, never raises. It lowers at most twice in 24 hours, and then leaves the rest to you. Activity, Settings and the manager\'s bubble say what he saw and which level he moved to. Work under way stays where it is and nothing new starts. It reverts no PR, reopens or rejects no ticket and stops no session.' },
   { name: 'managerPausesRoom', group: 'The manager', tab: 'trust', label: 'Let the manager pause the room', kind: 'bool', def: false,
@@ -327,10 +329,12 @@ async function handle(req, res, channel, rest, rctx) {
   return true;
 }
 
-function every(name, fn, firstMs?, unitMs = 1000, clock = realClock) {
+let pace = () => 1;
+const setPace = (fn) => { pace = fn; };
+function every(name, fn, firstMs?, unitMs = 1000, clock = realClock, slow = false) {
   let first = true, timer = null;
   const next = () => {
-    const ms = get(name) * unitMs;
+    const ms = get(name) * unitMs * (slow ? pace() : 1);
     const wait = ms > 0 ? (first && firstMs ? Math.min(ms, firstMs) : ms) : 5000;
     timer = clock.setTimeout(() => { if (get(name) > 0) { first = false; fn(); } next(); }, wait);
     timer.unref();
@@ -339,4 +343,4 @@ function every(name, fn, firstMs?, unitMs = 1000, clock = realClock) {
   next();
 }
 
-export { get, list, set, onChange, every, handle, SETTINGS, TABS, FILE };
+export { get, list, set, onChange, every, setPace, handle, SETTINGS, TABS, FILE };
