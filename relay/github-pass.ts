@@ -86,7 +86,7 @@ function pass(event?) {
 }
 
 function begin() {
-  config.every('githubPassSeconds', () => { pass().catch((e) => console.error('GitHub pass: ' + e.message)); }, 2000);
+  config.every('githubPassSeconds', () => { pass().catch((e) => console.error('GitHub pass: ' + e.message)); }, 2000, 1000, undefined, true);
   tasks.events.on('state', () => { if (Date.now() - ranAt > 5000 * gh.spacing()) pass(true).catch(() => {}); });
 }
 

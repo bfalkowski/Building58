@@ -318,7 +318,7 @@ async function handle(req, res, channel, rest, rctx) {
 
 function begin(relayCtx) {
   ctx = relayCtx;
-  config.every('managerWatchSeconds', tick, 5000);
+  config.every('managerWatchSeconds', tick, 5000, 1000, undefined, true);
 }
 
 const lowerings = (channel) => chOf(channel).lowered;

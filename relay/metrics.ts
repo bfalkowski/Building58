@@ -5,6 +5,7 @@
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
 //     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
+//     (each minute it also hands the sample to low-load mode, relay/low-load.ts; the answer's load.lowLoad is { on, why, marks } with the times it turned on or off)
 //     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key). The answer's load.baseline is that
 //     baseline's view (current key and the frozen others), which the Metrics page shows as each value's normal range or still learning
 //   the tickets in Ready, one sample for each channel and UTC day (relay/metrics-plan.ts noteReady), read through useReady (relay/worker.ts), the line beside Merged per day
@@ -38,6 +39,7 @@ import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as roomPressure from './room-pressure.ts';
 import * as loadBaseline from './load-baseline.ts';
+import * as lowLoad from './low-load.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
@@ -172,6 +174,7 @@ function tick(now) {
     if (room) { resetLoopDelay(); loadBaseline.note(store.room, store.desks, room.machine, now); }
     save();
   }
+  if (room) lowLoad.look(room, config.get('lowLoad') ? loadBaseline.view(store.room, store.desks) : null, now);
 }
 function watchReviews() {
   let changed = false;
@@ -311,6 +314,7 @@ async function handle(req, res, channel, rest, ctx) {
   await withDiffs(input.headToHead);
   const data: Record<string, any> = plan.build(input);
   data.load.baseline = loadBaseline.view(store.room, store.desks);
+  data.load.lowLoad = lowLoad.view();
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), records: jiraAudit.view(), wip: wipSnapshots.view(), egress: egressRefused.view(process.env, now) });
   data.pauses = incidents.pauseMonths(channel);

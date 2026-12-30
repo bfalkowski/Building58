@@ -9906,12 +9906,53 @@
                   "others"
                 ],
                 "additionalProperties": true
+              },
+              "lowLoad": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "why": {
+                    "type": "string"
+                  },
+                  "marks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number"
+                        },
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "why": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "on",
+                        "why"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "on",
+                  "why",
+                  "marks"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
               "points",
               "delay",
-              "baseline"
+              "baseline",
+              "lowLoad"
             ],
             "additionalProperties": true
           },
