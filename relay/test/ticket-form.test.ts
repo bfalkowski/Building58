@@ -52,11 +52,14 @@ test('a title of 120 characters with a bracket is cut at a word outside the brac
   assert.ok(full.startsWith(cut.title) && full[cut.title.length] === ' ', 'cut at a word');
   assert.ok(!/[([{]/.test(cut.title) || /[)\]}]/.test(cut.title), 'no open bracket left');
   assert.strictEqual(cut.title, 'Main fails the relay check after the merge of a change');
-  assert.strictEqual(withLead(cut.lead, 'Body.').split('\n')[0], full);
+  assert.strictEqual(withLead(cut.lead, 'Body.', 500).split('\n')[0], full);
   const quoted = cutTitle('Say "this is a long quoted phrase that runs past the end of the title" now please ok', 40);
   assert.strictEqual(quoted.title, 'Say');
   assert.deepStrictEqual(cutTitle('Short title', 80), { title: 'Short title', lead: '' });
-  assert.strictEqual(withLead('', 'Body.'), 'Body.');
+  assert.strictEqual(withLead('', 'Body.', 100), 'Body.');
+  assert.strictEqual(cutTitle('A phrase before (a bracket that has no space outside it before the cut point at all', 40).title, 'A phrase before');
+  assert.strictEqual(withLead('Full.', 'Body.', 100), 'Full.\n\nBody.');
+  assert.strictEqual(withLead('Full.', 'Body text.', 11), 'Full.\n\nBody');
 });
 
 test('formBody leaves out a part with no fact and passes the reader when all have one', () => {

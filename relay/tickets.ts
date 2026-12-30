@@ -459,7 +459,7 @@ async function fileAsManager(channel, { title, body, repo }: Record<string, any>
   const main = await tasks.mainCheckout(repo);
   const base = await tasks.defaultBranch(main);
   const cut = ticketForm.cutTitle(clean(title), MAX_TITLE);
-  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(body)).slice(0, MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'] }, { role: 'manager', cwd: main }));
+  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(body), MAX_BODY), priority: 'normal', repo: main, base, labels: ['manager'] }, { role: 'manager', cwd: main }));
 }
 async function closeAlert(channel, id, why) {
   const text = oneLine(why, MAX_WHY);
@@ -1673,7 +1673,7 @@ const startSwarm = (channel, ticket, n, of, by, ctx) => tasks.create(channel, { 
 
 const fileAsRelay = (channel, { title, text, priority, kind, repo, base, triage }: { title: string; text: string; priority: string; kind: string; repo: any; base: any; triage?: boolean }) => {
   const cut = ticketForm.cutTitle(clean(title), MAX_TITLE);
-  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(text)).slice(0, MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
+  return inTurn(channel, () => file(channel, { title: cut.title, text: ticketForm.withLead(cut.lead, clean(text), MAX_BODY), priority, kind, repo, base }, triage ? RELAYER : null));
 };
 
 async function noteAsRelay(channel, id, text) {

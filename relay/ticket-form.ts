@@ -6,7 +6,7 @@
 // which parts have text under them: { has, lacking, ok }. A heading with nothing under it before the next heading counts
 // as missing. Text before the first heading, or under no heading, belongs to no part. A heading inside a fenced block
 // does not count. cutTitle(full, max) cuts a long title at a word outside any bracket or double quote and gives the full sentence as lead,
-// which withLead puts first in the body; formBody(parts) writes the form from the facts given and leaves out a part with none. lackingWords(form) is the sentence the relay says to the PM. TEMPLATE (the six headings, each with a
+// which withLead(lead, text, max) puts first in the body, keeping the whole of the lead and cutting the end of the text to fit max; formBody(parts) writes the form from the facts given and leaves out a part with none. lackingWords(form) is the sentence the relay says to the PM. TEMPLATE (the six headings, each with a
 // line on what goes under it) and EXAMPLE (a short filled ticket) are what the PM's three briefs show as lines of their
 // own (relay/pm-brief.ts), so the brief and the check cannot differ. See relay/test/ticket-form.test.ts.
 const PARTS = [
@@ -77,19 +77,21 @@ const OPENERS = '([{', CLOSERS = ')]}', QUOTES = '"\u201c\u201d';
 function cutTitle(full, max) {
   const whole = String(full || '').replace(/\s+/g, ' ').trim();
   if (whole.length <= max) return { title: whole, lead: '' };
-  let depth = 0, quoted = false, at = -1, fallback = -1;
+  let depth = 0, quoted = false, at = -1, fallback = -1, opener = -1;
   for (let i = 0; i < whole.length && i <= max; i++) {
     const c = whole[i];
+    if ((OPENERS.includes(c) && !depth) || (QUOTES.includes(c) && !quoted && !depth)) opener = opener < 0 ? i : opener;
     if (OPENERS.includes(c)) depth++;
     else if (CLOSERS.includes(c)) depth = Math.max(0, depth - 1);
     else if (QUOTES.includes(c)) quoted = !quoted;
     else if (c === ' ') { fallback = i; if (!depth && !quoted && i > 0) at = i; }
   }
-  const end = at > 0 ? at : fallback > 0 ? fallback : max;
+  const before = opener > 0 ? whole.lastIndexOf(' ', opener) : -1;
+  const end = at > 0 ? at : before > 0 ? before : fallback > 0 ? fallback : max;
   return { title: whole.slice(0, end).replace(/[\s,;:-]+$/, ''), lead: whole };
 }
 
-const withLead = (lead, text) => (lead ? lead + '\n\n' + text : text);
+const withLead = (lead, text, max) => (lead ? (lead + '\n\n' + text).slice(0, max) : text.slice(0, max));
 
 function formBody(parts) {
   const out = PARTS.filter((p) => String(parts[p.name] || '').trim()).map((p) => '## ' + p.name + '\n' + String(parts[p.name]).trim());
