@@ -11839,6 +11839,51 @@
               "type": "object"
             }
           },
+          "shadow": {
+            "type": "object",
+            "properties": {
+              "agreement": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rung": {
+                      "type": "number"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "A ticket kind, unknown, or all."
+                    },
+                    "matches": {
+                      "type": "number"
+                    },
+                    "misses": {
+                      "type": "number"
+                    },
+                    "wrongMoves": {
+                      "type": "number"
+                    },
+                    "cases": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "rung",
+                    "kind",
+                    "matches",
+                    "misses",
+                    "wrongMoves",
+                    "cases"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "agreement"
+            ],
+            "additionalProperties": true
+          },
           "zero": {
             "type": "object",
             "properties": {
@@ -13155,7 +13200,8 @@
           "pauses",
           "dora",
           "improving",
-          "moves"
+          "moves",
+          "shadow"
         ],
         "additionalProperties": true
       },
@@ -13429,13 +13475,89 @@
               ],
               "additionalProperties": true
             }
+          },
+          "bars": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rung": {
+                  "type": "number"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "met",
+                    "not-yet",
+                    "none"
+                  ],
+                  "description": "Where shadow stands against the bar: met, not-yet, or none (no shadow run)."
+                },
+                "share": {
+                  "type": "number",
+                  "description": "Percent of settled cases that matched."
+                },
+                "cases": {
+                  "type": "number"
+                },
+                "matches": {
+                  "type": "number"
+                },
+                "days": {
+                  "type": "number"
+                },
+                "bar": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "number"
+                    },
+                    "cases": {
+                      "type": "number"
+                    },
+                    "days": {
+                      "type": "number"
+                    },
+                    "setAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "When the bar was last set, or null while it is the default."
+                    }
+                  },
+                  "required": [
+                    "share",
+                    "cases",
+                    "days",
+                    "setAt"
+                  ],
+                  "additionalProperties": true
+                },
+                "changedDuringRun": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "rung",
+                "state",
+                "share",
+                "cases",
+                "matches",
+                "days",
+                "bar",
+                "changedDuringRun"
+              ],
+              "additionalProperties": true
+            }
           }
         },
         "required": [
           "ok",
           "window",
           "rungs",
-          "agreement"
+          "agreement",
+          "bars"
         ],
         "additionalProperties": true
       },
