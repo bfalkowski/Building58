@@ -26,6 +26,7 @@
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
+// The shadow agreement (shadow in the answer) is the cases in relay/shadow.ts for this channel, counted for each rung and ticket kind by relay/shadow-plan.ts (docs/manual/shadow-agreement.md).
 // The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.ts), the COO's store (relay/coo.ts) and
 // the tasks (relay/tasks.ts). Like the terminal, it answers only the room page on this machine.
@@ -57,6 +58,8 @@ import * as terminal from './terminal.ts';
 import * as gh from './gh.ts';
 import * as tasks from './tasks.ts';
 import * as autopilot from './autopilot.ts';
+import * as shadow from './shadow.ts';
+import * as shadowPlan from './shadow-plan.ts';
 import * as mainCi from './main-ci.ts';
 import { livenessOf } from './liveness.ts';
 import * as jams from './jams.ts';
@@ -313,6 +316,7 @@ async function handle(req, res, channel, rest, ctx) {
   data.load.baseline = loadBaseline.view(store.room, store.desks);
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), records: jiraAudit.view(), wip: wipSnapshots.view(), egress: egressRefused.view(process.env, now) });
+  data.shadow = { agreement: shadowPlan.agreement(shadow.recordsOf(), channel) };
   data.pauses = incidents.pauseMonths(channel);
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });

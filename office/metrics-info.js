@@ -326,6 +326,12 @@
       good: 'Both columns filled in, so you can read the two runs next to each other.',
       bad: 'You pick the winner. Fewer rounds and less time are facts, not a verdict. Tokens, diff size, tests added and skill calls are not counted yet.'
     },
+    'card:shadow': {
+      measures: 'How often a rung that is off would have done what you did, for each rung and each ticket kind. Rung 3 is the Lead starting tickets, rung 4 the Lead merging, rung 5 Autopilot.',
+      counted: 'From the shadow records (relay/shadow.ts), one case for each ticket to start or PR to merge that a rung would have moved. Matches: the rung named it first and you did the same within the shadow window. Misses: you did it and the rung had named nothing before. Wrong moves: the rung named it and you did not do it within the window, or you closed the PR. Cases is the sum of the three. The row all adds every kind. See docs/manual/shadow-agreement.md.',
+      good: 'Many cases, mostly matches, and no wrong moves.',
+      bad: 'Misses and wrong moves mean the rung does not yet do what you do. This is no bar and turns nothing on: only you turn a rung on.'
+    },
     'card:leftovers': {
       measures: 'How many processes a test run left running in the checkout of a done task.',
       counted: 'From the relay\'s sweep (relay/leftovers-watch.ts): when a task is done, and every 10 minutes, it stops the processes still running in done checkouts and adds the count to the day. The chart shows the processes stopped, not those still running.',

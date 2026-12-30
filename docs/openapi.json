@@ -11798,6 +11798,51 @@
               "type": "object"
             }
           },
+          "shadow": {
+            "type": "object",
+            "properties": {
+              "agreement": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "rung": {
+                      "type": "number"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "A ticket kind, unknown, or all."
+                    },
+                    "matches": {
+                      "type": "number"
+                    },
+                    "misses": {
+                      "type": "number"
+                    },
+                    "wrongMoves": {
+                      "type": "number"
+                    },
+                    "cases": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "rung",
+                    "kind",
+                    "matches",
+                    "misses",
+                    "wrongMoves",
+                    "cases"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "agreement"
+            ],
+            "additionalProperties": true
+          },
           "zero": {
             "type": "object",
             "properties": {
@@ -13114,7 +13159,8 @@
           "pauses",
           "dora",
           "improving",
-          "moves"
+          "moves",
+          "shadow"
         ],
         "additionalProperties": true
       },
