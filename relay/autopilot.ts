@@ -1,5 +1,6 @@
 // Autopilot: the relay runs tickets from Ready to merged by itself, one rung of article 5 that the
 // person turns on and off with one switch.
+// A gated finding for the Lead that nobody answers is typed once more after 10 minutes, then the Lead's terminal is tested and a dead one is replaced with a fresh Lead (chaseLead, relay/round-gate.ts chaseStep, relay/test/round-gate-wiring.test.ts).
 // Each counted review verdict calls hooks.reviewVerdict with the review text (judgePost); relay/tickets.ts makes one Jira comment from it (ticket 2257, part 2).
 //
 // While the room is paused (relay/pause.ts) a look does nothing but say so in its idle line: no start, no
