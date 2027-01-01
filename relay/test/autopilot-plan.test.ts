@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import test from 'node:test';
 import assert from 'node:assert';
-import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed, renewal } from '../autopilot-plan.ts';
+import { forPr, ciOf, nextTicket, heldBack, whyNoneAllowed, renewal, skippedWhy } from '../autopilot-plan.ts';
 import * as plan from '../autopilot-plan.ts';
 
 const HEAD = 'a'.repeat(40);
@@ -525,4 +525,19 @@ test('a merged ticket that stays open for a missing part frees the tickets it bl
   const merged = mk({ id: 'A', status: 'started', codeOnMain: true });
   assert.strictEqual(plan.canStart(merged[1], merged), true);
   assert.strictEqual(plan.nextTicket(merged, () => false, null).id, 'B');
+});
+
+test('an approved, unblocked Ready ticket with no repo is named as skipped, and one with a repo is not', () => {
+  const all = [
+    { id: 'T-1', status: 'ready', repo: '/r', createdBy: 'you', priority: 'normal' },
+    { id: 'T-2', status: 'ready', createdBy: 'relay', approvedBy: 'you', priority: 'normal' },
+    { id: 'T-3', status: 'ready', createdBy: 'relay', approvedBy: 'none', priority: 'normal' },
+    { id: 'T-4', status: 'ready', createdBy: 'you', priority: 'normal', blockedBy: ['T-9'] },
+    { id: 'T-9', status: 'started', repo: '/r', createdBy: 'you' }
+  ];
+  const none = () => false;
+  assert.match(skippedWhy(all, none, null), /^T-2: This ticket has no repo, so nothing can start it\.$/);
+  assert.strictEqual(skippedWhy(all, (t) => t.id === 'T-2', null), '', 'a ticket with a task is not skipped');
+  assert.strictEqual(skippedWhy(all, none, ['T-1']), '', 'a ticket outside the allowed list is not named');
+  assert.strictEqual(skippedWhy([all[0]], none, null), '');
 });

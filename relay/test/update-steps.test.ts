@@ -152,10 +152,16 @@ test('Update goes through merges one at a time, by itself', async (t) => {
     assert.strictEqual(back.sessionId, s.sessionId);
   });
 
-  await t.test('with main already past the failed merge, Update goes on with the merges after it, and never the failed one', async () => {
+  await t.test('a failed merge is tried once more, and after two failures Update goes past it to the head, which here holds the same fault', async () => {
     const r = await R.call('POST', '/update', {});
     assert.strictEqual(r.status, 202, r.body.message);
-    assert.match(r.body.message, /Update takes them one at a time, oldest first: PR 47\./);
-    assert.doesNotMatch(r.body.message, /PR 46/);
+    assert.match(r.body.message, /oldest first: PR 46, PR 47\./, 'tried again after one failure');
+    await ended(/Update stopped at 1 of 2, PR 46/);
+    const past = await R.call('POST', '/update', {});
+    assert.strictEqual(past.status, 202, past.body.message);
+    assert.match(past.body.message, /PR 46 failed its check 2 times, so Update goes past it to PR 47\. 1 merge/);
+    assert.match(past.body.message, /oldest first: PR 47\./);
+    await ended(/Update stopped at 1 of 1, PR 47 .*the new relay failed its check/);
+    assert.strictEqual(sh(dir, 'rev-parse', 'HEAD'), pr45, 'PR 47 holds the same broken file as PR 46, so it went back too');
   });
 });

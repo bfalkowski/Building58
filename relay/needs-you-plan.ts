@@ -18,8 +18,10 @@
 // reviewStuck is [{ id, kind, line, pr }] from relay/autopilot.ts: one item for each PR whose review did not start within the limit (relay/review-wait-plan.ts), kind review-stuck.
 // strays is the items of relay/workflow-push.ts for a local branch with no open task that holds a workflow commit GitHub lacks (branch, cwd, commits, files, command), kind workflow-push, one for each branch.
 // noPrHold is [{ id, kind, line }] from relay/autopilot.ts: one item while two tasks in a row ended with no PR and Autopilot holds new starts (relay/no-pr-hold-plan.ts), kind no-pr-hold.
+// epics is [{ id, kind, line }] from relay/epic-plan.ts itemsOf: a landing PR that waits for the person, a conflict when main is merged into an epic branch, or a red run on it, kind epic.
 // quietRoom is [{ id, kind, line }] from relay/quiet-room.ts: kind quiet-room, the room stopped with work left, or nothing-to-start, Autopilot has no approved ticket and no PR to work on.
 // holdLook is [{ id, ticket, line }] from relay/ticket-hold.ts: one item for each held ticket whose look again day has come, kind hold-look.
+// partsHeld is [{ id, ticket, line }] from relay/tickets.ts: one item for each Started ticket whose PR merged and whose parts hold (relay/parts.ts) is a day old, kind parts-held.
 // wake is [{ id, ticket, line }] from relay/wake.ts: one item for each parked ticket whose wake condition is met, kind wake. The ticket stays in Parked.
 // setupMerges is [{ id, pr, ticket, head, files: [{ file, diff }] }] from relay/autopilot.ts: a PR that Autopilot merged under the Let Autopilot merge a Dockerfile, compose or CI PR rung, kind setup-merged, low, with the diff of those files.
 // oldCheckouts is [{ id, task, line }] from relay/old-checkouts.ts: a finished task whose checkout holds work GitHub lacks, kind old-checkout, one for each task.
@@ -160,7 +162,7 @@ const SEVERITY = {
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'epic', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'parts-held', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -296,6 +298,7 @@ const WHY = {
   'store-backup': 'Only you can fix the database backup: it needs the database and its disk.',
   'nothing-to-start': 'Only you can approve a ticket for Autopilot to start.',
   'start-check': 'Only you can fix the checkout\'s git identity, the remote\'s credentials or the reviewer\'s gh login.',
+  epic: 'Only you can merge an epic\'s landing PR, and fix a conflict or a red run on its branch.',
   'no-pr-hold': 'Only you can say whether Autopilot starts again after two tasks in a row ended with no PR.',
   'autopilot-off': 'Only you can fix what stopped Autopilot, and turn it on again.',
   'review-stuck': 'Only you can start the review of a PR that Autopilot stopped waiting for.',
@@ -304,6 +307,7 @@ const WHY = {
   'shadow-bar': 'Only you can turn the rung on, or leave it off.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   wake: 'Only you move a ticket out of Parked.',
+  'parts-held': 'Only you can say whether the PR is a part of a split, and close the ticket.',
   'ready-full': 'Only you can decide which approved tickets to drop or wait for.',
   relay: 'Only you can stop another relay: it is a process on your computer.',
   'sign-in': 'Only you can sign in to Claude: the token is yours.',
@@ -451,6 +455,9 @@ function listOf(input) {
   for (const n of (input && input.push) || []) {
     if (n && n.id && n.line) items.push({ kind: 'push-channel', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
+  for (const n of (input && input.epics) || []) {
+    if (n && n.id && n.line) items.push({ kind: 'epic', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: {}, id: oneLine(n.id, 200) });
+  }
   for (const n of (input && input.noPrHold) || []) {
     if (n && n.id && n.line) items.push({ kind: 'no-pr-hold', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 900), link: {}, id: oneLine(n.id, 200) });
   }
@@ -472,6 +479,10 @@ function listOf(input) {
   for (const n of (input && input.wake) || []) {
     const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;
     if (n && n.id && n.line && ticket) items.push({ kind: 'wake', who: 'the relay', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
+  }
+  for (const n of (input && input.partsHeld) || []) {
+    const ticket = n && typeof n.ticket === 'string' && /^[\w.-]{1,20}$/.test(n.ticket) ? n.ticket : null;
+    if (n && n.id && n.line && ticket) items.push({ kind: 'parts-held', who: 'the relay', terminal: null, task: null, ticket, pr: null, line: oneLine(n.line, 600), link: { ticket }, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.holdLook) || []) {
     const ticket = n && /^[\w.-]{1,20}$/.test(String(n.ticket)) ? String(n.ticket) : null;

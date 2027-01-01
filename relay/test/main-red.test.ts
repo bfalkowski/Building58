@@ -385,3 +385,133 @@ test('a new red whose compare gh refused stays unmarked, so it counts as red onl
   assert.strictEqual(redRecord(R).timeout, undefined);
   await until(async () => (await R.call('GET', '/tasks')).body.tasks.length === 1, 'the next ticket to start');
 });
+
+const PURE_AT = Date.parse('2026-11-20T12:00:00Z');
+const gate = (startedAt, conclusion?) => ({ name: 'pipeline', status: 'COMPLETED', conclusion: conclusion || 'SUCCESS', startedAt, completedAt: startedAt });
+
+test('a red whose log names no test or file files a high bug with the run and the workflow, and a red with only a file files the normal ticket', () => {
+  const none = { tests: { names: [], files: [] }, url: RUN, workflow: 'Nightly', at: '2026-11-20T11:00:00Z', branch: 'release' };
+  const got = plan.filing(none, false);
+  assert.strictEqual(got.title, 'Main is red on Nightly (run 42): the relay could not read which test failed');
+  assert.deepStrictEqual([got.priority, got.kind], ['high', 'bug']);
+  assert.strictEqual(got.text.split('\n')[0], plan.FILED_BY);
+  assert.ok(got.text.includes('Run: ' + RUN + '\nWorkflow: Nightly on release\n'), got.text);
+  assert.ok(got.text.endsWith('Autopilot starts no other ticket on this branch until main is green.'), got.text);
+  const fileOnly = plan.filing({ ...none, tests: { names: [], files: ['coffee.test.js'] } }, false);
+  assert.strictEqual(fileOnly.title, 'Main is red on Nightly');
+  assert.ok(fileOnly.text.includes('Main went red and no open ticket names why.'), fileOnly.text);
+  assert.ok(!fileOnly.text.includes('Failing tests:'), 'no test name to list');
+  assert.strictEqual(plan.filing({ ...none, tests: undefined, workflow: '' }, false).title, 'Main is red on CI (run 42): the relay could not read which test failed');
+});
+
+test('a red filed to replace a ticket that cannot start says which, and the text says the rerun passed or what to do', () => {
+  const replaced = { ...red, replaces: '1167' };
+  const bug = plan.filing(replaced, false), flaky = plan.filing(replaced, true);
+  assert.strictEqual(bug.title, 'Main is red on ' + TEST + ' (run 42, not 1167)');
+  assert.strictEqual(plan.filing(red, false).title, 'Main is red on ' + TEST);
+  assert.deepStrictEqual(bug.text.split('\n'), [plan.FILED_BY, 'Main went red and 1167, the only ticket that names why, cannot start.', '', 'Run: ' + RUN, 'Workflow: CI on main', 'Failing tests:', '- ' + TEST, '', 'Find the cause and fix it. Autopilot starts this ticket first, and merges only the fix into this branch until main is green.']);
+  assert.ok(flaky.text.endsWith('The relay reran the failed jobs once and they passed, so this is a flake. Find the cause. Do not skip the test, add a sleep or retry it.'), flaky.text);
+  assert.ok(!flaky.text.includes('Autopilot starts this ticket first'));
+  const many = plan.filing({ ...red, tests: { names: ['a', 'b', 'c', 'd'], files: [] } }, false);
+  assert.deepStrictEqual(many.text.split('\n').filter((l) => /^- /.test(l)), ['- a', '- b', '- c'], 'at most three tests are listed');
+  assert.strictEqual(plan.filing({ ...red, workflow: '', branch: '' }, false).text.split('\n')[4], 'Workflow: CI on main');
+});
+
+test('needsLine leaves out the since when the red has no start time', () => {
+  assert.strictEqual(plan.needsLine({ ...red, at: '' }, '7'), 'Main is red on ' + TEST + ': 7 is the fix. ' + RUN);
+});
+
+test('the refused line gives the rerun command, with the fix when a ticket is named, and no command for an address that is not a run', () => {
+  assert.deepStrictEqual(plan.refusedLine(red, '1167'), { url: RUN, line: 'Main is red on ' + TEST + ' and gh refused the rerun of ' + RUN + '. Run it yourself: gh run rerun 42 --failed -R acme/widgets The fix is 1167. Giving the room\'s App Actions read and write permission lets the relay do it.' });
+  assert.strictEqual(plan.refusedLine(red, null).line, 'Main is red on ' + TEST + ' and gh refused the rerun of ' + RUN + '. Run it yourself: gh run rerun 42 --failed -R acme/widgets Giving the room\'s App Actions read and write permission lets the relay do it.');
+  assert.ok(plan.refusedLine({ ...red, url: 'https://example.com/x' }, null).line.includes('Run it yourself:  Giving'), 'an address that is not a run gives an empty command');
+  assert.strictEqual(plan.runOf('https://github.com/acme/widgets/actions/runs/42/job/9').id, '42');
+  assert.strictEqual(plan.runOf(undefined), null);
+});
+
+test('the stuck line comes after 30 minutes with no task, counts from the later of the red and the time it was seen, and names the fix', () => {
+  const at = Date.parse(red.at);
+  const stuck = at + plan.STUCK_MS;
+  assert.strictEqual(plan.stuckLine(red, stuck - 1), null);
+  assert.deepStrictEqual(plan.stuckLine(red, stuck), { url: RUN, line: 'Main has been red on ' + TEST + ' for 30 minutes and no task builds a fix. ' + RUN });
+  assert.strictEqual(plan.stuckLine({ ...red, fix: '1167' }, stuck + 61000).line, 'Main has been red on ' + TEST + ' for 31 minutes and no task builds a fix (1167 is named). ' + RUN);
+  assert.strictEqual(plan.stuckLine({ ...red, working: true }, stuck + 1), null, 'a task builds a fix');
+  assert.strictEqual(plan.stuckLine({ ...red, at: 'not a date' }, stuck), null, 'a red with no start time and nothing seen has no age');
+  assert.strictEqual(plan.stuckLine({ ...red, at: 'not a date', seen: at }, stuck), null, 'an unreadable start gives no age even when seen');
+  assert.strictEqual(plan.stuckLine({ ...red, seen: at + 600000 }, stuck), null, 'a red seen later is younger');
+  assert.strictEqual(plan.stuckLine({ ...red, seen: at - 600000 }, stuck) !== null, true, 'a seen time before the red does not make it younger');
+});
+
+test('only a jam or flaky ticket that names a failing test or file is named by it, and the approval note names the test and the run', () => {
+  const both = { ...red, tests: { names: [TEST], files: ['coffee.test.js'] } };
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'jam', body: TEST }), both), TEST);
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'flaky', title: 'coffee.test.js hangs' }), both), 'coffee.test.js');
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'bug', body: TEST }), both), null, 'a bug ticket is not a jam or flaky one');
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'jam', body: 'nothing' }), both), null);
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'jam', body: 'x' }), { ...both, tests: { names: [''], files: [] } }), null, 'an empty name matches nothing');
+  assert.strictEqual(plan.namedBy(ready('1', { kind: 'jam', body: TEST }), { ...both, tests: undefined }), null);
+  assert.strictEqual(plan.approval('t', 'u'), 'Approved by the red-main rule: it names t, failing on main in u.');
+});
+
+test('a PR waits unless it fixes the red or every check started after the red run and the pipeline is green', () => {
+  const line = 'Waiting: main is red (' + TEST + '), only its fix merges';
+  const at = '2026-11-20T11:00:00Z';
+  assert.strictEqual(plan.mergeGate(red, false, [gate(at)]), null, 'a check that started exactly when the red run did counts');
+  assert.strictEqual(plan.mergeGate(red, false, [gate('2026-11-20T10:59:59Z')]), line, 'one second before does not');
+  assert.strictEqual(plan.mergeGate(red, false, [{ name: 'pipeline', status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-11-20T12:00:00Z' }]), line, 'a pending pipeline is not a pass');
+  assert.strictEqual(plan.mergeGate({ ...red, at: 'not a date' }, false, [gate(at)]), line);
+  assert.strictEqual(plan.mergeGate(red, true, []), null);
+  assert.strictEqual(plan.mergeGate(red, false, [gate('2026-11-20T12:00:00Z'), { ...gate('2026-11-20T10:00:00Z'), name: 'lint' }]), line);
+  assert.strictEqual(plan.mergeGate(red, false, [gate('2026-11-20T12:00:00Z'), { ...gate('2026-11-20T12:00:00Z', 'FAILURE'), name: 'lint' }]), line);
+});
+
+test('the unbuilt line counts whole minutes from the idle time, and takes its own wait', () => {
+  const idle = { ...red, idleSince: PURE_AT };
+  assert.strictEqual(plan.unbuiltLine(idle, '7', PURE_AT + 20 * 60000 + 59000).line, 'Main is red on ' + TEST + ' and 7 is the fix, but no task has built it for 20 minutes. ' + RUN);
+  assert.strictEqual(plan.unbuiltLine(idle, '7', PURE_AT + 5 * 60000, 5 * 60000).line.includes('for 5 minutes'), true, 'a shorter wait is honored');
+  assert.strictEqual(plan.unbuiltLine(idle, '7', PURE_AT + 5 * 60000), null);
+  assert.strictEqual(plan.unbuiltLine({ ...red, idleSince: 'x' }, '7', PURE_AT + 99 * 60000), null);
+  assert.strictEqual(plan.rerunStale({ rerunAt: 'x' }, PURE_AT + 99 * 60000), false);
+});
+
+test('fixes needs the ticket open, and a flaky label counts as a flaky kind', () => {
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'tests', labels: ['flaky'], body: TEST }), red), true);
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'tests', body: TEST }), red), false, 'a tests ticket that names the test is not the fix');
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'bug', notes: [{ text: TEST }] }), red), true, 'a note names it');
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'bug', notes: [null, { text: 'nothing' }] }), red), false);
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'bug', body: RUN, status: 'done' }), red), false);
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'bug', body: RUN }), { ...red, url: '' }), false, 'no address, no match on it');
+  assert.strictEqual(plan.fixes(ready('1', { kind: 'bug', body: 'coffee.test.js' }), { ...red, url: '', tests: { names: [], files: ['coffee.test.js'] } }), true);
+  assert.strictEqual(plan.fixOf([ready('1', { title: TEST }), ready('2', { title: TEST })], red, (t) => t.id === '2').id, '2');
+  assert.strictEqual(plan.fixOf([ready('1', { title: TEST })], red, () => false), null);
+  assert.strictEqual(plan.fixOf(undefined, red), null);
+  assert.strictEqual(plan.startsFirst(3, 3, false), false);
+  assert.strictEqual(plan.startsFirst(2, 3, false), true);
+  assert.strictEqual(plan.startsFirst(9, 3, true), true);
+});
+
+test('the rerun note and the raise to high count from the notes on the ticket', () => {
+  const note = (text) => ({ text });
+  assert.strictEqual(plan.rerunsOf({ notes: [note('Main went red on #1 only on this known flake: t.'), note('Main went red on #2 but not a flake'), note('Not main went red on #3 known flake')] }), 1);
+  assert.strictEqual(plan.rerunsOf({}), 0);
+  assert.strictEqual(plan.rerunNote(RUN, 't', 2), 'Main went red on #42 only on this known flake: t. The relay reran the failed jobs once: ' + RUN + '. A second failure of the same run is not rerun. Rerun 2 of main on this ticket.');
+  assert.ok(plan.rerunNote(RUN, 't', 3).endsWith(' Rerun 3 of main on this ticket. It has been rerun 3 times, so its priority is raised to high.'));
+  assert.strictEqual(plan.raiseTo({ priority: 'low' }, 3), 'high');
+  assert.strictEqual(plan.raiseTo({}, 2), null);
+  assert.strictEqual(plan.raiseTo({ priority: 'high' }, 3), null);
+  assert.strictEqual(plan.raiseTo({ orderedBy: 'you', orderedWhat: 'priority' }, 3), null);
+  assert.strictEqual(plan.raiseTo({ orderedBy: 'you', orderedWhat: 'rank' }, 3), 'high');
+  assert.strictEqual(plan.raiseTo({ orderedBy: 'pm', orderedWhat: 'priority' }, 3), 'high');
+});
+
+test('ownTicket is a ticket the relay filed with its opening line, and testOf falls back to the workflow and then CI', () => {
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: plan.FILED_BY + '\nmore' }), true);
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'A very long title the relay cut at a word\n\n' + plan.FILED_BY + '\nmore' }), true, 'a cut title leads the body');
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'A person wrote this.' }), false);
+  assert.strictEqual(plan.ownTicket({ createdBy: 'pm', body: plan.FILED_BY }), false);
+  assert.strictEqual(plan.ownTicket({ createdBy: 'you', body: 'other' }), false);
+  assert.strictEqual(plan.ownTicket(null), false);
+  assert.strictEqual(plan.testOf({ tests: { names: [] }, workflow: 'Nightly' }), 'Nightly');
+  assert.strictEqual(plan.testOf({}), 'CI');
+  assert.strictEqual(plan.testOf({ tests: { names: ['x'.repeat(200)] } }).length, 120);
+});

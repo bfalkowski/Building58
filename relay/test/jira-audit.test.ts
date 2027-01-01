@@ -1,7 +1,7 @@
 // The record audit (relay/jira-audit.ts) on the fake Jira: a complete record passes, and a record that misses a part is named.
 import test from 'node:test';
 import assert from 'node:assert';
-import { audit, run, health, missingParts } from '../jira-audit.ts';
+import { audit, run, health, missingParts, doubles, doublesOf } from '../jira-audit.ts';
 import { toAdf } from '../ticket-stores/jira.ts';
 import { evidenceLine, reviewLine, ciLine } from '../jira-comments.ts';
 import { start } from './fake-jira.ts';
@@ -127,4 +127,30 @@ test('Health: the share of complete records over the last 7 days; null while Jir
   down.view();
   await down.refresh();
   assert.match(down.view().error, /answered 401/);
+});
+
+async function open(f, summary, text) {
+  const { key } = await send(f, 'POST', '/issue', { fields: { project: { key: 'ABC' }, issuetype: { name: 'Task' }, summary, description: text === null ? undefined : toAdf(text) } });
+  return key;
+}
+
+test('two issues that hold one room ticket are both named, and one issue for each ticket names none', async () => {
+  const f = await fake();
+  const a = await open(f, 'Same ticket', 'Do the thing.\n');
+  await open(f, 'Other title', 'Do the thing.');
+  await open(f, 'Same ticket', 'A different body.');
+  const b = await open(f, 'Same ticket', 'Do  the thing.');
+  assert.deepStrictEqual(await doubles({ env: env(f), doFetch: via(f) }), [[a, b]]);
+  const lines: string[] = [];
+  assert.strictEqual(await run(['doubles'], { env: env(f), doFetch: via(f) }, (l) => lines.push(l)), 1);
+  assert.strictEqual(lines[0], 'double  ' + a + ', ' + b);
+  const g = await fake();
+  await open(g, 'One', 'Body');
+  await open(g, 'Two', 'Body');
+  assert.deepStrictEqual(await doubles({ env: env(g), doFetch: via(g) }), []);
+  assert.strictEqual(await run(['doubles'], { env: env(g), doFetch: via(g) }, () => {}), 0);
+});
+
+test('doublesOf: issues with no body double only each other', () => {
+  assert.deepStrictEqual(doublesOf([{ key: 'A-2', fields: { summary: 'T' } }, { key: 'A-10', fields: { summary: 'T' } }, { key: 'A-3', fields: { summary: 'T', description: toAdf('x') } }]), [['A-2', 'A-10']]);
 });

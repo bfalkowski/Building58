@@ -1,3 +1,4 @@
+// The PR's own part: prText keeps a part only where the PR states it: the end or the start of its title, or the first line of its description. Words inside a sentence or inside quotes are not a part (ticket 2419). needsItems turns a parts hold a day old into a Needs you item (kind parts-held). The first line of the description is the only body line read.
 // A ticket whose merged PR says "part N of M" is one part of a split. It is not done until the
 // parts after it are tickets on the Board, so lost work cannot look finished. A rejected part counts unless it has closedAs (closed, replaced or
 // merged): a part the PM set aside is still filed. While parts are missing, the merged ticket has codeOnMain (relay/tickets.ts): the tickets it blocks start, and the relay proposes the missing parts to the PM. A Dev's ticket that names
@@ -60,6 +61,19 @@ function owed(ticket, all, prText) {
     ' not on the Board. File each as a ticket blocked by the part before it, and this one closes.';
 }
 
-const prText = (pr) => oneLine((pr && pr.title) + ' ' + (pr && pr.body), 8000);
+const SAYS = '(part\\s+\\d{1,2}\\s+of\\s+\\d{1,2})';
+const TITLE_END = new RegExp('(?:^|[,:;(\\[\u2013-]\\s*)' + SAYS + '[\\s).\\]]*$', 'i');
+const TITLE_START = new RegExp('^[\\s#]*' + SAYS + '(?=\\s*(?:[:.,;)\\u2013-]|$))', 'i');
+const BODY_LINE = new RegExp('^[\\s#>*_-]*' + SAYS + '(?=[*_]*\\s*(?:[:.,;)\\u2013-]|$))', 'i');
 
-export { existingPart, namedParts, partOf, laterOf, missing, owed, prText };
+function prText(pr) {
+  const title = oneLine(pr && pr.title, 400);
+  const first = String((pr && pr.body) || '').split('\n').find((l) => l.trim()) || '';
+  const says = [TITLE_END.exec(title) || TITLE_START.exec(title), BODY_LINE.exec(oneLine(first, 400))].filter(Boolean).map((m) => m[1]);
+  return says.join(' ');
+}
+
+const NEEDS_MS = 24 * 60 * 60 * 1000;
+const needsItems = (held, now) => held.filter((h) => now - h.since >= NEEDS_MS).map((h) => ({ id: 'parts-held|' + h.channel + '/' + h.ticket + '|' + h.since, ticket: h.ticket, line: h.ticket + ' is Started with its PR merged, and has been for over a day: ' + h.line }));
+
+export { needsItems, existingPart, namedParts, partOf, laterOf, missing, owed, prText };

@@ -5,6 +5,7 @@
 //     a base branch is red
 //   a room sample every 5 minutes: the container's CPU and memory, from the cgroup files or /proc, with its memory and CPU
 //     pressure and its CPU count, and memory and CPU use as a share of the machine's own limits (relay/room-pressure.ts), and the id of
+//     (each minute it also hands the sample to low-load mode, relay/low-load.ts; the answer's load.lowLoad is { on, why, marks } with the times it turned on or off)
 //     the machine key it was taken on (relay/load-baseline.ts keeps the baseline for each key). The answer's load.baseline is that
 //     baseline's view (current key and the frozen others), which the Metrics page shows as each value's normal range or still learning
 //   the tickets in Ready, one sample for each channel and UTC day (relay/metrics-plan.ts noteReady), read through useReady (relay/worker.ts), the line beside Merged per day
@@ -39,12 +40,14 @@ import * as plan from './metrics-plan.ts';
 import * as roomMemory from './room-memory.ts';
 import * as roomPressure from './room-pressure.ts';
 import * as loadBaseline from './load-baseline.ts';
+import * as lowLoad from './low-load.ts';
 import * as improving from './improving-plan.ts';
 import * as findingsPlan from './findings-plan.ts';
 import { loopDelay, resetLoopDelay } from './loop-delay.ts';
 import * as skillSteps from './skill-steps.ts';
 import { oneLine } from './clean.ts';
 import * as roomHealth from './room-health.ts';
+import * as mutationScores from './mutation-scores.ts';
 import * as sessionCgroup from './session-cgroup.ts';
 import * as config from './config.ts';
 import * as storeHealth from './store-health.ts';
@@ -175,6 +178,7 @@ function tick(now) {
     if (room) { resetLoopDelay(); loadBaseline.note(store.room, store.desks, room.machine, now); }
     save();
   }
+  if (room) lowLoad.look(room, config.get('lowLoad') ? loadBaseline.view(store.room, store.desks) : null, now);
 }
 function watchReviews() {
   let changed = false;
@@ -257,6 +261,9 @@ function noteRefused(limit) {
 function noteFiled(role) {
   if (plan.noteFiled(store, role, Date.now())) save();
 }
+function noteForm(whole) {
+  if (plan.noteForm(store, whole, Date.now())) save();
+}
 function noteProposal(outcome, source) {
   if (plan.noteProposal(store, outcome, source, Date.now())) save();
 }
@@ -294,7 +301,7 @@ async function headToHeadOf(channel, ticket) {
 function inputOf(channel, range, now) {
   const runs = Object.values<any>(autopilot.runsKept(channel));
   const cooStore = coo.storeOf(channel);
-  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, proposals: store.proposals, ready: store.ready, channel, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
+  return { now, range, headToHead: headToHeadPairs(channel), runs, tasks: tasks.list(channel), hands: cooStore.hands, events: cooStore.events, desks: store.desks[channel] || [], room: store.room, reviews: store.reviews, pm: store.pm, skills: store.skills, findings: store.findings, spend: store.spend, wakes: store.wakes, refused: store.refused, filed: store.filed, forms: store.forms, proposals: store.proposals, ready: store.ready, channel, leftovers: store.leftovers, github: store.github, quiet: store.quiet.filter((x) => x.channel === channel), traces: store.traces, jams: jams.listOf(channel), undone: undone.listOf(channel), updates: updates.updatesList(), reds: updates.redsList([...new Set(tasks.list(channel).map((t) => t.repo).filter(Boolean))]) };
 }
 
 async function handle(req, res, channel, rest, ctx) {
@@ -314,10 +321,12 @@ async function handle(req, res, channel, rest, ctx) {
   await withDiffs(input.headToHead);
   const data: Record<string, any> = plan.build(input);
   data.load.baseline = loadBaseline.view(store.room, store.desks);
+  data.load.lowLoad = lowLoad.view();
   data.improving = improvingOf(channel, now);
   data.health = Object.assign(roomHealth.view(range, now), roomHealth.viewUptime(), { cgroups: sessionCgroup.view(sessionCgroup.rootOf(), config.get('sessionCgroup')), store: storeHealth.view(), mirror: storeHealth.mirror(), ticketStore: storeHealth.ticketStore(), records: jiraAudit.view(), wip: wipSnapshots.view(), egress: egressRefused.view(process.env, now) });
   data.shadow = { agreement: shadowPlan.agreement(shadow.recordsOf(), channel) };
   data.pauses = incidents.pauseMonths(channel);
+  data.mutation = mutationScores.view();
   data.moves = await movesWithin(channel);
   if (format === 'csv') ctx.send(res, 200, plan.csv(data), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="building58-metrics-' + range + '.csv"' });
   else ctx.send(res, 200, data);
@@ -349,4 +358,4 @@ function noteCheck(ticket, session, at, tokens, models) {
 }
 const asksOn = (ticket) => plan.asksOf(store, ticket);
 const tokensOn = (ticket) => plan.tokensOf(store, ticket);
-export { headToHeadOf, tokensOn, noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };
+export { headToHeadOf, tokensOn, noteAsk, noteCheck, noteCheckBy, asksOn, oomKills, improvingOf, handle, start, notePm, noteFiled, noteForm, noteProposal, useReady, noteRefused, noteQuiet, noteLeftovers, noteFindings, topFindings, tick, watchReviews, watchSkills, backfillTraces, inputOf, saveGithub, FILE };

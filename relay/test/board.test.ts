@@ -194,3 +194,16 @@ test('issueLinkOf gives a GitHub issue link as Issue #n, another store\'s https 
   assert.strictEqual(m.issueLinkOf({ issueUrl: 'javascript:alert(1)' }), null);
   assert.deepStrictEqual(m.issueLinkOf({ id: 'B58-123', issueUrl: 'https://acme.atlassian.net/browse/B58-123' }), { url: 'https://acme.atlassian.net/browse/B58-123', text: 'Ticket B58-123' });
 });
+
+test('mergedToEpicText says merged to the epic for a started ticket whose mergedToEpic is its epic, and nothing else', () => {
+  const m = model();
+  assert.strictEqual(m.mergedToEpicText(ticket({ status: 'started', epic: 'E-1', mergedToEpic: 'E-1' })), 'merged to the epic E-1');
+  assert.strictEqual(m.mergedToEpicText(ticket({ status: 'started', epic: 'E-1' })), '');
+  assert.strictEqual(m.mergedToEpicText(ticket({ status: 'started', epic: 'E-1', mergedToEpic: 'E-2' })), '');
+  assert.strictEqual(m.mergedToEpicText(ticket({ status: 'done', epic: 'E-1', mergedToEpic: 'E-1' })), '');
+  assert.strictEqual(m.mergedToEpicText(ticket({ status: 'started' })), '');
+});
+
+test('the Board card draws mergedToEpicText in its meta line', () => {
+  assert.match(read('office/tickets.js'), /M\.mergedToEpicText\(t\)/);
+});

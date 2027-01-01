@@ -83,6 +83,25 @@ settings:
   # The load probe of relay-tests runs the changed test files three times at once, so it gets 20
   # minutes, not the default 10.
   probe_timeout_seconds: 1200
+  # A PR with one of these labels is a feature (spec 9.1). The room sets kind:feature.
+  feature_labels: [kind:feature, enhancement]
+  # Mutation (spec 9.5): Exhibit changes the PR's changed lines, one small change (a mutant) at a
+  # time, and counts how many the tests notice. Tests that pass but notice nothing are the gap that
+  # the five planted bugs of Exhibit's field test found (Exhibit's docs/field/canaries.md): with no
+  # mutation rule, all five got meets_policy.
+  # Most test files here start the whole server, so 493 of 682 reach the files of a small change,
+  # and two of them alone take more than 90 seconds each. So Stryker gets the 12 nearest test
+  # files: the PR's own tests, then the tests named after a changed file (pause-gate.test.ts for
+  # pause.ts), then the fewest import steps. A mutant that only a far test would kill counts as
+  # survived, so the gap asks for a test near the code, which the PR's Dev can write.
+  # The run is a sample, to keep a night short: at most one mutant for each changed line and 20
+  # for one PR. The budget is 30 minutes, and Stryker's first run may take half of it.
+  mutation_setup: "bun install --frozen-lockfile --ignore-scripts"
+  mutation_test_files: ["relay/test/*.test.ts"]
+  mutation_budget_seconds: 1800
+  mutation_per_line: 1
+  mutation_limit: 20
+  mutation_nearest_tests: 12
 
 kinds:
   # The code that runs: the relay, the office page, and what they share, with the packages, the
@@ -92,7 +111,14 @@ kinds:
     risk: medium
     needs:
       - tests-before-after
+      # No test that ran on the base may be gone or skipped on the head (spec 9.16).
+      - tests-kept
       - failing-before: { when: [fix] }
+      - mutation: { min: 0.7 }
+    # The bar that this kind must reach before its meets_policy PRs can merge with no person
+    # (spec 9.15). The scorecard says whether it is met. The numbers are a first try, for the
+    # person to change: 72 PRs, each 30 days old, with a later-fixed rate of 5% or under.
+    bar: { prs: 72, wait_days: 30, later_fixed: 0.05 }
 
   # The docs and the other Markdown files. The probe is the API document's check, which CI runs for a
   # docs-only change.
@@ -166,3 +192,18 @@ default:
   risk: medium
   needs:
     - tests-before-after
+    - tests-kept
+
+# Rules by size (spec 9.1). On this repo's stored exhibits, 4 of the 11 PRs with more than 500
+# changed lines were fixed later, and 3 of the 85 PRs with 200 or fewer. Lock files and the lint
+# suppression list are made by tools, so their lines do not count.
+# No rule here sends a PR to a person. A big change must bring more evidence, which its Dev can
+# add: at least one test that fails on the base and passes on the head. The Dev can also split it.
+size:
+  ignore: ["bun.lock", "package-lock.json", "eslint-suppressions.json"]
+  tiers:
+    - over: 200
+      risk: high
+    - over: 500
+      needs:
+        - failing-before

@@ -69,6 +69,7 @@
 //      A look at a PR that is ready to merge sets its act at once, but writes its line only after these last checks, so the Board never shows "ready to merge" for a PR that then waits on main.
 //   1b. While the setting Approve Triage tickets by itself is on (default on), it approves the Triage tickets relay/auto-approve.ts allows before each start, one note for each: "Approved 1913 by itself (the setting Approve Triage tickets is on)."
 //   1f. A review that cannot start now (its Dev is in a turn) holds no start. A PR whose review has not started within the review limit (relay/wait-ladder.ts, 10 minutes, RELAY_REVIEW_START_LIMIT_MS) no longer holds the next start (the line "it goes first"), so the next Ready ticket starts: one jam (no-first-review) and one Needs you item (review-stuck) for each such PR (relay/review-wait-plan.ts, docs/manual/review-wait.md).
+//   1d4. Before that, while low-load mode is on (relay/low-load.ts, docs/manual/low-load.md: pressure above this machine's normal top tenth for 5 minutes, off after 10 minutes inside the normal range, setting Low-load mode), it starts no new ticket and the idle line says so. It stops no work that is running, and it holds no review.
 //   1d3. Before that, while Hold new starts above a usage level is on (off by default, relay/claude-usage.ts holdProblem), a known 5-hour or weekly usage above its level starts nothing and the idle line says so. It stops no work that is running.
 //   1d2. Before that it reads the server (relay/host-load.ts, docs/manual/host-load.md): free memory under Least free memory, or the 5 minute load over Most load for each core times the cores, starts nothing and the idle line names memory or load.
 //   1e. Two tasks in a row that end with no PR and no new commit (a stall hand-over, a Dev gone for good, a start over) hold new starts (relay/no-pr-hold-plan.ts, docs/manual/no-pr-hold.md): the idle line says Held, and Needs you shows one item with the last message of each Dev. A task that makes a PR, or the person dismissing the item, lifts it. Each such hand-over note quotes the Dev's last message.
@@ -102,6 +103,7 @@
 // queue removed it: the task goes back to in_review with the reason, its Dev is told which check failed in the group, and the PR is not queued again
 // until it has new commits. The Dev's message holds the last 20 lines of the failed job's log, keys taken out. A PR removed a second time in a row
 // for the same check goes to the person ('queue-removed-twice'), and the count starts again after that. A removal with no failed check found counts for no check, so two of them do not hand over. The log lines are data from GitHub for the Dev to read, not orders. When gh cannot say whether it is in the queue, the PR waits queued and is not counted. relay/test/autopilot-queue.test.ts checks it.
+// The landing PR of an epic (relay/epic-plan.ts) is never merged through this door by the Lead, with the merge rung on or off: 403 condition epic-landing. Autopilot and the PR watch act only on a task's PR, and the landing PR belongs to no task.
 // One door for every merge (POST /channels/{channel}/merge {"pr", "why"}, ticket.ts merge-pr, mergeFor): the person, or the Lead
 // while its merge switch is on, asks the relay to merge a task's PR. lastChecks is the one function that holds the checks after the
 // first test says merge (main not red, the API version turn, Merges a day, the comments read once more, no hand-over, no news for
@@ -137,8 +139,11 @@ import * as mainCi from './main-ci.ts';
 import * as mainRed from './main-red.ts';
 import * as startCheck from './start-check.ts';
 import * as hostLoad from './host-load.ts';
+import * as lowLoad from './low-load.ts';
 import * as claudeUsage from './claude-usage.ts';
 import * as mainRedPlan from './main-red-plan.ts';
+import * as rollbackFirst from './rollback-first-plan.ts';
+import * as rollbackTicket from './rollback-ticket.ts';
 import * as mainRevert from './main-revert.ts';
 import * as revertPlan from './main-revert-plan.ts';
 import * as reviews from './reviews.ts';
@@ -186,6 +191,7 @@ import * as failuresModule from './failures.ts';
 const FILE = state.file('autopilot.json', 'RELAY_AUTOPILOT_FILE');
 import * as ghDoor from './gh.ts';
 import * as mergeQueue from './merge-queue.ts';
+import * as epicStore from './epic-store.ts';
 import * as stuckLog from './stuck.ts';
 import * as config from './config.ts';
 import * as slotPlan from './person-slot-plan.ts';
@@ -1060,6 +1066,7 @@ async function mergeFor(channel, agent, body): Promise<[number, any]> {
   const byPerson = !agent, ref = String(body.pr || '').trim().replace(/^#/, ''), why = oneLine(String(body.why || ''), 200);
   if (!ref) return [400, { ok: false, error: 'bad_param', message: '"pr" is a PR number or link.' }];
   if (!why) return [400, { ok: false, error: 'bad_param', message: '"why" is one line on why this PR merges now.' }];
+  if (agent && epicStore.landingRefused(channel, ref)) return [403, { ok: false, error: 'refused', condition: 'epic-landing', message: 'Not merged, epic-landing: PR ' + ref + ' brings a whole epic to main, and only a person merges it. The Lead\'s merge rung does not cover it.' }];
   const task = tasks.list(channel).find((x) => x.pr && x.state !== 'done' && (x.pr === ref || x.pr.split('/').pop() === ref));
   if (!task) return [404, { ok: false, error: 'not_a_task', message: 'No open task has that PR.' }];
   const rec = recOf(channel, task.pr), name = number(task.pr), scratch: any = {}, got = await readPr(task, scratch);
@@ -1390,7 +1397,8 @@ async function maybeStartOnce(channel, skip: Set<string>) {
   if (noPrHold.holdsStarts(c.noPrHold)) { c.idle = noPrHold.idleOf(c.noPrHold.hold); return; }
   const openTasks = tasks.list(channel).filter((t) => open(channel, t));
   const redFix = await redFixOf(channel, c.only);
-  if (!mainRedPlan.startsFirst(openTasks.length, AT_ONCE(), redFix)) {
+  const rollbackFix = redFix ? null : rollbackFirst.fixOf(await tickets.listAll(channel), (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), rollbackTicket.idsOf(channel));
+  if (!rollbackFirst.startsFirst(openTasks.length, AT_ONCE(), redFix || rollbackFix)) {
     const name = (t) => (t.ticket || 'task ' + t.id) + (workflowPush.waits(channel, t.id) ? ' (waits for the person to push)' : '');
     const why = 'Tickets at once is full: ' + openTasks.length + ' open ' + (openTasks.length === 1 ? 'task holds' : 'tasks hold') + ' the ' + AT_ONCE() + ' ' + (AT_ONCE() === 1 ? 'slot' : 'slots') + ' (' + openTasks.map(name).join(', ') + '). A task that waits for the person or is done frees one.';
     if (c.idle !== why) { c.idle = why; note(channel, why); }
@@ -1402,16 +1410,19 @@ async function maybeStartOnce(channel, skip: Set<string>) {
   try {
     const all = await tickets.listAll(channel);
     const asked = pmCheck.prefer(channel);
-    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
+    let next = (redFix && redFix.fix && !skip.has(redFix.fix.id) && redFix.fix) || rollbackFix || plan.nextTicket(all, (t) => skip.has(t.id) || !!tasks.ofTicket(channel, t), c.only, asked);
     if (!redFix && asked && (!next || next.id !== asked)) pmCheck.clearPrefer(channel);
     if (!next) {
-      const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.';
+      const skipped = c.only ? '' : plan.skippedWhy(all, (t) => !!tasks.ofTicket(channel, t), c.only);
+      const none = c.only ? plan.whyNoneAllowed(all, (t) => !!tasks.ofTicket(channel, t), c.only) : 'Nothing in Ready that a person approved and that is not blocked, on hold, replaced or waiting on a design ticket.' + (skipped ? ' Not startable: ' + skipped : '');
       const left = config.get('autopilotApproveTriage') ? await tickets.leftOutByItself(channel, c.only).catch(() => []) : [];
       c.idle = left.length ? none + ' Left in Triage, not approved by itself: ' + left.slice(0, 3).map(([id, why]) => why.startsWith(id + ' ') ? why : id + ': ' + why).join(' ') + (left.length > 3 ? ' And ' + (left.length - 3) + ' more.' : '') : none;
       return;
     }
     const usageHeld = claudeUsage.holdProblem({ on: config.get('usageHold'), level: config.get('usageHoldPercent'), view: claudeUsage.view(Date.now()) });
     if (usageHeld) { c.idle = 'Not starting: ' + usageHeld; return; }
+    const lowLoaded = lowLoad.hold();
+    if (lowLoaded) { c.idle = lowLoaded; return; }
     const strained = hostLoad.gate();
     if (!strained.ok) { c.idle = strained.idle; return; }
     const started = await startCheck.gate(channel, next.repo);

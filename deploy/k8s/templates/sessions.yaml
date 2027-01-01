@@ -23,6 +23,10 @@ spec:
           image: {{ include "b58.image" .Values.image | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: [/usr/bin/tini, --, bun, /opt/building58/relay/session-helper.ts]
+          env:
+            - {name: HELPER_MEMORY_MB, value: {{ .Values.sessions.limits.memoryMb | quote }}}
+            - {name: HELPER_CPUS, value: {{ .Values.sessions.limits.cpus | quote }}}
+            - {name: HELPER_CPU_WEIGHT, value: {{ .Values.sessions.limits.cpuWeight | quote }}}
           securityContext:
             {{- toYaml .Values.sessions.securityContext | nindent 12 }}
           volumeMounts:

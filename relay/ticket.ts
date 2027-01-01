@@ -18,7 +18,7 @@
 // "Proposed to the PM as P3". The PM files it, adds it as a note on a ticket, or drops it, with a reason, and the relay tells the session.
 // Only the PM reads the list and decides (the PM files to Ready only a kind the person lists in The PM may approve):
 //   bun relay/ticket.ts proposals
-//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked
+//   bun relay/ticket.ts decide P3 file --why 'Needed, and not on main' --checked --body - (the proposal rewritten in the ticket form, relay/ticket-form.ts)
 //   bun relay/ticket.ts decide P3 note --ticket T-5 --why 'Part of T-5'
 //   bun relay/ticket.ts decide P3 drop --why 'Done on main in PR 400'
 // A body with line breaks, quotes, backticks or $( ) is safe only outside the shell's double quotes, so
@@ -65,6 +65,7 @@
 // Anyone with the Jira settings in the environment (RELAY_JIRA_URL, _PROJECT, _USER and _TOKEN, the room's .env) can ask which part of the record of a finished ticket is missing, with no session or relay needed
 // (relay/jira-audit.ts): the PR link, evidence, review verdict, CI line, agent or times. It reads Jira and writes nothing. Exit 0 when all are complete, 1 when one misses a part, 2 when Jira cannot be read:
 //   bun relay/ticket.ts jira-audit [N]      (N finished tickets, 20 by default)
+//   bun relay/ticket.ts jira-audit doubles  (lists Jira issues that hold one room ticket: same title and body)
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
 //   bun relay/ticket.ts tired
 // Only a session you made the Lead can also move things on the board:
@@ -330,8 +331,9 @@ async function main() {
   }
   if (cmd === 'decide' && args[0] && args[1]) {
     const f = flags(args.slice(2));
-    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked, or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
-    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket }) })).json();
+    if (f.rest.length || !f.why) { console.error('Use: ticket.ts decide P3 file --why \'why\' --checked --body - (the proposal rewritten in the ticket form), or: decide P3 note --ticket T-5 --why \'why\', or: decide P3 drop --why \'why\'.'); return 1; }
+    if (f.bodyFrom && !(await readBody(f))) return 1;
+    const r = await (await fetch(URL_.replace(/\/tickets$/, '/proposals/') + encodeURIComponent(args[0]), { method: 'POST', headers, body: JSON.stringify({ decision: args[1], why: f.why, checked: f.checked || undefined, ticket: f.ticket, body: f.body }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     console.log(r.message);
     return 0;

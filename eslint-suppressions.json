@@ -130,7 +130,7 @@
       "count": 20
     },
     "local/no-wall-clock": {
-      "count": 11
+      "count": 7
     }
   },
   "relay/test/board-first-load.test.ts": {
@@ -289,11 +289,6 @@
     }
   },
   "relay/test/desk.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
-    }
-  },
-  "relay/test/exhibit-nightly-plan.test.ts": {
     "local/no-wall-clock": {
       "count": 1
     }
@@ -727,11 +722,6 @@
     },
     "local/no-wall-clock": {
       "count": 2
-    }
-  },
-  "relay/test/rollback-ticket-plan.test.ts": {
-    "local/no-wall-clock": {
-      "count": 1
     }
   },
   "relay/test/rollback-ticket.test.ts": {

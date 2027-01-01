@@ -23,9 +23,13 @@
     "made": 50,
     "caught": 46
   },
+  "relay/epic-plan.ts": {
+    "made": 186,
+    "caught": 140
+  },
   "relay/exhibit-nightly-plan.ts": {
     "made": 52,
-    "caught": 26
+    "caught": 51
   },
   "relay/failures-plan.ts": {
     "made": 72,
@@ -79,9 +83,13 @@
     "made": 113,
     "caught": 85
   },
+  "relay/low-load-plan.ts": {
+    "made": 159,
+    "caught": 125
+  },
   "relay/main-red-plan.ts": {
-    "made": 75,
-    "caught": 34
+    "made": 213,
+    "caught": 212
   },
   "relay/main-revert-plan.ts": {
     "made": 104,
@@ -100,8 +108,8 @@
     "caught": 116
   },
   "relay/metrics-plan.ts": {
-    "made": 1231,
-    "caught": 515
+    "made": 1558,
+    "caught": 940
   },
   "relay/moves-outcome-plan.ts": {
     "made": 92,
@@ -195,6 +203,10 @@
     "made": 85,
     "caught": 74
   },
+  "relay/rollback-first-plan.ts": {
+    "made": 5,
+    "caught": 5
+  },
   "relay/rollback-signals-plan.ts": {
     "made": 75,
     "caught": 58
@@ -230,6 +242,10 @@
   "relay/trust-brake-plan.ts": {
     "made": 24,
     "caught": 23
+  },
+  "relay/unbuilt-plan.ts": {
+    "made": 13,
+    "caught": 13
   },
   "relay/undone-plan.ts": {
     "made": 143,

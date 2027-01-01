@@ -4,14 +4,16 @@
 // (relay/lessons.ts). It shows while Use lessons is on, since an answer writes the lesson.
 //
 // The item carries the two newest sightings (the ticket or PR, and the quote) and a drafted ticket for a relay check:
-// a title, and a body that says what the relay would refuse, flag or test, where (the file or route that would hold
-// the check), and the test that fails before the check and passes after it. The person edits both before they answer.
+// a title, and a body in the ticket form (relay/ticket-form.ts) with the sightings, what the relay would refuse, flag or test, and the
+// test that fails before the check and passes after it. It names no file, since the lesson holds none. The person edits both before they answer.
 // Every quote goes through oneLine and keepLines (relay/clean.ts), loses backticks and "$(" so it cannot run as a
 // command, and the final text is refused with 400 holds_a_secret when the secret check finds a key in it.
 //
 // Three answers, POST /needs-you/seen-twice {lesson, answer, title, text, priority, kind}, the person only:
 //   file    files the ticket in Triage (priority high unless the person picks another, kind feature or jam), then sets
 //           it as the lesson's check. A ticket that is filed and not linked says so, with its id, and the lesson stays.
+//           The ticket carries the repo of the newest sighting's ticket that has
+//           one (repoOfSightings), else the lesson's repo, so it can start once approved. The base stays the repo's default, as a sighting's base may be gone.
 //   cannot  marks the lesson cannot check, so it is proposed no more.
 //   drop    retires the lesson, with the reason "dropped at Seen twice".
 // 404 no_lesson for a lesson that is not waiting, 400 bad_param for another answer, priority or kind.
@@ -19,6 +21,7 @@ import * as lessons from './lessons.ts';
 import * as config from './config.ts';
 import * as ticketsModule from './tickets.ts';
 import { oneLine, keepLines, noHidden } from './clean.ts';
+import { formBody } from './ticket-form.ts';
 
 const TITLE_MAX = 120, BODY_MAX = 6000, SHOWN = 2;
 const KINDS = ['feature', 'jam'];
@@ -28,13 +31,27 @@ const ANSWERS = ['file', 'cannot', 'drop'];
 const plain = (v: any, n: number) => oneLine(noHidden(String(v == null ? '' : v)).replace(/`|\$\(/g, ''), n);
 const waiting = (l: any) => !l.retired && !l.check && !l.cannotCheck && l.seen.length >= 2;
 
+function repoOfSightings(l: any, all: any[]) {
+  for (const s of [...l.seen].reverse()) {
+    const t = s.ticket ? all.find((x: any) => String(x.id) === String(s.ticket) && x.repo) : null;
+    if (t) return { repo: t.repo, base: undefined };
+  }
+  return { repo: l.repo === 'all' ? undefined : l.repo, base: undefined };
+}
+
 function draftOf(l: any) {
   const said = l.seen.slice(-SHOWN).map((s: any) => '- ' + [s.ticket ? 'ticket ' + plain(s.ticket, 40) : '', s.pr ? 'PR ' + plain(s.pr, 120) : ''].filter(Boolean).join(', ') + (s.quote ? ': "' + plain(s.quote, 300) + '"' : ' (no quote)')).join('\n');
   const mistake = plain(l.text, 300);
   return {
     title: 'Relay check: ' + mistake.replace(/[.\s]+$/, ''),
-    text: 'The room saw this mistake twice (lesson ' + l.id + '): ' + mistake + '\n\nSightings:\n' + said
-      + '\n\nWhat the relay would refuse, flag or test: the mistake above, stopped by a rule the relay runs, not by a line in a brief.\n\nWhere the check would live: the file or route in relay/ that holds it (name it here).\n\nThe test: one test that fails before the check and passes after it, with an input the check must refuse next to one it must allow.'
+    text: formBody({
+      'Why': 'The room saw this mistake twice (lesson ' + l.id + '): ' + mistake + '\n\nSightings:\n' + said,
+      'What to build': 'A rule the relay runs stops this mistake: ' + mistake + ' The check refuses, flags or tests it, so no line in a brief has to.',
+      'Acceptance criteria': '- [ ] One test fails before the check and passes after it, with an input the check must refuse next to one it must allow.',
+      'How to verify': 'Run the test on main before the change and see it fail, then after the change and see it pass.',
+      'Blocked by': 'none',
+      'Out of scope': 'A new line in a brief or a lesson: those cover the gap only until the check merges.',
+    })
   };
 }
 
@@ -65,7 +82,7 @@ async function answer(channel: string, body: any): Promise<[number, any]> {
   if (!text || text.length > BODY_MAX) return fail(400, 'bad_text', 'The body is 1 to ' + BODY_MAX + ' characters.');
   const secret = lessons.holdsSecret(title + '\n' + text);
   if (secret) return fail(400, 'holds_a_secret', 'Not filed: the ticket looks like it holds ' + secret + '. Name it, and leave its value out.');
-  const [status, out] = await ticketsModule.fileAsRelay(channel, { title, text, priority, kind, repo: l.repo === 'all' ? undefined : l.repo, base: undefined, triage: true });
+  const [status, out] = await ticketsModule.fileAsRelay(channel, { title, text, priority, kind, ...repoOfSightings(l, await ticketsModule.listAll(channel)), triage: true });
   if (status >= 400 || !out || !out.ticket) return [status >= 400 ? status : 502, { ok: false, error: (out && out.error) || 'not_filed', message: 'Not filed: ' + ((out && out.message) || 'the ticket store did not take it') + '. The lesson is as it was.' }];
   const id = String(out.ticket.id);
   const [linked, res] = lessons.change(l.id, { check: id });
@@ -73,4 +90,4 @@ async function answer(channel: string, body: any): Promise<[number, any]> {
   return [200, { ok: true, ticket: id, lesson: res.lesson }];
 }
 
-export { needsOf, answer, draftOf, waiting };
+export { needsOf, answer, draftOf, waiting, repoOfSightings };

@@ -4,14 +4,19 @@
 //   start  one container for one session, on its own internal network, and nothing else
 //   stop   end that container and remove its network (the same call twice is fine)
 //   sweep  remove every session container and network whose id is not in keep
-// The request names a session id (letters, digits, _ . -, not starting with a dot), its checkout, the command and environment
-// that run inside the container as the session user, and its limits up to the ceilings below, which are sanity bounds, not a
-// share of this computer. Nothing else decides what runs. The image (the helper's own), the mounts, the user, the capabilities
-// and the network are fixed here. plan() refuses an id that is not
-// plain, a checkout (or the repo of a worktree) outside ROOTS, a path with a dot segment, and a limit past its ceiling.
+// The request names a session id (letters, digits, _ . -, not starting with a dot), its checkout, the arguments of claude, the
+// session's environment, and limits it may ask to lower. Nothing else decides what runs. The program is fixed here (nice, then
+// the helper's claude, HELPER_CLAUDE, default claude): a request has no command, and one that carries cmd is refused. Its
+// arguments are one of --resume or --session-id with a plain id, and, each once, --model (a plain name), --append-system-prompt
+// (text) and --settings (a JSON object, or a file under the shared folder), and nothing else. The environment is an allow list
+// of names (ENV_NAMES, ENV_PATTERNS): any other name is dropped. The limits are the helper's own, from HELPER_MEMORY_MB,
+// HELPER_CPUS and HELPER_CPU_WEIGHT (the sessions service in compose.yaml, with defaults from this computer when unset). A request
+// may ask for less, and is held to them when it asks for more or for nothing. The image (the helper's own), the mounts, the
+// user, the capabilities and the network are fixed here. plan() refuses an id that is not plain, a checkout outside ROOTS, a
+// repo behind a worktree that is not a .git folder under ROOTS, a path with a dot segment, a command, and an argument off the list.
 //
 // What a session container holds (plan()):
-//   the checkout at its own path, read and write, the repo behind a worktree at its own path when it is named, Claude Code's
+//   the checkout at its own path, read and write, the .git folder of the repo behind a worktree (not its other checkouts) at its own path when it is named, Claude Code's
 //   folder (the sign-in, and the transcripts the relay reads), the Building58 folder read only (the ticket tool), the shared
 //   folder read only, and the folder of its pty holder (HELPER_HOLDERS, a volume the relay mounts too). It does not hold
 //   the state folder, the relay's .env, a docker socket or any of the relay's tokens. The root is read only, /tmp and the
@@ -26,6 +31,7 @@
 // Tests: relay/test/session-helper.test.ts (a fake runtime), relay/test/session-container-real.test.ts (the real one).
 import fs from 'fs';
 import net from 'net';
+import os from 'os';
 import path from 'path';
 
 const SESSION = { user: 'session', uid: 1001, gid: 1001, home: '/home/session' };
@@ -42,9 +48,46 @@ const FIXED = [
   { volume: 'shared', target: '/home/node/shared', sub: '', ro: true },
 ];
 const HOLDER_DIR = '/run/holder';
-const DROPPED = ['NODE_OPTIONS', 'RELAY_KEY', 'OFFICE_RELAY_KEY', 'GITHUB_APP_PRIVATE_KEY', 'RELAY_DATABASE_URL', 'POSTGRES_PASSWORD'];
-const CEILING = { memoryMb: 262144, cpus: 64, cpuWeight: 10000 };
+const ENV_NAMES = ['OFFICE_TERMINAL_ID', 'OFFICE_CHANNEL', 'OFFICE_PANEL_CHANNEL', 'OFFICE_TICKET_TOKEN', 'OFFICE_TICKET_URL', 'OFFICE_HOOK_URL', 'OFFICE_SEAT', 'OFFICE_PLAY',
+  'ROOM_ROLE', 'ROOM_TICKET', 'ROOM_SESSION', 'GH_CONFIG_DIR', 'GH_TOKEN', 'GITHUB_TOKEN', 'GIT_CONFIG_COUNT', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR',
+  'LANG', 'LC_ALL', 'TERM', 'COLORTERM', 'TZ', 'TEST_SLOTS'];
+const ENV_PATTERNS = [/^GIT_CONFIG_(KEY|VALUE)_\d{1,3}$/];
+const SHARED_TARGET = '/home/node/shared';
+const NICE = 10;
+const ARG_FLAGS = { '--model': /^[A-Za-z0-9][A-Za-z0-9._:[\]-]{0,63}$/, '--append-system-prompt': (v) => v.length <= 65536, '--settings': (v) => settingsOk(v) };
+const ID_ARG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const PIDS = 1024;
+
+function settingsOk(v) {
+  if (v.length > 262144) return false;
+  if (v.startsWith('/')) return cleanPath(v) && v.startsWith(SHARED_TARGET + '/');
+  try { const o = JSON.parse(v); return !!o && typeof o === 'object' && !Array.isArray(o); } catch (e) { return false; }
+}
+
+function argsOf(args) {
+  if (!Array.isArray(args) || args.length < 2 || args.length > 12 || args.length % 2 || !args.every((x) => typeof x === 'string' && !x.includes('\0'))) return null;
+  if (!['--resume', '--session-id'].includes(args[0]) || !ID_ARG.test(args[1])) return null;
+  const seen = new Set<string>();
+  for (let i = 2; i < args.length; i += 2) {
+    const ok = ARG_FLAGS[args[i]];
+    if (!ok || seen.has(args[i]) || !(ok instanceof RegExp ? ok.test(args[i + 1]) : ok(args[i + 1]))) return null;
+    seen.add(args[i]);
+  }
+  return args;
+}
+
+function limitsOf(env) {
+  const cores = Math.max(1, os.availableParallelism() - 1);
+  const num = (v, min, fallback) => (Number(v) >= min ? Number(v) : fallback);
+  return { memoryMb: num(env.HELPER_MEMORY_MB, 64, Math.max(512, Math.floor(os.totalmem() / 1048576 / 2))), cpus: num(env.HELPER_CPUS, 0.1, cores), cpuWeight: num(env.HELPER_CPU_WEIGHT, 1, 100) };
+}
+
+const lowerOf = (asked, own, min) => { const n = Number(asked); return n >= min && n <= own ? n : own; };
+const envOf = (given) => {
+  const out = {};
+  for (const [k, v] of Object.entries(given && typeof given === 'object' ? given : {})) if (typeof v === 'string' && (ENV_NAMES.includes(k) || ENV_PATTERNS.some((r) => r.test(k)))) out[k] = v;
+  return out;
+};
 
 const idOk = (id) => typeof id === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(id);
 const nameOf = (id) => String(id).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 64);
@@ -67,12 +110,12 @@ function plan(req, cfg) {
   const checkout = rootOf(req.cwd, roots);
   if (!checkout) return fail('the checkout is not under a folder a session may have');
   const common = req.common ? rootOf(req.common, roots) : null;
-  if (req.common && !common) return fail('the repo behind the checkout is not under a folder a session may have');
-  const cmd = Array.isArray(req.cmd) && req.cmd.length && req.cmd.every((x) => typeof x === 'string' && !x.includes('\0')) ? req.cmd : null;
-  if (!cmd) return fail('the command is not a list of strings');
-  const memoryMb = Number(req.memoryMb), cpus = Number(req.cpus), cpuWeight = Number(req.cpuWeight);
-  const ceil = Object.assign({}, CEILING, cfg.ceiling);
-  if (!(memoryMb >= 64 && memoryMb <= ceil.memoryMb) || !(cpus > 0 && cpus <= ceil.cpus) || !(cpuWeight >= 1 && cpuWeight <= ceil.cpuWeight)) return fail('a limit is missing or past the helper\'s ceiling');
+  if (req.common && (!common || path.posix.basename(req.common) !== '.git')) return fail('the repo behind the checkout is not a .git folder under a folder a session may have');
+  if (req.cmd !== undefined) return fail('a request names no command: the helper runs its own');
+  const args = argsOf(req.args);
+  if (!args) return fail('the arguments are not a session id to start or resume and the flags the helper allows');
+  const own = cfg.limits || limitsOf({});
+  const memoryMb = lowerOf(req.memoryMb, own.memoryMb, 64), cpus = lowerOf(req.cpus, own.cpus, 0.1), cpuWeight = lowerOf(req.cpuWeight, own.cpuWeight, 1);
   const cols = Math.min(1000, Math.max(1, Math.floor(Number(req.cols)) || 80)), rows = Math.min(1000, Math.max(1, Math.floor(Number(req.rows)) || 24));
   const name = nameOf(req.id), net = 'b58s-' + name, v = (x) => cfg.prefix + x;
   const mount = (volume, target, sub, ro) => ({ Type: 'volume', Source: v(volume), Target: target, ReadOnly: !!ro, VolumeOptions: { Subpath: sub || undefined } as any });
@@ -80,10 +123,9 @@ function plan(req, cfg) {
   if (common) mounts.push(mount(common.volume, req.common, common.sub, false));
   for (const f of FIXED) mounts.push(mount(f.volume, f.target, f.sub, f.ro));
   mounts.push(mount('holders', HOLDER_DIR, name, false));
-  const bridge = ['setpriv', '--reuid=' + SESSION.user, '--regid=' + SESSION.user, '--init-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--', 'python3', '/opt/building58/relay/pty-bridge.py', String(cols), String(rows)].concat(cmd);
+  const bridge = ['setpriv', '--reuid=' + SESSION.user, '--regid=' + SESSION.user, '--init-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--', 'python3', '/opt/building58/relay/pty-bridge.py', String(cols), String(rows), 'nice', '-n', String(NICE), cfg.claude || 'claude'].concat(args);
   const holder = ['setpriv', '--reuid=' + RELAY_UID, '--regid=' + RELAY_UID, '--init-groups', '--inh-caps=+setuid,+setgid', '--ambient-caps=+setuid,+setgid', '--', 'python3', '/opt/building58/relay/pty-holder.py', HOLDER_DIR + '/h.sock', String(KEEP)].concat(bridge);
-  const env = Object.assign({}, req.env && typeof req.env === 'object' ? req.env : {});
-  for (const n of DROPPED) delete env[n];
+  const env = envOf(req.env);
   Object.assign(env, { HOME: SESSION.home, USER: SESSION.user, LOGNAME: SESSION.user, HTTPS_PROXY: 'http://egress:3128', https_proxy: 'http://egress:3128', NO_PROXY: 'room,localhost,127.0.0.1,::1', no_proxy: 'room,localhost,127.0.0.1,::1', NODE_USE_ENV_PROXY: '1', ROOM_SESSION_CONTAINER: '1' });
   const labels = { 'building58.session': req.id };
   const body = {
@@ -188,7 +230,7 @@ async function configOf(docker, env) {
   const labels = self.body.Config.Labels || {};
   const project = env.HELPER_PROJECT || labels['com.docker.compose.project'];
   if (!project) throw new Error('this container has no compose project');
-  return { project, prefix: project + '_', image: self.body.Image, holders: env.HELPER_HOLDERS || '/run/session-holders' };
+  return { project, prefix: project + '_', image: self.body.Image, holders: env.HELPER_HOLDERS || '/run/session-holders', claude: env.HELPER_CLAUDE || 'claude', limits: limitsOf(env) };
 }
 
 function serve(socket, helper, uid) {
@@ -235,4 +277,4 @@ if (import.meta.main) {
   }
 }
 
-export { plan, helperOf, refusing, dockerOf, configOf, serve, rootOf, ROOTS, FIXED, HOLDER_DIR, nameOf };
+export { plan, argsOf, envOf, limitsOf, helperOf, refusing, dockerOf, configOf, serve, rootOf, ROOTS, FIXED, HOLDER_DIR, nameOf };

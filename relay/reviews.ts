@@ -19,13 +19,17 @@
 //   With the pipeline off (pipelinePollSeconds 0) the relay knows no heads, so only the push hook
 //   queues a follow-up, as before.
 //   What the reviewer reads (the brief is office/reviews.js, and relay/checkouts.ts adds the part that needs the checkout):
-//   the ticket the PR is for, its title and body cleaned with keepLines and fenced as data, or a line that the PR has no
+//   the ticket the PR is for, its title and body cleaned with keepLines and fenced as data, then in a second fence the notes the person wrote on the ticket (not notes from sessions, not GitHub comments), newest kept, up to 2000 characters, as part of the ask; or a line that the PR has no
 //   ticket; the diff of the commit its checkout holds, which the relay recorded when it started the review, not the
 //   branch's newest head, so a push during the review changes nothing it reads; and the bar for a blocking finding.
 //   Every brief here (first, follow-up, reply, the Lead's) gets that part, since the checkout adds it to each prompt.
+//   While low-load mode is on (relay/low-load.ts), no automatic review starts, first or follow-up: the tick skips them (a first review the person asked for is not skipped) and the hold counts as no
+//   try, so MAX_TRIES is not used up. A first review that arrives meanwhile waits as held. They start once the mode ends. Get a review is not held.
 //   Either review waits for the pipeline. While it waits, no desk is used: the relay asks gh. A red
 //   pipeline starts no review, and the Dev is told once for each commit. A push that turns it green
 //   starts the review then.
+//   Either review also waits while the PR's description has a line that says a part is not built and names no ticket or proposal
+//   (relay/unbuilt-plan.ts), or asks for a report of one run in its ticket's criteria and holds none: the Dev is told once for each set of such lines, and the review starts once the description names one.
 //   Either review also waits for the Dev's own code-review (relay/self-review.ts, passes): until the Dev's transcript shows a
 //   call of the pre-PR review skill after the head's last commit of its own, the relay types the skill into the Dev's
 //   session once for each head and the PR's line says it waits. A merge of main alone needs none. The hand-over to the
@@ -79,7 +83,7 @@
 //
 // A follow-up on the same commit gives the reviewer the Dev's last reply: the last comment by the room's own
 // login that starts with the Dev mark (self in relay/pr-comments.ts), never one by another account.
-// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 8000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
+// The whole follow-up prompt, with the verdict ask, the gate note, the lessons and the history, stays within the terminal's 16000 characters: the reply is cut (3000 at most, less when the rest is long) with a line that says to read it with gh pr view <pr> --comments, and the history gets what is left.
 // That follow-up is also asked for by the relay mechanic (oweAnswer, relay/mechanic.ts) when the Dev answered with a description edit or a
 // marked reply after the last review that no hook saw, with the Dev idle: it queues the same pending follow-up, counts against the
 // review limit, and at the limit hands the PR to the person like oweReply does.
@@ -109,12 +113,14 @@ import * as pipeline from './pipeline.ts';
 import * as failing from './failing-checks.ts';
 import * as mainMerge from './main-merge.ts';
 import * as selfReview from './self-review.ts';
+import * as unbuilt from './unbuilt-plan.ts';
 import * as seatSteps from './seat-steps.ts';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { localOnly } from './local-only.ts';
 import * as hooks from './hooks.ts';
 import * as lessonsModule from './lessons.ts';
+import * as lowLoad from './low-load.ts';
 const MAX_AUTO_REVIEWS = () => config.get('maxAutoReviews');
 
 const FILE = state.file('reviews.json', 'RELAY_REVIEWS_FILE');
@@ -321,6 +327,7 @@ function passes(channel, pr, rec, held, lastHead) {
     if (rec.conflictAt) { rec.conflictAt = null; delivery.drop(channel, 'conflict ' + pr); save(); }
     if (rec.red) { rec.red = null; rec.redSet = null; delivery.drop(channel, 'pipeline ' + pr); save(); }
     if (g.why) say(channel, 'PR ' + number(pr) + ': ' + g.why);
+    if (unbuiltHolds(channel, pr, rec, held, p.body, { brief: (tasks.list(channel).find((t) => t.pr === pr) || {}).brief })) return false;
     return !selfReviewHolds(channel, pr, rec, held, p.head);
   }
   if (g.conflict) { if (rec.conflictAt !== p.head) conflicted(channel, pr, rec, held, p.head); return false; }
@@ -381,6 +388,19 @@ function selfReviewHolds(channel, pr, rec, held, head, o: Record<string, any> = 
   }
   return true;
 }
+function unbuiltHolds(channel, pr, rec, held, body, o: Record<string, any> = {}) {
+  const lines = typeof body === 'string' ? unbuilt.unbuiltOf(body).concat(unbuilt.unreportedOf(body, o.brief)) : [];
+  if (!lines.length) { if (rec.unbuilt) { delete rec.unbuilt; delivery.drop(channel, 'unbuilt ' + pr); save(); } return false; }
+  rec.why = 'Its description says a part is not built and names no ticket for it.';
+  const key = lines.join('\n');
+  if (rec.unbuilt === key) return true;
+  rec.unbuilt = key; save();
+  const dev = o.dev || (held.dev && terminal.find(channel, held.dev));
+  if (!dev || dev.exited) { say(channel, 'PR ' + number(pr) + ' says a part is not built and names no ticket for it, so no review started, and nobody could be told: its Dev\'s session has ended.', 'off'); return true; }
+  delivery.save(channel, { key: 'unbuilt ' + pr, terminal: dev.id, sessionId: dev.sessionId, expiresAt: Date.now() + LEAD_KEEP, text: unbuilt.typedText(pr, lines) });
+  say(channel, 'PR ' + number(pr) + ' says a part is not built and names no ticket for it, so no review started. Its Dev was told.', 'wait', dev.id);
+  return true;
+}
 function gone(channel, pr, rec, why) {
   delivery.drop(channel, 'pipeline ' + pr); delivery.drop(channel, 'conflict ' + pr);
   if (rec.first && !rec.count && !rec.head) delete chOf(channel).prs[pr];
@@ -418,10 +438,10 @@ function holdFirst(channel, pr, from, t, at) {
   chOf(channel).prs[pr] = { count: 0, head: null, pending: null, waits: false, from, first: { from, dev: t ? t.id : null, at } };
   save();
   pipeline.soon(pr, from);
-  say(channel, 'PR ' + number(pr) + ' is open. Its review starts once its pipeline passes.', 'wait');
+  say(channel, 'PR ' + number(pr) + ' is open. Its review starts once ' + (pipeline.on() ? 'its pipeline passes.' : 'low-load mode ends.'), 'wait');
 }
 function queueFirst(channel, pr, from, t, at = Date.now()) {
-  if (pipeline.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
+  if (pipeline.on() || lowLoad.on()) holdFirst(channel, pr, from, t, at); else firstReview(channel, pr, { from, dev: t ? t.id : null, at });
 }
 const startingIn = (channel) => startingOf(channel).length;
 const deskFree = (channel) => terminal.workersOf(channel) + startingIn(channel) < terminal.workerDesks();
@@ -430,6 +450,7 @@ function firstReviews(channel, c: Channel) {
   for (const [pr, r] of Object.entries(c.prs).sort(byWait)) {
     if (!r.first || starting.has(channel + ' ' + pr)) continue;
     if (!r.first.asked && !switchesOf(channel).auto) { delete c.prs[pr]; delivery.drop(channel, 'pipeline ' + pr); save(); continue; }
+    if (lowLoad.on() && !r.first.asked) continue;
     if (r.first.desk ? !deskFree(channel) : Date.now() < (r.first.notBefore || 0)) continue;
     if (deskFree(channel) && hooks.autopilotView.fn.owed(channel)) continue;
     if (r.first.desk && !deskTurn(channel, pr, r)) continue;
@@ -568,7 +589,7 @@ function tick() {
     const counts = Object.fromEntries(Object.entries(c.prs).map(([pr, r]) => [pr, r.count]));
     const { start, full } = followUps(pending, terms, counts, Date.now(), MAX_AUTO_REVIEWS());
     for (const pr of full) waitOnPerson(channel, pr);
-    for (const s of start) {
+    for (const s of lowLoad.on() ? [] : start) {
       const rec = c.prs[s.pr];
       if (!passes(channel, s.pr, rec, rec.pending, rec.pending.same ? null : rec.head) || !rec.pending) continue;
       if (deskFree(channel) && deskTurn(channel, s.pr, rec)) followUp(channel, s.pr, s.from); else needsDesk(channel, s.pr, rec, rec.pending);
@@ -891,4 +912,4 @@ function coverUpdate(channel, pr, from, to) {
 }
 const coveredHeadExport = (channel, pr, commit) => mainMerge.coveredHead(recOf(channel, pr), commit);
 const ownChangedAtExport = (pr) => ownChanged.get(pr);
-export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };
+export { ALONE, replyBrief, oweAnswer, answerOf, noDeskNote, devOf, owesReview, firstReviews, chOf, setSwitch, switchesOf, handle, noteHook, begin, useAutopilot, deskOf, stateOf, owe, owesFirst, owesFollowUp, owes, noReview, giveReview, waiting, canStartNow, startingOf, deskQueue, deskLine, deadlockOf, failedOf, reviewCounted, reviewEmpty, reviewRefused, refusedOf, checkMainMerge, coverUpdate, owedFollowUps, selfReviewHolds, unbuiltHolds, selfReviewOverdue, selfReviewCalledSince, selfReviewWaits, ownCommitAt, lookedUp, passes, coveredHeadExport as coveredHead, ownChangedAtExport as ownChangedAt, startAny };

@@ -48,6 +48,10 @@
       "description": "Sessions that start in a new checkout of their own, and cleaning a checkout up."
     },
     {
+      "name": "Epics",
+      "description": "Tickets that share one branch and land on main in one PR that only the person merges."
+    },
+    {
       "name": "Failures",
       "description": "The shared channel for a failure that blocks two or more PRs, and the Lead's rerun and stuck items."
     },
@@ -900,7 +904,7 @@
           "Checkouts"
         ],
         "summary": "Create checkout",
-        "description": "Start a session in a new checkout. A prompt can have up to 8000 characters, and a longer one is refused with bad_prompt. For a review of a PR, the relay then adds the reviewer's brief, and the verdict ask unless the body has auto. Those do not count toward the limit. A review of a PR can send unlessAt, the commit its last review read. While the PR is still at that commit, nobody starts and the answer says unchanged.\n\nTokens: the relay key only.",
+        "description": "Start a session in a new checkout. A prompt can have up to 16000 characters, and a longer one is refused with bad_prompt. For a review of a PR, the relay then adds the reviewer's brief, and the verdict ask unless the body has auto. Those do not count toward the limit. A review of a PR can send unlessAt, the commit its last review read. While the PR is still at that commit, nobody starts and the answer says unchanged.\n\nTokens: the relay key only.",
         "operationId": "createCheckout",
         "x-tokens": [],
         "responses": {
@@ -1101,6 +1105,91 @@
             }
           }
         ]
+      }
+    },
+    "/channels/{channel}/epics": {
+      "get": {
+        "tags": [
+          "Epics"
+        ],
+        "summary": "List epics",
+        "description": "The epics of the channel: each has id, name, branch (epic/<id>-<name>), repo, from (the branch it was cut from and lands on), tickets, state (open or landed), landing ({url, number} once the landing PR is open), conflict ({why} while merging the base into the branch conflicts) and red ({workflow, url} while the newest run on the branch is red).\n\nTokens: the relay key only.",
+        "operationId": "listEpics",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Epics"
+        ],
+        "summary": "Make epic",
+        "description": "Only the person, from this computer: {\"name\", \"tickets\": [ids]}. The tickets are in Triage or Ready, in one repo and on one base, and in no other open epic (409 bad_name, bad_tickets, not_open, in_epic, bad_repo or bad_base; 404 no_ticket). The relay cuts the branch epic/<id>-<name> from that base, pushes it, and writes it as the base of each ticket, so a Dev starts from it and opens its PR against it. A ticket blocked by a sibling in the epic starts once the sibling's PR merges into the branch. When every ticket is merged to the branch the relay opens one landing PR to the base, which only the person merges, and the tickets reach Done when it merges. Nothing is left half done: when a step fails the bases already written go back and the branch is deleted (500 epic_failed). Any session's token gets 401 or 403.\n\nTokens: the relay key only.",
+        "operationId": "makeEpic",
+        "x-tokens": [],
+        "responses": {
+          "2XX": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "description": "The channel, such as office: 1 to 64 letters, numbers, dashes or underscores.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "JSON. The fields are in the description.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
       }
     },
     "/channels/{channel}/events": {
@@ -3523,7 +3612,7 @@
           "Proposals"
         ],
         "summary": "Decide session proposal",
-        "description": "{\"decision\", \"why\", \"checked\", \"ticket\"}: the PM decides a proposal. decision is file (the relay files it as the PM, in Ready when the kind is one the person lists in The PM may approve and nothing on the never-list applies, and in Triage otherwise; checked must be true), note (adds it as a note on the ticket named in ticket) or drop. why is one line of 1 to 500 characters. The relay writes the decision with its reason on the proposal and tells the proposing session. The answer's proposal has decided with outcome (filed-ready, filed-triage, noted or dropped), why and ticket. Only the standing PM's token, or the newest running PM's when none stands, reaches it: any other token and the person's key get 403. 404 no_proposal, 409 decided for a proposal decided already, 409 duplicate when an open ticket has the title (note it there or drop it), 400 for bad_decision, bad_why, not_checked or bad_ticket.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
+        "description": "{\"decision\", \"why\", \"checked\", \"ticket\", \"body\"}: the PM decides a proposal. For file, body (up to 8000 characters) replaces the proposal's text, and a body that lacks a part of the ticket form (relay/ticket-form.ts: Why, What to build, Acceptance criteria, How to verify, Blocked by, Out of scope, each with text) is refused with 400 needs_form, lacking and the form in message, unless the proposal is the relay's own. decision is file (the relay files it as the PM, in Ready when the kind is one the person lists in The PM may approve and nothing on the never-list applies, and in Triage otherwise; checked must be true), note (adds it as a note on the ticket named in ticket) or drop. why is one line of 1 to 500 characters. The relay writes the decision with its reason on the proposal and tells the proposing session. The answer's proposal has decided with outcome (filed-ready, filed-triage, noted or dropped), why and ticket. Only the standing PM's token, or the newest running PM's when none stands, reaches it: any other token and the person's key get 403. 404 no_proposal, 409 decided for a proposal decided already, 409 duplicate when an open ticket has the title (note it there or drop it), 400 for bad_decision, bad_why, not_checked or bad_ticket.\n\nTokens: the relay key, and the token of a PM. A route a token reaches can still refuse it, as the description says.",
         "operationId": "decideSessionProposal",
         "x-tokens": [
           "a PM"
@@ -5169,7 +5258,7 @@
           "Sessions"
         ],
         "summary": "Start session",
-        "description": "Start a session. The body can have a prompt, up to 8000 characters, which the relay types as the session's first prompt. A longer one is refused with bad_prompt.\n\nTokens: the relay key only.",
+        "description": "Start a session. The body can have a prompt, up to 16000 characters, which the relay types as the session's first prompt. A longer one is refused with bad_prompt.\n\nTokens: the relay key only.",
         "operationId": "startSession",
         "x-tokens": [],
         "responses": {
@@ -6140,7 +6229,7 @@
           "Tickets"
         ],
         "summary": "Edit ticket",
-        "description": "With wake (the person only), a parked ticket gets its wake condition set, changed, or cleared with null; 409 not_parked for any other ticket. Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; and base, another local branch to start from. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
+        "description": "With wake (the person only), a parked ticket gets its wake condition set, changed, or cleared with null; 409 not_parked for any other ticket. Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; base, another local branch to start from; and repo (the person only), the git repo folder of a Triage or Ready ticket, so a ticket with no repo can start (400 bad_repo for a folder that is no git repo). A Triage or Ready ticket with no repo has heldBack \"This ticket has no repo, so nothing can start it.\", which the Board shows. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
         "operationId": "editTicket",
         "x-tokens": [
           "a PM",
@@ -7123,6 +7212,9 @@
           "codeOnMain": {
             "type": "boolean"
           },
+          "needsDetail": {
+            "type": "boolean"
+          },
           "approved": {
             "type": "boolean"
           },
@@ -7195,7 +7287,7 @@
               "string",
               "null"
             ],
-            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old."
+            "description": "Why nothing starts it by itself: a hold, a design ticket, a proposal, a low-priority approval over 14 days old, or no repo on a Triage or Ready ticket."
           },
           "mark": {
             "type": [
@@ -7721,6 +7813,10 @@
             ],
             "additionalProperties": true,
             "description": "The person only. For a parked ticket: set, change or clear (null) its wake condition."
+          },
+          "repo": {
+            "type": "string",
+            "description": "The person only, on a Triage or Ready ticket: the folder of the git repo to work in. A ticket with no repo cannot start, and the Board says so."
           },
           "container": {
             "type": [
@@ -9906,12 +10002,53 @@
                   "others"
                 ],
                 "additionalProperties": true
+              },
+              "lowLoad": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "why": {
+                    "type": "string"
+                  },
+                  "marks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number"
+                        },
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "why": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "on",
+                        "why"
+                      ],
+                      "additionalProperties": true
+                    }
+                  }
+                },
+                "required": [
+                  "on",
+                  "why",
+                  "marks"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [
               "points",
               "delay",
-              "baseline"
+              "baseline",
+              "lowLoad"
             ],
             "additionalProperties": true
           },
@@ -11675,6 +11812,33 @@
             ],
             "additionalProperties": true
           },
+          "form": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "number"
+              },
+              "whole": {
+                "type": "number"
+              },
+              "needDetail": {
+                "type": "number"
+              },
+              "share": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "total",
+              "whole",
+              "needDetail",
+              "share"
+            ],
+            "additionalProperties": true
+          },
           "newTickets": {
             "type": "object",
             "properties": {
@@ -13036,6 +13200,42 @@
             ],
             "additionalProperties": true
           },
+          "mutation": {
+            "type": "object",
+            "properties": {
+              "modules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "module": {
+                      "type": "string"
+                    },
+                    "made": {
+                      "type": "number"
+                    },
+                    "caught": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "module",
+                    "made",
+                    "caught",
+                    "percent"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "modules"
+            ],
+            "additionalProperties": true
+          },
           "pauses": {
             "type": "object",
             "properties": {
@@ -13149,6 +13349,7 @@
           "wakes",
           "refused",
           "newTickets",
+          "form",
           "proposals",
           "leftovers",
           "github",
@@ -13157,6 +13358,7 @@
           "pm",
           "health",
           "pauses",
+          "mutation",
           "dora",
           "improving",
           "moves",

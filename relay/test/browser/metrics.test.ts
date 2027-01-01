@@ -333,7 +333,7 @@ pageTest('a download the relay refuses shows its message and saves no file', () 
   assert.strictEqual(saved, false);
 });
 
-const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
+const PLAIN_CARDS = ['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow', 'desks', 'cpu', 'delay', 'memory', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'health-mutation', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'];
 const lobby = (o, p) => p.page.goto(address(o));
 const ids = (p) => p.page.evaluate(() => [...document.querySelectorAll('section.card[data-chart]')].map((c) => c.dataset.chart));
 
@@ -442,7 +442,7 @@ pageTest('every card of the Plain page is in the Lobby, on its floor, with its q
   assert.deepStrictEqual(floors['floor-1'], ['zero', 'improving', 'moves', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where']);
   assert.deepStrictEqual(floors['floor-2'], ['stalls', 'relay-fixed', 'came-back', 'waits', 'findings', 'traces', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow']);
   assert.deepStrictEqual(floors['floor-3'], ['desks', 'lead', 'undone', 'pm']);
-  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses']);
+  assert.deepStrictEqual(floors['floor-h'], ['health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'health-mutation']);
   assert.deepStrictEqual(floors['floor-4'], ['wakes', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none']);
   assert.deepStrictEqual(floors['floor-b'], ['cpu', 'delay', 'memory', 'dora', 'red-weeks']);
   assert.deepStrictEqual(floors['floor-lobby'], ['rounds', 'outcomes']);
@@ -546,13 +546,14 @@ pageTest('the Merges today dial takes its cap from the Merges a day setting, and
   assert.strictEqual(await p.page.locator('#dial-merges text.dial-end').last().innerHTML(), '10');
 });
 
-const withLoad = async (p, change) => {
+const withLoad = async (p, change, low?) => {
   await p.page.route(/\/metrics\?(?!.*format=)/, async (route) => {
     const got = await route.fetch();
     const body = await got.json();
     const last = body.load.points[body.load.points.length - 1];
     Object.assign(last, { programMb: 512, limitMb: 2048, memoryShare: 0.25, cpuShare: 0.5, memoryPressure: 0.012, cpuPressure: 0.034 });
     body.load.baseline = change;
+    if (low) body.load.lowLoad = low(last);
     await route.fulfill({ response: got, json: body });
   });
 };
@@ -587,6 +588,19 @@ pageTest('the Room memory card says still learning with the days so far under 3 
   await p.page.reload();
   await p.page.waitForSelector('body[data-drawn="7d"]');
   assert.match(await p.page.locator('#chart-memory .normal-range p').last().innerText(), /0 of 3 days so far/);
+  assert.deepStrictEqual(p.errors, []);
+});
+
+pageTest('the Room memory card marks when low-load mode turned on and off, and says why it is off', () => full, async (p) => {
+  const learning = { current: { key: keyOf, baseline: { id: keyOf.id, state: 'learning', days: 1.5, needsDays: 3, samples: 40, median: null, top: null } }, others: [] };
+  await withLoad(p, learning, (last) => ({ on: false, why: 'The baseline of this machine is still learning (1.5 of 3 days). The mode never acts on a guess.', marks: [{ at: Date.parse(last.at), on: true, why: 'x' }, { at: Date.parse(last.at) + 1000, on: false, why: 'y' }] }));
+  await metrics(full, p);
+  await p.page.waitForSelector('body[data-drawn="7d"]');
+  const lines = p.page.locator('#chart-memory line.low-load-mark');
+  assert.deepStrictEqual(await lines.evaluateAll((l) => l.map((x) => x.getAttribute('data-on'))), ['true', 'false']);
+  const note = p.page.locator('#chart-memory .low-load-note');
+  assert.strictEqual(await note.getAttribute('data-on'), 'false');
+  assert.match(await note.innerText(), /Low-load mode is off\. The baseline of this machine is still learning \(1\.5 of 3 days\)/);
   assert.deepStrictEqual(p.errors, []);
 });
 

@@ -258,7 +258,17 @@
     hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); dot.setAttribute('opacity', '0'); hideTip(); });
   }
 
-  function memoryChart(c, xs, pts, max, fmt, mainOf) {
+  var LOW_LOAD = '#e8890c';
+  function lowLoadMarks(pts, marks) {
+    var out = [];
+    (marks || []).forEach(function (m) {
+      var i = -1;
+      pts.forEach(function (p, k) { if (Date.parse(p.at) <= m.at) i = k; });
+      if (i >= 0 && Date.parse(pts[pts.length - 1].at) + 10 * 60 * 1000 >= m.at) out.push({ i: i, on: m.on });
+    });
+    return out;
+  }
+  function memoryChart(c, xs, pts, max, fmt, mainOf, marks) {
     var W = chartWidth.get(c), H = 150, L = 44, B = 22, T = 8, n = xs.length;
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': c.querySelector('h2').textContent }, c);
     var x = function (i) { return n === 1 ? L + (W - L) / 2 : L + (W - L) * i / (n - 1); };
@@ -267,6 +277,8 @@
     el('polyline', { points: pts.map(function (p, i) { return x(i) + ',' + y(p.limitMb); }).join(' '), fill: 'none', stroke: 'var(--pane-strong)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }, svg);
     el('polyline', { points: base.join(' '), fill: 'none', stroke: SERIES[2], 'stroke-width': 2, 'stroke-linejoin': 'round', class: 'mark', 'data-series': 'Program memory' }, svg);
     pts.forEach(function (p, i) { if (p.killed) el('circle', { cx: x(i), cy: y(mainOf(p)), r: 5, fill: '#d33', class: 'kill' }, svg); });
+    var lowAt = lowLoadMarks(pts, marks);
+    lowAt.forEach(function (m) { el('line', { x1: x(m.i), x2: x(m.i), y1: T, y2: H - B, stroke: LOW_LOAD, 'stroke-width': 2, 'stroke-dasharray': m.on ? '' : '3 3', class: 'low-load-mark', 'data-on': String(m.on) }, svg); });
     var every = Math.ceil(n / Math.max(3, Math.floor((W - L) / 70)));
     xs.forEach(function (lab, i) { if (i % every === 0) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = lab; });
     var cross = el('line', { y1: T, y2: H - B, stroke: 'var(--pane-strong)', 'stroke-width': 1, opacity: 0 }, svg);
@@ -277,6 +289,7 @@
       var rows = [{ k: p.programMb === null ? 'Total (no split kept)' : 'Program memory', v: fmt(mainOf(p)), c: SERIES[2] }];
       rows.push({ k: 'Limit', v: fmt(p.limitMb), c: 'var(--pane-strong)' });
       if (p.killed) rows.push({ k: 'Killed', v: 'a program', c: '#d33' });
+      lowAt.filter(function (m) { return m.i === i; }).forEach(function (m) { rows.push({ k: 'Low-load mode', v: m.on ? 'turned on' : 'turned off', c: LOW_LOAD }); });
       showTip(ev, xs[i], rows);
     });
     hit.addEventListener('pointerleave', function () { cross.setAttribute('opacity', '0'); hideTip(); });
@@ -484,6 +497,8 @@
   }
   function drawNewTickets(d) {
     var n = d.newTickets, c = card('new-tickets', 'New tickets per merged PR', n.total ? n.total + ' new tickets from sessions for ' + n.merged + ' merged PRs' + (n.perMergedPr === null ? '.' : ', ' + n.perMergedPr + ' for each PR. A rise means sessions file work that is not a real bug. The table counts them by role: Dev, reviewer, PM and manager. Tickets you file are not counted.') : 'Tickets sessions filed, set against the PRs merged. Follow-ups, hand checks and polish are notes, so this stays low. A proposal counts when it is proposed, even if the PM drops it.', true);
+    var f = d.form;
+    if (f) note(c, f.total ? f.share + '% of the ' + f.total + ' tickets filed in this range had all parts of the ticket form; ' + f.needDetail + ' carry the mark needs detail.' : 'No ticket was filed in this range, so there is no share of tickets with all parts of the form.');
     if (!n.total) return empty(c, 'No tickets filed by a session in this range.');
     table(c, ['Role', 'New tickets'], n.byRole.map(function (x) { return [x.role, x.count]; }));
     legend(c, ['New tickets', 'Merged PRs']);
@@ -621,11 +636,20 @@
       var gb = function (v) { return v >= 1024 ? (Math.round(v / 102.4) / 10) + ' GB' : Math.round(v) + ' MB'; };
       var mainOf = function (p) { return p.programMb === null ? p.memoryMb : p.programMb; };
       var mmax = Math.max.apply(null, pts.map(function (p) { return Math.max(mainOf(p), p.limitMb); }));
-      legend(mem, ['Program memory', 'Limit', 'Killed'], [SERIES[2], 'var(--pane-strong)', '#d33']);
-      memoryChart(mem, xs, pts, mmax, gb, mainOf);
+      legend(mem, ['Program memory', 'Limit', 'Killed', 'Low-load mode on or off'], [SERIES[2], 'var(--pane-strong)', '#d33', LOW_LOAD]);
+      memoryChart(mem, xs, pts, mmax, gb, mainOf, d.load.lowLoad && d.load.lowLoad.marks);
       table(mem, ['Time', 'Program MB', 'Cache MB', 'Total MB', 'Limit MB', 'Killed'], pts.map(function (p, i) { return [xs[i], p.programMb === null ? 'n/a' : p.programMb, p.cacheMb === null ? 'n/a' : p.cacheMb, p.memoryMb, p.limitMb, p.killed ? 'yes' : '']; }));
       normalRange(mem, pts[pts.length - 1], d.load.baseline, gb);
+      lowLoadNote(mem, d.load.lowLoad);
     }
+  }
+  function lowLoadNote(c, low) {
+    if (!low) return;
+    var p = document.createElement('p');
+    p.className = 'tokens-note low-load-note';
+    p.dataset.on = String(low.on);
+    p.textContent = 'Low-load mode is ' + (low.on ? 'on' : 'off') + '. ' + low.why + (low.marks.length ? ' Orange lines mark when it turned on (solid) or off (dashed).' : '');
+    c.appendChild(p);
   }
   function normalRange(c, last, baseline, gb) {
     var pct = function (v) { return v === null || v === undefined ? 'n/a' : (Math.round(v * 1000) / 10) + '%'; };
@@ -734,6 +758,13 @@
     var rows = p.months.concat([p.total]).map(function (m) { return [m.month || 'All', m.pauses, m.yes, m.partly, m.no, m.none, minutesText(m.minutes)]; });
     facts(c, rows.map(function (r) { return [r[0] + ': ' + r[1] + (r[1] === 1 ? ' pause' : ' pauses'), r[2] + ' yes, ' + r[3] + ' partly, ' + r[4] + ' no, ' + r[5] + ' no answer, paused ' + r[6]]; }));
     table(c, ['Month', 'Pauses', 'Yes', 'Partly', 'No', 'No answer', 'Time paused'], rows);
+  }
+  function drawHealthMutation(d) {
+    var m = d.mutation, c = card('health-mutation', 'Mutation score of the plan modules', 'For each plan module, the share of small wrong versions of its code that its tests catch. A wrong version no test catches is a line no test guards.');
+    if (!m || !m.modules.length) return empty(c, 'No mutation scores are kept');
+    var made = m.modules.reduce(function (a, x) { return a + x.made; }, 0), caught = m.modules.reduce(function (a, x) { return a + x.caught; }, 0);
+    facts(c, [['All modules', (made ? Math.floor(1000 * caught / made) / 10 : 100) + '% (' + caught + ' of ' + made + ')'], ['Lowest', m.modules[0].module + ' ' + m.modules[0].percent + '%']]);
+    table(c, ['Module', 'Score (%)', 'Caught', 'Made'], m.modules.map(function (x) { return [x.module, x.percent, x.caught, x.made]; }));
   }
   function drawFindings(d) {
     var f = d.findings, c = card('findings', 'Review findings by label', f.total ? f.total + ' findings. ' + (f.fixNowShare === null ? '' : f.fixNowShare + '% are fix now.') : 'What reviewers found, by label, with the share to fix now and the false alarms.', true);
@@ -1080,7 +1111,7 @@
   var DRAW = {
     improving: drawImproving, moves: drawMoves, wakes: drawWakes, traces: drawTraces, dora: drawDora, 'red-weeks': drawRedWeeks, merged: drawMerged, 'new-tickets': drawNewTickets, proposals: drawProposals, 'per-ticket': drawPerTicket, where: drawWhere, outcomes: drawOutcomes,
     stalls: drawStalls, 'relay-fixed': drawRelayFixed, 'came-back': drawCameBack, waits: drawWaits, rounds: drawRounds, findings: drawFindings, refused: drawRefused, leftovers: drawLeftovers, 'head-to-head': drawHeadToHead, shadow: drawShadow, github: drawGithub, zero: drawZero, desks: drawDesks, cpu: drawLoad, delay: drawLoad,
-    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
+    memory: drawLoad, 'health-memory': drawHealthMemory, 'health-events': drawHealthMemory, 'health-processes': drawHealthProcesses, 'health-uptime': drawHealthUptime, 'health-restarts': drawHealthRestarts, 'health-pauses': drawHealthPauses, 'health-mutation': drawHealthMutation, lead: drawLead, undone: drawUndone, pm: drawPm, 'usd-day': drawUsdDay, 'usd-roles': drawUsdRoles, 'tokens-day': drawTokensDay, 'tokens-roles': drawTokensRoles,
     'tokens-cache': drawTokensCache, 'tokens-writes': drawTokensWrites, 'tokens-role-day': drawTokensRoleDay, 'tokens-biggest': drawTokensBiggest, 'tokens-none': drawTokensNone
   };
   function drawCards(ids, target, d) {
@@ -1150,7 +1181,7 @@
     if (lobbyOn()) drawLobby(data);
     else {
       drawTiles(data);
-      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
+      drawCards(['zero', 'improving', 'moves', 'wakes', 'traces', 'dora', 'red-weeks', 'merged', 'new-tickets', 'proposals', 'per-ticket', 'where', 'outcomes', 'stalls', 'relay-fixed', 'came-back', 'waits', 'rounds', 'findings', 'refused', 'leftovers', 'github', 'head-to-head', 'shadow', 'desks', 'cpu', 'lead', 'undone', 'pm', 'health-memory', 'health-events', 'health-processes', 'health-uptime', 'health-restarts', 'health-pauses', 'health-mutation', 'usd-day', 'usd-roles', 'tokens-day', 'tokens-roles', 'tokens-cache', 'tokens-writes', 'tokens-role-day', 'tokens-biggest', 'tokens-none'], grid, data);
     }
     document.body.dataset.drawn = range;
     document.body.dataset.look = lobbyOn() ? 'lobby' : 'plain';

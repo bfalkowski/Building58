@@ -48,6 +48,7 @@ const SCHEMAS = {
     waitingFor: list(S()),
     rejectedBlockers: list(S()),
     codeOnMain: B,
+    needsDetail: B,
     approved: B,
     approvedBy: orNull(S()),
     approvedVia: orNull(S({ description: 'PM when the PM approved it, under The PM may approve, auto when Autopilot approved it under Approve Triage tickets by itself, or assignee when a person assigned the Jira ticket to the room user. The Board says approved by the PM, by itself or by assignment.' })),
@@ -55,7 +56,7 @@ const SCHEMAS = {
     wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'])),
     wakeState: orNull(S({ enum: ['met', 'not-met', 'unknown', null], description: 'Only in Parked with a wake condition: met, not met, or unknown when the relay cannot find the PR, run or ticket it names. Unknown is never met.' })),
     createdBy: orNull(S()),
-    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal or a low-priority approval over 14 days old.' })),
+    heldBack: orNull(S({ description: 'Why nothing starts it by itself: a hold, a design ticket, a proposal, a low-priority approval over 14 days old, or no repo on a Triage or Ready ticket.' })),
     mark: orNull(S({ enum: ['hold'] })),
     holdReason: orNull(S({ description: 'Why it is on hold, one line.' })),
     holdUntil: orNull(S({ description: 'The day, YYYY-MM-DD, the hold is looked at again: Needs you gets one item then.' })),
@@ -106,6 +107,7 @@ const SCHEMAS = {
     holdReason: S({ maxLength: 200, description: 'The person only, with mark hold or on a ticket on hold: one line.' }),
     holdUntil: S({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The person only: a day after today, YYYY-MM-DD. With mark hold and none given, it is 7 days on.' }),
     wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'], { description: 'The person only. For a parked ticket: set, change or clear (null) its wake condition.' })),
+    repo: S({ description: 'The person only, on a Triage or Ready ticket: the folder of the git repo to work in. A ticket with no repo cannot start, and the Board says so.' }),
     container: { type: ['boolean', 'null'], description: 'The person only. true marks an epic that holds other tickets and is never started.' },
     why: S({ description: 'Only the PM, with mark null alone: why the reason for the hold is gone.' }),
     shapes: list({ type: ['string', 'number'] }),
@@ -242,7 +244,7 @@ const SCHEMAS = {
     waits: obj({ reasons: { type: 'object' }, days: list({ type: 'object' }), items: list(obj({ at: S(), minutes: N(), reason: S() }, ['at', 'minutes', 'reason'])) }, ['days', 'items']),
     rounds: obj({ prs: list(obj({ rounds: S(), count: N() }, ['rounds', 'count'])) }, ['prs']),
     desks: obj({ points: list(obj({ at: S(), working: N(), idle: N(), waiting: N(), stuck: N(), free: N() }, ['at'])) }, ['points']),
-    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']), baseline: obj({ current: orNull(obj({ key: obj({}), baseline: obj({}) }, [])), others: list(obj({})) }, ['current', 'others']) }, ['points', 'delay', 'baseline']),
+    load: obj({ points: list(obj({ at: S(), cpu: N(), memoryMb: N(), limitMb: N(), programMb: orNull(N()), cacheMb: orNull(N()), memoryShare: orNull(N()), cpuShare: orNull(N()), memoryPressure: orNull(N()), cpuPressure: orNull(N()), killed: B }, ['at'])), delay: obj({ points: list(obj({ at: S(), delayMs: N() }, ['at', 'delayMs'])) }, ['points']), baseline: obj({ current: orNull(obj({ key: obj({}), baseline: obj({}) }, [])), others: list(obj({})) }, ['current', 'others']), lowLoad: obj({ on: B, why: S(), marks: list(obj({ at: N(), on: B, why: S() }, ['at', 'on', 'why'])) }, ['on', 'why', 'marks']) }, ['points', 'delay', 'baseline', 'lowLoad']),
     relayFixed: obj({ days: list(S()), rows: list(obj({ worker: S(), workerLabel: S(), kind: S(), label: S(), days: list(N()), total: N() }, ['worker', 'workerLabel', 'kind', 'label', 'days', 'total'])) }, ['days', 'rows']),
     lead: obj({
       available: B,
@@ -258,6 +260,7 @@ const SCHEMAS = {
     spend: obj({ estimate: B, prices: obj({ version: N(), checked: S(), label: S() }), roles: obj(Object.fromEntries(SPEND_ROLE_NAMES.map((r) => [r, SPEND_ROLE])), SPEND_ROLE_NAMES), tokens: N(), cost: SPEND_COST, costMerged: SPEND_COST, usdPerMerged: orNull(N()), noTicket: obj({ tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['tokens', 'input', 'cacheWrite', 'cacheRead', 'output']), days: list(SPEND_DAY), biggest: list(obj({ role: S(), ticket: orNull(S()), turns: N(), tokens: N(), input: N(), cacheWrite: N(), cacheRead: N(), output: N() }, ['role', 'ticket', 'turns', 'tokens', 'input', 'cacheWrite', 'cacheRead', 'output'])), mergedTickets: N(), tokensPerMerged: orNull(N()) }, ['estimate', 'roles', 'tokens', 'noTicket', 'days', 'biggest']),
     wakes: obj({ estimate: B, roles: { type: 'object' } }, ['estimate', 'roles']),
     refused: obj({ total: N(), limits: { type: 'object' }, counts: { type: 'object' }, days: list({ type: 'object' }) }, ['total', 'limits', 'counts', 'days']),
+    form: obj({ total: N(), whole: N(), needDetail: N(), share: { type: ['number', 'null'] } }, ['total', 'whole', 'needDetail', 'share']),
     newTickets: obj({ total: N(), byRole: list({ type: 'object' }), merged: N(), perMergedPr: { type: ['number', 'null'] }, days: list({ type: 'object' }) }, ['total', 'byRole', 'merged', 'perMergedPr', 'days']),
     proposals: obj({ total: N(), outcomes: list({ type: 'object' }), sources: list({ type: 'object' }) }, ['total', 'outcomes', 'sources']),
     github: obj({ total: N(), sorts: { type: 'object' }, counts: { type: 'object' }, busiest: N(), hours: list({ type: 'object' }) }, ['total', 'sorts', 'counts', 'busiest', 'hours']),
@@ -295,8 +298,9 @@ const SCHEMAS = {
       ticketStore: orNull(obj({ store: S(), lastGoodReadAt: orNull(S()), lastError: orNull(S()), queue: N(), oldest: orNull(S()), since: orNull(S()) }, ['store', 'lastGoodReadAt', 'lastError', 'queue', 'oldest', 'since'])),
       records: orNull(obj({ at: orNull(S()), days: N(), checked: N(), complete: N(), share: orNull(N()), error: orNull(S()) }, ['at', 'days', 'checked', 'complete', 'share', 'error']))
     }, ['memory', 'processes', 'groups', 'high', 'uptime', 'host', 'restarts', 'store']),
+    mutation: obj({ modules: list(obj({ module: S(), made: N(), caught: N(), percent: N() }, ['module', 'made', 'caught', 'percent'])) }, ['modules']),
     pauses: obj({ months: list(obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes'])), total: obj({ month: orNull(S()), pauses: N(), yes: N(), partly: N(), no: N(), none: N(), minutes: N() }, ['month', 'pauses', 'yes', 'partly', 'no', 'none', 'minutes']) }, ['months', 'total'])
-  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'dora', 'improving', 'moves', 'shadow']),
+  }, ['range', 'numbers', 'merged', 'perTicket', 'where', 'outcomes', 'stalls', 'waits', 'rounds', 'desks', 'load', 'lead', 'undone', 'skills', 'findings', 'spend', 'wakes', 'refused', 'newTickets', 'form', 'proposals', 'leftovers', 'github', 'zero', 'traces', 'pm', 'health', 'pauses', 'mutation', 'dora', 'improving', 'moves', 'shadow']),
   Command: obj({
     action: S({ minLength: 1, description: 'A command of the world, such as say or idle. GET /channels/{channel} lists them as unknown_action does.' }),
     wait: { type: ['boolean', 'string'], description: 'false sends it and answers at once with its id.' },

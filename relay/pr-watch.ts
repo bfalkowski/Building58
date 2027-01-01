@@ -225,7 +225,7 @@ async function handle(req, res, channel, rest, rctx) {
 
 function begin(relayCtx) {
   ctx = relayCtx;
-  config.every('prWatchSeconds', tick, 5000);
+  config.every('prWatchSeconds', tick, 5000, 1000, undefined, true);
 }
 
 export { handle, begin, lineOf, moveOf, tick, TEXT, setupOf };

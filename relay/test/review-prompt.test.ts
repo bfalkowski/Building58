@@ -28,7 +28,7 @@ test('a reviewer started with a prompt gets it once claude is ready, however slo
 test('a start with a prompt that is too long is refused, and starts nothing', async (t) => {
   const R = await relay({}), repo = makeRepo(R.home);
   t.after(R.stop);
-  const r = await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', prompt: 'x'.repeat(8001) });
+  const r = await R.call('POST', '/terminals', { cwd: repo, role: 'reviewer', prompt: 'x'.repeat(16001) });
   assert.strictEqual(r.status, 400, JSON.stringify(r.body));
   assert.strictEqual(r.body.error, 'bad_prompt');
   assert.deepStrictEqual((await R.call('GET', '/terminals')).body.terminals, []);

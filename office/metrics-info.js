@@ -207,8 +207,8 @@
     },
     'card:new-tickets': {
       measures: 'How many tickets sessions filed each day, next to the PRs merged that day, and the number of new tickets for each merged PR.',
-      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day.',
-      good: 'Well under one new ticket for each merged PR, and flat.',
+      counted: 'Each time a Dev, PM, reviewer or other session files a ticket (relay/tickets.ts), the relay adds one on that day. A note on a standing ticket (Follow-ups, Hand checks, Constitution catch-up) is not a new ticket. Tickets the person files are not counted. The merged PRs are those of Merged per day. The share line counts every ticket filed, by anyone, as filed with all parts of the form or with a part missing (docs/manual/needs-detail.md).',
+      good: 'Well under one new ticket for each merged PR, and flat. The line under the question is the share of tickets filed with all six parts of the ticket form: it should be close to 100%.',
       bad: 'A rise means sessions file work that a note or a fix in the PR would do. A hand check goes on the Hand checks ticket, polish is fixed in the PR or dropped. Open the Triage tickets of that day and find who filed them.'
     },
     'card:proposals': {
@@ -421,6 +421,12 @@
       counted: 'From the manager pauses kept as incidents for 90 days (relay/incidents.ts, relay/pause-months-plan.ts). A pause counts in the month it started, in UTC. The verdict is the person\'s answer to "Was this pause needed?", else the manager\'s retro, else no answer. Time paused is the minutes between the pause and the resume, and a pause still on adds none.',
       good: 'No pauses, or few, with most judged yes. Short pauses that the person called needed are the manager doing its job.',
       bad: 'Many no or partly answers mean the manager pauses too fast: lower the trust level or turn off Let the manager pause the room. Many with no answer mean Needs you has questions waiting. Long paused time means work stood still.'
+    },
+    'card:health-mutation': {
+      measures: 'For each plan module (relay/*-plan.ts), the share of small wrong versions of its code that its own tests catch.',
+      counted: 'From mutation-baseline.json (relay/mutation-scores.ts), which relay/mutation.ts writes. A wrong version is the code with one operator changed, such as > for >=, && for ||, or a line removed. Caught means a test failed. The score is caught over made, rounded down to a tenth. A pull request that changes a plan module or its test runs the check, and fails when a score goes down.',
+      good: 'A high score, and no module going down. A score of 100 means no wrong version survives.',
+      bad: 'A low score means tests that pass whatever the code does on those lines. Run bun relay/mutation.ts the-module --survivors, and add the assertion that fails for each survivor.'
     },
     'card:usd-day': {
       measures: 'The dollars the room spent each day, divided by the PRs merged that day, estimated at API prices.',

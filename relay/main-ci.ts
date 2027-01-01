@@ -137,7 +137,7 @@ async function poll() {
     for (const [key, [repo, branch]] of all) if (!fresh(key)) await ask(repo, branch);
   } finally { polling = false; }
 }
-config.every('mainCiPollSeconds', () => { poll().catch((e) => console.error('Main CI: ' + e.message)); }, 5000);
+config.every('mainCiPollSeconds', () => { poll().catch((e) => console.error('Main CI: ' + e.message)); }, 5000, 1000, undefined, true);
 
 function redOf(channel) {
   if (!on()) return [];

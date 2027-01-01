@@ -144,10 +144,10 @@ test('jira: the body is written as ADF with a list, a code block, a heading and 
   const t = await s.create('p', fields({ body }));
   assert.strictEqual(t.body, body);
   const types = f.issues.get(t.id).description.content.map((n) => n.type);
-  assert.deepStrictEqual(types, ['heading', 'paragraph', 'bulletList', 'paragraph', 'orderedList', 'paragraph', 'codeBlock', 'paragraph', 'paragraph', 'paragraph', 'paragraph', 'paragraph']);
+  assert.deepStrictEqual(types, ['paragraph', 'heading', 'bulletList', 'orderedList', 'codeBlock', 'paragraph', 'bulletList', 'paragraph']);
   const link = f.issues.get(t.id).description.content[2].content[1].content[0].content[1];
   assert.deepStrictEqual([link.text, link.marks[0].attrs.href], ['a link', 'https://example.com/x?a=1&b=2']);
-  assert.strictEqual(f.issues.get(t.id).description.content[4].attrs.order, 3);
+  assert.strictEqual(f.issues.get(t.id).description.content[3].attrs.order, 3);
   assert.strictEqual(jira.fromAdf(jira.toAdf('a\n\n```\n```')), 'a\n\n```\n```');
   assert.strictEqual(jira.toAdf(''), null);
 });

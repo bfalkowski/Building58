@@ -2,6 +2,7 @@
 // as proposals the PM later decides, the manager files direct, and none of them is counted a second time when
 // the proposal is filed. A ticket the person files is not a session ticket (relay/tickets.ts, relay/metrics-plan.ts).
 import test from 'node:test';
+import { EXAMPLE } from '../ticket-form.ts';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
 
@@ -29,6 +30,6 @@ test('the Metrics count of new tickets shows each role that filed, and not the p
   assert.strictEqual(await by('dev'), 1, 'the same proposal again is not a new ticket');
   const pm = await tokenOf(await start({ role: 'pm', title: 'PM: an idea' }));
   const proposed = (await R.call('GET', '/proposals')).body.proposals;
-  assert.strictEqual((await R.call('POST', '/proposals/' + proposed[0].id, { decision: 'file', why: 'Needed.', checked: true }, pm)).status, 200);
+  assert.strictEqual((await R.call('POST', '/proposals/' + proposed[0].id, { decision: 'file', why: 'Needed.', checked: true, body: EXAMPLE }, pm)).status, 200);
   assert.deepStrictEqual([await by('dev'), await by('reviewer'), await by('pm'), await by('manager')], [1, 1, 0, 1], 'filing a proposal is not a second ticket, nor the PM\'s');
 });

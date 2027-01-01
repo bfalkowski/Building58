@@ -16,9 +16,10 @@ The numbers are small, and the last section says what they cannot show.
 
 ## What was studied
 
-- The branch exhibit-data holds 157 stored checks for 146 PRs. Each is one JSON file named by PR and
-  head commit. 132 are meets_policy and 25 are needs_person. Nine PRs have more than one head. Only 712 is
-  needs_person on one head (734ba9a, the merged one) and meets_policy on another (7720852).
+- On the day of the study, the branch exhibit-data held 157 stored checks for 146 PRs. They are now on the
+  branch exhibit-data-archive-pre-v0.3.1. Each is one JSON file named by PR and head commit. 132 are
+  meets_policy and 25 are needs_person. Nine PRs have more than one head. Only 712 is needs_person on one
+  head (734ba9a, the merged one) and meets_policy on another (7720852).
 - The stored checks stop at PR 942. PRs after it have no check yet, so the study covers only PRs up to
   942. Ticket 1074 (PR 1083) makes the nightly check every merged PR.
 - All 25 needs_person PRs merged. Each was checked on the same head commit that merged. The check ran

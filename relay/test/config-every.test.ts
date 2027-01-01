@@ -32,3 +32,25 @@ test('a setting turned on from 0 runs its first call after firstMs, not the full
   t.mock.timers.tick(1);
   assert.strictEqual(calls, 2);
 });
+
+test('a slow timer waits twice as long while the pace is 2, a plain timer does not, and the pace applies on the next wait', (t) => {
+  t.after(() => config.setPace(() => 1));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.strictEqual(config.set({ values: { reviewPollSeconds: 60 } })[0], 200);
+  let pace = 1, slow = 0, plain = 0;
+  config.setPace(() => pace);
+  config.every('reviewPollSeconds', () => { slow++; }, undefined, 1000, undefined, true);
+  config.every('reviewPollSeconds', () => { plain++; });
+  pace = 2;
+  t.mock.timers.tick(60 * 1000);
+  assert.deepStrictEqual([slow, plain], [1, 1], 'the wait that was already set ends on time');
+  t.mock.timers.tick(60 * 1000);
+  assert.deepStrictEqual([slow, plain], [1, 2], 'the next slow wait is 120 seconds, the plain one 60');
+  t.mock.timers.tick(60 * 1000);
+  assert.deepStrictEqual([slow, plain], [2, 3]);
+  pace = 1;
+  t.mock.timers.tick(60 * 1000);
+  assert.deepStrictEqual([slow, plain], [2, 4]);
+  t.mock.timers.tick(60 * 1000);
+  assert.deepStrictEqual([slow, plain], [3, 5], 'back to the full rate once the pace is 1');
+});

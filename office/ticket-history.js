@@ -43,6 +43,7 @@
       case 'proposal-approved': return 'Proposal to ' + proposalWords(x) + ' approved by ' + byText(x);
       case 'proposal-dropped': return 'Proposal to ' + proposalWords(x) + ' dropped when ' + byText(x) + ' started it';
       case 'proposal-declined': return 'Proposal to ' + proposalWords(x) + ' declined by ' + byText(x);
+      case 'typed': return 'You typed to the Dev: ' + (x.text || '');
       case 'moved': return 'Moved from ' + (STATES[x.from] || x.from) + ' to ' + (STATES[x.to] || x.to) + ' by ' + byText(x);
       default: return x.stage;
     }

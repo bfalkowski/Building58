@@ -52,7 +52,7 @@ const raiseTo = (t, count) => (count >= RAISE_AT && (t.priority || 'normal') !==
 
 const testOf = (red) => oneLine(((red.tests && red.tests.names) || [])[0] || red.workflow || 'CI', 120);
 
-const ownTicket = (t) => !!t && t.createdBy === 'you' && String(t.body || '').startsWith(RED_FILED);
+const ownTicket = (t) => !!t && t.createdBy === 'you' && String(t.body || '').includes(RED_FILED);
 const runNumber = (url) => (runOf(url) || { id: '' }).id;
 const FILED_BY = RED_FILED;
 const own = (red) => (red.replaces ? ' (run ' + runNumber(red.url) + ', not ' + red.replaces + ')' : '');

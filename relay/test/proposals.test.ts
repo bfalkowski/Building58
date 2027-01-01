@@ -6,6 +6,7 @@ import path from 'path';
 import test from 'node:test';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
+import { EXAMPLE, NOTES, formOf } from '../ticket-form.ts';
 
 const ON = { RELAY_PROPOSALS: '1' };
 const WHY = 'Needed, and nothing on main does it.';
@@ -56,14 +57,14 @@ test('the PM files a proposal, in Ready for a listed kind and in Triage for the 
   assert.strictEqual((await decide('P1', { decision: 'file', why: WHY })).status, 400, 'file needs checked');
   assert.strictEqual((await decide('P1', { decision: 'file', checked: true })).status, 400, 'every decision needs a reason');
   assert.strictEqual((await decide('P1', { decision: 'maybe', why: WHY })).status, 400);
-  const a = await decide('P1', { decision: 'file', why: WHY, checked: true });
+  const a = await decide('P1', { decision: 'file', why: WHY, checked: true, body: EXAMPLE });
   assert.strictEqual(a.status, 200, JSON.stringify(a.body));
   assert.deepStrictEqual([a.body.proposal.decided.outcome, a.body.proposal.decided.why], ['filed-ready', WHY]);
   const ready = (await R.call('GET', '/tickets/' + a.body.proposal.decided.ticket)).body.ticket;
   assert.deepStrictEqual([ready.title, ready.status, ready.approvedVia, ready.priority, ready.kind], ['A tests ticket', 'ready', 'PM', 'low', 'tests']);
   assert.match(ready.notes.map((n) => n.text).join('\n'), /Proposed by .* as P1, filed by the PM\. Why: Needed/);
   for (const id of ['P2', 'P3']) {
-    const r = await decide(id, { decision: 'file', why: WHY, checked: true });
+    const r = await decide(id, { decision: 'file', why: WHY, checked: true, body: EXAMPLE });
     assert.strictEqual(r.body.proposal.decided.outcome, 'filed-triage', id);
     assert.strictEqual((await R.call('GET', '/tickets/' + r.body.proposal.decided.ticket)).body.ticket.status, 'triage', id);
   }
@@ -100,7 +101,7 @@ test('the PM adds a proposal as a note on a ticket, or drops it, each with a rea
   assert.match(now.notes[0].text, /Proposed by .* as P1, and added here by the PM\. Why: It is part of .*Same work, said another way.*Details of Same work/s);
   const dropped = await decide('P2', { decision: 'drop', why: 'PR 400 put it on main.' });
   assert.deepStrictEqual([dropped.status, dropped.body.proposal.decided.outcome], [200, 'dropped']);
-  const twin = await decide('P3', { decision: 'file', why: WHY, checked: true });
+  const twin = await decide('P3', { decision: 'file', why: WHY, checked: true, body: EXAMPLE });
   assert.strictEqual(twin.status, 409, 'an open ticket has that title');
   assert.strictEqual(twin.body.ticket, meanwhile.id);
   assert.deepStrictEqual((await R.call('GET', '/proposals')).body.proposals.map((p) => p.id), ['P3'], 'it still waits');
@@ -149,3 +150,26 @@ test('each proposal wakes the PM, and one past the limit is on Needs you until d
   const left = await late();
   assert.deepStrictEqual(left.map((i) => /P\d/.exec(i.line)[0]).sort(), ['P1', 'P2'], 'a decided proposal leaves Needs you');
 });
+
+test('a one-paragraph proposal is not filed as it is: the PM is told to rewrite it, and the filed ticket has the parts', async (t) => {
+  const { R, repo, start, tokenOf } = await room(t);
+  const dev = await start(), pm = await start({ role: 'pm', title: 'PM: form' });
+  const workerT = await tokenOf(dev), pmT = await tokenOf(pm);
+  await R.call('POST', '/tickets', { title: 'Hold reviewer starts', body: 'Low-load mode holds reviewers in relay/tasks.ts (990 follow-up).', repo, priority: 'low', kind: 'tests' }, workerT);
+  const decide = (body) => R.call('POST', '/proposals/P1', { decision: 'file', why: WHY, checked: true, ...body }, pmT);
+  const refused = await decide({});
+  assert.deepStrictEqual([refused.status, refused.body.error, refused.body.lacking.length], [400, 'needs_form', 6]);
+  assert.match(refused.body.message, /rewrite its body into that form/);
+  assert.match(refused.body.message, /^## Acceptance criteria$/m);
+  assert.deepStrictEqual((await R.call('GET', '/tickets')).body.tickets, [], 'nothing was filed');
+  const part = (await decide({ body: '## Why\nx\n\n## What to build\ny' }));
+  assert.deepStrictEqual([part.status, part.body.lacking], [400, ['Acceptance criteria', 'How to verify', 'Blocked by', 'Out of scope']], 'a body with some parts is refused too');
+  assert.strictEqual((await R.call('GET', '/proposals')).body.proposals.length, 1, 'it still waits');
+  const rewritten = EXAMPLE + '\n\n## ' + NOTES + '\nrelay/tasks.ts (990 follow-up)';
+  const ok = await decide({ body: rewritten });
+  assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+  const ticket = (await R.call('GET', '/tickets/' + ok.body.proposal.decided.ticket)).body.ticket;
+  assert.strictEqual(ticket.body, rewritten);
+  assert.ok(formOf(ticket.body).ok);
+});
+

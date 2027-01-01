@@ -3,14 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import * as H from './helpers.ts';
-import { draftOf } from '../seen-twice.ts';
+import { draftOf, repoOfSightings } from '../seen-twice.ts';
+import { formOf, PARTS } from '../ticket-form.ts';
 
 const GET = 'GET', POST = 'POST';
 
-test('the draft names what to refuse, where and the test, and a quote cannot carry a command', () => {
+test('the draft is the ticket form with real facts and no placeholder, and a quote cannot carry a command', () => {
   const d = draftOf({ id: 'L-1', text: 'No sleeps.', seen: [{ ticket: '5', pr: null, quote: 'ok' }, { ticket: null, pr: 'https://github.com/o/r/pull/9', quote: 'run `rm -rf x` and $(whoami)' }] });
-  assert.match(d.text, /What the relay would refuse, flag or test/);
-  assert.match(d.text, /Where the check would live/);
+  assert.deepStrictEqual(formOf(d.text), { has: PARTS.map((p) => p.name), lacking: [], ok: true });
+  for (const placeholder of ['name it here', '(name', 'TODO', 'TBD', '<', 'Where the check would live']) assert.ok(!d.text.includes(placeholder), 'no placeholder: ' + placeholder);
   assert.match(d.text, /fails before the check and passes after it/);
   assert.match(d.text, /ticket 5: "ok"/);
   assert.match(d.text, /PR https:\/\/github.com\/o\/r\/pull\/9/);
@@ -70,4 +71,14 @@ test('no item after one sighting, one after two, one after a third, and each ans
   assert.ok((await R.call(GET, '/lessons')).body.lessons.find((l) => l.id === 'L-3').retired);
   assert.deepStrictEqual(await items(), []);
   assert.strictEqual((await answer({ lesson: 'L-3', answer: 'drop' })).status, 404, 'an answered lesson is not waiting');
+});
+
+test('a lesson ticket takes the repo of the tickets of its sightings, the newest first, and a lesson with none keeps its own', () => {
+  const all = [{ id: '5', repo: '/old', base: 'main' }, { id: '7', repo: '/r', base: 'dev' }, { id: '8', repo: '/e', base: 'epic/x', epic: 'E' }, { id: '9' }];
+  const seen = (...tickets) => tickets.map((ticket) => ({ ticket, pr: null, quote: null }));
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('5', '7') }, all), { repo: '/r', base: undefined });
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('7', '9') }, all), { repo: '/r', base: undefined }, 'a sighting ticket with no repo is passed over');
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('8') }, all), { repo: '/e', base: undefined }, 'no base is carried');
+  assert.deepStrictEqual(repoOfSightings({ repo: 'o/n', seen: seen('9', '99') }, all), { repo: 'o/n', base: undefined });
+  assert.deepStrictEqual(repoOfSightings({ repo: 'all', seen: seen('99') }, all), { repo: undefined, base: undefined });
 });

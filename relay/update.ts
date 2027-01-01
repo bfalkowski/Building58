@@ -19,6 +19,9 @@
 // After a rollback the folder stays on main, which goes back to the last good commit (relay/rollback.ts), so the next Update
 // needs no person. It takes the new main forward, and it never goes to the commit that failed (relay/relay-behind.ts, and the
 // steps skip it). It files a ticket for each failed commit (relay/rollback-ticket.ts).
+// A commit may fail its check TRIES (2) times, counted in rollback.history. After that Update does not try it, says why in its answer and
+// log, and takes a newer main only when that changes a relay file since the blocked commit, at one step, past the merges between
+// (relay/update-steps.ts route). relay/rollback-ticket.ts files the ticket and sends the push at the second rollback, not the first.
 //
 // While RELAY_ROLLBACK=1, it takes main forward one merge at a time instead. A merge that changes no
 // relay file goes in at once and is checked on this relay. One that changes relay files restarts the
@@ -442,12 +445,19 @@ const stepFailed = (ctx) => (e) => endLoop(ctx, 'Update stopped at ' + stepWords
 
 async function startLoop(ctx, channel, from, to, files, relayFiles) {
   let all;
-  const back = rolledBack();
-  try { all = (await steps.list(DIR, from, to)).filter((s) => !back || s.sha !== back.failed); } catch (e) { return [409, { ok: false, error: 'pull_failed', message: 'Could not list the merges ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + e.message }]; }
-  if (!all.length) return [409, { ok: false, error: 'pull_failed', message: 'No merge between ' + from.slice(0, 7) + ' and ' + to.slice(0, 7) + ' is left to take, since the one commit there is the one that failed its check.' }];
+  try { all = await steps.list(DIR, from, to); } catch (e) { return [409, { ok: false, error: 'pull_failed', message: 'Could not list the merges ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + e.message }]; }
+  const routed = steps.route(all, rollback.history());
+  let skipped = '';
+  if (routed.blocked) {
+    const head = routed.take[0];
+    const newer = head && (await tasks.git(DIR, ['diff', '--name-only', routed.blocked.sha, head.sha]).catch(() => '')).split('\n').some(isRelayFile);
+    if (!newer) { const message = steps.blockedWords(routed.blocked, !!head); ctx.log('Update: ' + message); return [409, { ok: false, error: 'pull_failed', message }]; }
+    skipped = ' ' + steps.name(routed.blocked) + ' failed its check ' + steps.TRIES + ' times, so Update goes past it to ' + steps.name(head) + '.';
+  }
+  all = routed.take;
   const now = all.slice(0, steps.LIMIT());
   job = { state: 'stepping', from, to: now[now.length - 1].sha, files: [], steps: now, at: 0, later: all.length - now.length, reloads: 0, stop: false, once: [], channel: channel || null, startedAt: new Date().toISOString(), timer: null, next: null };
-  const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ': ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';
+  const words = 'Fetched ' + from.slice(0, 7) + '..' + to.slice(0, 7) + ':' + skipped + ' ' + all.length + (all.length === 1 ? ' merge' : ' merges') + (job.later ? ', ' + now.length + ' of them in this run' : '') + '. Update takes them one at a time, oldest first: ' + steps.names(now) + '.';
   ctx.log('Update: ' + words);
   nextStep(ctx).catch(stepFailed(ctx));
   return [202, { ok: true, changed: true, from, to, files, restart: true, run: RUN, message: words + ' Each one that changes the relay restarts it, and the next goes in only once the new relay passes its check.' + planWords(onceIn(relayFiles)), update: view() }];
@@ -516,7 +526,7 @@ async function pageCheck(port) {
 
 function fileRollbackTicket() {
   const back = rolledBack();
-  if (back) rollbackTicketModule.look(DIR, back);
+  if (back) rollbackTicketModule.look(DIR, Object.assign({}, back, { tries: steps.strikes(rollback.history(), back.failed) }));
 }
 
 function noteRolledBack() {
