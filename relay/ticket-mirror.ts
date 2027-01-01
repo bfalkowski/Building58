@@ -162,52 +162,43 @@ function attach(store: any, mirror: any, options: Options = {}) {
     await make(w, now, 'late');
     return true;
   }
-  async function sendNote(w: Write) {
+  async function sendNote(w: Write): Promise<boolean> {
     const map = mapOf(w.channel);
-    if (!map[w.id] && !(await late(w))) return;
+    if (!map[w.id] && !(await late(w))) return false;
     const put = async (id: string) => (typeof mirror.addNote === 'function' ? mirror.addNote(w.channel, id, w.fields) : mirror.update(w.channel, id, { notes: (((await mirror.get(w.channel, id)) || {}).notes || []).concat([w.fields]) }));
-    if ((await put(map[w.id])) !== null) return;
+    if ((await put(map[w.id])) !== null) return true;
     delete map[w.id];
-    if (!(await late(w))) return;
+    if (!(await late(w))) return false;
     await put(map[w.id]);
+    return true;
   }
-  async function sendLink(w: Write) {
-    if (typeof mirror.putLink !== 'function') return;
+  async function sendFile(w: Write, put: string): Promise<boolean> {
+    if (typeof mirror[put] !== 'function') return false;
     const map = mapOf(w.channel);
-    if (!map[w.id] && !(await late(w))) return;
-    if ((await mirror.putLink(w.channel, map[w.id], w.fields)) !== null) return;
+    if (!map[w.id] && !(await late(w))) return false;
+    if ((await mirror[put](w.channel, map[w.id], w.fields)) !== null) return true;
     delete map[w.id];
-    if (!(await late(w))) return;
-    await mirror.putLink(w.channel, map[w.id], w.fields);
+    if (!(await late(w))) return false;
+    await mirror[put](w.channel, map[w.id], w.fields);
+    return true;
   }
-  async function sendAttachment(w: Write) {
-    if (typeof mirror.putAttachment !== 'function') return;
-    const map = mapOf(w.channel);
-    if (!map[w.id] && !(await late(w))) return;
-    if ((await mirror.putAttachment(w.channel, map[w.id], w.fields)) !== null) return;
-    delete map[w.id];
-    if (!(await late(w))) return;
-    await mirror.putAttachment(w.channel, map[w.id], w.fields);
-  }
-  async function send(w: Write) {
-    if (w.kind === 'attachment') return sendAttachment(w);
+  async function send(w: Write): Promise<boolean> {
+    if (w.kind === 'attachment') return sendFile(w, 'putAttachment');
     if (w.kind === 'note') return sendNote(w);
-    if (w.kind === 'link') return sendLink(w);
+    if (w.kind === 'link') return sendFile(w, 'putLink');
     const map = mapOf(w.channel);
-    if (w.kind === 'create' || !map[w.id]) {
-      if (w.kind === 'create') {
-        if (map[w.id]) await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, without(w.fields)));
-        else await make(w, w.fields, 'asNew');
-        return;
-      }
-      await late(w);
-      return;
+    if (w.kind === 'create') {
+      if (map[w.id]) await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, without(w.fields)));
+      else await make(w, w.fields, 'asNew');
+      return true;
     }
+    if (!map[w.id]) return late(w);
     const sent = await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, w.fields));
     if (sent === null) {
       delete map[w.id];
-      await late(w);
+      return late(w);
     }
+    return true;
   }
   function report(w: Write, text: string) {
     const now = clock.now();
@@ -221,9 +212,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
       const head = saved.queue.find((w) => !held.some((f) => same(f, w)));
       if (!head) break;
       try {
-        const skipped = batch.skipped;
-        await send(head);
-        if (batch.skipped === skipped) batch.sent++;
+        if (await send(head)) batch.sent++;
       } catch (e) {
         head.tries++;
         head.error = oneLine(redactJira((e && e.message) || e, process.env), 200);
