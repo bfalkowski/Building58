@@ -1934,10 +1934,9 @@ function leadRefusal(channel, to, merged, command?) {
 }
 
 function mergeWaitOf(channel, task) {
-  if (!task || !task.pr || task.state !== 'waiting_on_you' || tasks.prMerged(channel, task)) return null;
-  if (handedReasonFor(channel, task) !== 'protected-file') return null;
-  const v = verdictOf(channel, task.pr);
-  return v && v.posted && v.kind === 'merge' ? task.pr : null;
+  if (!task || !task.pr) return null;
+  const facts = { state: task.state, merged: tasks.prMerged(channel, task), reason: handedReasonFor(channel, task), verdict: verdictOf(channel, task.pr) };
+  return plan.waitsOnMerge(facts) ? task.pr : null;
 }
 
 function verdictOf(channel, pr) {
