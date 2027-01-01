@@ -34,6 +34,10 @@
 //           of a ticket not yet in the map) makes it and saves its mirror id at once, and later writes use that id. A crash between
 //           the mirror's answer and that save is the one way a ticket could be made twice. A create the mirror made but could not finish (and could not delete) carries the key
 //           in the error (made), the map keeps it, and the retry of the create sends an update, so no second issue is made (ticket 2428).
+//   late    a write that is not a create (an update, note, comment, link or attachment) of a ticket the map does not hold makes the ticket first, from the room's copy, only when
+//           that ticket is not done or rejected. For a done or rejected one the write is dropped, so a write to an old ticket makes no Jira ticket. fill(channel, { done: true }) and a create stay the ways to copy a done ticket.
+//   batch   each pass that sent or dropped writes ends with one line in the log: how many writes were sent, how many tickets it made as new (a create) and how many because
+//           they had no copy yet, and how many writes it dropped for done or rejected tickets, so no burst of tickets is left without a reason.
 //   ids     blockedBy, closedFor and fromTicket of a write are turned to mirror ids when it is sent; an id not in the map keeps its room id. A write whose title is "N part K: ..." carries partParent, the mirror id of ticket N, when N is in the map, so the part gets its parent in Jira (ticket 2258, part 4; relay/jira-relations.ts).
 //   parents once, at the first attach with this file, each part already in the map whose parent is in the map gets an update of its title (ticket 2258, part 5), which sends partParent, so the part gets its parent in Jira and loses the prefix "N part K: " in its summary.
 //           parented in the file says it was done; backfillParts() does it again on request and returns how many it queued.
@@ -123,7 +127,18 @@ function attach(store: any, mirror: any, options: Options = {}) {
     if (part && map[part.of]) out.partParent = map[part.of];
     return out;
   };
-  async function make(w: Write, fields: Record<string, any>) {
+  const batch = { sent: 0, asNew: 0, late: 0, skipped: 0, skippedTickets: new Set<string>() };
+  const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many);
+  function flush() {
+    const { sent, skipped: dropped } = batch;
+    if (!sent && !dropped) { batch.asNew = batch.late = 0; return; }
+    const made = [batch.asNew ? plural(batch.asNew, 'ticket', 'tickets') + ' made as new' : '', batch.late ? plural(batch.late, 'ticket', 'tickets') + ' made because it had no copy yet' : ''].filter(Boolean);
+    const skipped = batch.skipped ? 'skipped ' + plural(batch.skipped, 'write', 'writes') + ' to ' + plural(batch.skippedTickets.size, 'done or rejected ticket', 'done or rejected tickets') + ' the mirror does not hold' : '';
+    console.log('The ticket mirror ' + [batch.sent ? 'sent ' + plural(batch.sent, 'write', 'writes') + (made.length ? ' (' + made.join(', ') + ')' : '') : '', skipped].filter(Boolean).join(', '));
+    batch.sent = batch.asNew = batch.late = batch.skipped = 0;
+    batch.skippedTickets.clear();
+  }
+  async function make(w: Write, fields: Record<string, any>, cause: 'asNew' | 'late') {
     const map = mapOf(w.channel);
     if (map[w.id]) return map[w.id];
     let made;
@@ -132,75 +147,58 @@ function attach(store: any, mirror: any, options: Options = {}) {
       throw e;
     }
     map[w.id] = made.id;
+    batch[cause]++;
     save();
     return made.id;
   }
-  async function sendNote(w: Write) {
-    const map = mapOf(w.channel);
-    if (!map[w.id]) {
-      const now = await store.get(w.channel, w.id);
-      if (!now) return;
-      await make(w, now);
+  async function late(w: Write): Promise<boolean> {
+    const now = await store.get(w.channel, w.id);
+    if (!now) return false;
+    if (now.status === 'done' || now.status === 'rejected') {
+      batch.skipped++;
+      batch.skippedTickets.add(w.channel + '/' + w.id);
+      return false;
     }
+    await make(w, now, 'late');
+    return true;
+  }
+  async function sendNote(w: Write): Promise<boolean> {
+    const map = mapOf(w.channel);
+    if (!map[w.id] && !(await late(w))) return false;
     const put = async (id: string) => (typeof mirror.addNote === 'function' ? mirror.addNote(w.channel, id, w.fields) : mirror.update(w.channel, id, { notes: (((await mirror.get(w.channel, id)) || {}).notes || []).concat([w.fields]) }));
-    if ((await put(map[w.id])) !== null) return;
+    if ((await put(map[w.id])) !== null) return true;
     delete map[w.id];
-    const now = await store.get(w.channel, w.id);
-    if (!now) return;
-    await make(w, now);
+    if (!(await late(w))) return false;
     await put(map[w.id]);
+    return true;
   }
-  async function sendLink(w: Write) {
-    if (typeof mirror.putLink !== 'function') return;
+  async function sendFile(w: Write, put: string): Promise<boolean> {
+    if (typeof mirror[put] !== 'function') return false;
     const map = mapOf(w.channel);
-    if (!map[w.id]) {
-      const now = await store.get(w.channel, w.id);
-      if (!now) return;
-      await make(w, now);
-    }
-    if ((await mirror.putLink(w.channel, map[w.id], w.fields)) !== null) return;
+    if (!map[w.id] && !(await late(w))) return false;
+    if ((await mirror[put](w.channel, map[w.id], w.fields)) !== null) return true;
     delete map[w.id];
-    const now = await store.get(w.channel, w.id);
-    if (!now) return;
-    await make(w, now);
-    await mirror.putLink(w.channel, map[w.id], w.fields);
+    if (!(await late(w))) return false;
+    await mirror[put](w.channel, map[w.id], w.fields);
+    return true;
   }
-  async function sendAttachment(w: Write) {
-    if (typeof mirror.putAttachment !== 'function') return;
-    const map = mapOf(w.channel);
-    if (!map[w.id]) {
-      const now = await store.get(w.channel, w.id);
-      if (!now) return;
-      await make(w, now);
-    }
-    if ((await mirror.putAttachment(w.channel, map[w.id], w.fields)) !== null) return;
-    delete map[w.id];
-    const now = await store.get(w.channel, w.id);
-    if (!now) return;
-    await make(w, now);
-    await mirror.putAttachment(w.channel, map[w.id], w.fields);
-  }
-  async function send(w: Write) {
-    if (w.kind === 'attachment') return sendAttachment(w);
+  async function send(w: Write): Promise<boolean> {
+    if (w.kind === 'attachment') return sendFile(w, 'putAttachment');
     if (w.kind === 'note') return sendNote(w);
-    if (w.kind === 'link') return sendLink(w);
+    if (w.kind === 'link') return sendFile(w, 'putLink');
     const map = mapOf(w.channel);
-    if (w.kind === 'create' || !map[w.id]) {
-      if (w.kind === 'create') {
-        if (map[w.id]) await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, without(w.fields)));
-        else await make(w, w.fields);
-        return;
-      }
-      const now = await store.get(w.channel, w.id);
-      if (now) await make(w, now);
-      return;
+    if (w.kind === 'create') {
+      if (map[w.id]) await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, without(w.fields)));
+      else await make(w, w.fields, 'asNew');
+      return true;
     }
+    if (!map[w.id]) return late(w);
     const sent = await mirror.update(w.channel, map[w.id], toMirrorIds(w.channel, w.fields));
     if (sent === null) {
       delete map[w.id];
-      const now = await store.get(w.channel, w.id);
-      if (now) await make(w, now);
+      return late(w);
     }
+    return true;
   }
   function report(w: Write, text: string) {
     const now = clock.now();
@@ -214,7 +212,7 @@ function attach(store: any, mirror: any, options: Options = {}) {
       const head = saved.queue.find((w) => !held.some((f) => same(f, w)));
       if (!head) break;
       try {
-        await send(head);
+        if (await send(head)) batch.sent++;
       } catch (e) {
         head.tries++;
         head.error = oneLine(redactJira((e && e.message) || e, process.env), 200);
@@ -230,11 +228,13 @@ function attach(store: any, mirror: any, options: Options = {}) {
         if (timer) clock.clear(timer);
         timer = clock.setTimeout(() => { timer = null; kick(); }, wait);
         timer.unref();
+        flush();
         return;
       }
       saved.queue.splice(saved.queue.indexOf(head), 1);
       save();
     }
+    flush();
     const empty = emptyWaiters;
     emptyWaiters = [];
     for (const fn of empty) fn();
