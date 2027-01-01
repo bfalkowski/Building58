@@ -61,6 +61,7 @@
 //      commits after a merge review it reads the PR again (headMoved), and waits for the next look when the head moved. A read that fails does not hold the hand-over back.
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//   1c2. mergeWaitOf(channel, task) is the PR of a task that waits only on the person's merge (handed over for a protected file, posted merge verdict, not merged). The swarm (relay/swarm.ts) starts no Dev on a ticket while one exists, and relay/main-red.ts shows it on Needs you (ticket 2480). begin hands it to main-red.ts.
 //   1d. Before it starts a ticket it runs the start check (relay/start-check.ts): git identity set and the remote answering git ls-remote. A failed check starts nothing, its idle line names the check, and Needs you shows one item for it.
 //   1c. While the newest push run on a PR's base failed (relay/main-ci.ts), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
@@ -1889,6 +1890,7 @@ pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const t
 
 function begin(relayCtx) {
   ctx = relayCtx;
+  mainRed.useMergeWait(mergeWaitOf);
   for (const channel of tasks.channels()) holdPushes(channel);
   config.every('autopilotTickSeconds', tick);
 }
@@ -1929,6 +1931,12 @@ function leadRefusal(channel, to, merged, command?) {
   if (!isOn(channel) || (to === 'done' && merged)) return null;
   return [403, { ok: false, error: 'autopilot', message: 'Autopilot is on, so only the relay starts and merges work. The Lead keeps three rights: ' + LEAD_KEEPS + '. ' +
     (to === 'done' ? 'The relay has not seen this PR merge, so it stays where it is.' : 'Leave this to Autopilot, or tell the person.') }];
+}
+
+function mergeWaitOf(channel, task) {
+  if (!task || !task.pr) return null;
+  const facts = { state: task.state, merged: tasks.prMerged(channel, task), reason: handedReasonFor(channel, task), verdict: verdictOf(channel, task.pr) };
+  return plan.waitsOnMerge(facts) ? task.pr : null;
 }
 
 function verdictOf(channel, pr) {
@@ -1994,4 +2002,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { tellDirty, setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { mergeWaitOf, tellDirty, setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };

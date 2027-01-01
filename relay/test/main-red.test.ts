@@ -515,3 +515,20 @@ test('ownTicket is a ticket the relay filed with its opening line, and testOf fa
   assert.strictEqual(plan.testOf({}), 'CI');
   assert.strictEqual(plan.testOf({ tests: { names: ['x'.repeat(200)] } }).length, 120);
 });
+
+test('Audit and CI both fail on one push: stateOf lists each failed workflow, and the relay reruns the CI run once while Audit is red', async (t) => {
+  const { stateOf } = require('../main-ci.ts');
+  const AUDIT_URL = 'https://github.com/acme/widgets/actions/runs/50';
+  const AUDIT = run({ databaseId: 50, workflowName: 'Audit', conclusion: 'failure', url: AUDIT_URL, headSha: 'b'.repeat(40), createdAt: '2026-11-20T11:01:00Z' });
+  const both = stateOf([AUDIT, FAILED]);
+  assert.deepStrictEqual(both.runs.map((r) => r.workflow), ['Audit', 'CI']);
+  assert.strictEqual(both.run.url, AUDIT_URL);
+  assert.strictEqual(stateOf([FAILED]).runs.length, 1);
+  const { R, answer, reruns, ticket } = await room(t);
+  await ticket({ title: 'Next work' });
+  answer({ runs: [AUDIT, FAILED], logs: { 42: LOG, 50: 'Found 1 advisory in js-yaml\n' } });
+  assert.strictEqual((await R.call('POST', '/autopilot', { on: true })).status, 200);
+  await until(() => reruns().includes('42 --failed -R acme/widgets'), 'the rerun of the CI run');
+  await until(async () => (await R.call('GET', '/needs-you')).body.items.length > 0, 'the room to settle');
+  assert.strictEqual(reruns().filter((x) => x.startsWith('42 ')).length, 1, 'the CI run is rerun once');
+});

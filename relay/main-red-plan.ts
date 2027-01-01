@@ -8,6 +8,7 @@
 //   refusedLine(red, ticket)   the Needs you item when gh refused or failed the rerun: the command the person runs
 //   stuckLine(red, now)   the Needs you item when main has been red 30 minutes (STUCK_MS) and no task builds a fix (red.working is false), else null
 //   needsLine(red)   what Needs you says once the red outlived its rerun
+//   mergeLine(red, ticket, pr)   the Needs you item when the fix ticket's PR has a merge verdict and waits only on the person's merge: it names the PR, and says all other merges stop until it merges (ticket 2480)
 //   namedBy(ticket, red)   the failing test or test file of the red run that a new jam or flaky ticket names, or null (the red-main rule, article 5)
 //   approval(test, url)   the note a ticket gets when the red-main rule approves it
 //   rerunStale(rec, now)   whether a rerun run still shows red 15 minutes on, which counts as red again
@@ -73,6 +74,11 @@ function needsLine(red, ticket) {
   return 'Main is red on ' + testOf(red) + (since ? ' since ' + since + ' UTC' : '') + ': ' + ticket + ' is the fix. ' + red.url;
 }
 
+const prNumber = (pr) => '#' + String(pr).split('/').pop();
+function mergeLine(red, ticket, pr) {
+  return { url: red.url, pr, line: 'Main is red on ' + testOf(red) + ': PR ' + prNumber(pr) + ' of ' + ticket + ' fixes it, is reviewed and waits only for your merge. Every other merge waits until it merges. ' + pr };
+}
+
 const command = (red) => { const run = runOf(red.url); return run ? 'gh run rerun ' + run.id + ' --failed -R ' + run.repo : ''; };
 function refusedLine(red, ticket) {
   return { url: red.url, line: 'Main is red on ' + testOf(red) + ' and gh refused the rerun of ' + red.url + '. Run it yourself: ' + command(red) + (ticket ? ' The fix is ' + ticket + '.' : '') + ' Giving the room\'s App Actions read and write permission lets the relay do it.' };
@@ -102,4 +108,4 @@ const RERUN_STALE_MS = 15 * 60000;
 const rerunStale = (rec, now) => Number.isFinite(rec.rerunAt) && now - rec.rerunAt >= RERUN_STALE_MS;
 const mergeGate = (red, fixing, rollup) => (!red || fixing || passedSince(rollup, red.at) ? null : 'Waiting: main is red (' + testOf(red) + '), only its fix merges');
 
-export { ownTicket, refusedLine, stuckLine, STUCK_MS, FILED_BY, startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval, rerunsOf, rerunNote, raiseTo, RAISE_AT };
+export { mergeLine, ownTicket, refusedLine, stuckLine, STUCK_MS, FILED_BY, startsFirst, unbuiltLine, UNBUILT_MS, rerunStale, RERUN_STALE_MS, mergeGate, runOf, fixes, fixOf, filing, needsLine, testOf, namedBy, approval, rerunsOf, rerunNote, raiseTo, RAISE_AT };
