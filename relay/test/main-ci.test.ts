@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 process.env.RELAY_MAIN_CI_POLL_SECONDS = '0';
 const { relay, makeRepo, removeDir, until, writeAnswers } = await import('./helpers.ts');
-const { stateOf } = await import('../main-ci.ts');
+const { stateOf, settle } = await import('../main-ci.ts');
 const { listOf } = await import('../needs-you-plan.ts');
 
 const RUN = 'https://github.com/acme/widgets/actions/runs/42';
@@ -31,6 +31,15 @@ test('what main\'s runs say', () => {
   assert.strictEqual(stateOf([run({ workflowName: 'Pages', createdAt: '2026-11-20T12:00:00Z' }), FAILED]).state, 'red', 'each workflow counts on its own');
   assert.strictEqual(stateOf([run({ conclusion: 'timed_out' })]).state, 'red');
   assert.strictEqual(stateOf({}).state, 'unknown');
+});
+
+test('a red main stays red when gh does not answer, and any other answer replaces it', () => {
+  const red = { state: 'red', run: { url: RUN }, seen: 1 }, unknown = { state: 'unknown', error: 'gh did not answer' };
+  assert.deepStrictEqual(settle(red, unknown), { state: 'red', run: { url: RUN }, seen: 1, error: 'gh did not answer' }, 'no answer does not clear a red');
+  assert.strictEqual(settle({ state: 'green' }, unknown), unknown, 'a green main with no answer is unknown');
+  assert.strictEqual(settle(undefined, unknown), unknown);
+  assert.strictEqual(settle(red, { state: 'green' }).state, 'green', 'a pass clears it');
+  assert.strictEqual(settle(red, { state: 'none' }).state, 'none');
 });
 
 test('Needs you puts a red main after desks and before a merge', () => {
