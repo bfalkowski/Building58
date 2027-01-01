@@ -34,8 +34,9 @@ test('what main\'s runs say', () => {
 });
 
 test('a red main stays red when gh does not answer, and any other answer replaces it', () => {
-  const red = { state: 'red', run: { url: RUN }, seen: 1 }, unknown = { state: 'unknown', error: 'gh did not answer' };
-  assert.deepStrictEqual(settle(red, unknown), { state: 'red', run: { url: RUN }, seen: 1, error: 'gh did not answer' }, 'no answer does not clear a red');
+  const red = { state: 'red', run: { url: RUN }, seen: 1, confirmed: 1000 }, unknown = { state: 'unknown', error: 'gh did not answer' };
+  assert.deepStrictEqual(settle(red, unknown, 2000), { state: 'red', run: { url: RUN }, seen: 1, confirmed: 1000, error: 'gh did not answer' }, 'no answer does not clear a red');
+  assert.strictEqual(settle(red, unknown, 1000 + 10 * 60 * 1000), unknown, 'but ten minutes without an answer does');
   assert.strictEqual(settle({ state: 'green' }, unknown), unknown, 'a green main with no answer is unknown');
   assert.strictEqual(settle(undefined, unknown), unknown);
   assert.strictEqual(settle(red, { state: 'green' }).state, 'green', 'a pass clears it');

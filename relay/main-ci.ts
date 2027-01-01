@@ -13,7 +13,7 @@
 //   red      the newest such run of a workflow failed, timed out or could not start
 //   green    every workflow's newest such run passed, or was skipped or neutral
 //   none     there is no such run yet
-//   unknown  gh did not answer, or sent something unreadable. A red main stays red through it, so a held or failed look never lets a PR merge past a red main.
+//   unknown  gh did not answer, or sent something unreadable. A red main stays red through it for 10 minutes without an answer, so a held or failed look never lets a PR merge past a red main.
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
@@ -73,7 +73,8 @@ async function list(repo, branch) {
   if (r.err) return { state: 'unknown', error: door.said(r).slice(0, 160) };
   try { const parsed = JSON.parse(r.stdout); remember(parsed); return stateOf(parsed); } catch (e) { return { state: 'unknown', error: 'gh sent something unreadable' }; }
 }
-const settle = (was, now) => (now.state === 'unknown' && was && was.state === 'red' ? { ...was, error: now.error } : now);
+const UNCONFIRMED_MS = 10 * 60 * 1000;
+const settle = (was, now, at = Date.now()) => (now.state === 'unknown' && was && was.state === 'red' && at - (was.confirmed || was.at || 0) < UNCONFIRMED_MS ? { ...was, error: now.error } : now);
 const asking = new Map();
 function ask(repo, branch) {
   const key = keyOf(repo, branch);
@@ -90,7 +91,7 @@ function ask(repo, branch) {
     updates.noteMain(repo, branch, now);
     const long = now.state === 'red' ? updates.longRed(repo, branch, Date.now()) : null;
     if (long) incidentsModule.reportAll({ kind: 'main-red-long', id: long.sha + ' ' + long.since, commit: long.sha, pr: updates.prOf(long.sha), minutes: long.minutes, since: long.since });
-    seen.set(key, Object.assign(now, { repo, branch, at: Date.now() }));
+    seen.set(key, Object.assign(now, { repo, branch, at: Date.now(), confirmed: now.confirmed || Date.now() }));
     return seen.get(key);
   }).finally(() => asking.delete(key));
   asking.set(key, done);
