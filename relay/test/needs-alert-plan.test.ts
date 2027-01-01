@@ -1,7 +1,7 @@
 // The rules of the push for a high item left alone (relay/needs-alert-plan.ts).
 import test from 'node:test';
 import assert from 'node:assert';
-import { planOf, sent, retry } from '../needs-alert-plan.ts';
+import { planOf, sent, retry, titleOf } from '../needs-alert-plan.ts';
 
 const WAIT = 15 * 60000, T0 = 1000000;
 const item = (extra?) => ({ id: 'main|run1', kind: 'main', severity: 'high', line: 'Look at the failed CI run', ...extra });
@@ -71,4 +71,15 @@ test('a pushed question goes out twice at most, and stops when it is answered', 
   const dev = { id: 'question|t1', kind: 'question', severity: 'normal', task: 't1', line: 'Answer Dev' };
   const { out } = run([[0, [dev]], [WAIT, [dev]], [2 * WAIT, [dev]], [5 * WAIT, [dev]], [5 * WAIT + 1, []], [9 * WAIT, []]]);
   assert.deepStrictEqual(out, [[], [1], [2], [], [], []]);
+});
+
+test('a red main whose fix PR waits on the person pushes once, naming the PR, and not a second time', () => {
+  const PR = 'https://github.com/o/r/pull/2477';
+  const waiting = () => item({ id: 'main-fix|' + PR, kind: 'main-fix', pr: PR, line: 'PR #2477 waits only for your merge' });
+  const { out } = run([[0, [waiting()]], [WAIT, [waiting()]], [2 * WAIT, [waiting()]], [30 * WAIT, [waiting()]]]);
+  assert.deepStrictEqual(out, [[], [1], [], []]);
+  const plain = run([[0, [item({ kind: 'main-fix' })]], [WAIT, [item({ kind: 'main-fix' })]], [2 * WAIT, [item({ kind: 'main-fix' })]]]);
+  assert.deepStrictEqual(plain.out, [[], [1], [2]]);
+  const p = planOf({ items: [waiting()], track: { [waiting().id]: { due: T0, sent: 0 } }, now: T0, waitMs: WAIT, leased: false });
+  assert.strictEqual(titleOf(p.send[0]), 'PR 2477 main is red');
 });

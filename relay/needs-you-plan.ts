@@ -403,7 +403,7 @@ function listOf(input) {
   const desks = desksItem(input && input.desks);
   if (desks) items.push(desks);
   const fixed = ((input && input.mainFixes) || []).filter((f) => f && f.line);
-  for (const f of fixed) items.push({ kind: 'main-fix', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: oneLine(f.line, 500), link: f.url ? { url: oneLine(f.url, 300) } : {} });
+  for (const f of fixed) items.push({ kind: 'main-fix', who: 'CI', terminal: null, task: null, ticket: null, pr: f.pr ? oneLine(f.pr, 300) : null, line: oneLine(f.line, 500), link: f.url ? { url: oneLine(f.url, 300) } : {} });
   for (const m of (input && input.mains) || []) {
     if (!m || !m.run || fixed.some((f) => f.url === m.run.url)) continue;
     const url = oneLine(m.run.url, 300);

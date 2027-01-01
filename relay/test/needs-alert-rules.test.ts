@@ -15,7 +15,7 @@ test('every row names a counted jam kind, the person, a wait and no PR', () => {
     assert.strictEqual(r.owner, 'person', r.id);
     assert.strictEqual(r.wait, r.id === 'autopilot-off' ? 'now' : 'needsAlertMinutes', r.id);
     assert.strictEqual(r.pr, 'none', r.id);
-    assert.strictEqual(r.pushes, r.id === 'autopilot-off' ? 1 : 2, r.id);
+    assert.strictEqual(r.pushes, ['autopilot-off', 'main-fix-merge'].includes(r.id) ? 1 : 2, r.id);
   }
   assert.deepStrictEqual(ROWS.filter((r) => r.wait === 'now').map((r) => r.id), ['autopilot-off']);
   assert.strictEqual(jamOf('main-red'), 'main-red');
@@ -54,4 +54,10 @@ test('the plan sends the row of each push, twice at most', () => {
 test('a folder left off main is pushed as a high item, and the plain behind-main item is not', () => {
   assert.strictEqual(row({ kind: 'folder-off', severity: severityOf('folder-off') }), 'high');
   assert.strictEqual(row({ kind: 'relay-behind', severity: severityOf('relay-behind') }), null);
+});
+
+test('main-fix-merge: a red main whose fix PR waits on the person is pushed once by its own row, a main-fix with no PR keeps the main-red row', () => {
+  assert.strictEqual(row({ kind: 'main-fix', severity: 'high', pr: 'https://github.com/o/r/pull/2477' }), 'main-fix-merge');
+  assert.strictEqual(row({ kind: 'main-fix', severity: 'high', pr: null }), 'main-red');
+  assert.strictEqual(row({ kind: 'main-fix', severity: 'normal', pr: 'https://github.com/o/r/pull/2477' }), null);
 });

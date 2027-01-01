@@ -1889,6 +1889,7 @@ pipeline.onClosed((pr) => { for (const channel of tasks.channels()) for (const t
 
 function begin(relayCtx) {
   ctx = relayCtx;
+  mainRed.useMergeWait(mergeWaitOf);
   for (const channel of tasks.channels()) holdPushes(channel);
   config.every('autopilotTickSeconds', tick);
 }
@@ -1929,6 +1930,13 @@ function leadRefusal(channel, to, merged, command?) {
   if (!isOn(channel) || (to === 'done' && merged)) return null;
   return [403, { ok: false, error: 'autopilot', message: 'Autopilot is on, so only the relay starts and merges work. The Lead keeps three rights: ' + LEAD_KEEPS + '. ' +
     (to === 'done' ? 'The relay has not seen this PR merge, so it stays where it is.' : 'Leave this to Autopilot, or tell the person.') }];
+}
+
+function mergeWaitOf(channel, task) {
+  if (!task || !task.pr || task.state !== 'waiting_on_you' || tasks.prMerged(channel, task)) return null;
+  if (handedReasonFor(channel, task) !== 'protected-file') return null;
+  const v = verdictOf(channel, task.pr);
+  return v && v.posted && v.kind === 'merge' ? task.pr : null;
 }
 
 function verdictOf(channel, pr) {
@@ -1994,4 +2002,4 @@ async function wouldMerge(channel) {
 const bringBackLate = (task) => (task.bringBack && Date.now() - task.bringBack.at >= STALL_MS() ? task.bringBack.why : null);
 const startingExport = () => starting;
 const setupMergeItems = (channel) => (chOf(channel).setupMerges || []).map((m) => ({ id: m.id, pr: m.pr, ticket: m.ticket, head: m.head, files: m.files }));
-export { tellDirty, setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
+export { mergeWaitOf, tellDirty, setupMergeItems, markSlotReady, lastChecks, slotReady, slotHoldFor, takeSlot, view, noPrHoldItems, offItems, reviewStuckItems, noPrHanded, noPrFacts, backNoPr, decideFor, restartHanded, restartsLeft, backFromSilent, look, reviveDev, decideFix, mergedYet, bringBackHanded, bringBackLate, HAND_BACK, handedReasonFor, waitReasonOf, tellRedCi, turnOff, runsKept, verdictsOf, startingExport as starting, handle, begin, isOn, anyOn, deskOf, leadRefusal, LEAD_KEEPS, verdictOf, movesIt, endedRuns, wouldStart, wouldMerge };
