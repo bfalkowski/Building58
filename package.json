@@ -18,6 +18,8 @@
     "test:browser": "bun relay/test/run.js relay/test/browser",
     "lint": "bun --bun eslint .",
     "typecheck": "bun relay/typecheck.ts",
+    "dead-modules": "bun relay/module-reach.ts",
+    "header-check": "bun relay/header-check.ts --base origin/main",
     "mutation": "bun relay/mutation.ts",
     "hooks": "git config core.hooksPath .githooks",
     "prepare": "bun run hooks"
