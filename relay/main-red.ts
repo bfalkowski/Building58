@@ -37,6 +37,8 @@ function save() {
   try { files.save(FILE, recs, { compact: true }); } catch (e) { console.error('Main red: could not save: ' + e.message); }
 }
 
+let mergeWait: any = () => null;
+const useMergeWait = (fn) => { mergeWait = fn; };
 const tickets = () => ticketsModule;
 const keyOf = (channel, url) => channel + '\n' + url;
 const short = (url) => '#' + String(url).split('/').pop();
@@ -150,7 +152,7 @@ function look(channel, main) {
 }
 
 async function after(channel, rec) {
-  const red = mainCi.redOf(channel).some((m) => m.run && m.run.url === rec.url);
+  const red = mainCi.failedOf(channel).some((m) => m.run && m.run.url === rec.url);
   if (!rec.refused && !(rec.second && rec.fix) && !red) {
     const last = mainCi.latest(rec.repo, rec.branch);
     rec.seenNotRed = true; rec.passed = rec.passed || (!!last && last.state === 'green'); save();
@@ -163,6 +165,8 @@ async function watchFix(channel, rec) {
   const t = rec.fix ? all.find((x) => x.id === rec.fix) : null;
   const working = !!(t && tasks.ofTicket(channel, t));
   if (!!rec.working !== working) { rec.working = working; save(); }
+  const mergePr = (t && tasks.allOfTicket(channel, t).map((x) => mergeWait(channel, x)).find(Boolean)) || undefined;
+  if (rec.mergePr !== mergePr) { rec.mergePr = mergePr; save(); }
   if (!rec.fix) return;
   await run(channel, 'watch', { rec, red: true, now: Date.now(), fix: t ? { working, status: t.status, own: plan.ownTicket(t), canStart: autopilotPlan.canStart(t, all) } : null });
   if (rec.fix && t && tasks.ofTicket(channel, t)) { if (rec.idleSince) { delete rec.idleSince; save(); } return; }
@@ -175,15 +179,15 @@ async function sweep() {
   sweeping = true;
   try {
     for (const channel of tasks.channels()) {
-      for (const main of mainCi.redOf(channel)) await look(channel, Object.assign({ state: 'red' }, main));
-      for (const rec of Object.values<any>(recs)) if (rec.channel === channel && mainCi.redOf(channel).some((m) => m.run && m.run.url === rec.url)) await watchFix(channel, rec).catch((e) => console.error('Main red: ' + e.message));
+      for (const main of mainCi.failedOf(channel)) await look(channel, Object.assign({ state: 'red' }, main));
+      for (const rec of Object.values<any>(recs)) if (rec.channel === channel && mainCi.failedOf(channel).some((m) => m.run && m.run.url === rec.url)) await watchFix(channel, rec).catch((e) => console.error('Main red: ' + e.message));
       for (const rec of Object.values<any>(recs)) if (rec.channel === channel && rec.reran) await after(channel, rec).catch((e) => console.error('Main red: ' + e.message));
     }
   } finally { sweeping = false; }
 }
 
 function needsOf(channel, now = Date.now()) {
-  const red = mainCi.redOf(channel);
+  const red = mainCi.failedOf(channel);
   const live = Object.values<any>(recs).filter((r) => r.channel === channel && red.some((m) => m.run && m.run.url === r.url));
   const waits = { unbuiltMs: Number(process.env.RELAY_MAIN_RED_UNBUILT_MS) || plan.UNBUILT_MS };
   return live.map((rec) => rules.needsOf({ rec, now, waits })).filter(Boolean);
@@ -193,4 +197,4 @@ const recOf = (channel, url) => recs[keyOf(channel, url)] || null;
 
 function begin() { config.every('chatPollSeconds', sweep, 1000); }
 
-export { begin, sweep, look, needsOf, recOf };
+export { begin, sweep, look, needsOf, recOf, useMergeWait };

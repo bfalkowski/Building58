@@ -13,6 +13,7 @@ function room() {
   const tasks: any[] = [{ id: 'a', state: 'building', pr: null, createdAt: new Date(clock.now()).toISOString(), swarm: null }];
   const log = { said: [] as string[], told: [] as string[], closed: [] as string[], starts: [] as number[] };
   const merged = new Set<string>();
+  const waits = new Set<string>();
   const ticket = { id: '9', title: 'Main is red on one test', createdAt: 'x' };
   let refuse: any = null;
   const r: any = { green: false };
@@ -25,11 +26,12 @@ function room() {
       tasks.push({ id: 'b' + n, state: 'building', pr: null, createdAt: new Date(clock.now()).toISOString(), swarm: { n, of } });
       return [200, {}];
     },
+    waitsOnPerson: (_c, t) => waits.has(t.id),
     tell: (_c, t) => log.told.push(t.id),
     close: async (_c, t) => { log.closed.push(t.id); t.state = 'done'; },
     say: (_c, text) => log.said.push(text),
   };
-  return Object.assign(r, { clock, tasks, log, merged, deps, refuse: (m) => { refuse = m; } });
+  return Object.assign(r, { clock, tasks, log, merged, waits, deps, refuse: (m) => { refuse = m; } });
 }
 
 test('no Dev starts before 30 minutes, a second and a third start at 30, and none start twice', async () => {
@@ -99,4 +101,20 @@ test('after a merge no more Dev starts, and a refused start is said once and tri
   m.clock.advance(31 * MIN);
   await swarm.pass(m.deps);
   assert.deepStrictEqual(m.log.starts, []);
+});
+
+test('no Dev starts while a pull request of the fix ticket has a merge verdict and waits only on the person, and one starts when it does not', async () => {
+  const r = room();
+  r.tasks[0].state = 'waiting_on_you';
+  r.tasks[0].pr = 'https://github.com/o/r/pull/2477';
+  r.waits.add('a');
+  r.clock.advance(31 * MIN);
+  await swarm.pass(r.deps);
+  r.clock.advance(60 * MIN);
+  await swarm.pass(r.deps);
+  assert.deepStrictEqual(r.log.starts, []);
+  assert.strictEqual(r.tasks.length, 1);
+  r.waits.delete('a');
+  await swarm.pass(r.deps);
+  assert.deepStrictEqual(r.log.starts, [2, 3]);
 });

@@ -5,6 +5,9 @@
 // typed message. The extra tasks are Autopilot's, so its review and merge rules carry them, and they start outside the limit on
 // Tickets at once, since the swarm is part of the fix ticket that already holds its slot. The WIP limit still holds, and a start it
 // refuses is tried again on the next pass.
+// No Dev starts while a task of the ticket has an open pull request with a merge verdict that waits only on the person's merge
+// (autopilot.mergeWaitOf): another Dev would build the same fix again (ticket 2480: PR 2477 waited on a bun.lock merge and the
+// swarm started Devs 2 and 3 at 30 minutes, which opened PRs 2478 and 2479).
 // The first pull request of the group that merges wins. The relay then closes the open PRs of the other tasks of the ticket (gh pr
 // close, with a comment that says why), stops their Devs, and moves those tasks to Done with a note, once, also when main has turned
 // green by then (a task with task.swarm keeps its ticket in the pass until it is done). A close that fails is logged and tried again on
@@ -21,6 +24,7 @@ import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as terminal from './terminal.ts';
 import * as delivery from './delivery.ts';
+import * as autopilot from './autopilot.ts';
 
 const BY = 'Autopilot';
 
@@ -49,6 +53,7 @@ async function pass(d: Deps) {
         continue;
       }
       if (flags.some((t) => t.merged) || !reds.has(id)) continue;
+      if (group.some((t) => t.state !== 'done' && d.waitsOnPerson(channel, t))) continue;
       const first = group.find((t) => !t.swarm);
       if (!first || first.state === 'done') continue;
       const want = plan.due({ now: d.now(), startedAt: Date.parse(first.createdAt), have: group.length });
@@ -81,6 +86,7 @@ const real = (ctx) => ({
   group: (channel, ticket) => tasks.allOfTicket(channel, ticket),
   merged: (channel, task) => !!task.pr && tasks.prMerged(channel, task),
   start: (channel, ticket, n, of): Promise<[number, any]> => tickets.startSwarm(channel, ticket, n, of, BY, ctx) as Promise<[number, any]>,
+  waitsOnPerson: (channel, task) => !!autopilot.mergeWaitOf(channel, task),
   tell: (channel, task, text) => {
     const t = terminal.find(channel, (task as any).owner && (task as any).owner.terminal);
     if (t && !t.exited) delivery.save(channel, { key: 'swarm-told ' + task.id, terminal: t.id, sessionId: t.sessionId, text, expiresAt: Date.now() + 10 * 60000 });

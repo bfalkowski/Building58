@@ -37,6 +37,18 @@ test('a PR waits while main is red unless its ticket fixes it or its checks pass
   assert.strictEqual(plan.mergeGate(Object.assign({}, red, { tests: { names: [], files: [] } }), false, OLD), 'Waiting: main is red (CI), only its fix merges');
 });
 
+test('a PR waits only on the person\'s merge when it is handed over for a protected file with a posted merge verdict, and not when any one of those is off', () => {
+  const on = { state: 'waiting_on_you', merged: false, reason: 'protected-file', verdict: { kind: 'merge', posted: 'https://x#1' } };
+  assert.strictEqual(autopilot.waitsOnMerge(on), true);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, state: 'building' }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, merged: true }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, reason: 'rounds' }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, reason: null }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, verdict: { kind: 'merge', posted: null } }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, verdict: { kind: 'changes', posted: 'https://x#1' } }), false);
+  assert.strictEqual(autopilot.waitsOnMerge({ ...on, verdict: null }), false);
+});
+
 test('Autopilot looks at PRs in the Board order of their tickets, the ones owed a Dev first', () => {
   const t = (id, extra) => Object.assign({ id, status: 'started', priority: 'normal', rank: 0 }, extra);
   const tickets = [t('1', { rank: 3 }), t('2', { rank: 1 }), t('3', { priority: 'high', rank: 9 })];

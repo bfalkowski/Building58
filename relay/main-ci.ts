@@ -17,7 +17,7 @@
 // Only red holds anything back: Needs you shows it with the failed run's link (relay/needs-you-plan.ts), the
 // Lead's Floor shows it (relay/floor.ts), and Autopilot merges into that base branch only the fix of the red, which it also starts first (relay/autopilot.ts, relay/main-red.ts). It still starts other tickets.
 // Below half the hour's calls it asks spacing() times less often, and under 100 calls it does not ask, and keeps the
-// last answer (relay/gh.ts). It also keeps whether each finished run in that answer passed (runOf), for the wake condition of a parked ticket (relay/wake.ts). A run that is still going changes nothing, so main stays red until a run passes.
+// last answer (relay/gh.ts). When two workflows fail on one push (Audit and CI, ticket 2480), redOf names the newest failed run, as before, and failedOf names each failed run, which relay/main-red.ts looks at, so a failed CI run is rerun once while Audit is also red. It also keeps whether each finished run in that answer passed (runOf), for the wake condition of a parked ticket (relay/wake.ts). A run that is still going changes nothing, so main stays red until a run passes.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -41,9 +41,11 @@ function stateOf(runs) {
     .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   for (const r of done) if (!newest.has(r.workflowName || '')) newest.set(r.workflowName || '', r);
   if (!newest.size) return { state: 'none' };
-  const failed = [...newest.values()].find((r) => classifyWord(r.conclusion) === 'fail');
+  const failing = [...newest.values()].filter((r) => classifyWord(r.conclusion) === 'fail');
+  const failed = failing[0];
   if (!failed) return { state: 'green', at: new Date(Math.max(...[...newest.values()].map((r) => Date.parse(r.createdAt) || 0)) || Date.now()).toISOString() };
-  return { state: 'red', run: { at: oneLine(failed.createdAt, 40), workflow: oneLine(failed.workflowName, 80) || 'CI', sha: oneLine(failed.headSha, 64), url: oneLine(failed.url, 300), conclusion: oneLine(failed.conclusion, 40).toLowerCase() } };
+  const shape = (r) => ({ at: oneLine(r.createdAt, 40), workflow: oneLine(r.workflowName, 80) || 'CI', sha: oneLine(r.headSha, 64), url: oneLine(r.url, 300), conclusion: oneLine(r.conclusion, 40).toLowerCase() });
+  return { state: 'red', run: shape(failed), runs: failing.map(shape) };
 }
 
 const RUNS_KEPT = 500;
@@ -151,6 +153,16 @@ function redOf(channel) {
   return out;
 }
 
+function failedOf(channel) {
+  if (!on()) return [];
+  const out = [];
+  for (const key of reposOf(channel).keys()) {
+    const s = seen.get(key);
+    if (s && s.state === 'red') for (const run of s.runs || [s.run]) out.push({ repo: s.repo, name: path.basename(s.repo), branch: s.branch, run });
+  }
+  return out;
+}
+
 const latest = (repo, branch) => seen.get(keyOf(repo, branch)) || null;
 
-export { stateOf, settle, check, poll, redOf, latest, runOf, remember };
+export { stateOf, settle, check, poll, redOf, failedOf, latest, runOf, remember };
