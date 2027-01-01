@@ -6,7 +6,7 @@
 //
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
-//   main-fix, in place of the plain main line for the same run.
+//   main-fix, in place of the plain main line for the same run. A main-fix item carries pr when the fix PR waits only on the person's merge (ticket 2480), which the push rows read.
 //   severityOf(kind) -> 'high', 'normal' or 'low'. SEVERITY names the kinds that are high (relay/needs-alert.ts pushes those when left
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too

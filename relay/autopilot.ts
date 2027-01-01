@@ -61,6 +61,7 @@
 //      commits after a merge review it reads the PR again (headMoved), and waits for the next look when the head moved. A read that fails does not hold the hand-over back.
 //   1b. A verdict saved after its review was posted is linked at once (giveVerdict). A verdict still unposted after 5 minutes
 //      (RELAY_AUTOPILOT_LATE_MS), in a room where Autopilot is on and on a PR whose task is not done, is looked for on GitHub every 3 minutes and linked when its review is there (findPost).
+//   1c2. mergeWaitOf(channel, task) is the PR of a task that waits only on the person's merge (handed over for a protected file, posted merge verdict, not merged). The swarm (relay/swarm.ts) starts no Dev on a ticket while one exists, and relay/main-red.ts shows it on Needs you (ticket 2480). begin hands it to main-red.ts.
 //   1d. Before it starts a ticket it runs the start check (relay/start-check.ts): git identity set and the remote answering git ls-remote. A failed check starts nothing, its idle line names the check, and Needs you shows one item for it.
 //   1c. While the newest push run on a PR's base failed (relay/main-ci.ts), it merges there only a PR whose ticket fixes the red (relay/main-red-plan.ts
 //      fixes), or a PR whose checks all started after the red run started and all passed. Any other PR with a merge verdict waits, and its line says
