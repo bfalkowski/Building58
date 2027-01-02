@@ -29,6 +29,7 @@ import * as api from './api-schemas.ts';
 import * as store from './store.ts';
 import * as state from './state.ts';
 import * as backup from './backup.ts';
+import * as buildingBeacon from './building-beacon.ts';
 import * as storeHealth from './store-health.ts';
 import { databaseUrl } from './store-start.ts';
 import * as websocket from './websocket.ts';
@@ -528,6 +529,7 @@ server.listen(PORT, HOST, async () => {
     office.quietRoom.begin();
     office.epics.begin();
     office.storeHealth.begin();
+    buildingBeacon.begin({ key: KEY, items: () => office.needsYou.itemsOf(LEAD_CHANNEL, Date.now()).shown });
     office.awake.begin({ log });
     hooksOpen = true;
     try { const n = hook.dropStaleHooks(); if (n) log('Took ' + n + ' stale office-hook.js hooks out of the global Claude settings.'); } catch (e) { log('Could not clean the global hook settings: ' + e.message); }
@@ -545,7 +547,7 @@ server.listen(PORT, HOST, async () => {
   });
 
 const stopAll = () => { if (office) { office.awake.release(); office.terminal.close(); } };
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); if (!await store.flushWithin(store.inUse(), 5000)) console.error('The store did not finish its writes (in 5 seconds, or it failed), so the worker exits without them.'); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, async () => { (await import('./room-health.ts')).stopping(); stopAll(); const told = buildingBeacon.close(); if (!await store.flushWithin(store.inUse(), 5000)) console.error('The store did not finish its writes (in 5 seconds, or it failed), so the worker exits without them.'); await told; process.exit(0); });
 process.on('exit', stopAll);
 const supervisor = process.ppid;
-setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); process.exit(0); } }, 2000).unref();
+setInterval(() => { if (process.ppid !== supervisor) { log('The supervisor is gone, so the relay stops.'); stopAll(); buildingBeacon.close().then(() => process.exit(0)); } }, 2000).unref();
