@@ -5,6 +5,7 @@
 //   with commas and no spaces; the relay refuses an id no ticket has, and a PM's body without its four parts)
 //   bun relay/ticket.ts create "Decide the layout" --shapes T-7,T-9 --body - <<'EOF'
 //   (a design ticket: while it is open, Autopilot and the Lead start none of the tickets it shapes, which must be in Triage)
+//   bun relay/ticket.ts create "Title" --parent ID --body - <<'EOF'   (or --no-parent-why "one line"; the person and the standing PM only. ID is a container ticket or a Jira epic key. While Jira holds the tickets a create needs one of them)
 //   bun relay/ticket.ts create "Title" --kind docs --body - <<'EOF'
 //   (kind is docs, tests, bug, feature, or one the person added; ticket.ts kinds lists them. A PM gives one on every ticket it files; other callers may leave it out)
 //   (a Dev must give --priority and --kind. A real bug or jam risk is its own ticket, priority normal or high, kind bug or jam. All other follow-ups of a PR are a note on the one
@@ -185,6 +186,8 @@ function flags(args) {
     else if (args[i] === '--key') out.key = args[++i];
     else if (args[i] === '--checked') out.checked = true;
     else if (args[i] === '--kind') out.kind = args[++i];
+    else if (args[i] === '--parent') out.parent = args[++i];
+    else if (args[i] === '--no-parent-why') out.noParentWhy = args[++i];
     else if (args[i] === '--label') out.labels = String(args[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (args[i] === '--blocked-by' || args[i] === '--shapes') {
       const flag = args[i], words = [String(args[++i] || '')];
@@ -309,7 +312,7 @@ async function main() {
     const f = flags(args);
     if (f.spaced) { console.error(f.spaced + ' Nothing was filed.'); return 1; }
     if (!(await readBody(f))) return 1;
-    const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels }) })).json();
+    const r = await (await fetch(URL_, { method: 'POST', headers, body: JSON.stringify({ title: f.rest.join(' '), body: f.body, priority: f.priority, blockedBy: f.blockedBy, shapes: f.shapes, kind: f.kind, labels: f.labels, parent: f.parent, noParentWhy: f.noParentWhy }) })).json();
     if (!r.ok) { console.error(r.message); return 1; }
     if (r.proposed) { console.log(r.message); return 0; }
     if (r.noted) console.log('Not filed: ' + (r.why === 'same-task' ? 'your task already has a ticket, so your text is a note on it.' : r.why === 'close-match' ? 'an open ticket is a close match, so your text is a note on it.' : 'that part already has a ticket, so your text is a note on it.'));

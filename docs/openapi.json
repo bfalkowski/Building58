@@ -6008,7 +6008,7 @@
           "Tickets"
         ],
         "summary": "Create ticket",
-        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy and shapes. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and from a Dev, a title Follow-ups, Follow-ups of PR 12, Constitution catch-up or CLAUDE.md and constitution updates files the standing ticket Follow-ups or Constitution catch-up when none is open in that repo, and gets 409 standing_exists with ticket, the id of the open one, when it is (see Filing). A Dev's ticket whose title or body says part N of ID, while another ticket that is not done or rejected names the same part, is not filed: its text becomes a note on that ticket, and the answer is that ticket with duplicate: true and noted: true, or 409 notes_full when that ticket keeps 30 notes. A session with a task (a Dev's task, or the PR a reviewer reviews) files one ticket for it: a second becomes a note on the first, unless that was rejected. A session's ticket that names the same files as an open ticket (Triage, Ready or started) of its repo with a close title, or has a very close title, becomes a note on that ticket too. The answer for both is that ticket with duplicate: true, noted: true, notedOn, the id, and why, same-task or close-match, and the relay writes a filed-as-note jam by the relay. The person's tickets and the PM's, the relay's, the Lead's, the COO's and the security officer's are never turned into notes. A ticket a Dev, reviewer, PM or manager files gets the label dev, reviewer, pm or manager. A session's ticket gets 429 triage_full when Triage holds 100 (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
+        "description": "File a ticket. The body needs a title, and can have body, priority, repo, kind, labels, blockedBy, shapes, parent and noParentWhy. parent (a container ticket of the room, or a Jira epic key KEY-N, not the ticket) and noParentWhy (one line) are set only by the person and the standing PM: any other session's token gets 403. While Jira is the store or the mirror, a create by the person or the PM with neither gets 400 no_parent; with GitHub as the only store the rule does not apply; a bad parent is 400 bad_parent and a bad reason 400 bad_no_parent_why. The answer has the new ticket. The relay takes zero-width characters and bidi controls out of the title and body, here, in an edit and when it reads an issue from GitHub, so none reaches a brief. A ticket of kind jam is filed at high priority, first among the high ones, whatever priority says (Kind). When the same repo already has an open ticket with the same title, the answer is that ticket, with duplicate: true, and nothing new is filed. For a session's token, a rejected ticket counts too. A Dev's token must send priority and kind: without them the answer is 400 bad_priority or bad_kind, naming the allowed values. A title Follow-ups of PR 12 from a Dev must be priority low, and from a Dev, a title Follow-ups, Follow-ups of PR 12, Constitution catch-up or CLAUDE.md and constitution updates files the standing ticket Follow-ups or Constitution catch-up when none is open in that repo, and gets 409 standing_exists with ticket, the id of the open one, when it is (see Filing). A Dev's ticket whose title or body says part N of ID, while another ticket that is not done or rejected names the same part, is not filed: its text becomes a note on that ticket, and the answer is that ticket with duplicate: true and noted: true, or 409 notes_full when that ticket keeps 30 notes. A session with a task (a Dev's task, or the PR a reviewer reviews) files one ticket for it: a second becomes a note on the first, unless that was rejected. A session's ticket that names the same files as an open ticket (Triage, Ready or started) of its repo with a close title, or has a very close title, becomes a note on that ticket too. The answer for both is that ticket with duplicate: true, noted: true, notedOn, the id, and why, same-task or close-match, and the relay writes a filed-as-note jam by the relay. The person's tickets and the PM's, the relay's, the Lead's, the COO's and the security officer's are never turned into notes. A ticket a Dev, reviewer, PM or manager files gets the label dev, reviewer, pm or manager. A session's ticket gets 429 triage_full when Triage holds 100 (see Filing). A session's ticket names the repo of the folder it works in. When that repo is not the room's own and the room has no ticket for it, the ticket is still filed, and the answer has a warning that names the repo, which ticket.ts create prints.\n\nTokens: the relay key, and the token of any session. A route a token reaches can still refuse it, as the description says.",
         "operationId": "createTicket",
         "x-tokens": [
           "any session"
@@ -6229,7 +6229,7 @@
           "Tickets"
         ],
         "summary": "Edit ticket",
-        "description": "With wake (the person only), a parked ticket gets its wake condition set, changed, or cleared with null; 409 not_parked for any other ticket. Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; base, another local branch to start from; and repo (the person only), the git repo folder of a Triage or Ready ticket, so a ticket with no repo can start (400 bad_repo for a folder that is no git repo). A Triage or Ready ticket with no repo has heldBack \"This ticket has no repo, so nothing can start it.\", which the Board shows. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
+        "description": "With wake (the person only), a parked ticket gets its wake condition set, changed, or cleared with null; 409 not_parked for any other ticket. Changes any of a ticket's fields, saved together, or none when one is refused: title (1 to 80 characters) and body (up to 8000) of a Triage or Ready ticket; priority, high, normal or low, which puts it last in that priority; kind, a word, or \"\" to take it away (Kind); labels, up to 5, at any status, the list replacing the one there (Labels); mark, \"hold\" or null to clear it (On hold and design tickets); \"replaced\" is refused with bad_mark, since replaced is a rejection; shapes, the tickets this design ticket shapes, while it is in Triage, Ready or Started; base, another local branch to start from; and repo (the person only), the git repo folder of a Triage or Ready ticket, so a ticket with no repo can start (400 bad_repo for a folder that is no git repo). A Triage or Ready ticket with no repo has heldBack \"This ticket has no repo, so nothing can start it.\", which the Board shows. Each field keeps its own error code, such as bad_title, bad_priority, bad_kind, bad_label, bad_mark, bad_shapes, bad_base or no_base. A jam ticket refuses any priority but high with 409 jam_priority, and giving a ticket that kind raises it to high. A field the ticket's state does not allow gets 409 not_ready, or 403 for a session's token, and a title or base another open ticket in the repo has on that branch gets 409 duplicate. For the PM and the Lead, a ticket you rejected counts too, as in filing. Only the fields that differ are written: the answer's edited lists them, and has unchanged when none do. holdReason (one line, up to 200 characters) and holdUntil (a day after today, YYYY-MM-DD) go with mark \"hold\": a hold with neither gets \"No reason given.\" and a day 7 days on, and on a ticket already on hold they change the reason or move the day (a bad one is 400 bad_hold_reason or bad_hold_until, and on a ticket not on hold 409 not_on_hold); container, true or false, marks an epic that is never work and never starts (bad_container). Clearing a hold takes holdReason and holdUntil away. The PM and the Lead send only title, body and priority, and priority only while you let them set the order (The PM sets the order, The Lead sets priority); anything else gets 403, except that the standing PM may send kind alone, with why, while PM trust is Close and merge, for a known kind other than jam on a Triage ticket with no kind (403 for any other ticket or a kind already set; the relay notes it on the ticket, and the person approves a ticket whose kind the PM set), and that the standing PM may send mark null with why, alone, after the hold's holdUntil day (403 before it, or when the hold has no day), and the note says why. Any other session's token gets 403. parent and noParentWhy (the person and the standing PM, on a Triage or Ready ticket, null clears one) set the ticket's parent, a container of the room or a Jira epic key KEY-N that is not the ticket (400 bad_parent), and the reason it has none (400 bad_no_parent_why); any other session's token gets 403, another status 409 not_ready (403 for a session), and while Jira is the store or the mirror clearing the last of the two on a ticket that is no container is 400 no_parent. See Editing a ticket.\n\nTokens: the relay key, and the token of a PM, the Lead. A route a token reaches can still refuse it, as the description says.",
         "operationId": "editTicket",
         "x-tokens": [
           "a PM",
@@ -7319,6 +7319,20 @@
             ],
             "description": "True for an epic that holds other tickets: it is never work and nothing starts it."
           },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id of the container ticket or the Jira epic key (KEY-N) the ticket belongs to."
+          },
+          "noParentWhy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One line: why the ticket has no parent."
+          },
           "likely": {
             "type": "array",
             "items": {
@@ -7555,6 +7569,16 @@
                 "number"
               ]
             }
+          },
+          "parent": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The person or the standing PM: a container ticket of the room or a Jira epic key KEY-N."
+          },
+          "noParentWhy": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The person or the standing PM: one line, why the ticket has no parent."
           }
         },
         "required": [
@@ -7824,6 +7848,22 @@
               "null"
             ],
             "description": "The person only. true marks an epic that holds other tickets and is never started."
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "The person or the standing PM, on a Triage or Ready ticket: a container ticket of the room or a Jira epic key KEY-N, not the ticket itself. null clears it."
+          },
+          "noParentWhy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The person or the standing PM, on a Triage or Ready ticket: one line. null clears it."
           },
           "why": {
             "type": "string",
