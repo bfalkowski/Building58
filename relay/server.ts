@@ -17,7 +17,10 @@ if (!process.versions.bun) {
     if ('error' in checked) {
       console.error('Jira ticket store: ' + checked.error + (checked.down ? ' The room starts anyway and keeps writes until Jira answers.' : ''));
       if (!checked.down) process.exit(1);
-    } else if ('note' in checked) console.log('Jira ticket store: ' + checked.note);
+    } else {
+      if ('note' in checked) console.log('Jira ticket store: ' + checked.note);
+      if ('board' in checked && checked.board) Object.assign(process.env, { RELAY_JIRA_BOARD: String(checked.board.id), RELAY_JIRA_BOARD_SPRINTS: checked.board.sprints ? '1' : '' });
+    }
   }
   await import('./worker.ts');
 }
