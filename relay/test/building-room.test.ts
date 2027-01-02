@@ -22,7 +22,8 @@ test('Settings holds the room id with the setting off and no send made, the same
   assert.match(first.value, /^[0-9a-f]{32}$/);
   assert.strictEqual(first.warning, '');
   assert.strictEqual((await row()).value, first.value);
-  assert.strictEqual((await R.call('POST', '/settings', { values: { buildingRoom: OTHER } })).status, 400);
+  const write = await R.call('POST', '/settings', { values: { buildingRoom: OTHER } });
+  assert.deepStrictEqual([write.status, write.body.message], [400, 'Room id is read only.']);
   assert.strictEqual((await row()).value, first.value);
 
   await R.call('POST', '/settings', { values: { buildingUrl: 'https://page.example.com/rooms/' + OTHER + '/state' } });

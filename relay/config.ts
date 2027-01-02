@@ -324,6 +324,7 @@ function set(body) {
   for (const [k, v] of Object.entries(values)) {
     const s = BY_NAME.get(k);
     if (!s) return [400, { ok: false, error: 'unknown_setting', message: 'There is no setting ' + String(k).slice(0, 40) + '.' }];
+    if (s.kind === 'info') return [400, { ok: false, error: 'bad_value', message: s.label + ' is read only.' }];
     if (s.check && !valid(s, v)) return [400, { ok: false, error: 'bad_value', message: s.label + ' ' + s.rule }];
     const unknown = s.known ? s.known(v) : null;
     if (unknown) return [400, { ok: false, error: 'bad_value', message: s.label + ' ' + unknown + '.' }];
