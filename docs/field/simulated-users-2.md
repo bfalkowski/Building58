@@ -72,12 +72,12 @@ Not findings, but checked by B and C: `mutation_leave_out: [StringLiteral]` gave
 
 - Real and new: **0**. Bar: at least 1. **Not met.** The one real finding (row 1) is the known defect, which Exhibit had already filed.
 - Real (new and known): **1** of 4 findings with a source, 25%. Bar: at least half. **Not met.** 3 of 4 were wrong.
-- The known defect (issue 494): **found, by all three sessions.** Each one met it within its first 10 commands.
+- The known defect (issue 494): **found, by all three sessions.** Each met it on its first check run.
 
 ## What the runs showed
 
 - The answer is **no**, by the bar as written. Both numbers fail.
-- The known defect was found by all three users, and each said which spec line it broke. This is the most useful result: a user that follows the README into a repo with `bun:test` meets the defect at once, and the defect had passed the tests and the reviews of Exhibit until a bench found it. A check of the room's own output with the same three sessions would have found it on the day the mutation step shipped.
+- The known defect was found by all three users, and each said which spec line it broke. This is the most useful result: a user that follows the README into a repo with `bun:test` meets the defect at once, and the defect had passed the tests and the reviews of Exhibit until a bench found it.
 - The noise went down, and the number of findings went down with it. Spike 1 gave 19 unique findings, this spike 4. The spec and the source rule removed the README gaps and the designs taken for faults (spike 1 rows 4 to 6, 8, 9, 11, 16 to 19), as expected.
 - The rule "name the page and line" also dropped two real faults, `--help` and the untracked `.exhibit/`, because no page says what should happen. A fault in a behavior that the documents do not describe cannot pass this rule. Such a fault is what a user feels first.
 - Three of the four findings are one cause. The share of real findings is a poor measure when one defect gives many reports: row 1 made rows 2 to 4 look like faults. Counting by cause, it is 1 real of 1 cause at the top, and the rest are follow-on reports or a user mistake (row 2, the setting most likely not committed on the base).
