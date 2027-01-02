@@ -178,6 +178,31 @@ services:
       - inside
       - outside
 
+  # The sign-in tunnel (docs/manual/on-a-server.md), started only by ./setup.sh on a yes: docker compose --profile tunnel up -d.
+  # It dials out to Cloudflare, so the server opens no port, and reaches the room's page through the front, at front:8800 (set that
+  # as the tunnel's public hostname service in Cloudflare). The relay checks the Access sign-in itself (relay/cf-access.ts).
+  # Its token is TUNNEL_TOKEN in .tunnel.env, read here and by no other service, so the room's env_file (.env) never holds it.
+  # The image is pinned by version and digest (article 9: the tunnel carries every request to the room, so a moved tag must change
+  # nothing). To move it: docker pull cloudflare/cloudflared:<version>, then docker image inspect --format '{{json .RepoDigests}}'.
+  tunnel:
+    image: cloudflare/cloudflared:2025.11.1@sha256:89ee50efb1e9cb2ae30281a8a404fed95eb8f02f0a972617526f8c5b417acae2
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - path: .tunnel.env
+        required: false
+    user: nonroot
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    pids_limit: 256
+    restart: unless-stopped
+    depends_on:
+      - front
+    networks:
+      - outside
+
 networks:
   # Internal: Docker gives it no route to the host's network, so a container on it reaches only the others on it.
   inside:
