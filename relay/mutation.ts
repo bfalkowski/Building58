@@ -47,6 +47,7 @@ const TESTS: Record<string, string[]> = {
   'main-red-plan': ['main-red'],
   'manager-jams-plan': ['manager-jams'],
   'manager-retro-plan': ['manager-retro'],
+  'monitor-plan': ['monitor'],
   'moves-outcome-plan': ['moves-outcome'],
   'pause-months-plan': ['pause-months'],
   'ready-plan': ['ready'],
