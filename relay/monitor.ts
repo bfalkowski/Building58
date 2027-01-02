@@ -10,11 +10,13 @@
 // with a Monitor line for the person, so Approve Triage tickets by itself and The PM may approve never move it.
 // When the kept share falls under the floor (monitorFloor, once monitorLeast tickets are 14 days old) the look turns the
 // switch off (turnOff) and needsOf() gives Needs you one item, kind monitor, for as long as the switch stays off.
+// While the switch is on and issues wait past the daily limit (waiting in the store), needsOf() also gives one low item, kind monitor-waiting, with the count; its id holds the UTC day, so it comes once a day.
 import * as tickets from './tickets.ts';
 import * as config from './config.ts';
 import * as gh from './gh.ts';
 import * as run from './monitor-run.ts';
-import { stoppedOf, FILE } from './monitor-store.ts';
+import * as plan from './monitor-plan.ts';
+import { stoppedOf, waitingOf, FILE } from './monitor-store.ts';
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 
@@ -54,7 +56,12 @@ const live = {
 
 const tick = (channel, now, deps?) => run.tick(channel, now, deps || live);
 
-const needsOf = (channel) => { const s = stoppedOf(channel); return s && !config.get('monitor') ? [{ id: 'monitor ' + s.at, line: s.line }] : []; };
+function needsOf(channel, now = Date.now()) {
+  const s = stoppedOf(channel);
+  if (s && !config.get('monitor')) return [{ id: 'monitor ' + s.at, line: s.line }];
+  const n = config.get('monitor') ? waitingOf(channel) : 0;
+  return n > 0 ? [{ kind: 'monitor-waiting', id: 'monitor-waiting ' + new Date(now).toISOString().slice(0, 10), line: n + (n === 1 ? ' issue waits' : ' issues wait') + ' for the monitor\'s limit of ' + plan.PER_DAY + ' tickets a day. They are filed on the next looks, none is dropped.' }] : [];
+}
 
 function start(channel) {
   let going = false;

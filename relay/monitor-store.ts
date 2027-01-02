@@ -5,6 +5,7 @@
 // stopped: set when the kept share fell under the floor and the monitor turned itself off, with the time and the words
 // for Needs you. Tickets filed before that time are not counted again. This file loads only the state folder and the
 // store, so a test of the loop (relay/monitor-run.ts) does not load the tickets or Needs you.
+// waitingOf(channel) adds the waiting counts of every repo, for the low Needs you line of relay/monitor.ts needsOf.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { claim } from './lockfile.ts';
@@ -15,6 +16,7 @@ const store = ownsFile ? files.load(FILE, { repos: {}, stopped: {} }, (v) => fil
 store.stopped = store.stopped || {};
 const reposOf = (channel) => store.repos[channel] || (store.repos[channel] = {});
 const repoOf = (channel, repo) => { const r = reposOf(channel); return r[repo] || (r[repo] = { firstLook: null, looks: 0, seen: 0, filed: 0, waiting: 0, issues: {} }); };
+const waitingOf = (channel): number => Object.values(reposOf(channel)).reduce((n: number, r: any) => n + (Number(r.waiting) || 0), 0) as number;
 const stoppedOf = (channel) => store.stopped[channel] || null;
 const stop = (channel, at, line) => { store.stopped[channel] = { at, line }; };
 function save() {
@@ -22,4 +24,4 @@ function save() {
   try { files.save(FILE, store); } catch (e) { console.error('Could not save the monitor to ' + FILE + ': ' + e.message); }
 }
 
-export { repoOf, stoppedOf, stop, save, FILE };
+export { repoOf, waitingOf, stoppedOf, stop, save, FILE };
