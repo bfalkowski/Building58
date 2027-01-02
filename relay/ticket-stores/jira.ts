@@ -17,6 +17,10 @@
 //   RELAY_JIRA_ISSUE_TYPE  the type of an issue the room files when its kind has no type of its own, or the project lacks that type (Task)
 //   RELAY_JIRA_JAM_TYPE    the issue type, or else the label, of a ticket of kind jam (none: a jam gets the default type)
 //   The type of each kind (bug Bug, feature Story, docs and tests Task, a container ticket Epic) is read from the project's types: relay/jira-types.ts.
+//   RELAY_JIRA_BOARD    the id of the project's board, set by relay/server.ts when the start check finds the Backlog or Sprints feature on (open()'s board: { id, sprints }), and RELAY_JIRA_BOARD_SPRINTS=1
+//                       when Sprints is on. With it, create puts the new issue on the board after it is written: with Sprints into the active sprint (POST /rest/agile/1.0/sprint/ID/issue), else (Backlog only,
+//                       or no active sprint) out of the backlog to the board's first column (POST /rest/agile/1.0/board/ID/issue). A refusal (a 4xx) is logged and the ticket is still created; a Jira that
+//                       does not answer fails the create as any other write of it, so the mirror's queue makes it again. With no board set no request is made. It never makes a sprint.
 //   RELAY_JIRA_CACHE_MS (10 seconds) and RELAY_JIRA_FULL_READ_MS (5 minutes), as for the GitHub store.
 //
 // changes(project, since) is the reader of what changed in Jira since the last look (relay/jira-changes.ts), and account(project)
@@ -300,6 +304,8 @@ function open(options?) {
   const START_FIELD = pick(o.startField, 'RELAY_JIRA_START_FIELD') || 'Start date';
   const TYPE = pick(o.issueType, 'RELAY_JIRA_ISSUE_TYPE') || 'Task', JAM = pick(o.jamType, 'RELAY_JIRA_JAM_TYPE');
   const msOf = (v, env, def) => { const n = Number(v !== undefined ? v : process.env[env] || def); return Number.isFinite(n) && n >= 0 ? n : def; };
+  const BOARD = Number(o.board !== undefined ? o.board && o.board.id : process.env.RELAY_JIRA_BOARD) || 0;
+  const BOARD_SPRINTS = o.board !== undefined ? !!(o.board && o.board.sprints) : process.env.RELAY_JIRA_BOARD_SPRINTS === '1';
   const TTL = msOf(o.cacheMs, 'RELAY_JIRA_CACHE_MS', 10000), FULL_EVERY = msOf(o.fullReadMs, 'RELAY_JIRA_FULL_READ_MS', 5 * 60 * 1000);
   const clock = o.now || Date.now;
   const TIMEOUT = msOf(o.timeoutMs, 'RELAY_JIRA_TIMEOUT_MS', 30000) || 30000;
@@ -340,7 +346,7 @@ function open(options?) {
       let res;
       try {
         const headers: Record<string, string> = { authorization: auth, accept: 'application/json', ...(form ? { 'x-atlassian-token': 'no-check' } : { 'content-type': 'application/json' }) };
-        res = await doFetch(url + '/rest/api/3' + path, { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)), signal: AbortSignal.timeout(TIMEOUT) });
+        res = await doFetch(url + (path.startsWith('/rest/') ? '' : '/rest/api/3') + path, { method, headers, body: form || (body === undefined ? undefined : JSON.stringify(body)), signal: AbortSignal.timeout(TIMEOUT) });
       } catch (e) {
         throw Object.assign(new Error('Jira did not answer ' + method + ' ' + path.split('?')[0] + ': ' + oneLine(e && e.message, 200)), { down: true });
       }
@@ -509,6 +515,15 @@ function open(options?) {
       return false;
     }
   };
+  async function onBoard(key) {
+    const agile = '/rest/agile/1.0';
+    if (BOARD_SPRINTS) {
+      const sprints = await call('GET', agile + '/board/' + BOARD + '/sprint?state=active');
+      const active = sprints && Array.isArray(sprints.values) ? sprints.values.find((x) => x && Number.isInteger(x.id)) : null;
+      if (active) return call('POST', agile + '/sprint/' + active.id + '/issue', { issues: [key] });
+    }
+    return call('POST', agile + '/board/' + BOARD + '/issue', { issues: [key] });
+  }
   const parentKeyOf = (project, ticket) => {
     if (typeof ticket.partParent === 'string' && ISSUE.test(ticket.partParent)) return ticket.partParent;
     if (self.owns) return null;
@@ -736,7 +751,9 @@ function open(options?) {
       const made = await (sub ? call('POST', '/issue', fieldsOf(sub.type, sub.parent)).catch((e) => { if (e && e.status === 400) return again(); throw e; }) : again());
       try {
         const issue = await readOne(made.key);
-        return await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
+        const written = await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
+        if (BOARD) await tolerate('the place of ' + made.key + ' on the board', () => onBoard(made.key));
+        return written;
       } catch (e) {
         const gone = await call('DELETE', '/issue/' + made.key).then(() => true, () => false);
         throw gone || !e || typeof e !== 'object' ? e : Object.assign(e, { made: made.key });

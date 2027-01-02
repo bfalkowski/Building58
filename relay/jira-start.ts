@@ -9,6 +9,8 @@
 //                          RELAY_JIRA_STATUS_MAP over the default map of relay/ticket-stores/jira.ts). The first thing wrong is the answer.
 //                          The note also names the issue types of relay/jira-types.ts (Bug, Story, Epic) the project lacks, and the link types ("is blocked by", "duplicates", "relates to") and the parent for a part that relay/jira-relations.ts needs and the project lacks (GET /issueLinkType); it never stops the start.
 //                          The same note names, in one line, the date field Start date (RELAY_JIRA_START_FIELD) and time tracking (GET /configuration, which a login without the admin right cannot read: it counts as off), the priority High, the resolution Won't Do, the components relay, office, shared, docs and deploy, and the fields the settings RELAY_JIRA_FIELD_* and RELAY_JIRA_AGENT_FIELD name that the project lacks (relay/jira-facts.ts).
+//                          The board: with Jira Software, GET /rest/agile/1.0/board?projectKeyOrId=KEY and its /features. With Backlog or Sprints on, the note says so and the answer holds board: { id, sprints },
+//                          which relay/server.ts puts in RELAY_JIRA_BOARD and RELAY_JIRA_BOARD_SPRINTS so the store puts each new issue on the board (ticket 2505, part 9). A board that cannot be read counts as no board.
 // Tests: relay/test/jira-start.test.ts, with relay/test/fake-jira.ts.
 import { oneLine } from './clean.ts';
 import { readJira, redactJira } from './jira-settings.ts';
@@ -32,8 +34,9 @@ async function check(env, doFetch: typeof fetch = fetch) {
     for (const [k, v] of Object.entries(given)) if (!KEYS.includes(k) || typeof v !== 'string' || !v) return line('RELAY_JIRA_STATUS_MAP: ' + k + ' is not a room status (' + KEYS.join(', ') + ') with a Jira status name.');
   }
   const get = async (path) => {
+    const base = path.startsWith('/rest/') ? '' : '/rest/api/3';
     try {
-      return await doFetch(s.url + '/rest/api/3' + path, { redirect: 'manual', headers: { authorization: 'Basic ' + Buffer.from(s.user + ':' + s.token).toString('base64'), accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+      return await doFetch(s.url + base + path, { redirect: 'manual', headers: { authorization: 'Basic ' + Buffer.from(s.user + ':' + s.token).toString('base64'), accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
     } catch (err) { return { failed: oneLine(err && err.message, 120) }; }
   };
   const me = await get('/myself');
@@ -77,8 +80,20 @@ async function check(env, doFetch: typeof fetch = fetch) {
   const perms = await get('/mypermissions?projectKey=' + s.project + '&permissions=CREATE_ATTACHMENTS');
   const granted = !('failed' in perms) && perms.ok ? await perms.json().catch(() => null) : null;
   if (granted && granted.permissions && granted.permissions.CREATE_ATTACHMENTS && granted.permissions.CREATE_ATTACHMENTS.havePermission === false) lackingFacts.push('permission to attach files');
-  const note = [lackingLine(resolve(given, names).lacking), typesLine(lackingTypes(typeNames), String(e.RELAY_JIRA_ISSUE_TYPE || '').trim() || 'Task'), relationsLine(lackingRelations(linkTypes, typeNames)), factsLine(lackingFacts)].filter(Boolean).join(' ');
-  return note ? { ok: true as const, note } : { ok: true as const };
+  let board: { id: number; sprints: boolean; backlog: boolean } | null = null;
+  const boards = await get('/rest/agile/1.0/board?projectKeyOrId=' + s.project);
+  const first = !('failed' in boards) && boards.ok ? await boards.json().catch(() => null) : null;
+  const boardId = first && Array.isArray(first.values) && first.values[0] ? Number(first.values[0].id) : 0;
+  if (boardId) {
+    const feats = await get('/rest/agile/1.0/board/' + boardId + '/features');
+    const fj = !('failed' in feats) && feats.ok ? await feats.json().catch(() => null) : null;
+    const on = (name) => !!(fj && Array.isArray(fj.features) && fj.features.some((x) => x && String(x.feature).toUpperCase() === name && String(x.state).toUpperCase() === 'ENABLED'));
+    const backlog = on('BACKLOG'), sprints = on('SPRINTS');
+    if (backlog || sprints) board = { id: boardId, sprints, backlog };
+  }
+  const boardNote = board ? 'The board of ' + s.project + ' has ' + [board.backlog && 'Backlog', board.sprints && 'Sprints'].filter(Boolean).join(' and ') + ' on, so the room puts each new issue on the board: into the active sprint, else the first column.' : '';
+  const note = [lackingLine(resolve(given, names).lacking), typesLine(lackingTypes(typeNames), String(e.RELAY_JIRA_ISSUE_TYPE || '').trim() || 'Task'), relationsLine(lackingRelations(linkTypes, typeNames)), factsLine(lackingFacts), boardNote].filter(Boolean).join(' ');
+  return { ok: true as const, ...(note ? { note } : {}), ...(board ? { board: { id: board.id, sprints: board.sprints } } : {}) };
 }
 
 export { check, isJira };

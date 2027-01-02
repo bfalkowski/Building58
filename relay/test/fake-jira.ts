@@ -12,6 +12,7 @@
 // GET /priority answers 403 with options.refusePriorityList, else options.priorities (Highest, High, Medium, Low and Lowest by default), GET /project/KEY/components and /versions options.components and options.versions (none by default); a PUT keeps fields.priority, components and fixVersions (names), and answers 400 for any PUT that holds a key of options.refuseFields.
 // POST /issue/KEY/attachments keeps { filename, content } in issue.attachments (a 400 when options.refuseAttachments; a call with no X-Atlassian-Token: no-check is a 400), and GET /mypermissions answers CREATE_ATTACHMENTS.
 // GET /configuration answers { timeTrackingEnabled: options.timeTracking === true } (403 when options.refuseConfiguration); GET and POST /issue/KEY/worklog keep { timeSpentSeconds, started, comment } in issue.worklogs (a POST is a 400 when time tracking is off or when options.refuseWorklog).
+// options.board turns on a Jira Software board of the project: { id (7 by default), backlog, sprints, activeSprint (true by default with sprints), refuseBoard }. GET /rest/agile/1.0/board?projectKeyOrId=KEY, GET /rest/agile/1.0/board/ID/features ({ features: [{ feature, state: ENABLED or DISABLED }] }), GET /rest/agile/1.0/board/ID/sprint?state=active, POST /rest/agile/1.0/sprint/ID/issue and POST /rest/agile/1.0/board/ID/issue ({ issues: [key] }; a 403 with refuseBoard) set issue.sprint and issue.onBoard. With backlog on a new issue has onBoard false, as in Jira. Without options.board the board list is empty.
 // options.clock is the fake's first time in milliseconds (2026-12-28T10:00:00Z by default).
 // options.issueTypes names the project's issue types (Task by default); a POST /issue of another type is a 400, and so is one of a type in options.refuseTypes. options.statuses names the project's statuses (To Do, In Progress and Done by default). A transition may go to any of them.
 // Test hooks on the returned object: limit(n, seconds) answers the next n calls with 429 and Retry-After: seconds;
@@ -65,6 +66,15 @@ function start(options?) {
   async function route(req, res, url, body, raw?: Buffer) {
     const q = url.searchParams, p = url.pathname.replace(/^\/rest\/api\/3/, '');
     let m;
+    const board = o.board || null, boardId = board ? (board.id || 7) : 0;
+    if (req.method === 'GET' && p === '/rest/agile/1.0/board') return send(res, 200, { values: board ? [{ id: boardId, name: 'Board', type: 'scrum' }] : [] });
+    if (req.method === 'GET' && p === '/rest/agile/1.0/board/' + boardId + '/features') return send(res, 200, { features: [{ feature: 'BACKLOG', state: board.backlog ? 'ENABLED' : 'DISABLED' }, { feature: 'SPRINTS', state: board.sprints ? 'ENABLED' : 'DISABLED' }] });
+    if (req.method === 'GET' && p === '/rest/agile/1.0/board/' + boardId + '/sprint') return send(res, 200, { values: board.sprints && board.activeSprint !== false ? [{ id: 3, state: 'active' }] : [] });
+    if (req.method === 'POST' && (m = /^\/rest\/agile\/1\.0\/(sprint|board)\/(\d+)\/issue$/.exec(p)) && board) {
+      if (board.refuseBoard) return send(res, 403, { errorMessages: ['You do not have permission to move issues.'] });
+      for (const k of (body && body.issues) || []) { const i = issues.get(k); if (!i) return send(res, 404, { errorMessages: ['Issue does not exist.'] }); if (m[1] === 'sprint') i.sprint = Number(m[2]); i.onBoard = true; touch(i); }
+      return send(res, 204);
+    }
     if (req.method === 'GET' && p === '/myself') return send(res, 200, { accountId: 'acct-me', emailAddress: user });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)$/.exec(p))) return o.project && m[1] !== o.project ? send(res, 404, { errorMessages: ['No project could be found with key \'' + m[1] + '\'.'] }) : send(res, 200, { key: m[1], name: m[1] });
     if (req.method === 'GET' && (m = /^\/project\/([A-Z][A-Z0-9_]*)\/statuses$/.exec(p))) return send(res, 200, types.map((name, n) => ({ id: String(1 + n), name, statuses })));
@@ -88,7 +98,7 @@ function start(options?) {
       const n = (counts.get(key) || 0) + 1;
       counts.set(key, n);
       const at = stamp();
-      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), status: statuses[0].name, created: at, updated: at, props: {}, comments: [], worklogs: [] as any[], links: [] as any[], assignee: null as string | null, parent: (f.parent && f.parent.key) as string | null, resolution: null as string | null, histories: [] as any[], custom: {} as Record<string, any>, priority: null as string | null, components: [] as string[], fixVersions: [] as string[] };
+      const issue = { n, type, key: key + '-' + n, summary: f.summary, description: f.description || null, labels: (f.labels || []).slice(), onBoard: !(o.board && o.board.backlog), sprint: null as number | null, status: statuses[0].name, created: at, updated: at, props: {}, comments: [], worklogs: [] as any[], links: [] as any[], assignee: null as string | null, parent: (f.parent && f.parent.key) as string | null, resolution: null as string | null, histories: [] as any[], custom: {} as Record<string, any>, priority: null as string | null, components: [] as string[], fixVersions: [] as string[] };
       issues.set(issue.key, issue);
       return send(res, 201, { id: String(n), key: issue.key });
     }
