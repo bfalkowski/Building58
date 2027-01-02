@@ -42,6 +42,7 @@ const PRELOAD = path.join(import.meta.dirname, 'mutation-preload.ts');
 const TESTS: Record<string, string[]> = {
   'acceptance-plan': ['acceptance'],
   'findings-plan': ['findings'],
+  'goal-plan': ['goal'],
   'flake-plan': ['flake-rerun'],
   'health-plan': ['room-health'],
   'incident-plan': ['incidents'],

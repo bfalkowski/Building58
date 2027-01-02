@@ -3,7 +3,7 @@
 // to Ready with the approval the person gives (approvedBy you), marked approvedVia auto, so the Board says "approved by
 // itself" and the history shows it was automatic. refusal() is the one place that says no, and eligible() lists the
 // tickets in Board order (high priority first, then the Board's place, oldest first). It never approves:
-//   a ticket the PM could not approve whatever the kind list says (relay/pm-approve.ts: kind feature, a manager proposal, a
+//   a ticket the PM could not approve whatever the kind list says (relay/pm-approve.ts: kind feature, a manager proposal, a ticket with a Goal line (the executive floor), a
 //   text a session edited, a text that names the constitution, CLAUDE.md, a workflow, settings, trust, permissions or keys, a
 //   proposal that waits), a follow-up part (a title with "part N" and blockers) while a blocker is not done, rejected or set
 //   aside (relay/blockers.ts), a ticket with the hold mark, a standing ticket (Follow-ups, Hand checks, Constitution catch-up),

@@ -2,7 +2,7 @@
 // It takes one of the three desks kept for the Lead, the PM and the manager (relay/terminal.ts), so workers keep six.
 // A start that fails is tried again after RETRY_MS, with a longer wait each time, up to MAX_WAIT_MS.
 // A seat that ends within STABLE_MS of starting counts as a failed try. The count clears only after one ran that long.
-// Nothing starts while the relay closes or an update is under way. RELAY_PM_SEAT=0 turns it off. A start that worked says the settled event seat:pm (relay/settled.ts).
+// ask(channel, idea) gives the PM an idea for the room's repo, as the person's does (relay/goal.ts), and throws when it cannot. Nothing starts while the relay closes or an update is under way. RELAY_PM_SEAT=0 turns it off. A start that worked says the settled event seat:pm (relay/settled.ts).
 import * as terminal from './terminal.ts';
 import * as ticketsModule from './tickets.ts';
 import * as repoFolderModule from './repo-folder.ts';
@@ -51,4 +51,10 @@ function begin(channel, ctx) {
   ensure(channel);
 }
 
-export { begin, ensure };
+async function ask(channel, idea) {
+  if (!ctxOf) throw new Error('the PM seat is off');
+  const [status, out] = await ticketsModule.askAsRelay(channel, idea, repoFolderModule.repoFolder(), ctxOf);
+  if (status >= 400) throw new Error((out && out.message) || 'the PM was not asked (' + status + ')');
+}
+
+export { begin, ensure, ask };

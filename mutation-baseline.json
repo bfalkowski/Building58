@@ -51,6 +51,10 @@
     "made": 78,
     "caught": 78
   },
+  "relay/goal-plan.ts": {
+    "made": 255,
+    "caught": 202
+  },
   "relay/health-plan.ts": {
     "made": 166,
     "caught": 113
