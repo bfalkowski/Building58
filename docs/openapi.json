@@ -4543,7 +4543,7 @@
           "Settings"
         ],
         "summary": "Get settings",
-        "description": "The settings on the page (see The Settings window, by tab), each with the tab it sits on. Only the person. The publish token of Send state to the building page (buildingToken) is write-only: its row has value empty and set true or false, and no route returns it.\n\nTokens: the relay key only.",
+        "description": "The settings on the page (see The Settings window, by tab), each with the tab it sits on. Only the person. The publish token of Send state to the building page (buildingToken) is write-only: its row has value empty and set true or false, and no route returns it. The row buildingRoom (kind info) holds the room id, 32 hex characters, made on the first read and kept, with warning: one line when the address of buildingUrl names another room id, else empty. A write to it gets 400.\n\nTokens: the relay key only.",
         "operationId": "getSettings",
         "x-tokens": [],
         "responses": {

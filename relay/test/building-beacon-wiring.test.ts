@@ -44,6 +44,7 @@ test('the page sees the sends, the stop after 5 failures, the stop when the sett
   });
 
   await t.test('turned on, it sends the closed object with the token as bearer and nothing else', async () => {
+    const shown = (await R.call('GET', '/settings')).body.settings.find((x) => x.name === 'buildingRoom').value;
     await set({ buildingSend: true });
     await H.until(() => page.seen.length > 0, 'the first send');
     const first = page.seen[0];
@@ -52,6 +53,7 @@ test('the page sees the sends, the stop after 5 failures, the stop when the sett
     assert.deepStrictEqual(Object.keys(body), KEYS);
     assert.deepStrictEqual([body.up, body.label, body.every], [true, 'Home room', 0.1]);
     assert.match(body.room, /^[0-9a-f]{32}$/);
+    assert.strictEqual(body.room, shown, 'Settings shows the id that the send carries');
     assert.ok(!first.body.includes(RELAY_KEY));
     assert.ok(page.seen.every((s) => s.method === 'POST' && s.url === '/rooms/r1/state'), 'no other request goes to the address');
   });
@@ -162,7 +164,7 @@ test('only the person\'s own key changes the building settings: the manager and 
     }
   }
   const mine = (await R.call('GET', '/settings')).body.settings.filter((s) => s.name.startsWith('building'));
-  assert.deepStrictEqual(mine.map((s) => [s.name, s.from]), [['buildingSend', 'default'], ['buildingUrl', 'default'], ['buildingToken', 'default'], ['buildingLabel', 'default']]);
+  assert.deepStrictEqual(mine.map((s) => [s.name, s.from]), [['buildingSend', 'default'], ['buildingRoom', 'default'], ['buildingUrl', 'default'], ['buildingToken', 'default'], ['buildingLabel', 'default']]);
   assert.strictEqual(mine[0].value, false);
   assert.strictEqual((await R.call('POST', '/settings', { values })).status, 200, 'the person\'s key turns it on');
   assert.strictEqual((await R.call('GET', '/settings')).body.settings.find((s) => s.name === 'buildingSend').value, true);

@@ -11,14 +11,12 @@
 // At shutdown, close() sends once with up: false, unless the setting is off or it stopped, and gives up after 1 second so exit is not held.
 // It never sends the relay key, and it refuses to send when the publish token equals the relay key.
 // The log holds the status or the error code of a failed send, never the token and never the address.
-// The room id is a random 32-character id made once and kept in building-room.json in the state folder. It is not the repo name.
+// The room id is made by relay/building-room.ts, which Settings also reads, so it exists before the setting is on.
 // createBeacon takes what it reads and does (settings, items, post, clock), so relay/test/building-beacon.test.ts needs no network.
 // Each timed tick ends with the settled step tick:building-beacon (relay/settled.ts).
 // Tests: relay/test/building-beacon.test.ts (plan level), relay/test/building-beacon-wiring.test.ts (a stub page on a local port).
-import crypto from 'crypto';
 import * as config from './config.ts';
-import * as state from './state.ts';
-import * as files from './store.ts';
+import { roomId } from './building-room.ts';
 import { realClock } from './clock.ts';
 import { stateOf } from './building-state.ts';
 import { settled } from './settled.ts';
@@ -28,16 +26,6 @@ const TIMEOUT_MS = 5000;
 const SHUTDOWN_MS = 1000;
 const FAILS = 5;
 const WATCHED = ['buildingSend', 'buildingUrl', 'buildingToken', 'buildingLabel'];
-const ROOM_FILE = state.file('building-room.json');
-
-function roomId() {
-  const saved = files.load(ROOM_FILE, {}, files.isRecord);
-  if (typeof saved.id === 'string' && /^[0-9a-f]{32}$/.test(saved.id)) return saved.id;
-  const id = crypto.randomBytes(16).toString('hex');
-  files.save(ROOM_FILE, { id });
-  return id;
-}
-
 function createBeacon({ read, items, room, key, post, clock = realClock, log = () => {} }: { read: any; items: any; room: any; key: string; post: any; clock?: typeof realClock; log?: any }) {
   let fails = 0, stopped = false, inFlight = false;
   const send = async (up) => {

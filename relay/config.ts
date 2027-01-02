@@ -1,4 +1,4 @@
-// The settings the person changes on the page. A setting of kind secret (the building page publish token, relay/building-beacon.ts) is never returned by list (value is empty, set says whether it is kept) and is not written to the log. The Building page settings are buildingSend (off by default), buildingUrl (https only), buildingToken and buildingLabel.
+// The settings the person changes on the page. A setting of kind secret (the building page publish token, relay/building-beacon.ts) is never returned by list (value is empty, set says whether it is kept) and is not written to the log. The Building page settings are buildingRoom (read only: the room id, relay/building-room.ts, with a warning when the address names another room), buildingSend (off by default), buildingUrl (https only), buildingToken and buildingLabel.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
@@ -6,6 +6,7 @@ import * as skills from './skill-names.ts';
 import { realClock } from './clock.ts';
 import { sortHoursDefault, migratePmOrder } from './pm-trust-plan.ts';
 import * as deskProfiles from './desk-profiles.ts';
+import { roomId, mismatchOf } from './building-room.ts';
 import { desksFrom, ticketsFit, MIN_DESKS, MAX_DESKS } from './desks.ts';
 
 const FILE = state.file('settings.json', 'RELAY_SETTINGS_FILE');
@@ -158,6 +159,9 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'The most that the tickets being built may hold together, counting each one\'s reserve or spend. 0 sets no total. It does nothing while Spend cap per ticket is off.' },
   { name: 'buildingSend', group: 'Building page', tab: 'room', label: 'Send state to the building page', kind: 'bool', def: false,
     what: 'Off until you turn it on. While on, with an address and a publish token below, the room sends one closed summary of its state to that address every minute, and once when it stops: a random room id, the time, how many items are open on Needs you, the worst severity among them, and the name below. No words of an item, repo, path or session leave the room, and nothing comes in by it.' },
+  { name: 'buildingRoom', group: 'Building page', tab: 'room', label: 'Room id', kind: 'info', def: '', read: () => roomId(),
+    about: () => ({ warning: mismatchOf(get('buildingUrl'), roomId()) }),
+    what: 'Add this id on the building page, then paste the address and the token that the page gives. It is not a secret. It is made once and does not change.' },
   { name: 'buildingUrl', group: 'Building page', tab: 'room', label: 'Building page address', kind: 'text', def: '', check: (v) => httpsOk(v), rule: 'is empty, or an https address with no sign-in or fragment in it, such as https://building.example.com/rooms/abc/state, up to 300 characters.',
     what: 'Where the state is sent, by POST. https only. Nothing else is ever requested from this address.' },
   { name: 'buildingToken', group: 'Building page', tab: 'room', label: 'Building page publish token', kind: 'secret', def: '', check: (v) => tokenOk(v), rule: 'is empty, or 16 to 200 characters with no space.',
@@ -310,7 +314,7 @@ function get(name) {
   return from === 'page' ? saved[name] : from === 'env' ? fromEnv(s) : defOf(s);
 }
 const list = () => SETTINGS.map((s) => ({ name: s.name, group: s.group, tab: s.tab, label: s.label, unit: s.unit || null, kind: s.kind || 'number', env: s.env || null,
-  value: s.kind === 'secret' ? '' : get(s.name), from: sourceOf(s), def: defOf(s), min: s.min, max: s.max, what: s.what, ...(s.kind === 'secret' ? { set: get(s.name) !== '' } : {}), ...(s.about ? s.about(get(s.name)) : {}) }));
+  value: s.kind === 'secret' ? '' : s.read ? s.read() : get(s.name), from: sourceOf(s), def: defOf(s), min: s.min, max: s.max, what: s.what, ...(s.kind === 'secret' ? { set: get(s.name) !== '' } : {}), ...(s.about ? s.about(get(s.name)) : {}) }));
 
 const listeners = [];
 const onChange = (fn) => listeners.push(fn);
@@ -320,6 +324,7 @@ function set(body) {
   for (const [k, v] of Object.entries(values)) {
     const s = BY_NAME.get(k);
     if (!s) return [400, { ok: false, error: 'unknown_setting', message: 'There is no setting ' + String(k).slice(0, 40) + '.' }];
+    if (s.kind === 'info') return [400, { ok: false, error: 'bad_value', message: s.label + ' is read only.' }];
     if (s.check && !valid(s, v)) return [400, { ok: false, error: 'bad_value', message: s.label + ' ' + s.rule }];
     const unknown = s.known ? s.known(v) : null;
     if (unknown) return [400, { ok: false, error: 'bad_value', message: s.label + ' ' + unknown + '.' }];
