@@ -27,7 +27,7 @@ Why this one first:
 - It needs no new host. `api.github.com` is already on the egress list (`relay/egress-hosts.json`).
 - It costs no model tokens (point 2).
 
-Two real examples from Exhibit (`bfalkowski/exhibit`, read with `gh issue list` and `gh issue view` on 2027-01-02) that this signal would have seen:
+Two real examples from Exhibit (`bfalkowski/exhibit`, read with `gh issue list`, `gh issue view` and `gh api` on 2027-01-02) that this signal would have seen:
 
 1. **Issue 487**, "tests-kept reports tests as removed when the base branch moved ahead of the PR's branch", opened 2027-01-01 20:42 UTC by the repo owner, with evidence from Building58's nightly run of 2026-12-31. Fixed by PR 490. The check it names, `tests-kept`, arrived with PR 473 (merged 2026-12-29), so the ticket would name PR 473 only if the issue said so. It does not. Point 4 says what the ticket says then.
 2. **Issue 481**, "Mutation gives error on a repo with a tsconfig.json when Exhibit is installed as a release", opened 2026-12-30 03:18 UTC, the day after release v0.3.0 (2026-12-29). Fixed by PR 482.
@@ -44,7 +44,7 @@ Not first, and why: a failed nightly run or failed release (no example in Exhibi
 A plan in the relay, not a session. It has the shape of `relay/moves-outcome.ts`: a pure plan file (`relay/monitor-plan.ts`), a store file, a run loop, and a live file that joins them to `gh` and the tickets.
 
 - **When:** once an hour while the switch is on, and once when the switch is turned on.
-- **What one look costs:** one `gh issue list -R <repo> --state open --json number,title,body,author,authorAssociation,labels,createdAt,url --limit 30` for each watched repo, and one read of the ticket list the relay already keeps. With one repo that is 24 GitHub requests a day, and no model tokens. I did not check whether `relay/gh.ts` caches replies; the build ticket says to use it if it does.
+- **What one look costs:** one `gh api "repos/<repo>/issues?state=open&sort=created&direction=desc&per_page=30"` for each watched repo (REST, because `gh issue list --json` has no `authorAssociation` field, which I checked on 2027-01-02; the REST reply has `author_association`, `labels`, `html_url` and a `pull_request` key on a pull request), and one read of the ticket list the relay already keeps. With one repo that is 24 GitHub requests a day, and no model tokens. I did not check whether `relay/gh.ts` caches replies; the build ticket says to use it if it does.
 - **Why not a session:** a session costs tokens on every look, including the many looks that find nothing. The first signal needs no judgment to file a Triage ticket, and the person (or the PM) judges it in Triage. A session may come later for a signal that needs reading, and then it is a new ticket.
 - **The look never blocks anything.** A `gh` call that fails or takes over 15 seconds is tried on the next look (as in `relay/moves-outcome.ts`), and is logged.
 
@@ -53,7 +53,7 @@ A plan in the relay, not a session. It has the shape of `relay/moves-outcome.ts`
 A finding is an issue that passes all of these:
 
 1. The repo is in the list the person set for the switch (`owner/name`).
-2. It is an open issue, not a pull request, written by OWNER, MEMBER or COLLABORATOR, with no `office:` label.
+2. It is an open issue (the reply has no `pull_request` key, since this list also holds pull requests), written by (`author_association`) OWNER, MEMBER or COLLABORATOR, with no `office:` label.
 3. It was opened after the monitor's first look at that repo. The first look stores its time, and older issues are never filed, so switching it on does not pour in a backlog.
 4. Its body holds at least 40 characters. An empty issue is no evidence.
 5. No ticket names it. Every filed ticket's body starts with the line `Monitor: <owner/name>#<n>`. The match is that exact line, against every ticket the relay holds in any status, done and rejected too, so an issue is never filed twice and a rejected one does not come back. The match takes each ticket's full list, not only open ids: an old done ticket for another issue must not hide a new one (lesson L-22, and a test with an old finished ticket in the set). A duplicate by meaning, two issues about one fault, is not matched. The PM and the person see it in Triage.
