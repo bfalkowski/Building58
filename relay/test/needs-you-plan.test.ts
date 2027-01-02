@@ -240,7 +240,7 @@ test('the most urgent kind comes first, and every kind has a rule', () => {
   const dev = seat({ task: 'k1' }), asker = seat({ terminal: 'bbbbbbbbbbbb', who: 'Bo', live: 'waiting', message: 'Claude needs your permission to use Bash' });
   const items = listOf({ seats: [dev, asker], tasks: [task({ owner: dev.terminal }), task({ id: 'k2', ticket: 'T-6', state: 'in_review', pr: PR, prOpen: true, onlyYouMerge: 'only you' })] });
   assert.deepStrictEqual(kinds(items), ['permission', 'merge', 'prompt']);
-  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'epic', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'parts-held', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone']);
+  assert.deepStrictEqual(KINDS, ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'epic', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'monitor', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'parts-held', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone']);
 });
 
 test('an epic item shows with its line, and one with no line is left out', () => {
@@ -512,4 +512,12 @@ test('a wake item names its ticket, links to it, and one with no ticket or line 
   const good = { id: 'wake|T-1|ticket|T-9', ticket: 'T-1', line: 'Look at T-1: ticket T-9 closed.' };
   const items = listOf({ seats: [], tasks: [], lead: lead(), wake: [good, { id: 'wake|x', ticket: 'bad id!', line: 'x' }, { id: 'wake|y', ticket: 'T-2', line: '' }] }).filter((i) => i.kind === 'wake');
   assert.deepStrictEqual(items.map((i) => [i.id, i.ticket, i.link]), [['wake|T-1|ticket|T-9', 'T-1', { ticket: 'T-1' }]]);
+});
+
+test('the monitor item: one normal item of kind monitor for each line the monitor gives, and none for a line with no words or no id', () => {
+  const out = listOf({ monitor: [{ id: 'monitor 1', line: 'The monitor turned itself off. 1 were kept (25%).' }, { id: 'monitor 2', line: '' }, { line: 'No id.' }] } as any);
+  const items = out.filter((i) => i.kind === 'monitor');
+  assert.deepStrictEqual(items.map((i) => [i.id, i.line]), [['monitor 1', 'The monitor turned itself off. 1 were kept (25%).']]);
+  assert.strictEqual(severityOf('monitor'), 'normal');
+  assert.ok(WHY.monitor);
 });

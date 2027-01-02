@@ -75,6 +75,7 @@ import * as sideBySide from './head-to-head-compare.ts';
 import * as sideDiff from './head-to-head-diff.ts';
 import * as updates from './updates.ts';
 import * as movesOutcomeModule from './moves-outcome.ts';
+import * as monitorModule from './monitor.ts';
 
 const jiraAudit = auditHealth();
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
@@ -242,6 +243,7 @@ function start(channel) {
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
   if (channel) movesOutcomeModule.start(channel);
+  if (channel) monitorModule.start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();

@@ -217,6 +217,14 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
+  { name: 'monitor', group: 'Monitor', tab: 'autopilot', label: 'Watch repos for new issues', kind: 'bool', def: false,
+    what: 'Once an hour, and once when you turn it on, the relay reads the open issues of the repos listed below (one gh call for each repo, no session, no model tokens) and files one Triage ticket for each new issue written by the repo\'s owner, a member or a collaborator, with no office: label, opened after the first look, with a body of 40 characters or more, and that no ticket already names (a first line Monitor: owner/name#number). At most 3 a day. It never files Ready, sets a priority or a kind, or starts, approves or moves a ticket: Approve Triage tickets by itself and The PM may approve leave it in Triage. Once the least number of its tickets are 14 days old, a kept share under the floor turns this off by itself and puts one item on Needs you (docs/design/monitor.md). Off by default, and one step turns it off.' },
+  { name: 'monitorRepos', group: 'Monitor', tab: 'autopilot', label: 'Repos the monitor watches', kind: 'text', def: '', check: (v) => reposOk(v), rule: 'is empty, or up to 10 repos written owner/name, split by commas or spaces.',
+    what: 'The repos the monitor reads, each written owner/name. It uses the relay\'s own gh login and needs nothing set up in the repo. Empty: the monitor reads nothing.' },
+  { name: 'monitorLeast', group: 'Monitor', tab: 'autopilot', label: 'Monitor: least tickets 14 days old to judge', unit: 'tickets', def: 10, min: 1, max: 1000,
+    what: 'The monitor\'s kept share is judged once this many of its tickets are 14 days old. Set it, with the floor, before the monitor files its first ticket.' },
+  { name: 'monitorFloor', group: 'Monitor', tab: 'autopilot', label: 'Monitor: kept share floor', unit: '%', def: 50, min: 0, max: 100, zero: true,
+    what: 'Of the monitor\'s tickets that are 14 days old, the share that is not Rejected and not still in Triage. Under this share, once the least number is reached, the monitor turns itself off and Needs you gets one item with the tickets and where they ended.' },
   ...[['lead', 'The Lead', ''],
     ['dev', 'Devs', 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works'],
     ['reviewer', 'Reviewers', ''],
@@ -236,6 +244,7 @@ const SETTINGS: Array<Record<string, any>> = [
       what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
 ];
 const kindsOk = (v) => typeof v === 'string' && v.length <= 200 && v.split(/[\s,]+/).filter(Boolean).length <= 8 && v.split(/[\s,]+/).filter(Boolean).every((k) => /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(k));
+const reposOk = (v) => typeof v === 'string' && v.length <= 600 && v.split(/[\s,]+/).filter(Boolean).length <= 10 && v.split(/[\s,]+/).filter(Boolean).every((r) => /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[\w.-]{1,100}$/.test(r));
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
