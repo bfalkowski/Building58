@@ -31,7 +31,8 @@ and the room's shared-branch epics (`relay/epics.ts`, `relay/epic-plan.ts`). No 
 | Spike | A ticket of a new kind `spike`: a question to answer, ending in a note, with no product code. | Task with the label `spike`, or Spike when the project has the type |
 
 `typeFor` in `relay/jira-types.ts` decides the type. Today `container: true` gives Epic. That stays, but only a ticket the person marked a
-container (CLAUDE.md, the parked-and-container rule) or that the PM creates as an epic through the new field in section 2 is an Epic. A ticket that
+container (CLAUDE.md, the parked-and-container rule) is an Epic. The PM never marks one: for a new roadmap item it files an ordinary ticket that asks the
+person for the epic, and the person marks it. A hand-made Jira epic (such as the four roadmap epics) is also an epic, with no room ticket. A ticket that
 is only named in a "N part K" title no longer becomes one (section 4).
 
 **The room's shared-branch epic is renamed "shared branch" in every word a person reads** (the page, briefs, docs), with the route `/epics` and the
@@ -49,7 +50,10 @@ One new ticket field: `parent`, the id of the roadmap item or epic the ticket be
 - A parent the person made by hand in Jira is **never removed**. The mirror writes a parent only when the room ticket has a `parent`, and never
   sends a parent of null. When the room's `parent` and a hand-made parent differ, the mirror keeps the hand-made one and adds one note on the ticket
   (once, through `relay/jira-comments.ts`). This follows docs/jira.md: an edit in Jira is not read back, but the room does not destroy it either.
-- Rule-shaped, so code: the field is a 4xx when the id is not an epic or roadmap item, or is the ticket itself.
+- What it may name: a room ticket that is marked a container, or a Jira key of the form KEY-N, for an epic that exists only in Jira (the four roadmap
+  epics). The route checks the shape of a Jira key and cannot read Jira; the mirror checks at write time that the issue is an Epic, and if not, skips the parent
+  and puts one note.
+- Rule-shaped, so code: the field is a 4xx when it is neither of these, or is the ticket itself.
 
 ## 3. The PM's work while the board is in Jira
 
@@ -57,11 +61,11 @@ When `RELAY_TICKET_STORE` or `RELAY_TICKET_MIRROR` is `jira`, the PM files and c
 
 | Rule | Where |
 | --- | --- |
-| Every ticket has a `parent`, or a written reason for none (field `noParentWhy`, one line) | **Relay code.** `ticket.ts create` and the edit route refuse a ticket with neither, while Jira is in use. Tests: a ticket with neither is refused, with one of them is filed. |
+| Every ticket has a `parent`, or a written reason for none (field `noParentWhy`, one line). A container (epic) ticket is exempt: it is a top level item and has no parent. | **Relay code.** `ticket.ts create` and the edit route refuse a ticket with neither, while Jira is in use, unless it is a container. Tests: a ticket with neither is refused, with one of them is filed, a container with neither is filed. |
 | A ticket has a type (the kind) | Relay code: `kind` is already required by the PM brief; the create route refuses a missing kind while Jira is in use. |
 | A ticket has acceptance criteria | Already code: the form check (`relay/ticket-form.ts`, `formOf`, the "needs detail" mark). No change. |
 | A ticket has a size | **Relay code.** A `size` of S, M or L (L means the PM should cut it). The route refuses a missing size. Not mirrored (section 7). |
-| A new roadmap item gets its epic first, before its tickets | Relay code: a ticket's `parent` must name a ticket that exists, so the epic is filed first or the filing fails. |
+| A new roadmap item gets its epic first, before its tickets | Relay code: a ticket's `parent` must name a container or a Jira epic key, so the filing fails until the epic exists. The PM cannot mark a container (person only), so it files the ticket that asks for the epic and waits. |
 | An epic has a one-line goal and a "done when" line | Relay code: an epic (`container` or roadmap) body is checked for a `Goal:` line and a `Done when:` line, beside `formOf`. |
 | Choosing which epic a new idea belongs to, cutting an epic into stories, judging a size | **PM brief** (`relay/pm-brief.ts`, `relay/pm-check-brief.ts`). These need judgment, so they are not a rule. The brief says only what to pick, and the code above refuses a bad filing. |
 
@@ -128,7 +132,7 @@ The mirror must never hide a ticket.
 1. The words: "shared branch" for the room's epic (section 1). The alternative is "landing branch".
 2. Whether a roadmap item and an epic are the same Jira type with a label (proposed), or whether the project gets a separate type.
 3. Whether the `parent` rule (or a written reason) is refused by the relay while Jira is in use (proposed), or only shown in Health.
-4. Who may set `parent`: the person and the PM (proposed).
+4. Who may set `parent`: the person and the PM (proposed). Who makes an epic: the person only, as today (proposed); the PM asks with a ticket.
 5. Whether a merged ticket gets the guessed next version before the tag exists (proposed), and that the person closes each version.
 6. Whether the room may put a ticket on the board when Backlog or Sprints is on, including into the active sprint (proposed).
 7. The bar: 90 percent (proposed).
@@ -142,8 +146,8 @@ Each is one pull request. Grep a file name before you create it (L-23).
 
 **Why.** Only 37 of 316 done tickets have a parent, because no ticket can name one (section 2).
 **What to build.** Store a `parent` (a ticket id) and a `noParentWhy` (one line) on a ticket. `ticket.ts create --parent ID` and the edit route set them
-(`relay/tickets.ts`, beside `EDITABLE`). Only the person and the standing PM may set them, and only in Triage or Ready. The id must be an epic or roadmap item
-and not the ticket. While Jira is the store or the mirror, a create with neither a parent nor a reason is refused. Header blocks and `relay/api-routes.json`,
+(`relay/tickets.ts`, beside `EDITABLE`). Only the person and the standing PM may set them, and only in Triage or Ready. The id must be a container or a Jira epic key
+and not the ticket: a room container, or a Jira key KEY-N (shape checked only). A container is exempt from the rule below. While Jira is the store or the mirror, a create with neither a parent nor a reason is refused. Header blocks and `relay/api-routes.json`,
 `relay/api-schemas.ts` and `docs/openapi.json` change in the same PR.
 **Acceptance criteria.**
 - [ ] A Dev's token gets 403 and the PM's token 200, in one test (`relay/test/ticket-parent.test.ts`).
@@ -160,8 +164,7 @@ null parent. A hand-made parent that differs stays, with one note once.
 **Acceptance criteria.**
 - [ ] On the fake Jira, a ticket with a parent is written with it (`relay/test/jira-mirror-parent.test.ts`).
 - [ ] A hand-made parent is still there after a later write, and the note is put once (same test, with a refused case: a write with no `parent` does not clear it).
-- [ ] `relay/jira-types.ts` no longer gives Epic to a ticket only named in a part title.
-**Out of scope.** Part tickets (ticket 3), old epics (tickets 4 and 5).
+**Out of scope.** Part tickets and the part-title epic rule (ticket 3), old epics (tickets 4 and 5).
 
 ### 3. Part tickets are siblings
 
@@ -170,6 +173,7 @@ null parent. A hand-made parent that differs stays, with one note once.
 **Acceptance criteria.**
 - [ ] Two parts of one ticket are siblings under the epic of N, and N stays a Task (fake Jira test in `relay/test/jira-store.test.ts`).
 - [ ] A part with no epic keeps the current Sub-task fallback only when the project has no Epic type.
+- [ ] A ticket only named in a part title no longer gets the Epic type from `relay/jira-types.ts` or the store.
 - [ ] Tests that asserted the old epic-of-parts behavior are changed, and the PR says why.
 **Out of scope.** Changing issues already in Jira.
 
@@ -202,13 +206,14 @@ children, its kind (part epic, jam, roadmap) and the change it would make. It wr
 - [ ] The Jira epic is still called an epic in the PM briefs.
 **Out of scope.** Renaming the route, the file names or `container`.
 
-### 7. Rules for the PM in code, and the PM briefs
+### 7. Rules for the PM in code, the spike kind, and the PM briefs
 
 **Why.** Section 3: the rule-shaped parts are in code, not in the brief.
-**What to build.** The create route refuses a missing kind or size (S, M, L) while Jira is in use, and an epic without a `Goal:` and a `Done when:` line. Both PM briefs
+**What to build.** The create route refuses a missing kind or size (S, M, L) while Jira is in use, and an epic without a `Goal:` and a `Done when:` line. Add the kind `spike` (the kinds list, the kind check, and `typeFor` in `relay/jira-types.ts`: a Spike type when the project has it, else Task with the label `spike`). Both PM briefs
 (`relay/pm-brief.ts`, `relay/pm-check-brief.ts`) carry the same one line that says what to pick.
 **Acceptance criteria.**
 - [ ] Each refusal has a passing input next to it in the same test.
+- [ ] A `spike` ticket is filed, and gets the Spike type or the Task with the label (fake Jira test); a kind not in the list is refused.
 - [ ] The two briefs hold the same line (test).
 **Out of scope.** The parent rule (ticket 1), a size in Jira.
 
