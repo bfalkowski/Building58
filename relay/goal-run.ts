@@ -1,5 +1,5 @@
 // The look of the executive floor (relay/goal.ts), once an hour while its switch is on (setting goalFloor, off by default):
-// read goals.json, refuse a goal that relay/goal-plan.ts check() refuses (its reason goes on Needs you, and the other goals
+// read the goals file, refuse a goal that relay/goal-plan.ts check() refuses (its reason goes on Needs you, and the other goals
 // still run), read every ticket and the weekly numbers of the Improving card, and let plan() answer for each goal.
 // With the switch off nothing is read and nothing is written, not the goals, the tickets or the store.
 // met and stalled are kept (settled), with their words for Needs you, and the goal is not asked again until the person changes
@@ -32,7 +32,7 @@ function settle(channel, goal, row, all, fp, now) {
   const name = 'Goal ' + goal.id + ' "' + oneLine(goal.text, 100) + '"';
   const line = row.do === 'met'
     ? name + ' is met. ' + row.why + ' The floor asks for nothing more for it.'
-    : name + ' has stalled. ' + row.why + ' Its tickets: ' + (ids.length ? ids.join(', ') : 'none') + '. The floor asks for nothing more for it until you change the goal in goals.json (its text, target, measure or revision), or set it off.';
+    : name + ' has stalled. ' + row.why + ' Its tickets: ' + (ids.length ? ids.join(', ') : 'none') + '. The floor asks for nothing more for it until you change the goal in the goals file (its text, target, measure or revision), or set it off.';
   st.settled = { state: row.do, at: new Date(now).toISOString(), line, fp };
   save();
 }
@@ -46,7 +46,7 @@ async function tick(channel, now, d) {
   const repo = d.repo(), taken = [], goals = [];
   for (const g of read.list) {
     const why = plan.check(g, repo, taken);
-    if (why) { items.push(item('goal-refused ' + oneLine(g && g.id, 20) + ' ' + why, 'A goal in goals.json is refused: ' + oneLine(g && g.id, 20) + '. ' + why)); continue; }
+    if (why) { items.push(item('goal-refused ' + oneLine(g && g.id, 20) + ' ' + why, 'A goal in the goals file is refused: ' + oneLine(g && g.id, 20) + '. ' + why)); continue; }
     taken.push(g.id);
     const fp = JSON.stringify([g.measure, g.target, g.text, g.revision ?? null]);
     const st = goalState(channel, g.id);

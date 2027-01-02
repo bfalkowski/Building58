@@ -1,9 +1,9 @@
-// The executive floor (docs/design/executive-floor.md, ticket 2506): a goal the person wrote in goals.json (state folder) names
+// The executive floor (docs/design/executive-floor.md, ticket 2506): a goal the person wrote in the goals file (state folder) names
 // a number of the Improving card and a target. Once an hour, while the switch Let the floor ask the PM for tickets for your goals
 // (goalFloor) is on, and once when it is turned on, the relay asks the PM for tickets for a goal whose number has not reached
 // its target, at most once a week for a goal, and stops asking when the goal is met or stalled, each with one item on Needs you.
 // relay/goal-plan.ts decides, relay/goal-run.ts is the look, relay/goal-store.ts keeps goal-loop.json. This file joins the look
-// to the real tickets, the Improving card, the pause and the PM's seat (live, tested against them in relay/test/goal-live.test.ts).
+// to the real tickets, the Improving card, the pause and the PM's seat (tested in relay/test/goal.test.ts).
 // The ask is the person's idea path: pm-seat.ts ask() gives the standing PM an idea for the room's repo. The PM's own create
 // files straight into Triage (relay/tickets.ts proposes() leaves the pm role out, so relay/proposals.ts is not in the way), and
 // relay/pm-approve.ts and relay/auto-approve.ts keep a ticket with a Goal line for the person: it never leaves Triage by itself.

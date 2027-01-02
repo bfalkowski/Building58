@@ -1,6 +1,6 @@
 // The executive floor's decisions (docs/design/executive-floor.md, ticket 2506), as plain functions the tests can give
 // made-up goals, tickets and numbers. No clock, no file and no session: facts in, answer out.
-// check(goal, repo, taken) says why a goal from goals.json is refused, or null: the id is G<n> and not used twice, the
+// check(goal, repo, taken) says why a goal from the goals file is refused, or null: the id is G<n> and not used twice, the
 // measure is a key of MEASURES (relay/improving-plan.ts), the target is a number, the text is 500 characters or fewer and
 // names none of what relay/pm-approve.ts keeps for the person (the constitution, CLAUDE.md, a workflow, settings, trust,
 // permissions, keys), the repo is the room's repo, the state is active or off, reviewEveryDays is 1 to 30 and

@@ -3,7 +3,7 @@
 // time), and the settled state with its time and a fingerprint of the goal as the person wrote it (measure, target, text,
 // revision), so a change of the goal starts it again; and items, the lines for Needs you as of the last look (a goal met or
 // stalled, and a goal refused with its reason). The file is opened on first use, so a room with the switch off neither
-// reads nor writes it. readGoals() reads goals.json (RELAY_GOALS_FILE, in the state folder), the file the person writes:
+// reads nor writes it. readGoals() reads the goals file (RELAY_GOALS_FILE, in the state folder), the file the person writes:
 // { none: true } when there is none, { error } when it is not a list of records, else { list }. It never moves or rewrites
 // it (files.load would set an unreadable file aside). This file loads only the state folder and the file store, so a
 // test of the loop (relay/goal-run.ts) does not load the tickets or Needs you.
@@ -36,11 +36,11 @@ function save() {
 
 function readGoals() {
   let text;
-  try { text = fs.readFileSync(GOALS, 'utf8'); } catch (e) { return e.code === 'ENOENT' ? { none: true } : { error: 'goals.json cannot be read: ' + e.message }; }
+  try { text = fs.readFileSync(GOALS, 'utf8'); } catch (e) { return e.code === 'ENOENT' ? { none: true } : { error: 'the goals file cannot be read: ' + e.message }; }
   let value;
-  try { value = JSON.parse(text); } catch (e) { return { error: 'goals.json is not JSON: ' + e.message }; }
+  try { value = JSON.parse(text); } catch (e) { return { error: 'the goals file is not JSON: ' + e.message }; }
   const list = Array.isArray(value) ? value : value && Array.isArray(value.goals) ? value.goals : null;
-  return list ? { list } : { error: 'goals.json is not a list of goals.' };
+  return list ? { list } : { error: 'the goals file is not a list of goals.' };
 }
 
 export { goalState, itemsOf, setItems, save, readGoals, FILE, GOALS };

@@ -308,7 +308,7 @@ const WHY = {
   'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
   'shadow-bar': 'Only you can turn the rung on, or leave it off.',
   monitor: 'Only you can turn the monitor on again, or leave it off.',
-  goal: 'Only you can change the goal in goals.json, or set it off, or fix a goal the floor refused.',
+  goal: 'Only you can change the goal in the goals file, or set it off, or fix a goal the floor refused.',
   'goal-met': 'Only you can leave the goal met, change it or set it off.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   wake: 'Only you move a ticket out of Parked.',
