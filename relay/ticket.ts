@@ -66,6 +66,7 @@
 // (relay/jira-audit.ts): the PR link, evidence, review verdict, CI line, agent or times. It reads Jira and writes nothing. Exit 0 when all are complete, 1 when one misses a part, 2 when Jira cannot be read:
 //   bun relay/ticket.ts jira-audit [N]      (N finished tickets, 20 by default)
 //   bun relay/ticket.ts jira-audit doubles  (lists Jira issues that hold one room ticket: same title and body)
+//   bun relay/ticket.ts jira-epics          (dry run of the old epics, relay/jira-epics.ts: one line for each, the change it would make; it writes nothing)
 // The Lead asks the relay how tired it is: how full its context is, from its status line (relay/lead-tired.ts):
 //   bun relay/ticket.ts tired
 // Only a session you made the Lead can also move things on the board:
@@ -242,6 +243,7 @@ const roomWords = (x) => (x.kind === 'ticket' ? 'ticket ' + x.ticket + ' «' + x
 const PROPOSE = { replace: 'replace T-10 --by T-18,T-19 [--why text]', merge: 'merge T-24 --into T-8 [--why text]', close: 'close T-5 [--why text]', blockers: 'blockers T-19 --blocked-by T-18,T-3 (or --blocked-by none) [--why text]' };
 async function main() {
   if (process.argv[2] === 'jira-audit') return (await import('./jira-audit.ts')).run(process.argv.slice(3));
+  if (process.argv[2] === 'jira-epics') return (await import('./jira-epics.ts')).run(process.argv.slice(3));
   if (!URL_ || !TOKEN) { console.error('This only works in a session the room started.'); return 1; }
   const [cmd, ...args] = process.argv.slice(2);
   const headers = { 'X-Office-Token': TOKEN, 'Content-Type': 'application/json' };
