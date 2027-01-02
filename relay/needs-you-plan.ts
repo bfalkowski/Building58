@@ -62,7 +62,7 @@
 // WHY is why only the person can do it, one phrase for each kind. relay/needs-you.ts puts it on each item as why, and the page shows it under the line.
 // triage is the tickets in Triage: [{ id, title }] (relay/tickets.ts triagedOf).
 // ready is { count, merges }: the tickets in Ready (relay/tickets.ts readyCountOf) and the PRs merged in the last 7 days (relay/needs-you.ts).
-// monitor is [{ id, line }] from relay/monitor.ts needsOf: one item, kind monitor, while the monitor has turned itself off for a kept share under the floor and the switch is still off.
+// monitor is [{ id, line }] from relay/monitor.ts needsOf: one item, kind monitor, while the monitor has turned itself off for a kept share under the floor and the switch is still off, and one low item, kind monitor-waiting ({ kind } on the entry), once a day while issues wait past the daily limit.
 // shadowBar is [{ id, line }] from relay/shadow-bar.ts, kind shadow-bar: a rung whose bar is met while its shadow is active.
 // seenTwice is [{ id, lesson, line, draft }] from relay/seen-twice.ts, kind seen-twice, link { lesson }.
 // undone is [{ id, ticket, task, worker, line }], the undos of relay/undone-plan.ts needsOf.
@@ -158,12 +158,12 @@ import * as spendPlan from './spend-cap-plan.ts';
 
 const SEVERITY = {
   high: ['autopilot-off', 'relay', 'main-fix', 'main', 'oom', 'one-way-door', 'ticket-mirror', 'backup-tool', 'quiet-room', 'folder-off'],
-  low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone']
+  low: ['claude', 'skills', 'ticket-key', 'merged', 'closed', 'setup-merged', 'triage-full', 'triage', 'ready-full', 'copies', 'prompt', 'gone', 'monitor-waiting']
 };
 const severityOf = (kind) => (SEVERITY.high.includes(kind) ? 'high' : SEVERITY.low.includes(kind) ? 'low' : 'normal');
 
 const DIFF_LIMIT = 6000;
-const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'epic', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'monitor', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'parts-held', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
+const KINDS = ['relay', 'sign-in', 'github-limit', 'permission', 'one-way-door', 'question', 'denied', 'desks', 'main-fix', 'main', 'relay-behind', 'folder-off', 'image-old', 'oom', 'claude', 'bench', 'skills', 'ticket-write', 'ticket-key', 'ticket-changed', 'merged', 'closed', 'merge', 'lead-stuck', 'manager-note', 'rollback-signal', 'spend-cap', 'incident', 'pause-review', 'worker-broken', 'came-back', 'proposal-late', 'quiet-room', 'nothing-to-start', 'store-queue', 'backup-tool', 'store-backup', 'ticket-store', 'ticket-mirror', 'push-channel', 'start-check', 'no-pr-hold', 'epic', 'autopilot-off', 'review-stuck', 'undone', 'seen-twice', 'shadow-bar', 'monitor', 'monitor-waiting', 'workflow-push', 'setup-merged', 'setup', 'push-refused', 'handed-over', 'review', 'waiting', 'wake', 'parts-held', 'triage-full', 'triage', 'ready-full', 'stuck', 'stuck-job', 'old-checkout', 'wip-snapshot', 'undelivered', 'copies', 'prompt', 'gone'];
 import { BUILDING } from './building-states.ts';
 const TRIAGE_WARN = 20;
 const READY_WARN = 100;
@@ -307,6 +307,7 @@ const WHY = {
   'seen-twice': 'Only you can say whether a mistake seen twice gets a relay check, cannot be checked, or is dropped.',
   'shadow-bar': 'Only you can turn the rung on, or leave it off.',
   monitor: 'Only you can turn the monitor on again, or leave it off.',
+  'monitor-waiting': 'Read it and dismiss it. The monitor files the waiting issues on its own.',
   setup: 'Only you can fix the setup of the checkout on your computer.',
   wake: 'Only you move a ticket out of Parked.',
   'parts-held': 'Only you can say whether the PR is a part of a split, and close the ticket.',
@@ -476,7 +477,7 @@ function listOf(input) {
     if (n && n.id && n.line) items.push({ kind: n.kind === 'nothing-to-start' ? 'nothing-to-start' : 'quiet-room', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.monitor) || []) {
-    if (n && n.id && n.line) items.push({ kind: 'monitor', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
+    if (n && n.id && n.line) items.push({ kind: n.kind === 'monitor-waiting' ? 'monitor-waiting' : 'monitor', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
   }
   for (const n of (input && input.shadowBar) || []) {
     if (n && n.id && n.line) items.push({ kind: 'shadow-bar', who: 'the relay', terminal: null, task: null, ticket: null, pr: null, line: oneLine(n.line, 700), link: {}, id: oneLine(n.id, 200) });
