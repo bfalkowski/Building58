@@ -1,0 +1,391 @@
+{
+  "exhibit_version": "0.3.1",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "c4c2c1cc85803beb317ef0bc6e51e85433ca8c2f889e5ac00142e09589377e0d"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 2474,
+  "base": "6c7e745faf1306e880ee5e06264efb64c495ea35",
+  "head": "f2bb4a1e231c110134e1138a2ec544b24454ae27",
+  "classification": {
+    "kinds": [
+      "code",
+      "docs",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": true,
+    "fix_signal": "label:bug",
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "changed_lines": 160,
+    "size_tiers": [],
+    "person_paths": [],
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 4016,
+          "failed": 0,
+          "skipped": 10,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 4018,
+          "failed": 1,
+          "skipped": 10,
+          "flaky": 0
+        },
+        "failed_on_head": [
+          "relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage"
+        ],
+        "failed_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 2438355
+    },
+    {
+      "type": "tests-kept",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "ran_on_base": 4016,
+        "removed": [],
+        "skipped": []
+      },
+      "author": "builder",
+      "duration_ms": 3
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "test_files": [
+          "relay/test/ticket-mirror.test.ts"
+        ],
+        "tests": [
+          {
+            "name": "relay/test/ticket-mirror.test.ts > 2473: a new ticket is one batch line that says it is new",
+            "on_base": "failed"
+          },
+          {
+            "name": "relay/test/ticket-mirror.test.ts > 2473: a write to an old done or rejected ticket the mirror never held creates no Jira ticket, and the batch is one log line",
+            "on_base": "failed"
+          }
+        ],
+        "passed_on_base": [
+          "relay/test/ticket-mirror.test.ts > 20 writes of each kind reach the mirror in order, and the room reads only its own store",
+          "relay/test/ticket-mirror.test.ts > 2473: reading old done tickets, as a page open does, queues nothing and makes no Jira ticket",
+          "relay/test/ticket-mirror.test.ts > Jira down for 5 writes: the room writes succeed at once, the queue holds them, and the mirror catches up",
+          "relay/test/ticket-mirror.test.ts > a 503 alone never moves a write out of the queue, however many tries it has",
+          "relay/test/ticket-mirror.test.ts > a failed room write is not queued, and the mirror never fails the room write",
+          "relay/test/ticket-mirror.test.ts > a note added through addNote, as the GitHub store takes notes, reaches the mirror",
+          "relay/test/ticket-mirror.test.ts > a restart tries the set-aside writes again, and drained() does not hang on writes held behind a failed one",
+          "relay/test/ticket-mirror.test.ts > a signature refusal and a 429 are told apart: the refusal is set aside, the 429 is tried again",
+          "relay/test/ticket-mirror.test.ts > a write Jira refuses with a 400 five times is set aside, and the next ticket's write is sent; a write that fails with a 503 stays at the head and is tried again",
+          "relay/test/ticket-mirror.test.ts > an edit made in the mirror does not change the room, and a later room write does not make the ticket twice",
+          "relay/test/ticket-mirror.test.ts > an update of a ticket made before the mirror was on makes it once from the room copy",
+          "relay/test/ticket-mirror.test.ts > open: no setting is no mirror, and a store that cannot load is logged and left off",
+          "relay/test/ticket-mirror.test.ts > retryFailed puts the set-aside writes back at the head of the queue",
+          "relay/test/ticket-mirror.test.ts > the first fill queues each open ticket once; done ones only with the option",
+          "relay/test/ticket-mirror.test.ts > the log has one line for the first failure of a write and one each hour after, with the token taken out",
+          "relay/test/ticket-mirror.test.ts > the map and the queue survive a restart, and a ticket is not made twice",
+          "relay/test/ticket-mirror.test.ts > the retry timer sends what failed once Jira is back, with no call to retry",
+          "relay/test/ticket-mirror.test.ts > trouble() names the oldest unsent write with its ticket, its error and the queue, and is null when nothing waits",
+          "relay/test/ticket-mirror.test.ts > writes arrive in the order they were made"
+        ],
+        "did_not_load_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 1717513
+    },
+    {
+      "type": "mutation",
+      "params": {
+        "min": 0.7
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "killed": 14,
+        "timeout": 2,
+        "survived": 2,
+        "no_coverage": 2,
+        "not_valid": 0,
+        "ignored": 0,
+        "n": 20,
+        "catch_rate": 0.8,
+        "interval_95": [
+          0.5633,
+          0.9427
+        ],
+        "equivalent": 0,
+        "complete": true,
+        "budget_seconds": 1800,
+        "mutated": [
+          {
+            "path": "relay/ticket-mirror.ts",
+            "lines": [
+              [
+                37,
+                40
+              ],
+              [
+                130,
+                141
+              ],
+              [
+                150,
+                150
+              ],
+              [
+                154,
+                154
+              ],
+              [
+                156,
+                163
+              ],
+              [
+                165,
+                165
+              ],
+              [
+                167,
+                169
+              ],
+              [
+                171,
+                173
+              ],
+              [
+                175,
+                176
+              ],
+              [
+                178,
+                179
+              ],
+              [
+                181,
+                183
+              ],
+              [
+                185,
+                186
+              ],
+              [
+                188,
+                188
+              ],
+              [
+                190,
+                193
+              ],
+              [
+                195,
+                195
+              ],
+              [
+                199,
+                199
+              ],
+              [
+                201,
+                201
+              ],
+              [
+                215,
+                215
+              ],
+              [
+                231,
+                231
+              ],
+              [
+                237,
+                237
+              ]
+            ]
+          }
+        ],
+        "test_files": [
+          "relay/test/copy-tickets.test.ts",
+          "relay/test/epic-plan.test.ts",
+          "relay/test/jira-attachments.test.ts",
+          "relay/test/jira-description.test.ts",
+          "relay/test/jira-facts.test.ts",
+          "relay/test/jira-links.test.ts",
+          "relay/test/jira-mirror-comments.test.ts",
+          "relay/test/jira-relations.test.ts",
+          "relay/test/jira-timing.test.ts",
+          "relay/test/ticket-compare.test.ts",
+          "relay/test/ticket-cutover.test.ts",
+          "relay/test/ticket-mirror.test.ts"
+        ],
+        "test_selection": "reach",
+        "test_files_reaching": 488,
+        "nearest_tests": 12,
+        "output": ".exhibit/mutation/output.log",
+        "sample": {
+          "per_line": 1,
+          "limit": 20,
+          "not_tested": 118
+        },
+        "survivors": [
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 134,
+            "column": 28,
+            "line_text": "if (!sent && !dropped) { batch.asNew = batch.late = 0; return; }",
+            "mutator": "BlockStatement",
+            "original": "{ batch.asNew = batch.late = 0; return; }",
+            "replacement": "{}"
+          },
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 201,
+            "column": 12,
+            "line_text": "return true;",
+            "mutator": "BooleanLiteral",
+            "original": "true",
+            "replacement": "false"
+          }
+        ],
+        "no_coverage_mutants": [
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 137,
+            "column": 156,
+            "line_text": "console.log('The ticket mirror ' + [batch.sent ? 'sent ' + plural(batch.sent, 'write', 'writes') + (made.length ? ' (...",
+            "mutator": "StringLiteral",
+            "original": "''",
+            "replacement": "\"Stryker was here!\""
+          },
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 181,
+            "column": 9,
+            "line_text": "if (!(await late(w))) return false;",
+            "mutator": "BooleanLiteral",
+            "original": "!(await late(w))",
+            "replacement": "await late(w)"
+          }
+        ],
+        "timeout_mutants": [
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 168,
+            "column": 40,
+            "line_text": "const put = async (id: string) => (typeof mirror.addNote === 'function' ? mirror.addNote(w.channel, id, w.fields) : m...",
+            "mutator": "ConditionalExpression",
+            "original": "typeof mirror.addNote === 'function'",
+            "replacement": "true"
+          },
+          {
+            "file": "relay/ticket-mirror.ts",
+            "line": 186,
+            "column": 9,
+            "line_text": "if (w.kind === 'attachment') return sendFile(w, 'putAttachment');",
+            "mutator": "ConditionalExpression",
+            "original": "w.kind === 'attachment'",
+            "replacement": "true"
+          }
+        ],
+        "test_runner_crash_mutants": [],
+        "equivalent_mutants": []
+      },
+      "author": "builder",
+      "duration_ms": 359775
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "openapi",
+        "run": "bun install --frozen-lockfile --ignore-scripts && bun relay/test/run.js relay/test/openapi.test.ts"
+      },
+      "kinds": [
+        "docs"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/openapi/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 4698
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 207
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "1 test fails on the head, also when run again: relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage. Fix the change so that it passes, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 6,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage",
+    "relay/test/stuck-message.test.ts > the relay makes a session with no prompt on its screen draw it again, and the saved message goes in"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2027-01-02T11:09:28.342Z"
+}
