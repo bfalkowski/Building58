@@ -1,3 +1,4 @@
+// A setting of kind info (the building page room id) is a read-only field with a Copy button and, when the row has a warning, its one line.
 // A setting of kind secret (the building page publish token) is drawn as a password field that is never filled: its row says only whether it is set.
 // The Claude Code panel under the office: terminals running `claude` on this computer, one
 // per worker. The relay runs them (relay/terminal.ts) and keeps them going while you look at
@@ -375,6 +376,17 @@
       input.type = 'checkbox'; input.style.flex = 'none';
       input.addEventListener('change', () => saveSettings({ values: { [x.name]: input.checked } }));
       label.append(input, ' ' + x.label);
+    } else if (x.kind === 'info') {
+      const copy = document.createElement('button'), warn = document.createElement('small');
+      input.type = 'text'; input.className = 'set-text'; input.readOnly = true; input.spellcheck = false;
+      input.setAttribute('aria-label', x.label);
+      copy.type = 'button'; copy.className = 'btn set-copy'; copy.textContent = 'Copy';
+      copy.addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Not copied'; }); });
+      warn.className = 'set-warn'; warn.hidden = true; warn.setAttribute('role', 'status');
+      label.append(x.label + ' ', input, ' ', copy);
+      from.className = 'set-from';
+      settingInputs.set(x.name, { input, from, reset, warn });
+      return [label, warn, from];
     } else if (x.kind === 'secret') {
       input.type = 'password'; input.className = 'set-text'; input.spellcheck = false; input.autocomplete = 'new-password';
       input.placeholder = x.set ? 'set, hidden: type a new one to replace it' : 'not set';
@@ -435,11 +447,13 @@
       if (!c) continue;
       if (c.steps) drawSteps(c, x);
       else if (x.kind === 'bool') c.input.checked = !!x.value;
+      else if (x.kind === 'info') { c.input.value = String(x.value); c.warn.textContent = x.warning || ''; c.warn.hidden = !x.warning; }
       else if (x.kind === 'secret') c.input.placeholder = x.set ? 'set, hidden: type a new one to replace it' : 'not set';
       else if (document.activeElement !== c.input) c.input.value = String(x.value);
-      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' || x.kind === 'secret' || x.kind === 'steps' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
+      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' || x.kind === 'secret' || x.kind === 'steps' || x.kind === 'info' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
+      if (x.kind === 'info') continue;
       if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.installed ? k.name + (k.manual ? ' (read from its file)' : '') : k.repo ? notFound(k) : k.name + ' (missing, the brief leaves it out)'; return li; }));
       markRow(c.row, JSON.stringify(x.value) !== JSON.stringify(x.def));
     }
