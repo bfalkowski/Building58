@@ -18,8 +18,8 @@ This note was checked against main at `3b8dbbaf` on 2027-01-02. Where I did not 
 | Proposals | A Dev, reviewer or Lead that runs `ticket.ts create` adds a proposal. It files nothing until the PM decides it (file, note on a ticket, or drop, each with a reason). I did not check whether the PM's own `create` goes through the same list. The build ticket reads that first. | `relay/proposals.ts` |
 | Triage limit | A session's filing is refused when Triage holds 100 tickets (`MAX_TRIAGE`). | `relay/tickets.ts` |
 | Epics | A container the person makes with a name and at least two tickets in Triage or Ready. The relay cuts branch `epic/<id>-<name>`, each ticket keeps its own PR, and when all are merged to the epic the relay opens one landing PR that only the person merges. | `relay/epic-plan.ts`, `relay/epic-store.ts`, `relay/epics.ts` |
-| Moves lines | A ticket body line `Moves: <a number of the Improving card>`. The relay reads the number for the week before the merge and the last week, 14 days after the ticket merges, and posts "kept" or "no change" and files one Triage ticket when it did not change. | `relay/manager-retro-plan.ts` (`movesOf`, `outcomes`), `relay/moves-outcome-plan.ts` (`WAIT_DAYS = 14`), `relay/moves-outcome.ts` |
-| The Improving card | One row a day per channel: merged, minutes, review rounds, fix-now findings, jams by hand, times main went red. `MEASURES` names eight numbers and whether up or down is better. `TARGETS` holds three targets. Rows are never pruned. | `relay/improving-plan.ts` |
+| Moves lines | A ticket body line `Moves: <name of a number of the Improving card>`, for example `Moves: Review rounds per PR`. The relay reads the number for the week before the merge and the last week, 14 days after the ticket merges, and posts "kept" or "no change" and files one Triage ticket when it did not change. | `relay/manager-retro-plan.ts` (`movesOf`, `outcomes`), `relay/moves-outcome-plan.ts` (`WAIT_DAYS = 14`), `relay/moves-outcome.ts` |
+| The Improving card | One row a day per channel: merged, minutes, review rounds, fix-now findings, jams by hand, times main went red. `MEASURES` names ten numbers and whether up or down is better. `TARGETS` holds three targets. Rows are never pruned. | `relay/improving-plan.ts` |
 | The manager | A session that reads rows of signs that work is stuck, files weekly retro proposals into Triage (each with a Moves line), may lower trust one step and may pause the room, only while the person allows it. It never starts, moves, merges or closes work. | `relay/manager-rules.ts`, `relay/manager-retro-plan.ts`, `relay/manager-retro.ts`, `relay/trust-brake-plan.ts`, `docs/manual/manager-pause.md` |
 | The supervision ladder | Each piece of work has an owner, a reason and a look-again time. When the time passes it moves one step: a relay rule acts, the relay tries again, a session (Lead or manager) gets it, the person gets it on Needs you. | `relay/ladder.ts`, `relay/waits.ts`, `docs/constitution.md` ("One owner for flow") |
 | Other design notes | The monitor reads what shipped and files Triage tickets. Simulated users is a spike whose result was "no". | `docs/design/monitor.md`, `docs/field/simulated-users.md` |
@@ -65,7 +65,7 @@ A goal does not replace the epic. A ticket of a goal may sit in an epic the pers
 - **Relay code decides when, and whether.** A plain function, `relay/floor-plan.ts` (new, in the build), shaped like `relay/moves-outcome-plan.ts`: facts in, answer out, no clock of its own. It answers `wait`, `ask`, `met`, `stalled` or `stop`. The decisions are rule-shaped (a count, a date, a number against a target), so by the constitution they go in code with a test. No session is asked to judge them.
 - **The PM session splits the goal.** Turning "review rounds per PR at 1.3 or fewer" into one to two concrete pull requests needs reading the code and the tickets. That is judgment, and it is what the PM brief already does for an idea (`pmBrief`). The relay gives the PM the goal as the idea, through the same path the person's idea takes, and the PM files what it finds.
 
-**How often.** The relay looks once an hour while the switch is on (as the monitor does), and a goal is asked at most once every `reviewEveryDays` (7) days, and only when all of these hold:
+**How often.** The relay looks once an hour while the switch is on (as `docs/design/monitor.md` designs its look; that note is not built yet), and a goal is asked at most once every `reviewEveryDays` (7) days, and only when all of these hold:
 
 1. The goal is `active`.
 2. Fewer than `maxOpenTickets` (2) tickets with its `Goal:` line are open (Triage, Ready, Started), counted from every ticket the relay holds, not from open ids only (lesson L-22, and the build has a test with an old finished ticket in the set).
@@ -75,7 +75,7 @@ A goal does not replace the epic. A ticket of a goal may sit in an epic the pers
 
 One ask costs one PM turn. With one goal that is at most one PM turn a week, and the hourly look costs no tokens.
 
-**The floor files only into Triage.** Every ticket it causes has the body line `Goal: G<n>`, and the number it should move as a `Moves:` line, so `relay/moves-outcome.ts` already reads its outcome 14 days after it merges.
+**The floor files only into Triage.** Every ticket it causes has the body line `Goal: G<n>`, and the name of the number it should move as a `Moves:` line, so `relay/moves-outcome.ts` already reads its outcome 14 days after it merges.
 
 ## 3. How the room knows a goal is met
 
