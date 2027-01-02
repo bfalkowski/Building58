@@ -37,6 +37,7 @@ export function problems(c: any, docs: any[]): string[] {
   const kind = (k: string, name: string) => docs.find((d) => d.kind === k && d.metadata.name === name);
   const claims = docs.filter((d) => d.kind === 'PersistentVolumeClaim').map((d) => d.metadata.name);
   for (const [name, svc] of Object.entries<any>(c.services)) {
+    if ((svc.profiles || []).includes('tunnel')) continue;
     const dep = kind('Deployment', name);
     if (!dep) { out.push('service ' + name + ' has no Deployment'); continue; }
     if (!kind('Service', name) && (svc.ports || name !== 'front')) out.push('service ' + name + ' has no Service');

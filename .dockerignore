@@ -4,4 +4,5 @@ test-results
 trailer*.mp4
 trailer-*.png
 .env
+.tunnel.env
 .DS_Store
