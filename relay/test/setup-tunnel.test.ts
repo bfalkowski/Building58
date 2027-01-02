@@ -18,7 +18,7 @@ const TOKEN = 'eyJ-SECRET-TUNNEL-TOKEN-123';
 const ADDRESS = 'https://room.example.com';
 
 const STUBS = {
-  docker: '#!/bin/sh\necho "docker $*" >> calls.log\n[ "$1 $2" = "compose logs" ] && printf "Repos: none\\nSkills: none\\n"\nexit 0\n',
+  docker: '#!/bin/sh\necho "docker $*" >> calls.log\n[ -f rmfail ] && [ "$2" = "--profile" ] && [ "$4" = "rm" ] && exit 1\n[ "$1 $2" = "compose logs" ] && printf "Repos: none\\nSkills: none\\n"\nexit 0\n',
   curl: '#!/bin/sh\nfor a in "$@"; do case "$a" in *example.com*) cat code; exit 0 ;; esac; done\nexit 0\n',
   bun: '#!/bin/sh\n[ "$1" = "-e" ] && { echo 1; exit 0; }\nexit 0\n',
   open: '#!/bin/sh\nexit 0\n',
@@ -65,13 +65,14 @@ const YES_ANSWERS = [
   ['Let the owner use the whole room', ''],
 ];
 
-function run(script, code = '403 ', env = '') {
+function run(script, code = '403 ', env = '', stuck = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-tunnel-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   for (const [name, body] of Object.entries<any>(STUBS)) fs.writeFileSync(path.join(bin, name), body, { mode: 0o755 });
   fs.copyFileSync(path.join(root, 'setup.sh'), path.join(dir, 'setup.sh'));
   fs.writeFileSync(path.join(dir, 'code'), code);
+  if (stuck) fs.writeFileSync(path.join(dir, 'rmfail'), '');
   const before = 'RELAY_KEY=k\nCLAUDE_CODE_USE_BEDROCK=1\nGITHUB_APP_ID=1\nROOM_REPOS=a/b\nROOM_PLUGINS=none\n' + env;
   fs.writeFileSync(path.join(dir, '.env'), before, { mode: 0o600 });
   const e = { PATH: bin + ':/usr/bin:/bin', HOME: dir, SETUP_HEADLESS: '1' };
@@ -134,6 +135,16 @@ test('when the address answers with no sign-in, it turns the tunnel off and says
   assert.match(r.calls, /docker compose --profile tunnel rm -sf tunnel/);
   assert.equal(r.tunnelEnv, null);
   assert.ok(!r.out.includes(TOKEN));
+});
+
+test('when docker cannot stop the tunnel, setup says so, keeps the token file, and does not say it is turned off', { skip }, () => {
+  const r = run([[Q, 'y'], ...YES_ANSWERS], '200 ', '', true);
+  assert.match(r.out, /The tunnel could NOT be stopped/);
+  assert.doesNotMatch(r.out, /so the tunnel is turned off/);
+  assert.equal(r.tunnelEnv, `TUNNEL_TOKEN=${TOKEN}\n`);
+  const later = run([[Q, 'n']], '403 ', 'RELAY_REMOTE=1\n', true);
+  assert.match(later.out, /could NOT be stopped/);
+  assert.doesNotMatch(later.out, /the tunnel is stopped/);
 });
 
 test('the whole room is asked, and a yes saves RELAY_REMOTE_FULL=1 and says it runs commands', { skip }, () => {

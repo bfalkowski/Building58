@@ -19,7 +19,7 @@
 #      asks whether the owner may use the whole room (RELAY_REMOTE_FULL), a no by default. One empty answer stops it, and nothing is
 #      written. On a yes, docker compose starts the tunnel service (profile tunnel), which dials out and opens no port. At the end it
 #      asks the address with no sign-in: done only when Cloudflare or the room refuses (401, 403, or a redirect to Cloudflare's
-#      sign-in). If the room answers, or the answer is not clear, it turns the tunnel off and removes .tunnel.env. The token is never
+#      sign-in). If the room answers, or the answer is not clear, it turns the tunnel off and removes .tunnel.env; if docker cannot stop it, it says so and keeps the file. The token is never
 #      printed. A no on a later run turns the tunnel off, sets RELAY_REMOTE=0 and removes .tunnel.env.
 set -eu
 cd "$(dirname "$0")"
@@ -152,7 +152,8 @@ if [ -z "$(get ROOM_PLUGINS)" ]; then
   fi
 fi
 
-tunnel_off() { docker compose --profile tunnel rm -sf tunnel >/dev/null 2>&1 || true; rm -f "$TUNNEL_ENV"; }
+tunnel_off() { docker compose --profile tunnel rm -sf tunnel >/dev/null 2>&1 && rm -f "$TUNNEL_ENV"; }
+STOP_BY_HAND="The tunnel could NOT be stopped, and $TUNNEL_ENV is kept. Run: docker compose --profile tunnel rm -sf tunnel"
 tunnel_profile=""
 if [ -t 0 ]; then
   say ""
@@ -187,8 +188,7 @@ if [ -t 0 ]; then
     *)
       if [ "$(get RELAY_REMOTE)" = 1 ]; then
         put RELAY_REMOTE 0
-        tunnel_off
-        say "The signed-in address is off: RELAY_REMOTE=0, and the tunnel is stopped."
+        if tunnel_off; then say "The signed-in address is off: RELAY_REMOTE=0, and the tunnel is stopped."; else say "RELAY_REMOTE is 0. $STOP_BY_HAND"; fi
       fi
       ;;
   esac
@@ -227,7 +227,7 @@ if [ -n "$tunnel_profile" ]; then
   done
   case "$verdict" in
     refused) say "Done. The address asks for a sign-in before it shows the room. Open $remote_url on your phone." ;;
-    answered) tunnel_off; stop "The address answered with no sign-in, so the tunnel is turned off and $TUNNEL_ENV is removed. In Cloudflare, make an Access application for $remote_url with a policy for your email, then run ./setup.sh again." ;;
-    *) tunnel_off; stop "The address did not give a clear refusal, so the tunnel is turned off and $TUNNEL_ENV is removed. Check the tunnel's public hostname in Cloudflare, then run ./setup.sh again." ;;
+    answered) tunnel_off || stop "The address answered with no sign-in. $STOP_BY_HAND"; stop "The address answered with no sign-in, so the tunnel is turned off and $TUNNEL_ENV is removed. In Cloudflare, make an Access application for $remote_url with a policy for your email, then run ./setup.sh again." ;;
+    *) tunnel_off || stop "The address did not give a clear refusal. $STOP_BY_HAND"; stop "The address did not give a clear refusal, so the tunnel is turned off and $TUNNEL_ENV is removed. Check the tunnel's public hostname in Cloudflare, then run ./setup.sh again." ;;
   esac
 fi
