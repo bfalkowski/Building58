@@ -19,7 +19,8 @@
 //   statement      an expression statement deleted
 // A mutant whose tests run past the
 // time limit (5 times the positive control, at least 10 seconds) counts as caught, as an endless loop is a wrong answer.
-// Each module runs against its own relay/test/<name>.test.ts, or the files in TESTS when its tests have another name.
+// Each module runs against its own relay/test/<name>.test.ts, or the files in TESTS when its tests have another name
+// (monitor-plan runs against relay/test/monitor.test.ts, which also holds the tests of the monitor's loop).
 //
 //   bun relay/mutation.ts                 every plan module, compared with mutation-baseline.json (exit 1 on a lower score,
 //                                         a red positive control, or a module the baseline does not name)
@@ -47,6 +48,7 @@ const TESTS: Record<string, string[]> = {
   'main-red-plan': ['main-red'],
   'manager-jams-plan': ['manager-jams'],
   'manager-retro-plan': ['manager-retro'],
+  'monitor-plan': ['monitor'],
   'moves-outcome-plan': ['moves-outcome'],
   'pause-months-plan': ['pause-months'],
   'ready-plan': ['ready'],

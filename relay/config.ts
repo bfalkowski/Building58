@@ -1,3 +1,4 @@
+// The settings the person changes on the page. A setting of kind secret (the building page publish token, relay/building-beacon.ts) is never returned by list (value is empty, set says whether it is kept) and is not written to the log. The Building page settings are buildingSend (off by default), buildingUrl (https only), buildingToken and buildingLabel.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
@@ -155,6 +156,14 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'When a ticket starts, this share of its cap is held for it, or what it has spent if that is more. The tickets being built hold their shares together, and a start that would pass Total spend cap is refused with 409 spend_reserve. It does nothing while Total spend cap is 0.' },
   { name: 'spendCapTotalUsd', group: 'Spend', tab: 'trust', label: 'Total spend cap for tickets being built', unit: 'dollars', def: 0, min: 0, max: 100000, zero: true,
     what: 'The most that the tickets being built may hold together, counting each one\'s reserve or spend. 0 sets no total. It does nothing while Spend cap per ticket is off.' },
+  { name: 'buildingSend', group: 'Building page', tab: 'room', label: 'Send state to the building page', kind: 'bool', def: false,
+    what: 'Off until you turn it on. While on, with an address and a publish token below, the room sends one closed summary of its state to that address every minute, and once when it stops: a random room id, the time, how many items are open on Needs you, the worst severity among them, and the name below. No words of an item, repo, path or session leave the room, and nothing comes in by it.' },
+  { name: 'buildingUrl', group: 'Building page', tab: 'room', label: 'Building page address', kind: 'text', def: '', check: (v) => httpsOk(v), rule: 'is empty, or an https address with no sign-in or fragment in it, such as https://building.example.com/rooms/abc/state, up to 300 characters.',
+    what: 'Where the state is sent, by POST. https only. Nothing else is ever requested from this address.' },
+  { name: 'buildingToken', group: 'Building page', tab: 'room', label: 'Building page publish token', kind: 'secret', def: '', check: (v) => tokenOk(v), rule: 'is empty, or 16 to 200 characters with no space.',
+    what: 'The write-only token the page gave this room. It is sent as a bearer token to the address above and nowhere else. No route returns it and it is never logged. It is not the relay key, and the relay refuses to send while they are the same.' },
+  { name: 'buildingLabel', group: 'Building page', tab: 'room', label: 'Building page room name', kind: 'text', def: '', check: (v) => typeof v === 'string' && v.length <= 200, rule: 'is text of up to 200 characters.',
+    what: 'The name the page shows for this room. One line, cut at 40 characters. Empty by default: the page then shows the room id.' },
   { name: 'usageHold', group: 'Spend', tab: 'trust', label: 'Hold new starts above a usage level', kind: 'bool', def: false,
     what: 'While this is on and the 5-hour or the weekly usage of the account (the bars on the Floor) is above the level below, no new ticket starts: Autopilot says so in its idle line and a start by the Lead is refused with 409 usage_hold. Your own start from the room page is not held. A window with no fresh reading holds nothing. It stops no work that is running. It is off until you turn it on, since it decides when work starts (article 5).' },
   { name: 'usageHoldPercent', group: 'Spend', tab: 'trust', label: 'Hold new starts above this usage', unit: 'percent', def: 90, min: 1, max: 100,
@@ -217,6 +226,14 @@ const SETTINGS: Array<Record<string, any>> = [
     what: 'How often the relay asks the PM to look at every Triage and Ready ticket, do what its PM trust rung allows, and post a short summary in the chat. It asks only while no ticket is starting, and only of a PM that is running. At rung 1 the PM only writes advice, and at rung 0 (Off) nothing is asked. 0 stops it. Until you set a value, the default is 0 below rung 3 and 6 hours at rung 3 or 4. A value you set, 0 too, always wins.' },
   { name: 'pmTalkMinutes', group: 'COO and PM', tab: 'roles', label: 'Keep the PM after you type for', unit: 'minutes', env: 'RELAY_PM_TALK_MINUTES', def: 30, min: 1, max: 600,
     what: 'After you type to the PM, nobody can stop the PM as idle for this long.' },
+  { name: 'monitor', group: 'Monitor', tab: 'autopilot', label: 'Watch repos for new issues', kind: 'bool', def: false,
+    what: 'Once an hour, and once when you turn it on, the relay reads the open issues of the repos listed below (one gh call for each repo, no session, no model tokens) and files one Triage ticket for each new issue written by the repo\'s owner, a member or a collaborator, with no office: label, opened after the first look, with a body of 40 characters or more, and that no ticket already names (a first line Monitor: owner/name#number). At most 3 a day. It never files Ready, sets a priority or a kind, or starts, approves or moves a ticket: Approve Triage tickets by itself and The PM may approve leave it in Triage. Once the least number of its tickets are 14 days old, a kept share under the floor turns this off by itself and puts one item on Needs you (docs/design/monitor.md). Off by default, and one step turns it off.' },
+  { name: 'monitorRepos', group: 'Monitor', tab: 'autopilot', label: 'Repos the monitor watches', kind: 'text', def: '', check: (v) => reposOk(v), rule: 'is empty, or up to 10 repos written owner/name, split by commas or spaces.',
+    what: 'The repos the monitor reads, each written owner/name. It uses the relay\'s own gh login and needs nothing set up in the repo. Empty: the monitor reads nothing.' },
+  { name: 'monitorLeast', group: 'Monitor', tab: 'autopilot', label: 'Monitor: least tickets 14 days old to judge', unit: 'tickets', def: 10, min: 1, max: 1000,
+    what: 'The monitor\'s kept share is judged once this many of its tickets are 14 days old. Set it, with the floor, before the monitor files its first ticket.' },
+  { name: 'monitorFloor', group: 'Monitor', tab: 'autopilot', label: 'Monitor: kept share floor', unit: '%', def: 50, min: 0, max: 100, zero: true,
+    what: 'Of the monitor\'s tickets that are 14 days old, the share that is not Rejected and not still in Triage. Under this share, once the least number is reached, the monitor turns itself off and Needs you gets one item with the tickets and where they ended.' },
   ...[['lead', 'The Lead', ''],
     ['dev', 'Devs', 'mattpocock-skills:codebase-design, pstack:principle-prove-it-works'],
     ['reviewer', 'Reviewers', ''],
@@ -235,7 +252,15 @@ const SETTINGS: Array<Record<string, any>> = [
       rule: 'is a list of up to 12 steps. Each has a skill name such as mattpocock-skills:tdd, a when of one line, a why of one line, and optionally a note, start (at most one: the skill typed in as the session\'s first command) and optional (the step shows only when the skill is also in the extra skills).',
       what: 'The steps a role\'s brief tells it to run, each with when to run it and why it is worth running. The first command of a session is the step marked start. A step whose skill is not installed here is left out of the brief. Reset puts back the defaults.' }])
 ];
+const httpsOk = (v) => {
+  if (v === '') return true;
+  if (typeof v !== 'string' || v.length > 300) return false;
+  let u; try { u = new URL(v); } catch { return false; }
+  return u.protocol === 'https:' && !!u.hostname && !u.username && !u.password && !u.hash;
+};
+const tokenOk = (v) => v === '' || (typeof v === 'string' && /^\S{16,200}$/.test(v));
 const kindsOk = (v) => typeof v === 'string' && v.length <= 200 && v.split(/[\s,]+/).filter(Boolean).length <= 8 && v.split(/[\s,]+/).filter(Boolean).every((k) => /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(k));
+const reposOk = (v) => typeof v === 'string' && v.length <= 600 && v.split(/[\s,]+/).filter(Boolean).length <= 10 && v.split(/[\s,]+/).filter(Boolean).every((r) => /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[\w.-]{1,100}$/.test(r));
 const defOf = (s) => (s.defFor ? s.defFor() : s.def);
 const BY_NAME = new Map(SETTINGS.map((s) => [s.name, s]));
 
@@ -285,7 +310,7 @@ function get(name) {
   return from === 'page' ? saved[name] : from === 'env' ? fromEnv(s) : defOf(s);
 }
 const list = () => SETTINGS.map((s) => ({ name: s.name, group: s.group, tab: s.tab, label: s.label, unit: s.unit || null, kind: s.kind || 'number', env: s.env || null,
-  value: get(s.name), from: sourceOf(s), def: defOf(s), min: s.min, max: s.max, what: s.what, ...(s.about ? s.about(get(s.name)) : {}) }));
+  value: s.kind === 'secret' ? '' : get(s.name), from: sourceOf(s), def: defOf(s), min: s.min, max: s.max, what: s.what, ...(s.kind === 'secret' ? { set: get(s.name) !== '' } : {}), ...(s.about ? s.about(get(s.name)) : {}) }));
 
 const listeners = [];
 const onChange = (fn) => listeners.push(fn);
@@ -310,7 +335,7 @@ function set(body) {
   for (const [k, v] of Object.entries(values)) if (JSON.stringify(saved[k]) !== JSON.stringify(v)) { saved[k] = v; changed.push(k); }
   if (changed.length) {
     save();
-    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + (typeof get(k) === 'object' ? JSON.stringify(get(k)) : get(k))).join(', '));
+    console.log('Settings changed on the page: ' + changed.map((k) => k + ' = ' + (BY_NAME.get(k).kind === 'secret' ? (get(k) === '' ? 'cleared' : 'set') : typeof get(k) === 'object' ? JSON.stringify(get(k)) : get(k))).join(', '));
     const told = [...changed, ...derived.filter(([k, v]) => !changed.includes(k) && get(k) !== v).map(([k]) => k)];
     for (const fn of listeners) { try { fn(told); } catch (e) { console.error('A settings listener failed: ' + e.message); } }
   }

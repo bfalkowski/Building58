@@ -494,14 +494,14 @@
   "name": "getSettings",
   "method": "GET",
   "path": "/channels/{channel}/settings",
-  "about": "The settings on the page (see The Settings window, by tab), each with the tab it sits on. Only the person."
+  "about": "The settings on the page (see The Settings window, by tab), each with the tab it sits on. Only the person. The publish token of Send state to the building page (buildingToken) is write-only: its row has value empty and set true or false, and no route returns it."
  },
  {
   "section": "routes",
   "name": "setSettings",
   "method": "POST",
   "path": "/channels/{channel}/settings",
-  "about": "Change the settings on the page, or set them back to their defaults: {\"values\": {\"wipLimit\": 4}, \"reset\": [\"leadCheckMinutes\"]}. An unknown name gets 400 with unknown_setting, and a value out of range 400 with bad_value, and a Desks or Tickets at once value that the desks cannot carry (each ticket needs a Dev and one desk stays free for a review) 400 with desks_too_few. Only the person: a session's token gets 403, so no session changes PM trust."
+  "about": "Change the settings on the page, or set them back to their defaults: {\"values\": {\"wipLimit\": 4}, \"reset\": [\"leadCheckMinutes\"]}. An unknown name gets 400 with unknown_setting, and a value out of range 400 with bad_value, and a Desks or Tickets at once value that the desks cannot carry (each ticket needs a Dev and one desk stays free for a review) 400 with desks_too_few. Only the person: a session's token gets 403, so no session changes PM trust. The same holds for the four Building page settings (buildingSend, off by default, buildingUrl, https only, buildingToken, 16 to 200 characters with no space, and buildingLabel): only the person turns the room's state send on or changes where it goes, and a bad address or token gets 400 bad_value."
  },
  {
   "section": "routes",

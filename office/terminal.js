@@ -1,3 +1,4 @@
+// A setting of kind secret (the building page publish token) is drawn as a password field that is never filled: its row says only whether it is set.
 // The Claude Code panel under the office: terminals running `claude` on this computer, one
 // per worker. The relay runs them (relay/terminal.ts) and keeps them going while you look at
 // another one. Clicking a person shows their session here. Reloading the page reconnects.
@@ -374,6 +375,12 @@
       input.type = 'checkbox'; input.style.flex = 'none';
       input.addEventListener('change', () => saveSettings({ values: { [x.name]: input.checked } }));
       label.append(input, ' ' + x.label);
+    } else if (x.kind === 'secret') {
+      input.type = 'password'; input.className = 'set-text'; input.spellcheck = false; input.autocomplete = 'new-password';
+      input.placeholder = x.set ? 'set, hidden: type a new one to replace it' : 'not set';
+      input.setAttribute('aria-label', x.label);
+      input.addEventListener('change', () => { const v = input.value.trim(); input.value = ''; if (v) saveSettings({ values: { [x.name]: v } }); });
+      label.append(x.label + ' ', input);
     } else if (x.kind === 'text' || x.kind === 'skills') {
       input.type = 'text'; input.className = 'set-text'; input.spellcheck = false; input.autocomplete = 'off';
       input.placeholder = x.kind === 'text' ? 'your default' : 'no extra skills';
@@ -428,8 +435,9 @@
       if (!c) continue;
       if (c.steps) drawSteps(c, x);
       else if (x.kind === 'bool') c.input.checked = !!x.value;
+      else if (x.kind === 'secret') c.input.placeholder = x.set ? 'set, hidden: type a new one to replace it' : 'not set';
       else if (document.activeElement !== c.input) c.input.value = String(x.value);
-      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' || x.kind === 'steps' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
+      c.from.textContent = fromText(x) + (x.kind === 'skills' ? skillsText(x) : x.kind === 'bool' || x.kind === 'text' || x.kind === 'secret' || x.kind === 'steps' ? '' : ' · ' + x.min + ' to ' + x.max + (x.from === 'default' ? '' : ' · default ' + x.def))
         + (x.name === 'leadReviews' && !x.value && trust.autopilot && trust.autopilot.on ? ' · on while Autopilot runs' : '');
       c.reset.hidden = x.from !== 'page';
       if (c.coded) c.coded.replaceChildren(...(x.coded || []).map((k) => { const li = document.createElement('li'); li.textContent = k.installed ? k.name + (k.manual ? ' (read from its file)' : '') : k.repo ? notFound(k) : k.name + ' (missing, the brief leaves it out)'; return li; }));
