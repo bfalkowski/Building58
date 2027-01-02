@@ -59,7 +59,7 @@ const tick = (channel, now, deps?) => run.tick(channel, now, deps || live);
 function needsOf(channel, now = Date.now()) {
   const s = stoppedOf(channel);
   if (s && !config.get('monitor')) return [{ id: 'monitor ' + s.at, line: s.line }];
-  const n = config.get('monitor') ? waitingOf(channel) : 0;
+  const n = config.get('monitor') ? waitingOf(channel, settings().repos) : 0;
   return n > 0 ? [{ kind: 'monitor-waiting', id: 'monitor-waiting ' + new Date(now).toISOString().slice(0, 10), line: n + (n === 1 ? ' issue waits' : ' issues wait') + ' for the monitor\'s limit of ' + plan.PER_DAY + ' tickets a day. They are filed on the next looks, none is dropped.' }] : [];
 }
 

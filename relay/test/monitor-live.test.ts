@@ -79,14 +79,17 @@ test('needsOf gives one low line a day with the count while issues wait, none wh
     const plan = await import('./needs-you-plan.ts');
     const day = Date.parse('2027-01-02T08:00:00Z');
     config.set({ values: { monitor: true, monitorRepos: '${REPO}' } });
+    config.set({ values: { monitorRepos: '${REPO} acme/other' } });
     const none = monitor.needsOf('room', day);
     store.repoOf('room', '${REPO}').waiting = 2;
     store.repoOf('room', 'acme/other').waiting = 3;
+    store.repoOf('room', 'acme/dropped').waiting = 7;
     const five = monitor.needsOf('room', day);
     const same = monitor.needsOf('room', day + 3600000);
     const next = monitor.needsOf('room', day + 86400000);
     store.repoOf('room', 'acme/other').waiting = 0;
     store.repoOf('room', '${REPO}').waiting = 1;
+    config.set({ values: { monitorRepos: '${REPO}' } });
     const one = monitor.needsOf('room', day);
     config.set({ values: { monitor: false } });
     const off = monitor.needsOf('room', day);
