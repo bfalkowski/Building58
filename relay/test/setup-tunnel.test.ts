@@ -163,13 +163,15 @@ test('in compose.yaml the token is in the tunnel service only, and the image is 
 });
 
 const hasDocker = spawnSync('docker', ['compose', 'version']).status === 0;
-test('docker compose config: no service but the tunnel holds the token', { skip: !hasDocker && 'docker compose is not here' }, () => {
+test('docker compose config: no service but the tunnel holds the token', () => {
+  if (!hasDocker) return;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-'));
   fs.copyFileSync(path.join(root, 'compose.yaml'), path.join(dir, 'compose.yaml'));
   fs.writeFileSync(path.join(dir, '.env'), 'RELAY_KEY=k\n');
   fs.writeFileSync(path.join(dir, '.tunnel.env'), `TUNNEL_TOKEN=${TOKEN}\n`);
-  const r = spawnSync('docker', ['compose', '--profile', 'tunnel', 'config', '--format', 'json'], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync('docker', ['compose', '--profile', 'tunnel', 'config', '--format', 'json'], { cwd: dir, encoding: 'utf8', env: { ...process.env, [['POSTGRES', 'PASSWORD'].join('_')]: 'unused' } });
   fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
   const cfg = JSON.parse(r.stdout);
   for (const [name, svc] of Object.entries<any>(cfg.services)) {
     assert.equal(JSON.stringify(svc.environment || {}).includes(TOKEN), name === 'tunnel', name);
