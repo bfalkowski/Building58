@@ -61,6 +61,8 @@ const SCHEMAS = {
     holdReason: orNull(S({ description: 'Why it is on hold, one line.' })),
     holdUntil: orNull(S({ description: 'The day, YYYY-MM-DD, the hold is looked at again: Needs you gets one item then.' })),
     container: { type: ['boolean', 'null'], description: 'True for an epic that holds other tickets: it is never work and nothing starts it.' },
+    parent: orNull(S({ description: 'The id of the container ticket or the Jira epic key (KEY-N) the ticket belongs to.' })),
+    noParentWhy: orNull(S({ description: 'One line: why the ticket has no parent.' })),
     likely: list(obj({ id: S(), title: S(), status: S({ enum: STATUSES }) }, ['id', 'title', 'status'], { description: 'An open ticket that looks like the same work. Only a ticket filed on GitHub carries it.' })),
     task: { type: ['object', 'null'], description: 'Its task once started.' },
     history: list(ref('TicketStep')),
@@ -80,7 +82,9 @@ const SCHEMAS = {
     kind: orNull(S({ pattern: WORD })),
     labels: { type: ['array', 'string'], items: S({ pattern: WORD }), description: 'A list, or one string with commas between.' },
     blockedBy: list(S()),
-    shapes: list({ type: ['string', 'number'] })
+    shapes: list({ type: ['string', 'number'] }),
+    parent: S({ maxLength: 64, description: 'The person or the standing PM: a container ticket of the room or a Jira epic key KEY-N.' }),
+    noParentWhy: S({ maxLength: 200, description: 'The person or the standing PM: one line, why the ticket has no parent.' })
   }, ['title'], { examples: [{ title: 'Flaky test in tasks.test.ts', body: 'It fails about one run in ten on CI.', priority: 'normal', kind: 'bug', labels: ['flaky'] }] }),
   TicketMove: obj({
     to: S({ enum: STATUSES }),
@@ -109,6 +113,8 @@ const SCHEMAS = {
     wake: orNull(obj({ kind: S({ enum: ['date', 'pr', 'run', 'ticket'] }), target: S() }, ['kind', 'target'], { description: 'The person only. For a parked ticket: set, change or clear (null) its wake condition.' })),
     repo: S({ description: 'The person only, on a Triage or Ready ticket: the folder of the git repo to work in. A ticket with no repo cannot start, and the Board says so.' }),
     container: { type: ['boolean', 'null'], description: 'The person only. true marks an epic that holds other tickets and is never started.' },
+    parent: orNull(S({ maxLength: 64, description: 'The person or the standing PM, on a Triage or Ready ticket: a container ticket of the room or a Jira epic key KEY-N, not the ticket itself. null clears it.' })),
+    noParentWhy: orNull(S({ maxLength: 200, description: 'The person or the standing PM, on a Triage or Ready ticket: one line. null clears it.' })),
     why: S({ description: 'Only the PM, with mark null alone: why the reason for the hold is gone.' }),
     shapes: list({ type: ['string', 'number'] }),
     base: S({ minLength: 1, description: 'The person only. A local branch with commits.' })

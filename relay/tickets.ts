@@ -13,6 +13,7 @@
 // relay/pm-approve.ts holds the refusals. Sending the ticket back to Rejected or Triage clears approvedVia. See relay/test/pm-approve.test.ts.
 //
 // A Triage or Ready ticket with no repo has heldBack "This ticket has no repo, so nothing can start it." (view), and the person sets its repo with the edit route (repo, a git folder; a session's token gets 403).
+// A ticket may carry parent (a container of the room or a Jira epic key, not itself) and noParentWhy (one line): only the person and the standing PM set them, on a Triage or Ready ticket, at create or by the edit route (relay/ticket-parent.ts). While Jira is the store or the mirror a create by the person or the PM with neither is refused (400 no_parent); a container is exempt on edit.
 // A hold the person sets has a reason and a look again day (holdReason, holdUntil, relay/ticket-hold.ts): a day with none given is 7 days on, and on that day Needs you gets one item (hold-look). The standing PM may clear a hold, with a why, only from that day on (the edit route with mark null alone). A ticket marked container (the person only) is an epic: heldBack says so, and no start, Autopilot's or the person's, takes it.
 //
 // A ticket that holds (a proposal waits for the person, or the person marked it hold) has a row in the work table (relay/waits.ts): the ticket store's update writes or drops it in the same save, and the first list of a channel adds the rows of holds found at start.
@@ -48,6 +49,7 @@
 // before its first request: an import() would give it only later.
 import * as ticketsModule from './tickets.ts';
 import * as ticketMirror from './ticket-mirror.ts';
+import * as ticketParent from './ticket-parent.ts';
 import * as jiraKeys from './jira-key.ts';
 import * as jiraStart from './jira-start.ts';
 import * as jiraOutbox from './jira-outbox.ts';
@@ -444,7 +446,15 @@ async function create(channel, body, agent) {
   const unusable = tasks.baseProblem(base);
   if (unusable) return [400, { ok: false, error: 'bad_base', message: unusable }];
   const strange = agent ? await outsideWarning(channel, repo) : null;
-  const [status, out] = await inTurn(channel, () => file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels }, agent));
+  const [status, out] = await inTurn(channel, async () => {
+    const asked = ticketParent.FIELDS.some((k) => body[k] !== undefined);
+    const mayNot = asked ? ticketParent.mayAsk(agent, pmCheck.seat(channel) === agent) : null;
+    if (mayNot) return [403, { ok: false, error: 'forbidden', message: mayNot }];
+    const given = ticketParent.fieldsFrom(body, await listAll(channel), null);
+    if (given.error) return given.error;
+    if (ticketParent.missing(ticketParent.jiraOn(process.env) && (!agent || agent.role === 'pm'), false, given.parent, given.noParentWhy)) return [400, { ok: false, error: 'no_parent', message: 'While Jira holds the tickets, a ticket names its parent (--parent ID, a container or a Jira epic key) or says why it has none (--no-parent-why "one line").' }];
+    return file(channel, { title, text, priority, repo, base, blockedBy: body.blockedBy, shapes: body.shapes, kind: body.kind, labels: body.labels, parent: given.parent, noParentWhy: given.noParentWhy }, agent);
+  });
   return [status, strange && status === 201 ? Object.assign(out, { warning: strange }) : out];
 }
 async function setBase(channel, id, base) {
@@ -486,7 +496,7 @@ async function closeAlert(channel, id, why) {
 }
 const MANAGER = { role: 'manager', cwd: '' };
 const noteAsManager = (channel, id, text) => addNote(channel, { id }, { text }, MANAGER);
-async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, fromPr: givenPr, direct, counted }: Record<string, any>, agent) {
+async function file(channel, { title, text, priority, repo, base, blockedBy: asked, shapes: askedShapes, kind: askedKind, labels: askedLabels, fromPr: givenPr, direct, counted, parent, noParentWhy }: Record<string, any>, agent) {
   const all = await listAll(channel);
   const { kind, error } = kindFrom(askedKind, all, agent);
   if (error) return error;
@@ -537,7 +547,7 @@ async function file(channel, { title, text, priority, repo, base, blockedBy: ask
   if (kind === JAM) priority = 'high';
   const rank = kind === JAM ? firstRank(all, priority, Date.now()) : lastRank(all, priority, Date.now());
   const origin = fromPr ? tasks.list(channel).find((x) => x.ticket && typeof x.pr === 'string' && x.pr.toLowerCase() === String(fromPr).toLowerCase()) : null;
-  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, ticketForm.needsDetail(text) ? { needsDetail: true } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
+  let ticket = await store.create(channel, Object.assign({ title, body: text, priority, rank, repo, base, blockedBy }, fromPr ? { fromPr } : {}, origin ? { fromTicket: String(origin.ticket) } : {}, taskKey ? { fromTask: taskKey } : {}, shapes.length ? { shapes } : {}, kind ? { kind } : {}, allLabels.length ? { labels: allLabels } : {}, ticketForm.needsDetail(text) ? { needsDetail: true } : {}, parent ? { parent } : {}, noParentWhy ? { noParentWhy } : {}, { status: agent && !redTest ? 'triage' : 'ready', createdBy: agent ? agentName(agent) : 'you' }, agent && !redTest ? {} : { approvedBy: 'you' }));
   if (!isTicketId(ticket.id)) {
     await store.update(channel, ticket.id, { status: 'rejected' }).catch(() => null);
     return [502, { ok: false, error: 'bad_id', message: 'The ticket store gave the new ticket the id ' + JSON.stringify(String(ticket.id).slice(0, 80)) + ', which is not safe in a route or a branch name (letters, digits, dashes and underscores, 64 at most, a letter or digit first). The ticket is rejected.' }];
@@ -1245,7 +1255,7 @@ const onFiled = hooks.ticketFiled;
 const filed = (channel, ticket, agent, at) => filedWatchers.forEach((fn) => { try { fn(channel, ticket, agent || null, at); } catch (e) { console.error('A watcher of filed tickets failed: ' + e.message); } });
 const changed = (channel) => changeWatchers.forEach((fn) => fn(channel));
 
-const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake', 'repo'];
+const EDITABLE = ['title', 'body', 'priority', 'kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake', 'repo', 'parent', 'noParentWhy'];
 const PERSON_ONLY = ['kind', 'labels', 'mark', 'holdReason', 'holdUntil', 'container', 'shapes', 'base', 'wake', 'repo'];
 const setsKind = (body, agent) => !!agent && agent.role === 'pm' && Object.keys(body).filter((k) => EDITABLE.includes(k) && body[k] !== undefined).join() === 'kind';
 function pmKindOff(channel, agent, now, kind) {
@@ -1265,6 +1275,7 @@ async function edit(channel, ticket, body, agent) {
   const pmKind = setsKind(body, agent);
   const theirs = agent && !pmClears && !pmKind ? asked.filter((k) => PERSON_ONLY.includes(k)) : [];
   if (theirs.length) return [403, { ok: false, error: 'forbidden', message: 'Only the person changes a ticket\'s ' + theirs.join(', ') + '. A PM or Lead edits its title, body and priority.' }];
+  if (agent && asked.some((k) => ticketParent.FIELDS.includes(k))) { const no = ticketParent.mayAsk(agent, pmCheck.seat(channel) === agent); if (no) return [403, { ok: false, error: 'forbidden', message: no }]; }
   if (agent && body.priority !== undefined) { const off = orderOff(channel, agent, ticket.id); if (off) return off; }
   const want: Record<string, any> = {};
   if (body.title !== undefined) {
@@ -1306,6 +1317,7 @@ async function edit(channel, ticket, body, agent) {
     if ((body.title !== undefined || body.body !== undefined) && !open) return [agent ? 403 : 409, { ok: false, error: 'not_ready', message: 'Only a ticket in Triage or Ready can be edited. This one is ' + state + '.' }];
     if (body.priority !== undefined && !open) return notReady(agent, 'priority', state);
     if (body.kind !== undefined && !open) return notReady(agent, 'kind', state);
+    if (ticketParent.FIELDS.some((k) => body[k] !== undefined) && !open) return notReady(agent, 'parent', state);
     if (body.base !== undefined && !open) return notReady(agent, 'base', state);
     if (body.repo !== undefined && !open) return notReady(agent, 'repo', state);
     if (want.repo && now.base && body.base === undefined && !(await tasks.hasBranch(want.repo, now.base))) return [400, { ok: false, error: 'no_base', message: 'There is no local branch ' + now.base + ' with any commits in ' + want.repo + '. Set the base too.' }];
@@ -1340,12 +1352,16 @@ async function edit(channel, ticket, body, agent) {
       want.holdUntil = settingHold || body.holdUntil !== undefined ? h.until : now.holdUntil;
     }
     if (body.container !== undefined) want.container = body.container === true;
+    const givenParent = ticketParent.fieldsFrom(body, all, now.id);
+    if (givenParent.error) return givenParent.error;
+    Object.assign(want, givenParent);
+    if (ticketParent.FIELDS.some((k) => body[k] !== undefined) && ticketParent.missing(ticketParent.jiraOn(process.env), want.container !== undefined ? want.container : now.container === true, want.parent !== undefined ? want.parent : now.parent, want.noParentWhy !== undefined ? want.noParentWhy : now.noParentWhy)) return [400, { ok: false, error: 'no_parent', message: 'While Jira holds the tickets, a ticket keeps a parent or a noParentWhy. Set the other before you clear this one.' }];
     const kindNow = want.kind !== undefined ? want.kind : now.kind;
     if (kindNow === JAM) {
       if (want.priority !== undefined && want.priority !== 'high') return [409, { ok: false, error: 'jam_priority', message: 'A jam ticket stays high priority: stuck work holds other PRs. Close it, or leave its priority.' }];
       if (want.priority === undefined && want.kind === JAM && now.kind !== JAM && (now.priority || 'normal') !== 'high') want.priority = 'high';
     }
-    const had = (k) => (k === 'priority' ? (now.priority || 'normal') : k === 'container' ? now.container === true : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
+    const had = (k) => (k === 'parent' || k === 'noParentWhy' ? (now[k] || null) : k === 'priority' ? (now.priority || 'normal') : k === 'container' ? now.container === true : k === 'labels' || k === 'shapes' ? (Array.isArray(now[k]) ? now[k] : []).join(',') : k === 'mark' || k === 'kind' ? (now[k] || null) : (now[k] || ''));
     const what = Object.keys(want).filter((k) => had(k) !== (Array.isArray(want[k]) ? want[k].join(',') : want[k]));
     if (!what.length) return [200, { ok: true, unchanged: true, edited: [], ticket: await view(channel, now, all) }];
     const title = want.title !== undefined ? want.title : now.title, base = want.base !== undefined ? want.base : now.base;
