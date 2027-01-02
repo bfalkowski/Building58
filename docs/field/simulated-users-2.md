@@ -46,7 +46,7 @@ From each subagent's own usage line. The command counts are what the session rep
 
 ## Findings
 
-The sessions gave 1, 4 and 1 findings with a source, and 2, 0 and 2 dropped. The table merges the findings that are the same fault. `E` is `bun /tmp/sim2/ex/bin/exhibit.ts`. Rows 1, 3 and 4 were run again by the note's author in fresh repos (`/tmp/sim2/v`, `/tmp/sim2/w`). The spec lines are those of `docs/spec.md` at the subject commit.
+Session A gave 4 findings with a source (rows 1 to 4), B gave 2 (rows 1 and 4) and C gave 1 (row 1), so 7 in all; the table merges those that are the same fault into 4 rows. Sessions A, B and C dropped 2, 0 and 2 findings for no source. `E` is `bun /tmp/sim2/ex/bin/exhibit.ts`. Rows 1, 3 and 4 were run again by the note's author in fresh repos (`/tmp/sim2/v`, `/tmp/sim2/w`). The spec lines are those of `docs/spec.md` at the subject commit.
 
 | # | Finding | Seen by | Source page and line | Mark | Command that shows it, and the basis for the mark |
 | --- | --- | --- | --- | --- | --- |
