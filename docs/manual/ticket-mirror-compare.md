@@ -11,6 +11,12 @@ For each ticket the mirror holds, the compare reads both stores and lists each d
 - A ticket with a write still in the queue is skipped: its difference is the write on its way.
 - The compare only reads. It changes neither store.
 
+## What the count means
+
+The count is the number of differences listed, not the number of tickets. Each field that differs on one ticket is one row: a ticket whose title, status and notes all differ adds 3. A ticket the mirror holds and the room lacks, and an open room ticket the mirror lacks, are one row each. So the count can be higher than the number of tickets the mirror holds (ticket 2473: 436 differences with 307 mirror tickets). Health shows it as "N differences". A done or rejected room ticket the mirror never held is not a difference, and a later write to one, including one whose Jira ticket was deleted, makes none (`relay/ticket-mirror.ts`, late). Only a create, or a fill with done, copies one.
+
+Every batch of mirror writes leaves one log line, "The ticket mirror sent N writes (...), skipped M writes ...", with how many tickets it made as new and how many because they had no copy yet.
+
 ## An edit made in Jira is not taken into the room
 
 While Jira is the mirror, a person's edit there never reaches the room. The compare lists it, and the room keeps its own value. The next write the room makes to that field puts the room's value back. To keep the edit, make it in the room.

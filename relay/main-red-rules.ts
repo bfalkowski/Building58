@@ -16,6 +16,7 @@
 //          GitHub. known is the open flaky ticket that names every failed test, or null. fix is the fix ticket of the record
 //          as { working, status, own, canStart }, or null.
 // nextMove(facts, phase, skip) returns the first row of the phase that hits, never a row in skip, as { row, act, passed }, or null.
+// A rec with mergePr (the fix ticket's PR, with a merge verdict, waiting only on the person's merge) raises the item 'fix-waits-on-you', which names the PR.
 // needsOf(rec, facts) returns the one Needs you item of the record, from the first Needs you row that has one, or null.
 // Plain functions with no side effects, so relay/test/main-red-rules.test.ts can give each row a made-up record.
 import * as plan from './main-red-plan.ts';
@@ -43,6 +44,8 @@ const ROWS = [
     check: (f) => (f.red && settled(f.rec) && f.rec.second && !f.rec.fix ? { act: 'ensure-fix', passed: false } : null) },
   { id: 'rerun-refused', jam: 'main-red', owner: 'person', step: 4, wait: 'now', pr: 'none', phase: 'needs',
     check: (f) => (f.rec.refused ? plan.refusedLine(f.rec, f.rec.fix) : null) },
+  { id: 'fix-waits-on-you', jam: 'main-red', owner: 'person', step: 4, wait: 'now', pr: 'none', phase: 'needs',
+    check: (f) => (f.rec.fix && f.rec.mergePr ? plan.mergeLine(f.rec, f.rec.fix, f.rec.mergePr) : null) },
   { id: 'red-again-needs', jam: 'main-red', owner: 'person', step: 4, wait: 'now', pr: 'none', phase: 'needs',
     check: (f) => (f.rec.fix && f.rec.second ? { url: f.rec.url, line: plan.needsLine(f.rec, f.rec.fix) } : null) },
   { id: 'fix-unbuilt', jam: 'main-red', owner: 'person', step: 4, wait: 'unbuiltMs', pr: 'none', phase: 'needs',

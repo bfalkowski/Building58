@@ -70,3 +70,12 @@ test('needs rows: the first case of the record shows, and each waits for its tim
   assert.match(line({}), /no task builds a fix/);
   assert.strictEqual(line({}, { now: NOW - 20 * MIN }), null);
 });
+
+test('fix-waits-on-you: a fix PR that waits only on the person names the PR on Needs you, with no PR it says nothing', () => {
+  const PR = 'https://github.com/o/r/pull/2477';
+  const item = (o?) => needsOf(facts({ rec: rec({ fix: 'T-4', ...o }) })) as any;
+  assert.match(item({ mergePr: PR }).line, /PR #2477 of T-4 fixes it, is reviewed and waits only for your merge\. Every other merge waits/);
+  assert.strictEqual(item({ mergePr: PR }).pr, PR);
+  assert.strictEqual(item({}), null);
+  assert.strictEqual(item({ mergePr: undefined }), null);
+});

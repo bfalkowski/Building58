@@ -3,6 +3,8 @@
 // session, and any ticket filed while main is green, goes to Triage. Pure part on made-up data, then through a real relay with
 // a fake `claude` and a fake `gh`. On a loaded machine the relay reads the red and files its own fix ticket before the session files its
 // jam, and then that ticket is the one fix that starts, so the test counts the jam, the flaky ticket and the relay's own together.
+// Triage is filled on disk before the relay starts: 97 tickets filed by HTTP are 97 rounds of saves and git runs in a row, so the
+// test's time would grow with a slow disk.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -35,9 +37,12 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const answers = { runs: [run()], logs: {} };
   const answer = (o) => { Object.assign(answers, o); writeAnswers(ghDir, JSON.stringify(answers)); };
   answer({});
-  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1', RELAY_AUTOPILOT_AT_ONCE: '3', RELAY_WIP_LIMIT: '8' });
-  t.after(async () => { try { await R.stop(); } finally { removeDir(ghDir); } });
-  const repo = makeRepo(R.home);
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-'))), repo = makeRepo(home), at = '2026-11-20T09:00:00.000Z';
+  const waiting = Array.from({ length: 97 }, (_, i) => ({ id: 'T-' + (i + 1), title: 'Filler ' + (i + 1), body: 'Look.', priority: 'normal', rank: i + 1, repo, base: 'main', kind: 'bug', status: 'triage', createdBy: 'Session filler', createdAt: at, updatedAt: at, blockedBy: [] }));
+  fs.mkdirSync(path.join(home, '.office-world'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.office-world', 'tickets.json'), JSON.stringify({ t: { next: 98, tickets: waiting } }));
+  const R = await relay({ GH_CMD: path.join(import.meta.dirname, 'fake-gh.ts'), FAKE_GH_DIR: ghDir, RELAY_AUTOPILOT_TICK_MS: '300', RELAY_MAIN_CI_POLL_SECONDS: '1', RELAY_CHAT_POLL_SECONDS: '1', RELAY_AUTOPILOT_AT_ONCE: '3', RELAY_WIP_LIMIT: '8' }, home);
+  t.after(async () => { try { await R.stop(); } finally { removeDir(home); removeDir(ghDir); } });
   const s = (await R.call('POST', '/terminals', { cwd: repo })).body;
   const token = await until(() => { try { return { 'X-Office-Token': sessionToken(s.sessionId) }; } catch (e) { return null; } }, 'the token');
   const filed = async (extra) => { const r = await R.call('POST', '/tickets', Object.assign({ body: 'Why.', repo, priority: 'normal' }, extra), token); assert.strictEqual(r.status, 201, JSON.stringify(r.body)); return r.body.ticket; };
@@ -59,7 +64,6 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   assert.strictEqual(other.status, 'triage', 'a test the run did not fail');
   const bug = await filed({ title: 'Coffee bug', body: 'The test "' + TEST + '" fails.', kind: 'bug' });
   assert.strictEqual(bug.status, 'triage', 'a kind the rule does not cover');
-  for (let n = 1; n <= 97; n++) await filed({ title: 'Filler ' + n, body: 'Look.', kind: 'bug' });
   const full = await R.call('POST', '/tickets', { title: 'One too many', body: 'Look.', repo, priority: 'normal', kind: 'bug' }, token);
   assert.deepStrictEqual([full.status, full.body.error], [429, 'triage_full'], 'Triage holds 100');
   const flaky = await filed({ title: 'Coffee flake', body: 'coffee.test.js hangs.', kind: 'flaky' });
@@ -71,7 +75,7 @@ test('in a red room a jam naming a failing test is Ready, approved, noted and st
   const fixIds = async () => (await R.call('GET', '/tickets')).body.tickets.filter((x) => x.id === jam.id || x.id === flaky.id || String(x.body).startsWith('Filed by the red-main rule.')).map((x) => x.id);
   const building = async () => { const ids = await fixIds(); return (await taskTickets()).filter((x) => ids.includes(x)); };
   await until(async () => (await building()).length > 0, 'a fix to start');
+  await until(async () => (await taskTickets()).includes(next.id), 'Next work to start too: a red main does not stop starts (ticket 2027)');
   assert.strictEqual((await building()).length, 1, 'one fix starts, and no other fix jumps the queue: the relay files its own when it reads the red before the session files its jam, and then that one is the fix');
-  assert.ok((await taskTickets()).includes(next.id), 'Next work started too: a red main does not stop starts (ticket 2027)');
   assert.ok(!(await taskTickets()).includes(other.id), 'Triage stays');
 });

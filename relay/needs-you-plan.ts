@@ -6,7 +6,7 @@
 //
 //   listOf({ seats, tasks, waits, relays, desks, mains, mainFixes, writes, claude, skills }) -> [{ kind, who, terminal, task, ticket, pr, line, link }]
 //   A main fix is { url, line } for a red main that is still red after the relay reran it once (relay/main-red.ts). It shows as kind
-//   main-fix, in place of the plain main line for the same run.
+//   main-fix, in place of the plain main line for the same run. A main-fix item carries pr when the fix PR waits only on the person's merge (ticket 2480), which the push rows read.
 //   severityOf(kind) -> 'high', 'normal' or 'low'. SEVERITY names the kinds that are high (relay/needs-alert.ts pushes those when left
 //   alone) and low; every other kind is normal. relay/needs-you.ts puts it on each item as severity.
 //   writeLine(write) -> the line for one GitHub write that failed, which the ticket's card shows too
@@ -403,7 +403,7 @@ function listOf(input) {
   const desks = desksItem(input && input.desks);
   if (desks) items.push(desks);
   const fixed = ((input && input.mainFixes) || []).filter((f) => f && f.line);
-  for (const f of fixed) items.push({ kind: 'main-fix', who: 'CI', terminal: null, task: null, ticket: null, pr: null, line: oneLine(f.line, 500), link: f.url ? { url: oneLine(f.url, 300) } : {} });
+  for (const f of fixed) items.push({ kind: 'main-fix', who: 'CI', terminal: null, task: null, ticket: null, pr: f.pr ? oneLine(f.pr, 300) : null, line: oneLine(f.line, 500), link: f.url ? { url: oneLine(f.url, 300) } : {} });
   for (const m of (input && input.mains) || []) {
     if (!m || !m.run || fixed.some((f) => f.url === m.run.url)) continue;
     const url = oneLine(m.run.url, 300);

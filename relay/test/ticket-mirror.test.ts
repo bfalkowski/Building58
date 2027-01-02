@@ -292,3 +292,51 @@ test('a restart tries the set-aside writes again, and drained() does not hang on
   await spin(clock, again, () => again.length() === 0, 30);
   assert.strictEqual((await jira.get('p', ma)).title, 'a3');
 });
+
+test('2473: a write to an old done or rejected ticket the mirror never held creates no Jira ticket, and the batch is one log line', async () => {
+  const room: any = memory.open(), jira: any = memory.open();
+  const old = [await room.create('p', fields({ title: 'Ladder 5', status: 'done' })), await room.create('p', fields({ title: 'Jira 1', status: 'rejected' }))];
+  const open = await room.create('p', fields({ title: 'Open one', status: 'ready' }));
+  const lines: string[] = [], was = console.log;
+  console.log = (m) => lines.push(String(m));
+  try {
+    const mirror = mirrors.attach(room, jira, { file: path.join(dir, 'mirror-' + n++ + '.json') });
+    for (const t of old) {
+      await room.update('p', t.id, { codeOnMain: true });
+      await room.update('p', t.id, { notes: [{ by: 'you', text: 'late note' }] });
+      mirror.comment('p', t.id, { by: 'room', text: 'state moved' });
+    }
+    await room.update('p', open.id, { priority: 'high' });
+    await mirror.idle();
+    assert.deepStrictEqual((await jira.list('p')).map((t) => t.title), ['Open one'], 'only the open ticket is made; the old ones are not');
+    assert.strictEqual(mirror.length(), 0);
+    const batch = lines.filter((l) => l.startsWith('The ticket mirror sent'));
+    assert.strictEqual(batch.length, 1, 'one line for the batch');
+    assert.match(batch[0], /sent 1 write/);
+    assert.match(batch[0], /1 ticket made because it had no copy yet/);
+    assert.match(batch[0], /skipped 6 writes to 2 done or rejected tickets the mirror does not hold/);
+  } finally { console.log = was; }
+});
+
+test('2473: a new ticket is one batch line that says it is new', async () => {
+  const lines: string[] = [], was = console.log;
+  console.log = (m) => lines.push(String(m));
+  try {
+    const { room, mirror } = rig();
+    await room.create('p', fields({ title: 'Fresh' }));
+    await room.create('p', fields({ title: 'Closed at birth', status: 'done' }));
+    await mirror.idle();
+    assert.strictEqual(lines.filter((l) => /sent 2 writes \(2 tickets made as new\)/.test(l)).length, 1, 'a create is explicit, so a done ticket made new is copied');
+  } finally { console.log = was; }
+});
+
+test('2473: reading old done tickets, as a page open does, queues nothing and makes no Jira ticket', async () => {
+  const room: any = memory.open(), jira: any = memory.open();
+  for (let i = 0; i < 5; i++) await room.create('p', fields({ title: 'Old ' + i, status: 'done' }));
+  const mirror = mirrors.attach(room, jira, { file: path.join(dir, 'mirror-' + n++ + '.json') });
+  await room.list('p');
+  for (const t of await room.list('p')) await room.get('p', t.id);
+  await room.create('p', fields({ title: 'Open' }));
+  await mirror.idle();
+  assert.deepStrictEqual([mirror.length(), (await jira.list('p')).map((t) => t.title)], [0, ['Open']], 'the read made none; the new open ticket is made');
+});
