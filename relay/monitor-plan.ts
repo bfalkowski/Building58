@@ -81,7 +81,7 @@ function filing(repo, issue, merged) {
 }
 
 function passes(repo, issue, firstLook, known) {
-  if (!issue || typeof issue !== 'object' || issue.pull_request || issue.state === 'closed') return false;
+  if (!issue || typeof issue !== 'object' || issue.pull_request) return false;
   if (!OWN.includes(issue.author_association)) return false;
   if ((issue.labels || []).some((l) => /^office:/i.test(String((l && l.name) || l || '')))) return false;
   if (!(Date.parse(issue.created_at) > firstLook)) return false;
@@ -102,7 +102,7 @@ function keptShare(all, now, since, { least, floor }: { least: number; floor: nu
   const old = (all || []).filter((t) => monitorOf(t) && Date.parse(t.createdAt) >= since && now - Date.parse(t.createdAt) >= KEPT_DAYS * DAY);
   const kept = old.filter((t) => t.status !== 'rejected' && t.status !== 'triage');
   const share = old.length ? Math.round((kept.length / old.length) * 100) : null;
-  return { old: old.length, kept: kept.length, share, missed: old.length >= least && share !== null && share < floor, tickets: old.map((t) => [t.id, t.status]) };
+  return { old: old.length, kept: kept.length, share, missed: old.length >= least && share < floor, tickets: old.map((t) => [t.id, t.status]) };
 }
 
 function stopLine(r, floor) {

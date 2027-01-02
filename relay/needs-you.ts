@@ -1,3 +1,4 @@
+// The monitor item (relay/monitor.ts needsOf, kind monitor) is the one item of a monitor that turned itself off for a kept share under its floor.
 // The Seen twice item (relay/seen-twice.ts) is answered at POST /needs-you/seen-twice.
 // The Needs you route: GET /channels/<channel>/needs-you answers the room page with one list of what the
 // person has to do now. It reads only what the relay already keeps, so it asks gh and git nothing, and the

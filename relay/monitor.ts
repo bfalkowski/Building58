@@ -3,7 +3,7 @@
 // Watch repos for new issues is on (off by default), and once when it is turned on. relay/monitor-plan.ts says what is
 // filed and words it, relay/monitor-run.ts is the look, relay/monitor-store.ts keeps the state (the first look of each
 // repo, the counts, the ticket of each issue). This file joins the look to gh and the tickets (live, tested against
-// them in relay/test/monitor-live.test.ts, and the whole loop against a made-up gh in relay/test/monitor-wire.test.ts).
+// them in relay/test/monitor-live.test.ts, which also runs the whole loop against a made-up gh).
 // The read is one gh api call for each repo (the REST list, which carries author_association and labels), and one for
 // each pull request an issue names. It runs no session and puts no issue text in a command or a prompt: the text is
 // only quoted in the ticket body. The ticket has no priority and no kind, and relay/pm-approve.ts neverText keeps a ticket
