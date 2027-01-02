@@ -57,8 +57,9 @@ async function tick(channel, now, d) {
   const all = await d.listAll(channel);
   const asks = {};
   for (const g of goals) asks[g.id] = { rounds: goalState(channel, g.id).rounds };
+  const numbers = numbersOf(goals, channel, now, d);
   const rows = plan.plan({
-    goals, tickets: all, numbers: numbersOf(goals, channel, now, d), asks,
+    goals, tickets: all, numbers, asks,
     filedToday: all.filter((t) => plan.goalOf(t) && Date.parse(t.createdAt) >= now - plan.DAY).length,
     triage: all.filter((t) => t.status === 'triage').length, paused: d.paused(), now
   });
@@ -67,7 +68,7 @@ async function tick(channel, now, d) {
     const goal = goals.find((g) => g.id === row.goal);
     if (row.do === 'met' || row.do === 'stalled') settle(channel, goal, row, all, goal.fp, now);
     if (row.do === 'ask' && !asked) {
-      const st = goalState(channel, goal.id), weeks = numbersOf([goal], channel, now, d)[goal.measure];
+      const st = goalState(channel, goal.id), weeks = numbers[goal.measure];
       st.rounds.push({ at: now, was: weeks[0] });
       save();
       try { await d.ask(channel, plan.ideaOf(goal, weeks[0], row.limit)); asked++; } catch (e) {
