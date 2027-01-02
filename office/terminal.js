@@ -381,7 +381,7 @@
       input.type = 'text'; input.className = 'set-text'; input.readOnly = true; input.spellcheck = false;
       input.setAttribute('aria-label', x.label);
       copy.type = 'button'; copy.className = 'btn set-copy'; copy.textContent = 'Copy';
-      copy.addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Not copied'; }); });
+      copy.addEventListener('click', () => { if (!navigator.clipboard) { input.select(); copy.textContent = 'Press Ctrl+C'; return; } navigator.clipboard.writeText(input.value).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Not copied'; }); });
       warn.className = 'set-warn'; warn.hidden = true; warn.setAttribute('role', 'status');
       label.append(x.label + ' ', input, ' ', copy);
       from.className = 'set-from';
