@@ -41,21 +41,22 @@ async function epics(o: Options = {}) {
   const read = readJira(e);
   if ('error' in read) throw new Error(clean(redactJira(read.error, e), 300));
   const s = read.settings;
-  const get = async (path: string, tolerant = false) => {
+  const get = async (path: string, missingOk = false) => {
     let r: Response;
     try { r = await doFetch(s.url + '/rest/api/3' + path, { method: 'GET', redirect: 'manual', headers: { authorization: 'Basic ' + Buffer.from(s.user + ':' + s.token).toString('base64'), accept: 'application/json' }, signal: AbortSignal.timeout(30000) }); } catch (err) {
-      if (tolerant) return null;
       throw new Error(redactJira('Jira at ' + s.host + ' did not answer (' + clean(err && (err as Error).message, 120) + ').', e));
     }
-    if (!r.ok) { if (tolerant) return null; throw new Error(redactJira('Jira at ' + s.host + ' answered ' + r.status + ' to ' + path.split('?')[0].replace(/[A-Z][A-Z0-9_]*-\d+/g, 'KEY') + '.', e)); }
+    if (!r.ok) { if (missingOk && r.status === 404) return null; throw new Error(redactJira('Jira at ' + s.host + ' answered ' + r.status + ' to ' + path.split('?')[0].replace(/[A-Z][A-Z0-9_]*-\d+/g, 'KEY') + '.', e)); }
     return r.json();
   };
   const issues: Issue[] = [];
-  const jql = 'project = ' + s.project + ' ORDER BY created ASC';
-  for (let token = ''; ;) {
+  const jql = 'project = "' + s.project + '"' + ' ORDER BY created ASC';
+  for (let token = '', seen = new Set<string>(); ;) {
     const page: any = await get('/search/jql?jql=' + encodeURIComponent(jql) + '&maxResults=100&fields=summary,labels,issuetype,parent' + (token ? '&nextPageToken=' + encodeURIComponent(token) : ''));
     issues.push(...((page && page.issues) || []));
     if (!page || page.isLast !== false || !page.nextPageToken) break;
+    if (seen.has(page.nextPageToken)) break;
+    seen.add(page.nextPageToken);
     token = page.nextPageToken;
   }
   const kids = new Map<string, string[]>();

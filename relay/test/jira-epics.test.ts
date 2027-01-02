@@ -85,3 +85,16 @@ test('an unreadable Jira and an argument both exit 2; kind and change rules', as
   assert.strictEqual(changeOf('other', 3), 'leave');
   assert.strictEqual(changeOf('jam', 2), 'retype to Task, move 2 children under a real epic');
 });
+
+test('a failed read of an epic property stops the run with exit 2 and does not class the epic as other', async () => {
+  const f = await fake();
+  await make(f, 'Epic', 'Stuck');
+  const lines: string[] = [];
+  const oldErr = console.error;
+  console.error = () => {};
+  try {
+    const broken = ((url, init) => (String(url).includes('/properties/') ? Promise.resolve(new Response('{}', { status: 500 })) : via(f)(url, init))) as typeof fetch;
+    assert.strictEqual(await run([], { env: env(f), doFetch: broken }, (l) => lines.push(l)), 2);
+  } finally { console.error = oldErr; }
+  assert.deepStrictEqual(lines, []);
+});
