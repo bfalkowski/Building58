@@ -1,6 +1,7 @@
 // The relay itself, which relay/server.ts loads in the worker process. It passes commands from outside callers
 // (curl, a script, an agent) to a page running the world, and passes results and events back. See relay/server.ts
 // for how it starts, and RELAY.md for the routes.
+// At start it begins the building page send (relay/building-beacon.ts); on a signal it sends once more with up false, within 1 second, beside the store flush.
 // The order at start matters, as the tests show: The sweep must run after restoreAll, and works only because terminal.start is synchronous: a restored
 // session is in runningIn at once, so its checkout is kept. If start ever becomes async, await
 // the restore first, or the sweep removes a checkout a reviewer is coming back to.

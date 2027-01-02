@@ -1,3 +1,4 @@
+// A setting of kind secret (the building page publish token) is drawn as a password field that is never filled: its row says only whether it is set.
 // The Claude Code panel under the office: terminals running `claude` on this computer, one
 // per worker. The relay runs them (relay/terminal.ts) and keeps them going while you look at
 // another one. Clicking a person shows their session here. Reloading the page reconnects.

@@ -1,3 +1,4 @@
+// The settings the person changes on the page. A setting of kind secret (the building page publish token, relay/building-beacon.ts) is never returned by list (value is empty, set says whether it is kept) and is not written to the log. The Building page settings are buildingSend (off by default), buildingUrl (https only), buildingToken and buildingLabel.
 import * as state from './state.ts';
 import * as files from './store.ts';
 import { localOnly } from './local-only.ts';
