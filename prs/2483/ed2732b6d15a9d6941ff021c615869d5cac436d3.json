@@ -1,0 +1,235 @@
+{
+  "exhibit_version": "0.3.1",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "c4c2c1cc85803beb317ef0bc6e51e85433ca8c2f889e5ac00142e09589377e0d"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 2483,
+  "base": "9669817d27701a677a6624c34d06698493f8e12e",
+  "head": "ed2732b6d15a9d6941ff021c615869d5cac436d3",
+  "classification": {
+    "kinds": [
+      "code",
+      "relay-tests"
+    ],
+    "risk": "medium",
+    "fix": false,
+    "fix_signal": null,
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": false,
+    "policy_changed": false,
+    "changed_lines": 24,
+    "size_tiers": [],
+    "person_paths": [],
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 4037,
+          "failed": 0,
+          "skipped": 10,
+          "flaky": 2
+        },
+        "head": {
+          "passed": 4037,
+          "failed": 2,
+          "skipped": 10,
+          "flaky": 1
+        },
+        "failed_on_head": [
+          "relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage",
+          "relay/test/merge-hold-poll.test.ts > finding a post on the PR reuses the room's one read of its own login"
+        ],
+        "failed_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 3953118
+    },
+    {
+      "type": "tests-kept",
+      "params": {},
+      "kinds": [
+        "code"
+      ],
+      "status": "met",
+      "details": {
+        "ran_on_base": 4039,
+        "removed": [],
+        "skipped": []
+      },
+      "author": "builder",
+      "duration_ms": 4
+    },
+    {
+      "type": "failing-before",
+      "params": {
+        "when": [
+          "fix"
+        ]
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "skipped",
+      "details": {
+        "reason": "The policy asks for it only on a fix, and this change is not classified as one, so it is not needed. This does not stop meets_policy."
+      },
+      "author": "builder",
+      "duration_ms": 0
+    },
+    {
+      "type": "mutation",
+      "params": {
+        "min": 0.7
+      },
+      "kinds": [
+        "code"
+      ],
+      "status": "failed",
+      "details": {
+        "killed": 2,
+        "timeout": 0,
+        "survived": 1,
+        "no_coverage": 0,
+        "not_valid": 0,
+        "ignored": 0,
+        "n": 3,
+        "catch_rate": 0.6667,
+        "interval_95": [
+          0.0942,
+          0.9916
+        ],
+        "equivalent": 0,
+        "complete": true,
+        "budget_seconds": 1800,
+        "mutated": [
+          {
+            "path": "relay/main-ci.ts",
+            "lines": [
+              [
+                16,
+                16
+              ],
+              [
+                78,
+                79
+              ],
+              [
+                84,
+                85
+              ],
+              [
+                96,
+                96
+              ],
+              [
+                168,
+                168
+              ]
+            ]
+          }
+        ],
+        "test_files": [
+          "relay/test/autopilot-needs-dev.test.ts",
+          "relay/test/ci-conclusion.test.ts",
+          "relay/test/desk.test.ts",
+          "relay/test/epic-plan.test.ts",
+          "relay/test/epics-undo.test.ts",
+          "relay/test/gates.test.ts",
+          "relay/test/handover-clears-2116.test.ts",
+          "relay/test/incidents.test.ts",
+          "relay/test/main-ci-unused.test.ts",
+          "relay/test/main-ci.test.ts",
+          "relay/test/main-red.test.ts",
+          "relay/test/wake.test.ts"
+        ],
+        "test_selection": "reach",
+        "test_files_reaching": 477,
+        "nearest_tests": 12,
+        "output": ".exhibit/mutation/output.log",
+        "sample": {
+          "per_line": 1,
+          "limit": 20,
+          "not_tested": 27
+        },
+        "survivors": [
+          {
+            "file": "relay/main-ci.ts",
+            "line": 96,
+            "column": 81,
+            "line_text": "seen.set(key, Object.assign(now, { repo, branch, at: Date.now(), confirmed: now.confirmed || Date.now() }));",
+            "mutator": "LogicalOperator",
+            "original": "now.confirmed || Date.now()",
+            "replacement": "now.confirmed && Date.now()"
+          }
+        ],
+        "no_coverage_mutants": [],
+        "timeout_mutants": [],
+        "test_runner_crash_mutants": [],
+        "equivalent_mutants": []
+      },
+      "author": "builder",
+      "duration_ms": 72036
+    },
+    {
+      "type": "probe",
+      "params": {
+        "name": "load",
+        "run": "set -e; base=\"$(git merge-base HEAD origin/main)\"; files=\"$(git diff --name-only --diff-filter=AM \"$base\" HEAD | grep -E '^relay/test/[^/]+[.]test[.]ts$' || true)\"; if [ -z \"$files\" ]; then echo \"No relay test file was added or changed.\"; exit 0; fi; bun install --frozen-lockfile --ignore-scripts > /dev/null; pids=\"\"; for i in 1 2 3; do TEST_SLOTS=0 bun relay/test/run.js $files > \"load-$i.log\" 2>&1 & pids=\"$pids $!\"; done; code=0; for p in $pids; do wait \"$p\" || code=1; done; tail -n 20 load-1.log load-2.log load-3.log; exit $code"
+      },
+      "kinds": [
+        "relay-tests"
+      ],
+      "status": "met",
+      "details": {
+        "exit_code": 0,
+        "timed_out": false,
+        "timeout_seconds": 1200,
+        "output": ".exhibit/probes/load/output.log",
+        "artifacts": [],
+        "missing_artifacts": []
+      },
+      "author": "builder",
+      "duration_ms": 170
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "2 tests fail on the head, also when run again: relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage; relay/test/merge-hold-poll.test.ts > finding a post on the PR reuses the room's one read of its own login. Fix the change so that they pass, and run exhibit check again."
+    },
+    {
+      "type": "mutation",
+      "status": "failed",
+      "how_to_fix": "1 of 3 mutants on the changed lines survived, so the catch rate is 0.67, with the 95% interval 0.09 to 0.99. Exhibit tested a sample of the JavaScript and TypeScript mutants, at most 1 for each changed line and at most 20 in all, so 27 mutants were not tested. The policy's min is 0.7. For each surviving mutant listed in summary.md, add a test that fails on the mutant and passes on the code. A survivor that cannot change what the code does (an equivalent mutant) needs a person to judge it: a person can mark it under equivalent_mutants in the policy, and later runs on the same code then leave it out (spec 9.5)."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 4,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/ask-standing-pm.test.ts > two ideas asked in a row both reach the standing PM, each once",
+    "relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage",
+    "relay/test/merge-hold-poll.test.ts > finding a post on the PR reuses the room's one read of its own login"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2027-01-02T11:01:14.381Z"
+}
