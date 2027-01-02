@@ -178,7 +178,7 @@ services:
       - inside
       - outside
 
-  # The sign-in tunnel (docs/manual/on-a-server.md), started only by ./setup.sh on a yes: docker compose --profile tunnel up -d.
+  # The sign-in tunnel (the docs page "On a server"), started only by ./setup.sh on a yes: docker compose --profile tunnel up -d.
   # It dials out to Cloudflare, so the server opens no port, and reaches the room's page through the front, at front:8800 (set that
   # as the tunnel's public hostname service in Cloudflare). The relay checks the Access sign-in itself (relay/cf-access.ts).
   # Its token is TUNNEL_TOKEN in .tunnel.env, read here and by no other service, so the room's env_file (.env) never holds it.
