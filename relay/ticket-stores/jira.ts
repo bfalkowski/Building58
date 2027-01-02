@@ -19,8 +19,7 @@
 //   The type of each kind (bug Bug, feature Story, docs and tests Task, a container ticket Epic) is read from the project's types: relay/jira-types.ts.
 //   RELAY_JIRA_BOARD    the id of the project's board, set by relay/server.ts when the start check finds the Backlog or Sprints feature on (open()'s board: { id, sprints }), and RELAY_JIRA_BOARD_SPRINTS=1
 //                       when Sprints is on. With it, create puts the new issue on the board after it is written: with Sprints into the active sprint (POST /rest/agile/1.0/sprint/ID/issue), else (Backlog only,
-//                       or no active sprint) out of the backlog to the board's first column (POST /rest/agile/1.0/board/ID/issue). A refusal (a 4xx) is logged and the ticket is still created; a Jira that
-//                       does not answer fails the create as any other write of it, so the mirror's queue makes it again. With no board set no request is made. It never makes a sprint.
+//                       or no active sprint) out of the backlog to the board's first column (POST /rest/agile/1.0/board/ID/issue). Any failure of this step, a refusal or a Jira that does not answer, is logged and the ticket is still created, never rolled back. With no board set no request is made. It never makes a sprint.
 //   RELAY_JIRA_CACHE_MS (10 seconds) and RELAY_JIRA_FULL_READ_MS (5 minutes), as for the GitHub store.
 //
 // changes(project, since) is the reader of what changed in Jira since the last look (relay/jira-changes.ts), and account(project)
@@ -752,7 +751,7 @@ function open(options?) {
       try {
         const issue = await readOne(made.key);
         const written = await write(project, made.key, ticket, Object.assign({}, issue, { fields: Object.assign({}, issue.fields, { labels: [] }) }));
-        if (BOARD) await tolerate('the place of ' + made.key + ' on the board', () => onBoard(made.key));
+        if (BOARD) await onBoard(made.key).catch((e) => console.error('Jira did not put ' + made.key + ' on the board: ' + oneLine(scrub(e && e.message), 200)));
         return written;
       } catch (e) {
         const gone = await call('DELETE', '/issue/' + made.key).then(() => true, () => false);

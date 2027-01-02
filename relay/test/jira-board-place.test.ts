@@ -18,7 +18,8 @@ const fields = () => ({ title: 'A', body: 'B', status: 'ready', priority: 'norma
 const agile = (f) => f.calls.filter((c) => c.path.startsWith('/rest/agile/'));
 
 test('the start check says Backlog or Sprints is on and hands the board on; with both off it says nothing', async () => {
-  const both: any = await check(env(await fake({ project: 'ABC', board: { backlog: true, sprints: true } })), via(fakes[fakes.length - 1]));
+  const on2 = await fake({ project: 'ABC', board: { backlog: true, sprints: true } });
+  const both: any = await check(env(on2), via(on2));
   assert.match(both.note, /The board of ABC has Backlog and Sprints on, so the room puts each new issue on the board/);
   assert.deepStrictEqual(both.board, { id: 7, sprints: true });
   const off = await fake({ project: 'ABC', board: {} });
@@ -58,5 +59,16 @@ test('a refused board write is logged and the ticket is still created', async ()
   try { t = await on(f, { id: 7, sprints: false }).create('p', fields()); } finally { console.error = was; }
   assert.ok(f.issues.has(t.id), 'the issue stays');
   assert.strictEqual(t.status, 'ready');
-  assert.ok(lines.some((l) => /Jira refused the place of ABC-1 on the board: .*403/.test(l)), lines.join('|'));
+  assert.ok(lines.some((l) => /Jira did not put ABC-1 on the board: .*403/.test(l)), lines.join('|'));
+});
+
+test('a Jira that fails the board write (503) does not roll the ticket back either', async () => {
+  const f = await fake({ project: 'ABC', board: { backlog: true, refuseBoard: 503 } });
+  const lines: string[] = [];
+  const was = console.error;
+  console.error = (m) => { lines.push(String(m)); };
+  let t;
+  try { t = await on(f, { id: 7, sprints: false }).create('p', fields()); } finally { console.error = was; }
+  assert.ok(f.issues.has(t.id));
+  assert.ok(lines.some((l) => /did not put ABC-1 on the board: .*503/.test(l)), lines.join('|'));
 });

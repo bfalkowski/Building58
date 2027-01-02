@@ -71,7 +71,7 @@ function start(options?) {
     if (req.method === 'GET' && p === '/rest/agile/1.0/board/' + boardId + '/features') return send(res, 200, { features: [{ feature: 'BACKLOG', state: board.backlog ? 'ENABLED' : 'DISABLED' }, { feature: 'SPRINTS', state: board.sprints ? 'ENABLED' : 'DISABLED' }] });
     if (req.method === 'GET' && p === '/rest/agile/1.0/board/' + boardId + '/sprint') return send(res, 200, { values: board.sprints && board.activeSprint !== false ? [{ id: 3, state: 'active' }] : [] });
     if (req.method === 'POST' && (m = /^\/rest\/agile\/1\.0\/(sprint|board)\/(\d+)\/issue$/.exec(p)) && board) {
-      if (board.refuseBoard) return send(res, 403, { errorMessages: ['You do not have permission to move issues.'] });
+      if (board.refuseBoard) return send(res, board.refuseBoard === true ? 403 : board.refuseBoard, { errorMessages: ['You do not have permission to move issues.'] });
       for (const k of (body && body.issues) || []) { const i = issues.get(k); if (!i) return send(res, 404, { errorMessages: ['Issue does not exist.'] }); if (m[1] === 'sprint') i.sprint = Number(m[2]); i.onBoard = true; touch(i); }
       return send(res, 204);
     }
