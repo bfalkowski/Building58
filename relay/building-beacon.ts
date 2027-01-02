@@ -12,7 +12,7 @@
 // It never sends the relay key, and it refuses to send when the publish token equals the relay key.
 // The log holds the status or the error code of a failed send, never the token and never the address.
 // The room id is a random 32-character id made once and kept in building-room.json in the state folder. It is not the repo name.
-// createBeacon takes what it reads and does (settings, items, post, clock), so tests/building-beacon.test.ts needs no network.
+// createBeacon takes what it reads and does (settings, items, post, clock), so relay/test/building-beacon.test.ts needs no network.
 // Each timed tick ends with the settled step tick:building-beacon (relay/settled.ts).
 // Tests: relay/test/building-beacon.test.ts (plan level), relay/test/building-beacon-wiring.test.ts (a stub page on a local port).
 import crypto from 'crypto';
