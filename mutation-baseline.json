@@ -111,6 +111,10 @@
     "made": 1558,
     "caught": 940
   },
+  "relay/monitor-plan.ts": {
+    "made": 139,
+    "caught": 111
+  },
   "relay/moves-outcome-plan.ts": {
     "made": 92,
     "caught": 85

@@ -18,6 +18,7 @@ function neverText(ticket) {
   const named = NEVER_NAMES.exec(String(ticket.title || '') + '\n' + String(ticket.body || ''));
   if (named) return 'The ticket names ' + named[0] + ', so the person approves it.';
   if (ticket.kindBy === 'PM') return 'The PM set the kind of ' + ticket.id + ', so the person approves it.';
+  if (/^Monitor: \S+#\d+\s*(\n|$)/.test(String(ticket.body || ''))) return 'A ticket the monitor filed from a GitHub issue stays for the person to approve.';
   if (ticket.proposal) return 'A proposal waits on ' + ticket.id + ', so the person decides.';
   return null;
 }

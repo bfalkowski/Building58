@@ -27,6 +27,7 @@
 // The list of improvement tickets and their outcomes (moves in the answer, improvement_tickets in the CSV) comes from
 // relay/moves-outcome.ts, and is null when the tickets cannot be read, or are not read within 5 seconds
 // (RELAY_METRICS_MOVES_LIMIT_MS), at which Metrics gives up and aborts the read it started, so the other numbers still come back and a hung ticket store never holds a load.
+// The monitor's hourly look (relay/monitor.ts) is started with the moves outcome's, from start(), and reads nothing while its switch is off.
 // The shadow agreement (shadow in the answer) is the cases in relay/shadow.ts for this channel, counted for each rung and ticket kind by relay/shadow-plan.ts (docs/manual/shadow-agreement.md).
 // The DORA measures come from the Update record (relay/updates.ts), made by relay/dora.ts.
 // It reads the rest from Autopilot's run records (relay/autopilot.ts), the COO's store (relay/coo.ts) and
@@ -75,6 +76,7 @@ import * as sideBySide from './head-to-head-compare.ts';
 import * as sideDiff from './head-to-head-diff.ts';
 import * as updates from './updates.ts';
 import * as movesOutcomeModule from './moves-outcome.ts';
+import * as monitorModule from './monitor.ts';
 
 const jiraAudit = auditHealth();
 const FILE = state.file('metrics.json', 'RELAY_METRICS_FILE');
@@ -242,6 +244,7 @@ function start(channel) {
   setInterval(() => backfillTraces(Date.now()), 24 * 60 * 60 * 1000).unref();
   setInterval(() => { for (const c of channels) noteProgress(c, Date.now()); }, 10 * 60 * 1000).unref();
   if (channel) movesOutcomeModule.start(channel);
+  if (channel) monitorModule.start(channel);
 }
 function noteFindings(input) {
   if (plan.noteRounds(store, input)) save();
