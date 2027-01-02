@@ -1,0 +1,92 @@
+{
+  "exhibit_version": "0.3.1",
+  "policy": {
+    "path": "evidence.yml",
+    "sha256": "c4c2c1cc85803beb317ef0bc6e51e85433ca8c2f889e5ac00142e09589377e0d"
+  },
+  "repo": "bfalkowski/Building58",
+  "pr": 2477,
+  "base": "30c02d83bb21043be78752899b59a990fc1c0096",
+  "head": "d27d2f7443a709b07a4199cfc9bff9b608cc149d",
+  "classification": {
+    "kinds": [],
+    "risk": "medium",
+    "fix": true,
+    "fix_signal": "label:bug",
+    "feature": false,
+    "feature_signal": null,
+    "merge_without_reading": "never",
+    "used_default": true,
+    "policy_changed": false,
+    "changed_lines": 0,
+    "size_tiers": [],
+    "person_paths": [],
+    "signals_from": "pr"
+  },
+  "requirements": [
+    {
+      "type": "tests-before-after",
+      "params": {},
+      "kinds": [
+        "default"
+      ],
+      "status": "failed",
+      "details": {
+        "base": {
+          "passed": 4030,
+          "failed": 0,
+          "skipped": 10,
+          "flaky": 0
+        },
+        "head": {
+          "passed": 4028,
+          "failed": 1,
+          "skipped": 10,
+          "flaky": 1
+        },
+        "failed_on_head": [
+          "relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage"
+        ],
+        "failed_on_base": []
+      },
+      "author": "builder",
+      "duration_ms": 2853120
+    },
+    {
+      "type": "tests-kept",
+      "params": {},
+      "kinds": [
+        "default"
+      ],
+      "status": "met",
+      "details": {
+        "ran_on_base": 4030,
+        "removed": [],
+        "skipped": []
+      },
+      "author": "builder",
+      "duration_ms": 3
+    }
+  ],
+  "verdict": "needs_person",
+  "gaps": [
+    {
+      "type": "tests-before-after",
+      "status": "failed",
+      "how_to_fix": "1 test fails on the head, also when run again: relay/test/main-red-rule.test.ts > in a red room a jam naming a failing test is Ready, approved, noted and started first; the others wait in Triage. Fix the change so that it passes, and run exhibit check again."
+    }
+  ],
+  "skip": null,
+  "checks_by_author": {
+    "builder": 2,
+    "hidden": 0
+  },
+  "flaky_tests": [
+    "relay/test/merge-hold-poll.test.ts > finding a post on the PR reuses the room's one read of its own login"
+  ],
+  "environment": {
+    "bun": "1.4.x",
+    "os": "linux"
+  },
+  "created_at": "2027-01-02T11:49:03.231Z"
+}
