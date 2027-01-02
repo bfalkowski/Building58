@@ -65,7 +65,6 @@ The sessions gave 32 findings in all. Many are the same fault seen by two or thr
 
 - Real and new: **4** (rows 1, 10, 12, 15). Bar: at least 1. **Met.**
 - Real (new and known): **6** of 19 unique findings, 32%. Bar: at least half. **Not met.** 13 of 19 were wrong or not a fault.
-- Counted on raw findings (32 in all, with repeats) the share of real is 12 of 32, 38%: the same result.
 
 ## What the runs showed
 
